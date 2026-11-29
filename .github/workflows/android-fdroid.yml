@@ -13,7 +13,7 @@ on:
   # F-Droid va rifatto insieme al sito, altrimenti /fdroid/repo sparirebbe.
   push:
     branches: [main]
-    paths: ["site/**", "tools/aggiorna-sito.py"]
+    paths: ["site/**", "tools/aggiorna-sito.py", "tools/genera-novita.py"]
   # Le release desktop le crea la CI e non fanno partire altri workflow: il sito controlla da solo, ogni 6 ore,
   # se c'è una versione nuova da mettere nella pagina «Scarica».
   schedule:
@@ -61,8 +61,9 @@ jobs:
           set -euo pipefail
           mkdir -p fdroid/repo fdroid/metadata && cd fdroid
           cp -r ../android/fdroid/metadata/. metadata/
-          # Gli ultimi APK delle release Android pubblicate (non le bozze).
-          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 10 --exclude-drafts --json tagName --jq '.[].tagName | select(startswith("android-v"))'); do
+          # Gli ultimi APK delle release Android pubblicate (non le bozze). Le release desktop sono molte più di
+          # quelle Android: si cerca su tutte e si prendono le ultime 5 Android, altrimenti non si trova nessun APK.
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --exclude-drafts --json tagName,createdAt --jq '[.[] | select(.tagName | startswith("android-v"))] | sort_by(.createdAt) | reverse | .[:5] | .[].tagName'); do
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'cedro-*.apk' --dir repo --clobber || true
           done
           ls repo
@@ -102,6 +103,8 @@ jobs:
           # Versione, file, dimensioni e data dell'ultima release desktop (se non si legge, resta la pagina com'è).
           python3 _main/tools/aggiorna-sito.py _site/index.html
           python3 _main/tools/aggiorna-sito.py _site/en/index.html
+          # Pagina «Novità»: le note di tutte le release desktop (se non si leggono, resta quella committata).
+          python3 _main/tools/genera-novita.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

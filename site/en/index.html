@@ -210,7 +210,7 @@ footer a{color:var(--nink)}
 
 <header class="top"><div class="wrap">
   <a class="logo" href="#in-alto"><img src="../img/icona-96.png" alt="" width="32" height="32">Cedro</a>
-  <nav aria-label="Sezioni"><a href="#cosa-fa">Features</a><a href="formati.html">Formats</a><a class="nl" href="#labs">Cedro 4 Labs</a><a href="#domande">FAQ</a><a class="cta" href="#scarica">Download</a></nav>
+  <nav aria-label="Sezioni"><a href="#cosa-fa">Features</a><a href="formati.html">Formats</a><a href="novita.html">What's new</a><a class="nl" href="#labs">Cedro 4 Labs</a><a href="#domande">FAQ</a><a class="cta" href="#scarica">Download</a></nav>
   <div class="lang" role="group" aria-label="Language"><a data-l="it" href="../" hreflang="it" lang="it">IT</a><a data-l="en" href="./" hreflang="en" lang="en" aria-current="true">EN</a></div>
 </div></header>
 
@@ -256,20 +256,20 @@ footer a{color:var(--nink)}
   <div class="az"><a class="btn y" href="#scarica">Download Cedro 4 Labs</a><a class="btn g" href="https://github.com/realfulvio/cedro/issues">Request a format</a></div>
   <div class="shotl"><img src="../img/labs-en.webp" alt="Cedro 4 Labs: the window with the laboratory activities" loading="lazy" decoding="async" width="2400" height="1350"></div>
   <div class="la">
-    <article><h3>Save images and slides</h3><p>Digital slides and microscope files, with channels, Z planes and original values.</p><p class="f">SVS · NDPI · MRXS · CZI · ND2 · LIF · OME-TIFF</p></article>
+    <article><h3>Save images and slides</h3><p>Digital slides and microscope files, with channels, Z planes and original values. DICOM CD folders too.</p><p class="f">SVS · NDPI · MRXS · CZI · VSI · ND2 · LIF · OME-TIFF · DICOM</p></article>
     <article><h3>Remove the names</h3><p>Anonymizes DICOM and strips authors, GPS and hidden data from PDF, Office and photos.</p><p class="f">DICOM · PDF · DOCX · XLSX · JPEG</p></article>
     <article><h3>Prepare a figure</h3><p>Panels ready for your paper, with the scale bar taken from the measurement stored in the file.</p><p class="f">TIFF · PNG · PDF · scale bar in µm</p></article>
-    <article><h3>Convert data and plates</h3><p>Instrument CSV and TSV to Excel, and data packages with SHA-256 checksums for the archive.</p><p class="f">CSV · TSV · XLSX · BagIt</p></article>
+    <article><h3>Convert data and plates</h3><p>Drop an instrument export and see the plate with the real values: 34 formats, from Tecan to NanoDrop. You get a clean Excel file, plus data packages with SHA-256 for the archive.</p><p class="f">34 strumenti · XLSX · CSV · Allotrope · BagIt</p></article>
     <article><h3>Sign and send reports</h3><p>The report as a PDF, signed with the smart card and ready to send.</p><p class="f">PDF/A · .p7m · CNS</p></article>
-    <article><h3>Transcribe and summarize</h3><p>Dictate the report or record the lab meeting. A report stays a draft until numbers and key words are confirmed.</p><p class="f">Word · TXT · veterinary glossary</p></article>
+    <article><h3>Transcribe and summarize</h3><p>Dictate the report or record the group meeting. It comes out already laid out, with technical terms corrected, and stays a draft until numbers and key words are confirmed.</p><p class="f">Word · TXT · veterinary glossary</p></article>
   </div>
   <div class="tw"><table>
     <thead><tr><th>Area</th><th>Available now</th><th>Still missing</th></tr></thead>
     <tbody>
-      <tr><td>Images</td><td>Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, ND2, LIF, OME-TIFF, DICOM</td><td class="no">Olympus VSI, DICOM from CD with DICOMDIR</td></tr>
-      <tr><td>Data</td><td>CSV/TSV ↔ Excel, BagIt package with SHA-256</td><td class="no">Colour plate map</td></tr>
+      <tr><td>Images</td><td>Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, Olympus VSI, ND2, LIF, OME-TIFF, DICOM (CDs too)</td><td class="no">Other microscope-maker formats</td></tr>
+      <tr><td>Data</td><td>Exports of 34 instruments (plate readers, qPCR, spectrophotometers, cell counters, multiplex), colour plate map, Excel, CSV, Allotrope, BagIt package with SHA-256</td><td class="no">Other instruments: tell us which</td></tr>
       <tr><td>Privacy</td><td>Removes names, authors, GPS and hidden data from PDF, Office, photos and DICOM</td><td class="no">Other proprietary formats</td></tr>
-      <tr><td>Voice</td><td>Transcription with veterinary glossary, summary, dictated reports</td><td class="no">Ready-laid-out reports</td></tr>
+      <tr><td>Voice</td><td>Transcription with veterinary glossary and term correction, summary, dictated reports already laid out</td><td class="no">Tell us what you need</td></tr>
     </tbody></table></div>
   <p class="sub" style="margin-top:18px">This is a beta: if you use it in the lab, check the results and tell us what looks wrong.</p>
 </div></section>
@@ -298,28 +298,29 @@ footer a{color:var(--nink)}
     <details open=""><summary>Does Cedro change the original file?</summary><p>No. It always creates a copy next to the original, which stays as it was.</p></details>
     <details><summary>Are my files uploaded anywhere?</summary><p>No. Conversion, OCR, transcription and summaries happen on your computer. The internet is used for updates, for downloading components the first time, and for web videos.</p></details>
     <details><summary>Can I transcribe audio or a meeting without internet?</summary><p>Yes. Transcription runs on your computer, using the graphics card when there is one, and the text comes out as Word, plain text or subtitles. Internet is only needed the first time, to download the model.</p></details>
+    <details><summary>Can I edit a PDF with Cedro?</summary><p>Yes. On the PDF tab, “Edit”: rewrite the text inside the file, highlight, add notes, stamps, images and shapes, fill in and create forms, and redact for real (the text is removed from the file, not just covered). The original PDF is never touched: you get a copy.</p></details>
     <details><summary>Can Cedro turn a PDF into Word or Excel?</summary><p>Yes, with real headings, tables and lists. It works on scans too, thanks to OCR.</p></details>
     <details><summary>Can I sign a PDF with a CNS smart card?</summary><p>Yes. You sign with the smart card (CNS) or the USB token, and verify the .p7m files and signed PDFs you receive.</p></details>
-    <details><summary>Does Cedro open digital slides and microscope images?</summary><p>With Cedro 4 Labs, yes: Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, ND2, LIF, OME-TIFF and DICOM, with anonymisation too.</p></details>
+    <details><summary>Does Cedro open digital slides and microscope images?</summary><p>With Cedro 4 Labs, yes: Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, Olympus VSI, ND2, LIF, OME-TIFF and DICOM (CD folders too), with anonymisation.</p></details>
     <details><summary>How much does it cost?</summary><p>Nothing. Cedro is free and open source under the MIT licence.</p></details>
     <details><summary>What about Mac?</summary><p>Not for now: Windows 10 and 11 and Linux with Wayland (KDE Plasma or GNOME).</p></details>
     <details><summary>Is Cedro 4 Labs a different program?</summary><p>No, it is the same Cedro with a look made for laboratories. Pick it in the installer or in Settings › Appearance, and switch back in one click.</p></details>
   </div>
 </div></section>
 </main>
-<footer><div class="wrap"><span>Cedro · free and open source, MIT licence</span><span><a href="formati.html">Formats</a> · <a href="https://github.com/realfulvio/cedro">GitHub</a> · <a href="https://github.com/realfulvio/cedro/releases">All versions</a> · <a href="https://github.com/realfulvio/cedro/issues">Report a problem</a></span></div></footer>
+<footer><div class="wrap"><span>Cedro · free and open source, MIT licence</span><span><a href="formati.html">Formats</a> · <a href="novita.html">What's new</a> · <a href="https://github.com/realfulvio/cedro">GitHub</a> · <a href="https://github.com/realfulvio/cedro/releases">All versions</a> · <a href="https://github.com/realfulvio/cedro/issues">Report a problem</a></span></div></footer>
 <script>
 (function(){
 var IC={conv:'<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',pdf:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',tras:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',firma:'<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',ruota:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>'};
 var A=[
 {k:'conv',img:'converti',it:{t:'Converti',p:'Foto, audio, video e documenti nel formato che ti chiedono. Il file resta grande al centro, i formati sono tutti a destra.',l:['Tanti file insieme, anche di tipi diversi','Converte anche i file dentro uno ZIP e lo rifà','Riconosce il file dal contenuto, non dal nome','Le foto del telefono vengono raddrizzate da sole'],f:'PNG · JPEG · WebP · AVIF · JPEG XL · SVG · DOCX · ODT · MP3 · FLAC · MP4 · MKV'},
  en:{t:'Convert',p:'Photos, audio, video and documents in the format you are asked for. The file stays big in the middle, every format sits on the right.',l:['Many files at once, even of different kinds','Converts the files inside a ZIP and rebuilds it','Recognises a file by its content, not its name','Phone photos are straightened automatically'],f:'PNG · JPEG · WebP · AVIF · JPEG XL · SVG · DOCX · ODT · MP3 · FLAC · MP4 · MKV'}},
-{k:'pdf',img:'pdf',it:{t:'PDF',p:'Anteprima delle pagine e tutto quello che puoi farci, senza cercare nei menu.',l:['Unisci, dividi, comprimi, togli pagine','PDF in Word con titoli, tabelle ed elenchi veri','PDF in Excel, anche dalle scansioni con l\'OCR','PDF/A per l\'archivio e protezione con password'],f:'PDF → Word · Excel · JPG · PDF/A-1b'},
- en:{t:'PDF',p:'Page previews and everything you can do with them, without digging through menus.',l:['Merge, split, compress, remove pages','PDF to Word with real headings, tables and lists','PDF to Excel, scans included thanks to OCR','PDF/A for archiving and password protection'],f:'PDF → Word · Excel · JPG · PDF/A-1b'}},
-{k:'tras',img:'trascrivi',it:{t:'Trascrivi',p:'Dalla registrazione della riunione a un documento Word, tutto sul tuo computer.',l:['Tre livelli di precisione e il tempo che manca','Riconosce chi parla e colora ogni voce','Riassunto e «chi ha detto cosa» con un clic','Usa la scheda video quando c\'è'],f:'Word · testo · sottotitoli · whisper.cpp'},
- en:{t:'Transcribe',p:'From the meeting recording to a Word document, all on your computer.',l:['Three accuracy levels and the time left','Tells who is speaking and colours each voice','Summary and “who said what” in one click','Uses the graphics card when there is one'],f:'Word · text · subtitles · whisper.cpp'}},
-{k:'web',img:'video',it:{t:'Video dal web',p:'Incolli il link e scegli cosa tenere.',l:['Video intero oppure solo l\'audio','YouTube e molti altri siti','Dopo lo scarico lo trascrivi con un clic','I componenti si aggiornano da soli'],f:'MP4 · MP3'},
- en:{t:'Video from the web',p:'Paste the link and choose what to keep.',l:['The whole video or audio only','YouTube and many other sites','Transcribe it in one click after downloading','Components update themselves'],f:'MP4 · MP3'}},
+{k:'pdf',img:'pdf',it:{t:'PDF',p:'Anteprima delle pagine e tutto quello che puoi farci, senza cercare nei menu.',l:['Unisci, dividi, comprimi, togli pagine','Modifica: riscrivi il testo, evidenzia, compila i moduli, oscura sul serio','PDF in Word con titoli, tabelle ed elenchi veri','PDF in Excel, anche dalle scansioni con l\'OCR','PDF/A per l\'archivio e protezione con password'],f:'PDF → Word · Excel · JPG · PDF/A-1b · Modifica'},
+ en:{t:'PDF',p:'Page previews and everything you can do with them, without digging through menus.',l:['Merge, split, compress, remove pages','Edit: rewrite text, highlight, fill in forms, redact for real','PDF to Word with real headings, tables and lists','PDF to Excel, scans included thanks to OCR','PDF/A for archiving and password protection'],f:'PDF → Word · Excel · JPG · PDF/A-1b · Edit'}},
+{k:'tras',img:'trascrivi',it:{t:'Trascrivi',p:'Dalla registrazione della riunione a un documento Word, tutto sul tuo computer.',l:['Tre livelli di precisione (fino a whisper large-v3) e il tempo che manca','Trova i tratti parlati: niente frasi ripetute o inventate sui silenzi','Riconosce chi parla e colora ogni voce','Riassunto e «chi ha detto cosa» con un clic','Usa la scheda video quando c\'è'],f:'Word · testo · sottotitoli · whisper.cpp'},
+ en:{t:'Transcribe',p:'From the meeting recording to a Word document, all on your computer.',l:['Three accuracy levels (up to whisper large-v3) and the time left','Finds the spoken parts: no repeated or invented sentences over silences','Tells who is speaking and colours each voice','Summary and “who said what” in one click','Uses the graphics card when there is one'],f:'Word · text · subtitles · whisper.cpp'}},
+{k:'web',img:'video',it:{t:'Video dal web',p:'Incolli il link e scegli cosa tenere.',l:['Video intero oppure solo l\'audio','YouTube e molti altri siti','Link diretti, .m3u8 e .mpd scaricati da Cedro, otto pezzi alla volta','Dopo lo scarico lo trascrivi con un clic','I componenti si aggiornano da soli'],f:'MP4 · MP3'},
+ en:{t:'Video from the web',p:'Paste the link and choose what to keep.',l:['The whole video or audio only','YouTube and many other sites','Direct links, .m3u8 and .mpd downloaded by Cedro itself, eight pieces at a time','Transcribe it in one click after downloading','Components update themselves'],f:'MP4 · MP3'}},
 {k:'firma',img:'firma',it:{t:'Firma',p:'La firma digitale senza programmi a parte.',l:['Firmi con la chiavetta USB o la smart card (CNS)','Apri e verifichi i file firmati che ti arrivano','Avvisa se la firma è debole o il PDF è stato cambiato dopo','Funziona con .p7m e con i PDF firmati'],f:'.p7m · PDF firmato · CNS · token USB'},
  en:{t:'Sign',p:'Digital signature without a separate program.',l:['Sign with a USB token or smart card (CNS)','Open and verify the signed files you receive','Warns if the signature is weak or the PDF changed afterwards','Works with .p7m and signed PDFs'],f:'.p7m · signed PDF · CNS · USB token'}},
 {k:'ruota',img:'ruote',it:{t:'La ruota',p:'Tieni premuto un tasto e fai clic destro su un file, ovunque: la conversione è a un clic, senza aprire niente.',l:['Shift: cambia formato a foto, documenti, audio e video','Ctrl: comprimi, scala, ruota, togli i metadati, leggi il testo','Alt: duplica, copia il percorso, crea uno ZIP','Funziona in Esplora file, sul desktop e nelle finestre Apri e Salva'],f:'Shift · Ctrl · Alt'},
@@ -341,7 +342,7 @@ draw();
 (function(){
 var EN={
 "Anteprima del sito di Cedro · non è online":"Preview of the Cedro website · not online",
-"Cosa fa":"Features","Formati":"Formats","Video":"Video","Domande":"FAQ","Scarica":"Download",
+"Cosa fa":"Features","Formati":"Formats","Novità":"What's new","Video":"Video","Domande":"FAQ","Scarica":"Download",
 "Ogni file, nel formato <em>che ti serve.</em>":"Every file, in <em>the format you need.</em>",
 "Cambia formato a foto, audio, video e documenti. Lavora sui PDF, trascrivi le riunioni, firma con la CNS. <b>Tutto sul tuo computer:</b> i file non vanno da nessuna parte.":"Convert photos, audio, video and documents. Work on PDFs, transcribe meetings, sign with a smart card. <b>Everything on your computer:</b> your files never leave it.",
 "Scarica gratis":"Download for free","Codice su GitHub":"Code on GitHub",
@@ -379,20 +380,20 @@ var EN={
 "Lo stesso Cedro, con le attività di un laboratorio al posto dei tipi di file. Apri un vetrino, togli i dati del paziente, prepara la figura per l'articolo. Le immagini non escono dal computer.":"The same Cedro, with lab activities in place of file types. Open a slide, remove patient data, prepare the figure for your paper. Images never leave your computer.",
 "Biotech":"Biotech","Ricerca":"Research","Veterinaria":"Veterinary","Anatomia patologica":"Pathology","Microscopia":"Microscopy",
 "Scarica Cedro 4 Labs":"Download Cedro 4 Labs","Chiedi un formato":"Request a format",
-"Salva immagini e vetrini":"Save images and slides","Vetrini digitali e file del microscopio, con canali, piani Z e valori originali.":"Digital slides and microscope files, with channels, Z planes and original values.",
+"Salva immagini e vetrini":"Save images and slides","Vetrini digitali e file del microscopio, con canali, piani Z e valori originali. Anche le cartelle dei CD DICOM.":"Digital slides and microscope files, with channels, Z planes and original values. DICOM CD folders too.",
 "Togli i nomi":"Remove the names","Anonimizza DICOM e toglie autori, GPS e dati nascosti da PDF, Office e foto.":"Anonymizes DICOM and strips authors, GPS and hidden data from PDF, Office and photos.",
 "Prepara una figura":"Prepare a figure","Pannelli pronti per l'articolo, con la barra di scala presa dalla misura scritta nel file.":"Panels ready for your paper, with the scale bar taken from the measurement stored in the file.",
 "TIFF · PNG · PDF · barra in µm":"TIFF · PNG · PDF · scale bar in µm",
-"Converti dati e piastre":"Convert data and plates","CSV e TSV degli strumenti in Excel, e pacchetti dati con impronte SHA-256 per l'archivio.":"Instrument CSV and TSV to Excel, and data packages with SHA-256 checksums for the archive.",
+"Converti dati e piastre":"Convert data and plates","Trascini l'export di uno strumento e vedi la piastra con i valori veri: 34 formati, da Tecan a NanoDrop. Esce un Excel pulito, e pacchetti dati con SHA-256 per l'archivio.":"Drop an instrument export and see the plate with the real values: 34 formats, from Tecan to NanoDrop. You get a clean Excel file, plus data packages with SHA-256 for the archive.",
 "Firma e manda referti":"Sign and send reports","Il referto in PDF, firmato con la smart card e pronto da spedire.":"The report as a PDF, signed with the smart card and ready to send.",
-"Trascrivi e riassumi":"Transcribe and summarize","Detti il referto o registri la riunione di gruppo. Il referto resta bozza finché numeri e parole decisive non sono confermati.":"Dictate the report or record the lab meeting. A report stays a draft until numbers and key words are confirmed.",
+"Trascrivi e riassumi":"Transcribe and summarize","Detti il referto o registri la riunione di gruppo. Esce già impaginato, con i termini tecnici corretti, e resta bozza finché numeri e parole decisive non sono confermati.":"Dictate the report or record the group meeting. It comes out already laid out, with technical terms corrected, and stays a draft until numbers and key words are confirmed.",
 "Word · TXT · glossario veterinario":"Word · TXT · veterinary glossary",
 "Area":"Area","Cosa c'è già":"Available now","Cosa manca":"Still missing",
-"Immagini":"Images","Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, ND2, LIF, OME-TIFF, DICOM":"Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, ND2, LIF, OME-TIFF, DICOM",
-"Olympus VSI, DICOM da CD con DICOMDIR":"Olympus VSI, DICOM from CD with DICOMDIR",
-"Dati":"Data","CSV/TSV ↔ Excel, pacchetto BagIt con SHA-256":"CSV/TSV ↔ Excel, BagIt package with SHA-256","Mappa delle piastre a colori":"Colour plate map",
+"Immagini":"Images","Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, Olympus VSI, ND2, LIF, OME-TIFF, DICOM (anche da CD)":"Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, Olympus VSI, ND2, LIF, OME-TIFF, DICOM (CDs too)",
+"Altri formati dei produttori di microscopi":"Other microscope-maker formats",
+"Dati":"Data","Export di 34 strumenti (lettori di piastre, qPCR, spettrofotometri, contacellule, multiplex), mappa delle piastre a colori, Excel, CSV, Allotrope, pacchetto BagIt con SHA-256":"Exports of 34 instruments (plate readers, qPCR, spectrophotometers, cell counters, multiplex), colour plate map, Excel, CSV, Allotrope, BagIt package with SHA-256","Altri strumenti: dicci quale":"Other instruments: tell us which",
 "Privacy":"Privacy","Toglie nomi, autori, GPS e dati nascosti da PDF, Office, foto e DICOM":"Removes names, authors, GPS and hidden data from PDF, Office, photos and DICOM","Altri formati proprietari":"Other proprietary formats",
-"Voce":"Voice","Trascrizione con glossario veterinario, riassunto, referti dettati":"Transcription with veterinary glossary, summary, dictated reports","Referti già impaginati":"Ready-laid-out reports",
+"Voce":"Voice","Trascrizione con glossario veterinario e correzione dei termini, riassunto, referti dettati già impaginati":"Transcription with veterinary glossary and term correction, summary, dictated reports already laid out","Dicci cosa ti serve":"Tell us what you need",
 "È una beta: se la usi in laboratorio controlla i risultati e dicci cosa non torna.":"This is a beta: if you use it in the lab, check the results and tell us what looks wrong.",
 "Windows 10 e 11":"Windows 10 and 11",
 "Gratis, senza account.":"Free, no account.",
@@ -412,12 +413,13 @@ var EN={
 "I miei file vengono caricati da qualche parte?":"Are my files uploaded anywhere?","No. Conversioni, OCR, trascrizione e riassunto avvengono sul tuo computer. Internet serve per gli aggiornamenti, per scaricare i componenti la prima volta e per i video dal web.":"No. Conversion, OCR, transcription and summaries happen on your computer. The internet is used for updates, for downloading components the first time, and for web videos.",
 "Posso trascrivere un audio o una riunione senza internet?":"Can I transcribe audio or a meeting without internet?",
 "Sì. La trascrizione gira sul tuo computer, anche con la scheda grafica se c'è, e il testo esce in Word, testo o sottotitoli. Internet serve solo la prima volta per scaricare il modello.":"Yes. Transcription runs on your computer, using the graphics card when there is one, and the text comes out as Word, plain text or subtitles. Internet is only needed the first time, to download the model.",
+"Posso modificare un PDF con Cedro?":"Can I edit a PDF with Cedro?","Sì. Nella scheda PDF, «Modifica»: riscrivi il testo dentro il file, evidenzia, aggiungi note, timbri, immagini e forme, compili e crei moduli, e oscuri sul serio (il testo sparisce dal file, non è solo coperto). Il PDF di partenza non si tocca: esce una copia.":"Yes. On the PDF tab, “Edit”: rewrite the text inside the file, highlight, add notes, stamps, images and shapes, fill in and create forms, and redact for real (the text is removed from the file, not just covered). The original PDF is never touched: you get a copy.",
 "Cedro trasforma un PDF in Word o in Excel?":"Can Cedro turn a PDF into Word or Excel?",
 "Sì, con titoli, tabelle ed elenchi veri. Funziona anche sulle scansioni, grazie all'OCR.":"Yes, with real headings, tables and lists. It works on scans too, thanks to OCR.",
 "Posso firmare un PDF con la CNS?":"Can I sign a PDF with a CNS smart card?",
 "Sì. Firmi con la smart card (CNS) o con la chiavetta USB, e verifichi i file .p7m e i PDF firmati che ricevi.":"Yes. You sign with the smart card (CNS) or the USB token, and verify the .p7m files and signed PDFs you receive.",
 "Cedro apre i vetrini digitali e le immagini da microscopio?":"Does Cedro open digital slides and microscope images?",
-"Con Cedro 4 Labs sì: Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, ND2, LIF, OME-TIFF e DICOM, anche con anonimizzazione.":"With Cedro 4 Labs, yes: Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, ND2, LIF, OME-TIFF and DICOM, with anonymisation too.",
+"Con Cedro 4 Labs sì: Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, Olympus VSI, ND2, LIF, OME-TIFF e DICOM (anche dalle cartelle dei CD), con anonimizzazione.":"With Cedro 4 Labs, yes: Aperio SVS, Hamamatsu NDPI, 3DHistech MRXS, Zeiss CZI, Olympus VSI, ND2, LIF, OME-TIFF and DICOM (CD folders too), with anonymisation.",
 "Quanto costa?":"How much does it cost?","Niente. Cedro è gratuito e il codice è aperto con licenza MIT.":"Nothing. Cedro is free and open source under the MIT licence.",
 "E su Mac?":"What about Mac?","Per ora no: Windows 10 e 11 e Linux con Wayland (KDE Plasma o GNOME).":"Not for now: Windows 10 and 11 and Linux with Wayland (KDE Plasma or GNOME).",
 "Cedro 4 Labs è un altro programma?":"Is Cedro 4 Labs a different program?","No, è lo stesso Cedro con un aspetto pensato per i laboratori. Si sceglie nell'installatore o in Impostazioni › Aspetto, e si torna indietro in un clic.":"No, it is the same Cedro with a look made for laboratories. Pick it in the installer or in Settings › Appearance, and switch back in one click.",
