@@ -75,6 +75,9 @@ p384 = { version = "0.14", features = ["ecdsa"] }
 sha1 = "0.11"
 # L'elenco europeo dei certificatori di fiducia (EUTL/AgID) è XML.
 roxmltree = "0.21"
+# I flussi HLS cifrati (AES-128) di «Video dal web»: stessi crate che lopdf usa già per i PDF protetti.
+aes = "0.9"
+cbc = "0.2"
 base64 = "0.22"
 
 # Opus (audio dei WebM, vocali di WhatsApp e Telegram): libopus compilata dentro il programma.

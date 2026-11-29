@@ -250,6 +250,50 @@ fn download_inner(url:&str,dest:&Path,sha256:Option<&str>,what:&str,emit:&mut dy
 
 #[cfg(not(target_os="android"))]
 fn download_inner(url: &str, dest: &Path, sha256: Option<&str>, what: &str, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Result<(), String> {
+    if let Some(dir) = dest.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    // Prima a blocchi in parallelo (ffmpeg pesa 140 MB), con i mirror di GitHub se l'origine cade:
+    // lo SHA-256 viene sempre da GitHub, il mirror non può cambiare il file.
+    let part = dest.with_extension("part");
+    let mut last_pct = -1i32;
+    let sink = std::cell::RefCell::new(&mut *emit);
+    let blocks = crate::scarico::a_blocchi(
+        &crate::scarico::fonti(url, sha256.is_some()),
+        &part,
+        cancel,
+        &mut |done, total| {
+            crate::componenti::scarica(what, done, total);
+            let pct = (done * 100 / total.max(1)) as i32;
+            if pct != last_pct {
+                last_pct = pct;
+                (sink.borrow_mut())(Event::Progress { index: 0, total: 1, percent: pct as f32, label: format!("Scarico {what}") });
+            }
+        },
+        &mut |line| (sink.borrow_mut())(Event::Log(line)),
+    );
+    drop(sink);
+    match blocks {
+        Ok(crate::scarico::Esito::Fatto { .. }) => {
+            if let Some(expected) = sha256 {
+                if !crate::scarico::sha256_file(&part)?.eq_ignore_ascii_case(expected) {
+                    crate::scarico::scarta(&part);
+                    return Err(format!("{what}: il file scaricato non corrisponde al codice di controllo"));
+                }
+            }
+            return std::fs::rename(&part, dest).map_err(|e| e.to_string());
+        }
+        Ok(crate::scarico::Esito::NonAdatto) => {}
+        // Un download a metà non resta sul disco.
+        Err(crate::scarico::Errore::Annullato) => {
+            crate::scarico::scarta(&part);
+            return Err("Annullato".into());
+        }
+        Err(crate::scarico::Errore::Rete(e)) => {
+            crate::scarico::scarta(&part);
+            return Err(format!("Scaricamento di {what} interrotto: {e}"));
+        }
+    }
     let response = agent().get(url).call().map_err(|e| format!("Non riesco a scaricare {what}: {e}"))?;
     let total: u64 = response.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut reader = response.into_reader();
@@ -949,6 +993,8 @@ pub fn build_args(r: &Request, ffmpeg: Option<&Path>, deno: Option<&Path>, in_pl
     push(&["--encoding", "utf-8"]);
     push(&["--plugin-dirs", "default", "--plugin-dirs", &web_adapters_dir().to_string_lossy()]);
     push(&[if r.metadata {"--embed-metadata"}else{"--no-embed-metadata"}]);
+    // Flussi HLS/DASH: otto segmenti insieme invece di uno alla volta.
+    push(&["--concurrent-fragments", "8"]);
     push(&["--progress-template", "download:CEDRO|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s"]);
     push(&["--print", "after_move:CEDROFILE|%(filepath)s"]);
     if cfg!(windows) {
@@ -1102,20 +1148,9 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
         return Err("Incolla almeno un link".into());
     }
     std::fs::create_dir_all(&r.dest).map_err(|e| format!("La cartella di destinazione non si apre: {e}"))?;
-    let ytdlp = ensure_ytdlp(emit, cancel)?;
-    refresh_helpers_if_due(emit, cancel);
-    let ffmpeg = ensure_ffmpeg(emit, cancel)?;
-    let deno = ensure_deno(emit, cancel)?;
-    update_ytdlp_if_due(&ytdlp, emit, cancel);
-    // La versione ricordata per Informazioni, se c'è: yt-dlp.exe impiega qualche secondo solo a partire.
-    let version = cached_version("yt-dlp", &ytdlp).or_else(|| {
-        let v = ytdlp_version(&ytdlp)?;
-        let _ = std::fs::write(version_cache("yt-dlp"), &v);
-        Some(v)
-    });
-    if let Some(v) = version {
-        emit(Event::Log(format!("yt-dlp versione {v}")));
-    }
+    // yt-dlp, ffmpeg e deno si preparano solo quando serve: i link diretti a un file o a un flusso
+    // HLS/DASH li scarica Cedro da sé.
+    let mut tools: Option<(PathBuf, PathBuf, PathBuf)> = None;
     let mut files = Vec::new();
     let mut failures: Vec<String> = Vec::new();
     for (index, url) in r.urls.iter().enumerate() {
@@ -1124,6 +1159,34 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
         }
         emit(Event::Log(format!("Link {} di {}: {url}", index + 1, r.urls.len())));
         emit(Event::Progress { index, total: r.urls.len(), percent: 0.0, label: "Preparo il download".into() });
+        #[cfg(not(target_os = "android"))]
+        if let Some(kind) = nativo::tipo(url) {
+            match nativo::scarica(r, url, kind, index, r.urls.len(), emit, cancel) {
+                Ok(mut got) => {
+                    let _ = std::fs::remove_dir_all(temp_dir(&r.dest));
+                    emit(Event::LinkDone { index, result: Ok(got.len()) });
+                    files.append(&mut got);
+                    continue;
+                }
+                Err(nativo::Fallito::Annullato) => {
+                    let _ = std::fs::remove_dir_all(temp_dir(&r.dest));
+                    return Err("Annullato".into());
+                }
+                Err(nativo::Fallito::Passa(why)) => {
+                    let _ = std::fs::remove_dir_all(temp_dir(&r.dest));
+                    emit(Event::Log(format!("Questo link lo passo a yt-dlp ({why})")));
+                    emit(Event::Progress { index, total: r.urls.len(), percent: 0.0, label: "Preparo il download".into() });
+                }
+            }
+        }
+        let (ytdlp, ffmpeg, deno) = match &tools {
+            Some(t) => t.clone(),
+            None => {
+                let t = prepare_tools(emit, cancel)?;
+                tools = Some(t.clone());
+                t
+            }
+        };
         let outcome = match probe(&ytdlp, url, r.playlist, cancel) {
             Ok(info) => {
                 // Una pagina qualunque con più video incorporati (anteprime, correlati): solo il primo.
@@ -1163,6 +1226,25 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
         return Err(failures.into_iter().next().unwrap_or_else(|| "Nessun file scaricato".into()));
     }
     Ok(files)
+}
+
+/// yt-dlp, ffmpeg e deno pronti (scaricati o aggiornati se serve).
+fn prepare_tools(emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Result<(PathBuf, PathBuf, PathBuf), String> {
+    let ytdlp = ensure_ytdlp(emit, cancel)?;
+    refresh_helpers_if_due(emit, cancel);
+    let ffmpeg = ensure_ffmpeg(emit, cancel)?;
+    let deno = ensure_deno(emit, cancel)?;
+    update_ytdlp_if_due(&ytdlp, emit, cancel);
+    // La versione ricordata per Informazioni, se c'è: yt-dlp.exe impiega qualche secondo solo a partire.
+    let version = cached_version("yt-dlp", &ytdlp).or_else(|| {
+        let v = ytdlp_version(&ytdlp)?;
+        let _ = std::fs::write(version_cache("yt-dlp"), &v);
+        Some(v)
+    });
+    if let Some(v) = version {
+        emit(Event::Log(format!("yt-dlp versione {v}")));
+    }
+    Ok((ytdlp, ffmpeg, deno))
 }
 
 /// Le righe di un'uscita anche con byte non UTF-8: con `lines()` una riga così fermerebbe la lettura,
@@ -1300,6 +1382,8 @@ fn run_once(ytdlp: &Path, args: &[String], url: &str, dest: &Path, index: usize,
 
 #[cfg(any(target_os="android",test))]
 mod range;
+
+mod nativo;
 
 /// Su Android i programmi non si possono eseguire dalla cartella dell'app: Python (che fa girare
 /// yt-dlp), QuickJS e ffmpeg partono dalla cartella delle librerie dell'APK, dove li mette

@@ -606,6 +606,45 @@ fn fetch_inner(url: &str, dest: &Path, expected_sha: Option<&str>, megabytes: u3
     }
     let part = dest.with_extension("part");
     crate::componenti::prepara_parziale(&part)?;
+    // Prima a blocchi in parallelo (più connessioni, ripresa per blocchi, mirror se lo SHA-256 è noto);
+    // se il server non sa dare i pezzi o il file è piccolo, si scarica in fila come sotto.
+    let mut shown_blocks = 0u64;
+    let blocks = crate::scarico::a_blocchi(
+        &crate::scarico::fonti(url, expected_sha.is_some()),
+        &part,
+        cancel,
+        &mut |done, total| {
+            crate::componenti::scarica(what, done, total);
+            let tenth = done * 10 / total.max(1);
+            if tenth > shown_blocks && tenth < 10 {
+                shown_blocks = tenth;
+                log(sink, Tone::Muted, "", format!("Scaricati {} di {}", size_text((done / 1_000_000) as u32), size_text((total / 1_000_000) as u32)));
+            }
+        },
+        &mut |line| log(sink, Tone::Muted, "", line),
+    );
+    match blocks {
+        Ok(crate::scarico::Esito::Fatto { ripreso }) => {
+            let sha = crate::scarico::sha256_file(&part)?;
+            if let Some(expected) = expected_sha {
+                if !sha.eq_ignore_ascii_case(expected) {
+                    crate::scarico::scarta(&part);
+                    if ripreso {
+                        // I blocchi della volta prima erano di un'altra versione del file: si riscarica tutto.
+                        return fetch_inner(url, dest, expected_sha, megabytes, what, sink, cancel);
+                    }
+                    return Err(format!("{what} scaricato non corrisponde all'originale (SHA-256 diverso): scartato, riprova"));
+                }
+            }
+            let _ = std::fs::remove_file(dest);
+            std::fs::rename(&part, dest).map_err(|e| format!("{} non salvato: {e}", dest.display()))?;
+            return Ok(sha);
+        }
+        Ok(crate::scarico::Esito::NonAdatto) => {}
+        Err(crate::scarico::Errore::Annullato) => return Err(CANCELLED.to_string()),
+        // Il .part e i blocchi finiti restano: al prossimo tentativo si riparte da lì.
+        Err(crate::scarico::Errore::Rete(e)) => return Err(format!("download {} interrotto: {e}. Riprova: riparte da dove era arrivato", di(what))),
+    }
     // Quello che c'è già nel .part (download interrotto la volta prima) si tiene: si rilegge per lo SHA-256.
     let mut hasher = Sha256::new();
     let mut done = 0u64;
@@ -2345,13 +2384,17 @@ mod tests {
         let ranges = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
         let seen = ranges.clone();
         std::thread::spawn(move || {
-            for (i, stream) in listener.incoming().take(2).enumerate() {
+            // La prima richiesta è la sonda del download a blocchi: un server che non dà pezzi la fa
+            // tornare al download in fila, quello provato qui.
+            for (i, stream) in listener.incoming().take(3).enumerate() {
                 let Ok(mut stream) = stream else { continue };
                 let mut request = [0u8; 2048];
                 let n = std::io::Read::read(&mut stream, &mut request).unwrap_or(0);
                 let head = String::from_utf8_lossy(&request[..n]).to_lowercase();
                 seen.lock().unwrap().push(head.lines().find(|l| l.starts_with("range:")).unwrap_or("").to_string());
                 if i == 0 {
+                    let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\n");
+                } else if i == 1 {
                     // Promette venti byte, ne manda dieci e chiude: come una rete che cade.
                     let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\n0123456789");
                 } else {
@@ -2367,7 +2410,8 @@ mod tests {
         assert_eq!(sha, want);
         assert_eq!(std::fs::read(&dest).unwrap(), b"0123456789abcdefghij");
         assert!(!dir.join("modello.part").exists());
-        assert_eq!(ranges.lock().unwrap()[1].trim(), "range: bytes=10-");
+        assert_eq!(ranges.lock().unwrap()[0].trim(), "range: bytes=0-0");
+        assert_eq!(ranges.lock().unwrap()[2].trim(), "range: bytes=10-");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

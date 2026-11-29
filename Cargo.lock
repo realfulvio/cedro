@@ -560,9 +560,11 @@ dependencies = [
 name = "cedro"
 version = "0.61.0"
 dependencies = [
+ "aes",
  "avif-decode",
  "base64 0.22.1",
  "bzip2",
+ "cbc",
  "cfb",
  "cpal",
  "cryptoki",

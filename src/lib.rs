@@ -58,6 +58,7 @@ pub mod svs_lab;
 pub mod vsi;
 pub mod rx;
 mod sink;
+pub(crate) mod scarico;
 mod textconv;
 pub mod trascrizione;
 mod softvideo;
