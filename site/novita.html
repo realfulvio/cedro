@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="/lang.js"></script>
+<title>Novità di Cedro: cosa cambia a ogni versione</title>
+<meta name="description" content="Le novità di ogni versione di Cedro, dalla più recente alla più vecchia: cosa è cambiato, cosa è stato corretto, cosa si può fare in più.">
+<meta name="google-site-verification" content="m7KlMO2mfHg1bHYOI0Z-ShSS7c2fN3vjTTrcR50YZg0">
+<meta name="msvalidate.01" content="EA6890E448EF877F25E3D52B80281DFC">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#1B1325">
+<link rel="canonical" href="https://cedrolabs.app/novita.html">
+<link rel="alternate" hreflang="it" href="https://cedrolabs.app/novita.html">
+<link rel="alternate" hreflang="en" href="https://cedrolabs.app/en/novita.html">
+<link rel="alternate" hreflang="x-default" href="https://cedrolabs.app/novita.html">
+<link rel="icon" type="image/svg+xml" href="img/icona.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="img/favicon-48.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta property="og:site_name" content="Cedro">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="it_IT">
+<meta property="og:url" content="https://cedrolabs.app/novita.html">
+<meta property="og:title" content="Novità di Cedro: cosa cambia a ogni versione">
+<meta property="og:description" content="Le novità di ogni versione di Cedro, dalla più recente alla più vecchia: cosa è cambiato, cosa è stato corretto, cosa si può fare in più.">
+<meta property="og:image" content="https://cedrolabs.app/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+
+@font-face{font-family:"Figtree";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/Figtree-400.ttf) format("truetype")}
+@font-face{font-family:"Figtree";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/Figtree-600.ttf) format("truetype")}
+@font-face{font-family:"Figtree";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/Figtree-700.ttf) format("truetype")}
+@font-face{font-family:"Figtree";font-weight:800;font-style:normal;font-display:swap;src:url(fonts/Figtree-800.ttf) format("truetype")}
+@font-face{font-family:"Figtree";font-weight:900;font-style:normal;font-display:swap;src:url(fonts/Figtree-900.ttf) format("truetype")}
+:root{
+  --bg:#F7F4FB; --sf:#FFFFFF; --alt:#EFE8F8; --ink:#2A1C38; --mut:#625671; --line:#E1D9EC;
+  --brand:#793FCB; --brand-ink:#FFFFFF;
+  --night:#1B1325; --night2:#2E1C45; --nink:#F4EFFA; --nmut:#BFB2D1;
+  --conv:#2F6FDB; --pdf:#D8434B; --tras:#E86A1C; --web:#14845B; --firma:#7A4BD6; --ruota:#0E8FA3;
+  --labs:#F2B631; --labs-ink:#2B1D02; --labs-bg:#1F1708; --labs-bg2:#33260B;
+  --f:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#130F19; --sf:#1C1724; --alt:#241D2F; --ink:#EDE7F4; --mut:#A99EB8; --line:#352B44;
+  --brand:#A982EE; --brand-ink:#15101C; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#130F19; --sf:#1C1724; --alt:#241D2F; --ink:#EDE7F4; --mut:#A99EB8; --line:#352B44;--brand:#A982EE; --brand-ink:#15101C; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--night)}
+.wrap{max-width:1140px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance;letter-spacing:-.025em}
+a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid var(--labs);outline-offset:3px;border-radius:6px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--night) 92%,transparent);backdrop-filter:blur(10px);color:var(--nink)}
+header.top .wrap{display:flex;align-items:center;gap:14px;padding-block:11px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;font-size:22px;letter-spacing:-.02em}
+.logo img{width:30px;height:30px}
+nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+nav a{text-decoration:none;font-weight:600;font-size:15px;padding:7px 12px;border-radius:999px;color:var(--nmut)}
+nav a:hover{color:var(--nink);background:rgba(255,255,255,.08)}
+nav a[aria-current=page]{color:var(--nink);background:rgba(255,255,255,.1)}
+nav a.cta{background:#F2EBFD;color:#2A1640}
+.lang{display:flex;background:rgba(255,255,255,.1);border-radius:999px;padding:3px}
+.lang a{font:800 13px var(--f);letter-spacing:.04em;text-decoration:none;color:var(--nmut);padding:5px 12px;border-radius:999px}
+.lang a[aria-current="true"]{background:#F2EBFD;color:#2A1640}
+nav a.nl{color:var(--labs)}
+footer{background:var(--night);color:var(--nmut);padding-block:40px;font-size:15px}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+footer a{color:var(--nink)}
+
+.nh{background:radial-gradient(900px 520px at 90% -10%,#6A33BE 0%,transparent 60%),radial-gradient(700px 480px at -5% 110%,#8A3F12 0%,transparent 55%),linear-gradient(180deg,var(--night),var(--night2));color:var(--nink)}
+.nh .wrap{padding-block:54px 40px}
+.eye{font:500 12.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:#C9A8FF}
+.nh h1{font-size:clamp(38px,6vw,68px);line-height:.98;font-weight:900;letter-spacing:-.04em;margin-top:10px;max-width:15ch}
+.nh h1 em{font-style:normal;background:linear-gradient(90deg,#C9A8FF,#FFB37A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nh .lead{margin-top:16px;font-size:19px;color:var(--nmut);max-width:42em}
+.nh .lead a{color:var(--nink)}
+.main{padding-block:36px 72px}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px;align-items:start}
+.ind{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);display:grid;gap:4px;max-height:calc(100vh - 110px);overflow:auto}
+.ind a{text-decoration:none;font-weight:700;font-size:15px;padding:6px 12px;border-radius:10px;color:var(--mut);display:flex;justify-content:space-between;gap:10px}
+.ind a small{font:500 12px var(--mono);opacity:.8;align-self:center}
+.ind a:hover,.ind a.on{background:var(--alt);color:var(--ink)}
+.rel{background:var(--sf);border:1px solid var(--line);border-radius:22px;padding:26px 28px;margin-bottom:22px;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 80px)}
+.rel header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.rel h2{font-size:30px;font-weight:900;letter-spacing:-.03em}
+.rel time{font:500 13px var(--mono);color:var(--mut)}
+.rel .nuova{font:800 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;background:var(--brand);color:var(--brand-ink);border-radius:6px;padding:3px 8px}
+.rel p{margin:10px 0}
+.rel ul{margin:10px 0;padding-left:22px;display:grid;gap:8px}
+.rel code{font:500 .92em var(--mono);background:var(--alt);padding:1px 6px;border-radius:6px}
+.rel a{color:var(--brand)}
+.rel footer{background:none;padding:0;margin-top:14px;font-size:14.5px;color:var(--mut)}
+.rel footer a{color:var(--brand)}
+.vuoto{color:var(--mut);padding:20px 0}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.ind{position:static;display:flex;flex-wrap:wrap;max-height:112px}.ind a small{display:none}}
+@media (max-width:520px){nav a{padding:6px 9px;font-size:14px}.rel{padding:20px 18px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="index.html"><img src="img/icona-96.png" alt="" width="32" height="32">Cedro</a>
+  <nav aria-label="Sezioni"><a href="index.html#cosa-fa">Cosa fa</a><a href="formati.html">Formati</a><a href="novita.html" aria-current="page">Novità</a><a href="index.html#labs" class="nl">Cedro 4 Labs</a><a href="index.html#domande">Domande</a><a class="cta" href="index.html#scarica">Scarica</a></nav>
+  <div class="lang" role="group" aria-label="Lingua"><a data-l="it" href="novita.html" hreflang="it" lang="it" aria-current="true">IT</a><a data-l="en" href="en/novita.html" hreflang="en" lang="en">EN</a></div>
+</div></header>
+<main>
+<section class="nh"><div class="wrap">
+  <div class="eye">Novità</div>
+  <h1>Cosa c'è di <em>nuovo.</em></h1>
+  <p class="lead">Le novità di ogni versione, dalla più recente. Cedro si aggiorna da solo: qui vedi cosa è cambiato. Il testo completo di ogni versione sta anche nella <a href="https://github.com/realfulvio/cedro/releases">pagina delle release</a>.</p>
+</div></section>
+<div class="wrap main"><div class="cols"><nav class="ind" aria-label="Versioni"><a href="#v0.61.0">0.61.0<small>26 novembre 2026</small></a><a href="#v0.60.1">0.60.1<small>26 novembre 2026</small></a><a href="#v0.60.0">0.60.0<small>26 novembre 2026</small></a><a href="#v0.59.0">0.59.0<small>24 novembre 2026</small></a><a href="#v0.58.1">0.58.1<small>23 novembre 2026</small></a><a href="#v0.58.0">0.58.0<small>20 novembre 2026</small></a><a href="#v0.57.0">0.57.0<small>20 novembre 2026</small></a><a href="#v0.56.0">0.56.0<small>20 novembre 2026</small></a><a href="#v0.55.0">0.55.0<small>19 novembre 2026</small></a><a href="#v0.54.1">0.54.1<small>18 novembre 2026</small></a><a href="#v0.54.0">0.54.0<small>17 novembre 2026</small></a><a href="#v0.53.0">0.53.0<small>16 novembre 2026</small></a><a href="#v0.52.0">0.52.0<small>16 novembre 2026</small></a><a href="#v0.51.0">0.51.0<small>16 novembre 2026</small></a><a href="#v0.50.0">0.50.0<small>13 novembre 2026</small></a><a href="#v0.49.0">0.49.0<small>13 novembre 2026</small></a><a href="#v0.48.0">0.48.0<small>13 novembre 2026</small></a><a href="#v0.47.1">0.47.1<small>13 novembre 2026</small></a><a href="#v0.47.0">0.47.0<small>13 novembre 2026</small></a><a href="#v0.46.0">0.46.0<small>13 novembre 2026</small></a><a href="#v0.45.0">0.45.0<small>12 novembre 2026</small></a><a href="#v0.44.3">0.44.3<small>12 novembre 2026</small></a><a href="#v0.44.2">0.44.2<small>12 novembre 2026</small></a><a href="#v0.44.1">0.44.1<small>12 novembre 2026</small></a><a href="#v0.44.0">0.44.0<small>12 novembre 2026</small></a><a href="#v0.43.0">0.43.0<small>12 novembre 2026</small></a><a href="#v0.42.0">0.42.0<small>12 novembre 2026</small></a><a href="#v0.41.0">0.41.0<small>12 novembre 2026</small></a><a href="#v0.40.0">0.40.0<small>12 novembre 2026</small></a><a href="#v0.39.1">0.39.1<small>11 novembre 2026</small></a><a href="#v0.39.0">0.39.0<small>11 novembre 2026</small></a><a href="#v0.38.7">0.38.7<small>11 novembre 2026</small></a><a href="#v0.38.6">0.38.6<small>11 novembre 2026</small></a><a href="#v0.38.5">0.38.5<small>10 novembre 2026</small></a><a href="#v0.38.4">0.38.4<small>10 novembre 2026</small></a><a href="#v0.38.3">0.38.3<small>10 novembre 2026</small></a><a href="#v0.38.2">0.38.2<small>10 novembre 2026</small></a><a href="#v0.38.1">0.38.1<small>10 novembre 2026</small></a><a href="#v0.38.0">0.38.0<small>10 novembre 2026</small></a><a href="#v0.37.0">0.37.0<small>9 novembre 2026</small></a><a href="#v0.36.0">0.36.0<small>9 novembre 2026</small></a><a href="#v0.35.5">0.35.5<small>9 novembre 2026</small></a><a href="#v0.35.4">0.35.4<small>6 novembre 2026</small></a><a href="#v0.35.3">0.35.3<small>6 novembre 2026</small></a><a href="#v0.35.2">0.35.2<small>5 novembre 2026</small></a><a href="#v0.35.1">0.35.1<small>5 novembre 2026</small></a><a href="#v0.35.0">0.35.0<small>5 novembre 2026</small></a></nav><div><article class="rel" id="v0.61.0"><header><h2>0.61.0</h2><time>26 novembre 2026</time><span class="nuova">Ultima</span></header>
+<p><strong>Cedro 4 Labs: la finestra di sempre, più ordinata per il laboratorio.</strong></p>
+<ul>
+<li><strong>Campo «Campione» sempre in vista.</strong> In alto, accanto al nome, c'è il campione su cui lavori (o «nessuno»): un clic per cambiarlo. Il codice entra nei nomi dei file e nell'elenco dei lavori.</li>
+<li><strong>I file in coda in un elenco, come in Esplora file.</strong> Sotto l'anteprima c'è una tabella con nome, tipo (vetrino, DICOM, microscopia, strumento, tabella…), misure, dimensione e stato. Con le caselle scegli quali file entrano nel lavoro senza toglierli dalla coda; Spazio spunta la riga, Ctrl+A le sceglie tutte, le frecce passano di riga. «Miniature» torna alla striscia di prima.</li>
+<li><strong>Stesso nome dappertutto.</strong> Il pannello a destra si chiama come il comando scelto a sinistra e il pulsante usa lo stesso verbo: «Salva 3 file», «Togli i nomi da 1 file», «Prepara la figura con 2 file».</li>
+<li><strong>Riga di stato in fondo.</strong> Quanti file sono scelti, il campione, dove si salva e l'ultimo lavoro fatto, sempre nello stesso posto.</li>
+<li><strong>Niente avviso vecchio.</strong> Cambiando comando, il «Fatto» del lavoro precedente non resta più sul pannello.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.61.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.60.1"><header><h2>0.60.1</h2><time>26 novembre 2026</time></header>
+<p><strong>Correzioni della lettura degli strumenti di laboratorio (Cedro 4 Labs) e finestra più leggera nelle altre lingue.</strong></p>
+<ul>
+<li><strong>Messaggi d'errore degli strumenti tradotti.</strong> Quando un export non si legge, il motivo (colonna mancante, tempo non leggibile, versione non supportata…) ora si vede in inglese, spagnolo, tedesco, francese e portoghese, non più in italiano: un centinaio di messaggi dei 34 formati.</li>
+<li><strong>CSV piatto giusto per l'Excel italiano.</strong> Con il punto e virgola come separatore anche il CSV piatto di Allotrope scrive i decimali con la virgola, come il CSV della tabella: Excel lo apre con i numeri al posto giusto.</li>
+<li><strong>Niente «2 pagine» sui file di dati.</strong> Nella coda l'export di uno strumento non mostra più un numero di pagine che non ha senso per una tabella di misure.</li>
+<li><strong>Finestra più leggera in inglese, spagnolo, tedesco, francese e portoghese.</strong> I testi con numeri («12 file», «3 pagine», «2 file su 5»), ridisegnati a ogni fotogramma, ora si traducono una volta sola e poi si ricordano: da 9,7 a 0,12 microsecondi per testo, 80 volte meno lavoro.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.60.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.60.0"><header><h2>0.60.0</h2><time>26 novembre 2026</time></header>
+<p><strong>Cedro 4 Labs legge i file esportati dagli strumenti di laboratorio: trascini l'export e vedi la piastra con i valori veri.</strong></p>
+<ul>
+<li><strong>Dove.</strong> In «Converti dati e piastre» trascini il file esportato dallo strumento (CSV, TXT, Excel, XML, JSON): Cedro riconosce da solo lo strumento e al centro mostra la piastra colorata con i valori, oppure l'elenco delle misure e i dati dello strumento. Se sbaglia, «Non è questo? Cambia strumento».</li>
+<li><strong>34 formati di 5 famiglie di strumenti.</strong> Lettori di piastre (Tecan Magellan, Molecular Devices SoftMax Pro, Agilent BioTek Gen5, BMG Labtech MARS e SMART Control, PerkinElmer EnVision, Revvity Kaleido, Thermo Fisher SkanIt), qPCR e PCR digitale (Applied Biosystems QuantStudio e Design &amp; Analysis, Bio-Rad CFX Maestro, Qiagen QIAcuity, Thermo Fisher QuantStudio Absolute Q, Diomni), spettrofotometri e fluorimetri (NanoDrop One, Eight e 8000, Qubit 4 e Flex, Genesys 30 e On-Board, VISIONlite, Unchained Labs Lunatic &amp; Stunner), contacellule (Beckman Coulter Vi-CELL BLU e XR, ChemoMetec NucleoView e NC-View, Roche Cedex HiRes, Revvity Matrix), multiplex (Bio-Rad Bio-Plex Manager, MSD Discovery Workbench e Methodical Mind, Luminex xPONENT e INTELLIFLEX). Ogni formato legge correttamente tutti i file d'esempio della libreria pubblica allotropy.</li>
+<li><strong>I ruoli dei pozzetti.</strong> Clicchi o trascini sui pozzetti e li segni come bianco, standard, controllo o campione; Cedro mostra media, DS e CV della scelta e, se vuoi, i valori meno il bianco.</li>
+<li><strong>Esce un Excel pulito.</strong> Mappa a colori della piastra, un foglio con una riga per pozzetto (o per campione), spettri e cinetiche, valori calcolati, analiti e i dati dello strumento. A richiesta anche CSV, <strong>Allotrope (.asm.json)</strong> per LIMS e archivi dati, con i calcoli di Cedro separati dai dati grezzi, e CSV piatto.</li>
+<li><strong>Si sa da dove vengono i dati.</strong> Nei «Lavori» e nel testo per il quaderno di laboratorio restano lo strumento e l'impronta SHA-256 del file originale, che non viene mai toccato.</li>
+<li><strong>Anche dalla riga di comando</strong>, per chi vuole convertire tanti export in automatico.</li>
+<li><strong>Da sapere.</strong> Alcuni messaggi d'errore specifici dei singoli strumenti e i nomi dei fogli Excel restano in italiano anche con Cedro in un'altra lingua; i citofluorimetri (FCS) non sono ancora letti.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.60.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.59.0"><header><h2>0.59.0</h2><time>24 novembre 2026</time></header>
+<p><strong>Nuovo «Modifica» nella scheda PDF: scrivi, evidenzia, compila e oscura un PDF senza uscire da Cedro.</strong></p>
+<ul>
+<li><strong>Dove.</strong> Nella scheda PDF c'è un sesto pulsante, «Modifica» (in Semplice: «Modifica il PDF»). Si apre una schermata intera, con le pagine e i commenti a sinistra, la pagina vera al centro e le proprietà dello strumento a destra; in alto cinque schede: Testo, Commenti, Immagini e forme, Moduli, Oscura.</li>
+<li><strong>Testo.</strong> Clic su un paragrafo e lo riscrivi dentro il file, senza spostare il resto; oppure aggiungi un testo nuovo dove vuoi, con carattere, dimensione, colore, allineamento, grassetto e corsivo. Se il carattere del file non ha una lettera, Cedro lo dice e scrive con un altro. C'è anche «Trova e sostituisci».</li>
+<li><strong>Commenti.</strong> Evidenzia (segue le parole, un pezzo per riga), sottolinea, barra, note, matita e otto timbri pronti («APPROVATO», «BOZZA», «PROTOCOLLATO»…), più un elenco di tutti i commenti, anche quelli che il file aveva già, da filtrare per pagina.</li>
+<li><strong>Immagini e forme.</strong> Metti un'immagine (PNG o JPEG, resta con le sue proporzioni), un rettangolo, un'ellisse, una linea o una freccia.</li>
+<li><strong>Moduli.</strong> Compili i campi del PDF (testo, spunta, scelta, elenco) e ne crei di nuovi: sono campi veri, che si compilano anche con altri programmi.</li>
+<li><strong>Oscura sul serio.</strong> Segni le aree, oppure cerchi una parola, un codice fiscale, un IBAN, un'e-mail o un telefono: finché non premi «Applica» le aree sono solo tratteggiate; dopo, il testo sparisce dal file (non è coperto da un riquadro nero) e lo stesso vale per i pezzi di immagine sotto.</li>
+<li><strong>Mai sopra l'originale.</strong> «Salva il PDF» scrive una copia accanto al file, «nome-modificato.pdf» (le volte dopo «-modificato-2» e così via); il PDF di partenza non si tocca. Le opzioni di salvataggio permettono di appiattire commenti e campi, di togliere autore, programma e dati nascosti, di scegliere la cartella e cosa fare se il file esiste già.</li>
+<li><strong>Come in ogni programma.</strong> Annulla e ripeti, ricerca nel PDF, zoom, una o due pagine, miniature; se chiudi la finestra con modifiche non salvate Cedro chiede prima se salvare, buttare o restare. Tutto è tradotto nelle cinque lingue di Cedro.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.59.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.58.1"><header><h2>0.58.1</h2><time>23 novembre 2026</time></header>
+<p><strong>Cedro parte anche su un computer con Windows appena installato.</strong></p>
+<ul>
+<li><strong>Niente più «VCRUNTIME140.dll non è stato trovato».</strong> Su un PC pulito, senza il «Visual C++ Redistributable» di Microsoft, la 0.58.0 e le versioni prima non partivano. Ora il runtime di Visual C++ sta dentro cedro.exe e dentro i motori della trascrizione e del riassunto: l'installatore e la versione portable funzionano ovunque, senza installare altro.</li>
+<li><strong>Controllato prima di ogni pubblicazione.</strong> Un controllo automatico guarda che nessun file di Cedro importi più <code>vcruntime140.dll</code>, <code>msvcp140.dll</code> e simili; un altro toglie quelle DLL da un Windows di prova e verifica che l'installatore, la finestra di Cedro, la versione portable e i motori partano lo stesso.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.58.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.58.0"><header><h2>0.58.0</h2><time>20 novembre 2026</time></header>
+<p><strong>I termini dei referti dettati escono giusti ancora più spesso, anche quando whisper li spezza, li attacca o ne regala una lettera all'articolo.</strong></p>
+<ul>
+<li><strong>Termini spezzati e attaccati.</strong> Tornano giusti anche quando whisper attacca all'inizio del termine una parolina o divide due termini nel punto sbagliato: «con angiocarcinoma» → «colangiocarcinoma», «di fenidamina» → «difenidramina», «per ecogeno» → «iperecogeno», «tubulo papillare» e «tubulo-papillare» → «tubulopapillare», «emangio sarcomasplenico» → «emangiosarcoma splenico», «toxocaracati» → «Toxocara cati».</li>
+<li><strong>Articoli che si prendono una lettera del termine.</strong> «una denoma» → «un adenoma», «una tita» → «un'otite», «dell'alipasi» → «della lipasi», «l'acitometria» → «la citometria», «dell'infonodo» → «del linfonodo».</li>
+<li><strong>Nomi propri e intestazioni.</strong> Dopo «test di», «colorazione di», «secondo» i nomi tornano giusti anche se detti corti o scritti come sigla: «test di COMS» → «test di Coombs», «secondo Patnek» → «secondo Patnaik». In testa a un referto «Effetto citologico», «Perfetto ematologico», «Per effetto istologico» diventano «Referto …»; «esame culturale» diventa «esame colturale».</li>
+<li><strong>Desinenze che un termine non ha.</strong> «prednisolona» → «prednisolone», «coleciste» → «colecisti».</li>
+<li><strong>Meno correzioni perse.</strong> Il controllo delle parole italiane vere scambia per vera una parola storpiata una volta su duemila invece che una su cento, e ora conosce anche le parole comuni di 4 e 5 lettere («una mina» resta «una mina»).</li>
+<li><strong>Quanto migliora.</strong> Su tre referti nuovi, scritti prima di queste modifiche e mai usati per tararle: con «Massima» gli errori sulle parole scendono dall'11,0 % al 9,8 % (erano il 14,4 % senza correzione) e i termini giusti salgono dal 79 % all'81 %; con «Buona» dall'11,6 % al 10,1 % e dal 79 % all'82 %; con «Veloce» dal 14,1 % al 12,3 % e dal 76 % all'80 %. Su 15 minuti di frasi italiane comuni nessuna parola cambia. Le prove sono fatte con voci sintetiche: su dettati veri il guadagno può essere diverso.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.58.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.57.0"><header><h2>0.57.0</h2><time>20 novembre 2026</time></header>
+<p><strong>I termini tecnici dei referti dettati escono giusti molto più spesso.</strong></p>
+<ul>
+<li><strong>Correzione dei termini dopo la trascrizione.</strong> Con il glossario veterinario («Termini dei referti veterinari») whisper scrive bene quasi tutto, ma i termini rari li sbaglia spesso di una o due lettere: «mastocitooma», «vimblastina», «emangio sarcoma», «lagoaspirato». Ora Cedro confronta ogni parola con un dizionario di circa 2000 termini di veterinaria, anatomia patologica e laboratorio e, quando ci somiglia molto, la riscrive giusta tenendo la desinenza detta («mastocitomi» resta plurale); due o tre pezzi che insieme fanno un termine si uniscono.</li>
+<li><strong>Anche le parole aggiunte al glossario</strong> (voce <code>glossario_termini</code> delle impostazioni, o <code>--glossario</code> da riga di comando) si correggono allo stesso modo, con o senza il glossario veterinario.</li>
+<li><strong>Le parole italiane vere non si toccano.</strong> Circa 650 mila parole italiane (da Wikipedia) restano sempre com'erano anche se somigliano a un termine: «regressione» non diventa «progressione», «asportato» non diventa «aspartato». Senza glossario, o in un'altra lingua, il testo non cambia affatto.</li>
+<li><strong>Quanto migliora.</strong> Su quattro referti dettati, con «Massima» i termini tecnici giusti passano dal 75 % all'87 % e gli errori sulle parole dal 12,2 % al 10,0 %. Su altri tre referti scritti dopo aver chiuso il dizionario, con termini mai visti prima: termini giusti dal 65 % all'80 % con «Massima» e dal 64 % al 75 % con «Veloce». Su 15 minuti di frasi italiane comuni il risultato non cambia. Le prove sono fatte con voci sintetiche: su dettati veri il guadagno può essere diverso.</li>
+<li><strong>Nessuna attesa in più</strong>: la correzione richiede pochi millisecondi per frase.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.57.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.56.0"><header><h2>0.56.0</h2><time>20 novembre 2026</time></header>
+<p><strong>Trascrizione italiana molto più precisa in tutti e tre i livelli: niente più frasi ripetute o inventate, e modelli più grandi.</strong></p>
+<ul>
+<li><strong>Niente più giri di frasi.</strong> Prima whisper si portava il testo da una finestra di 30 secondi alla successiva e, su registrazioni lunghe o disturbate, poteva entrare in un giro (in una registrazione d'ufficio rumorosa: 37 frasi uguali di fila) o inventare parole sui silenzi. Ora Cedro trova i tratti in cui si parla (rilevatore di parlato Silero, 0,9 MB, scaricato la prima volta), trascrive ogni pezzo da solo, senza passare il testo dall'uno all'altro, e scarta le frasi identiche date di fila.</li>
+<li><strong>Ogni livello sale di un gradino.</strong> Su 15 minuti di frasi italiane con rumore (errori sulle parole, contro il testo vero):</li>
+<li><strong>Veloce</strong>: da small a <strong>large-v3-turbo</strong> (574 MB), errori dall'8,7 % al 2,8 %;</li>
+<li><strong>Buona</strong>: da medium a <strong>large-v3</strong> (1,08 GB), dal 4,6 % al 2,7 %;</li>
+<li><strong>Massima</strong>: da large-v3-turbo a <strong>large-v3 con una ricerca più ampia</strong> (8 ipotesi invece di 5), dal 4,8 % al 2,7 %.</li>
+<li><strong>Referti dettati (Cedro 4 Labs) più giusti.</strong> Su quattro referti veterinari dettati, con il glossario veterinario, «Massima» sbaglia il 12,2 % delle parole invece del 17,3 % e scrive giusti il 75 % dei termini tecnici invece del 68 %.</li>
+<li><strong>Costa più tempo, come previsto.</strong> Con una scheda video (prova su Quadro RTX 4000) un'ora di audio richiede circa 3-4 minuti con «Veloce» e 7-8 minuti con «Buona» e «Massima». Senza scheda video Cedro parte da «Veloce», che sul processore (prova su Ryzen 7 5750G) richiede circa mezz'ora per un'ora di audio (con small ne bastavano circa 10); «Buona» e «Massima» sul processore ci mettono più o meno quanto dura l'audio. I modelli di prima (small e medium) si tolgono da soli quando arriva quello nuovo.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.56.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.55.0"><header><h2>0.55.0</h2><time>19 novembre 2026</time></header>
+<p><strong>Cedro più veloce e più leggero: foto, PDF e video in meno tempo, la finestra che consuma meno mentre lavora.</strong></p>
+<ul>
+<li><strong>Foto a metà misura o a un lato massimo</strong> circa 3 volte più veloci e con metà memoria (una foto da 12 MP: da 0,6 a 0,2 secondi). Più veloci anche miniature, figure, vetrini e lettura del testo, che rimpiccioliscono le immagini allo stesso modo.</li>
+<li><strong>Foto → PDF</strong> più del doppio più veloce: la foto e la lettura del testo si preparano insieme.</li>
+<li><strong>PDF → JPG</strong> una immagine per pagina 2,5 volte più veloce; tutti i JPEG in uscita si scrivono in circa metà tempo, con la stessa qualità. «Comprimi» resta quello di prima.</li>
+<li><strong>WebM → MP4</strong> 2,5 volte più veloce e con un terzo di memoria in meno (VP9 nuovo); un file Zeiss CZI rovinato non può più far chiudere Cedro.</li>
+<li><strong>Windows, video → MP4</strong>: video e audio ora si scrivono alternati, come stanno nel file. Prima si scriveva tutto il video e poi l'audio, e intanto i fotogrammi restavano in memoria: un Full HD di 20 secondi arrivava a 2 GB e uno di un minuto a 5,5 GB, con il rischio di esaurire la memoria sui video lunghi. Ora resta sotto i 500 MB qualunque sia la durata, con lo stesso file in uscita.</li>
+<li><strong>La finestra</strong> si disegna in metà tempo e, mentre un lavoro va avanti, si aggiorna 15 volte al secondo invece di 30: il processore resta al lavoro, non alla rotellina.</li>
+<li>I <strong>caratteri</strong> del sistema si leggono solo per la parte che serve: Word → PDF e i PDF con testo partono prima e occupano meno memoria.</li>
+<li><strong>Linux</strong>: chiusa la finestra, la memoria torna al sistema; il menu delle applicazioni non si ricostruisce più a ogni avvio; l'elenco europeo dei certificatori si scarica a piccoli gruppi, con meno memoria.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.55.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.54.1"><header><h2>0.54.1</h2><time>18 novembre 2026</time></header>
+<p><strong>Cedro non si chiude più davanti a un file rovinato, e Dividi e Unisci PDF non creano più nomi impossibili su Windows.</strong></p>
+<ul>
+<li>I vetrini Olympus <code>.vsi</code> con misure impossibili nel file non fanno più chiudere Cedro per mancanza di memoria: dà un errore e il resto della coda va avanti.</li>
+<li>Una foto BMP o DDS rovinata nell'elenco dei file non fa più chiudere Cedro quando prepara la miniatura: la miniatura manca e basta.</li>
+<li>Dividi con il nome del segnalibro («%titolo%») e Unisci con il nome scelto per il file unito: se il nome è Con, Aux, Nul, Com1 o Lpt9 (nomi riservati di Windows) ora il file si chiama <code>_Con.pdf</code> e non fallisce più il salvataggio.</li>
+<li>Provato rovinando a caso più di 5.000 volte file di ogni tipo (video, audio, foto, Office, PDF, ZIP, vetrini, CD DICOM, referti e impostazioni).</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.54.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.54.0"><header><h2>0.54.0</h2><time>17 novembre 2026</time></header>
+<p><strong>Sei novità per Cedro 4 Labs.</strong></p>
+<ul>
+<li><strong>Vetrini Olympus VSI:</strong> Cedro apre i file <code>.vsi</code> di cellSens con la loro cartella <code>_nome_</code>: campo chiaro come vetrino (livelli, ingrandimento, µm per pixel), fluorescenza come pila con i canali per nome (DAPI, FITC, Cy3…), piani Z e istanti. Anche in copia anonima (etichetta, foto del vetrino e nome dell'operatore tolti) e nel pacchetto per il consulto.</li>
+<li><strong>CD e chiavette DICOM:</strong> trascinando la cartella del CD Cedro legge il DICOMDIR, prende tutte le immagini nell'ordine paziente, studio, serie e lascia fuori il programma di visualizzazione del CD. Anonimizzi o converti tutto in un colpo.</li>
+<li><strong>Referti dettati già impaginati:</strong> con «Referti veterinari» la dettatura esce come un referto del laboratorio: logo e nome della clinica in testa, caso, specie, campione e data, le parti dette («Descrizione macroscopica», «Diagnosi», «Commento»…) con il loro titolo, «punto e a capo» rispettato. Finché i punti da riascoltare non sono confermati c'è «BOZZA · da non firmare» in testa a ogni pagina; il referto rivisto ha la riga della firma.</li>
+<li><strong>Mappa delle piastre a colori:</strong> l'Excel delle piastre ha il foglio «Mappa» con i valori colorati dal blu al rosso, minimo e massimo, pronto da stampare su una pagina.</li>
+<li><strong>Registro dei lavori in Excel:</strong> nella pagina Lavori il bottone «Registro in Excel» salva tutti i lavori ricordati, una riga per file uscito, con data, ora, attività, caso e nota, con i filtri già attivi.</li>
+<li><strong>Copia per il quaderno subito:</strong> a lavoro finito il pannello del risultato ha «Copia per il quaderno», senza passare dalla pagina Lavori.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.54.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.53.0"><header><h2>0.53.0</h2><time>16 novembre 2026</time></header>
+<p><strong>Correzioni dal banco di prova contro i programmi del settore.</strong></p>
+<ul>
+<li><strong>Anonimizzazione DICOM:</strong> ora segue il profilo base dello standard anche per gli orari (spostati di un valore fisso per paziente, così l'ordine nel tempo resta), il fuso orario, il riempimento, il mezzo di contrasto e i dati della sperimentazione.</li>
+<li><strong>Firma digitale:</strong> una firma con SHA-1 dà un avviso e non più il via libera pieno; un PDF cambiato dopo la firma (impostazioni, metadati, script) viene segnalato.</li>
+<li><strong>PDF:</strong> «Dividi» e «Togli pagine» tengono titolo e metadati e dicono che gli allegati restano solo nel file originale; «Togli dati nascosti» vede anche gli allegati dentro i nomi.</li>
+<li><strong>Trascrizione:</strong> niente più parole inventate su silenzio, ronzii, soffi e toni: Cedro dice «nessun parlato riconosciuto».</li>
+<li><strong>Word in PDF:</strong> se il testo è in arabo o ebraico, Cedro avvisa che l'ordine e la forma delle lettere non sono ancora resi bene.</li>
+<li><strong>File .doc rovinati:</strong> un .doc con i conteggi sbagliati non riempie più la memoria (prima fino a 4,9 GB).</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.53.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.52.0"><header><h2>0.52.0</h2><time>16 novembre 2026</time></header>
+<p><strong>Converti file e Video dal web più ordinati.</strong></p>
+<ul>
+<li>In «Converti file» (vista Completa) i formati delle immagini sono divisi per famiglia, ognuna col suo colore: Comuni, Moderni, Tecnici, Professionali, Documento.</li>
+<li>Gli strumenti sono tessere con l'icona colorata, due per riga; quelli da laboratorio (figura, conta mitotica, consulto, radiografie, tessere per l'AI) stanno in un riquadro rosa a parte.</li>
+<li>La scelta corrente compare in una scheda con l'icona e due parole che dicono a cosa serve.</li>
+<li>In «Video dal web» la qualità è in tessere, con «consigliata» in evidenza, e gli interruttori sono in tre gruppi: «Dentro il file», «Come lo salva», «Playlist e raccolte».</li>
+<li>Con il pannello stretto i nomi lunghi vanno a capo invece di essere tagliati.</li>
+<li>Nessuna funzione è stata tolta o nascosta.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.52.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.51.0"><header><h2>0.51.0</h2><time>16 novembre 2026</time></header>
+<p><strong>Trascrivi con la traccia audio a tutto schermo.</strong></p>
+<ul>
+<li>Mentre Cedro trascrive, l'onda sonora occupa tutto il centro e la parte già trascritta si colora. Sotto ci sono i comandi per riascoltare: Play e Pausa, 10 secondi indietro e avanti, frase prima e dopo, un clic sull'onda per spostarti, velocità (0,75×, 1×, 1,5×, 2×) e volume.</li>
+<li>Tre viste sempre a un clic: solo onda, onda e testo, solo testo. La frase che senti è evidenziata nel testo e il testo la segue.</li>
+<li>Il testo che si trascrive ha una barra di scorrimento ben visibile e le parole arrivano raggruppate in frasi, una per riga.</li>
+<li>«Rivedi» e «Riassunto AI» sono più grandi e colorati.</li>
+<li>Il pannello di destra si allarga e si stringe trascinando il bordo (doppio clic per tornare alla misura di base) e Cedro ricorda la larghezza.</li>
+<li>La scheda video si legge una volta sola, in alto; sotto il pulsante una riga dice cosa sta facendo Cedro («Trascrive · file 1 di 7»).</li>
+<li>Provato su Windows con una trascrizione vera e sullo schermo di Linux.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.51.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.50.0"><header><h2>0.50.0</h2><time>13 novembre 2026</time></header>
+<p><strong>Cedro 4 Labs conosce il caso su cui lavori e tiene l'elenco di quello che hai fatto.</strong></p>
+<ul>
+<li>In alto, accanto al nome, «+ Caso o campione»: scrivi il codice (per esempio V-2026-0457) e, se vuoi, una nota per te. Finché non lo togli, ogni file che Cedro scrive si chiama «data, caso, nome»: <code>2026-11-13_V-2026-0457_vetrino</code>. Senza caso i nomi restano quelli di sempre. La nota non entra mai nei nomi.</li>
+<li>Il caso resta anche dopo aver chiuso Cedro, finché non lo togli.</li>
+<li>«Lavori», in alto a destra, apre l'elenco di quello che è uscito oggi: ora, cosa hai fatto, caso e nomi dei file. «Copia per il quaderno» mette negli appunti il caso e i nomi, uno per riga, pronti da incollare. L'elenco sta solo su questo computer.</li>
+<li>Nel modello dei nomi si può scrivere anche <code>%caso%</code>.</li>
+<li>Anche da riga di comando: <code>cedro --caso V-2026-0457 convert vetrino.svs png</code>. Senza <code>--caso</code> vale il caso scelto nell'app, con <code>--senza-caso</code> i nomi restano quelli di sempre.</li>
+<li>Nell'elenco dei lavori l'ora è giusta anche per i lavori fatti prima del cambio tra ora solare e legale (su Windows).</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.50.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.49.0"><header><h2>0.49.0</h2><time>13 novembre 2026</time></header>
+<p><strong>Cedro apre e converte i file d'ufficio, senza Office né LibreOffice.</strong></p>
+<ul>
+<li><strong>Word in PDF come lo stampa Word</strong>: .docx, .odt, .rtf e .doc (anche i vecchi Word 6 e Word 95) con stili, tabelle e celle unite, elenchi numerati, intestazioni e piè di pagina, note, immagini, caselle di testo e segnalibri. Si sceglie la carta: come nel file, A4, A3 o Lettera.</li>
+<li>Dai documenti si esce anche in <strong>Word, ODT, HTML, Markdown e testo</strong>.</li>
+<li><strong>Excel in PDF</strong>: .xlsx, .ods e .xls stampati come li stampa il loro programma, con aree di stampa, adattamento alla pagina, orientamento, griglia e righe ripetute.</li>
+<li><strong>Foto HEIC e HEIF dell'iPhone</strong>: si aprono, si vedono e si convertono in JPEG, PNG o PDF con i colori giusti.</li>
+<li>Al centro della finestra c'è sempre l'anteprima del file di partenza: pagine del documento, del foglio o la foto.</li>
+<li>Un file con l'estensione sbagliata (un RTF salvato come .doc) si apre lo stesso; i file protetti da password o rovinati danno un messaggio chiaro.</li>
+<li>Da riga di comando «jpg» e «tif» valgono come «jpeg» e «tiff».</li>
+<li>Provato con circa 1.850 conversioni di file veri e di collaudo su Linux e Windows, confrontando le pagine con quelle di LibreOffice.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.49.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.48.0"><header><h2>0.48.0</h2><time>13 novembre 2026</time></header>
+<p><strong>Video dal web non si blocca più sui sottotitoli, e in alto a destra torna la riga che dice cosa sta facendo Cedro.</strong></p>
+<ul>
+<li>YouTube in questi giorni rifiuta spesso i sottotitoli («troppe richieste») e il download si fermava con «Il sito ha limitato le richieste». Ora, se i sottotitoli non arrivano, Cedro scarica comunque il video senza e lo scrive nel registro.</li>
+<li>In alto a destra, accanto ai pulsanti della finestra, una riga dice cosa accelera il lavoro in corso (scheda video con la tecnica, oppure processore con istruzioni e thread) e quando Cedro scarica o aggiorna un componente: yt-dlp, ffmpeg, deno, motori e modelli di trascrizione e riassunto, con quanto manca e una barretta. A riposo mostra la scheda video pronta, o «Solo processore».</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.48.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.47.1"><header><h2>0.47.1</h2><time>13 novembre 2026</time></header>
+<p><strong>Cedro non si chiude più davanti a un file rovinato.</strong></p>
+<ul>
+<li>Un video MOV o MP4 con un blocco danneggiato dentro non fa più girare Cedro all'infinito (neppure nell'anteprima): dice che il video non si legge.</li>
+<li>Le foto (DDS, BMP e altre) con misure assurde nell'intestazione, i vetrini NDPI e SVS e i TIFF dei microscopi (OME-TIFF) con valori impossibili non fanno più chiudere Cedro per mancanza di memoria: danno un errore e il resto della coda va avanti.</li>
+<li>Nel riconoscimento delle voci un risultato non valido del modello non ferma più la trascrizione.</li>
+<li>Provato rovinando a caso 52 tipi di file (video, audio, foto, Office, PDF, ZIP, vetrini, firme digitali) circa 6.000 volte.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.47.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.47.0"><header><h2>0.47.0</h2><time>13 novembre 2026</time></header>
+<p><strong>Cedro parla anche spagnolo, tedesco, francese e portoghese del Brasile.</strong></p>
+<ul>
+<li>In Impostazioni, «Lingua dell'interfaccia» offre ora Automatica, Italiano, English, Español, Deutsch, Français e Português (Brasil). «Automatica» segue la lingua di Windows o di Linux.</li>
+<li>Tutto passa dalla traduzione: finestre, menu dell'icona, notifiche, programma da riga di comando e app Android. Una frase senza traduzione ripiega sull'inglese, poi sull'italiano.</li>
+<li>I testi più lunghi (il tedesco soprattutto) si rimpiccioliscono un poco prima di tagliarsi e i pulsanti si allargano al testo.</li>
+<li>Provato a schermo su Linux e Windows in tutte le lingue; restano in italiano i messaggi tecnici del motore di firma digitale.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.47.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.46.0"><header><h2>0.46.0</h2><time>13 novembre 2026</time></header>
+<p><strong>Cedro 4 Labs legge i vetrini Hamamatsu e 3DHistech, e i referti dettati restano bozza finché non sono controllati.</strong></p>
+<ul>
+<li>Si aprono i vetrini Hamamatsu <code>.ndpi</code> (NanoZoomer) e 3DHistech <code>.mrxs</code> (Pannoramic, il file con la sua cartella accanto) come già gli Aperio <code>.svs</code>: anteprima, immagine del livello scelto, foto del vetrino e miniatura. I pixel sono gli stessi che dà OpenSlide.</li>
+<li>Copia anonima, codice del caso, tessere per l'AI, zona per la conta mitotica e pacchetto per il consulto valgono anche per questi vetrini: via l'etichetta, la foto del vetrino con l'etichetta, i codici a barre, la data, il nome del vetrino e del progetto.</li>
+<li>Nella revisione di una trascrizione con «Referti veterinari» acceso, ogni frase con numeri e misure (2,5 cm, tre mitosi) e ogni parola che cambia il senso se sentita male (non, assente, destro, maligno…) va riascoltata e confermata, o corretta sul posto. Finché ne resta una, il file si salva come «bozza» con l'elenco dei punti in cima.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.46.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.45.0"><header><h2>0.45.0</h2><time>12 novembre 2026</time></header>
+<p><strong>Cedro 4 Labs legge i file Zeiss CZI.</strong></p>
+<ul>
+<li>Si aprono i <code>.czi</code> di ZEN (confocali LSM, Axio Observer e Imager, Axio Scan, Celldiscoverer) come già i ND2 e i LIF: anteprima con i canali a colori, conversione in PNG, JPEG, TIFF e PDF, un file per canale o per piano Z, tutti gli istanti, valori originali a 16 bit e barra di scala dalla misura scritta nel file.</li>
+<li>Ogni scena del file (più posizioni o più aree del vetrino) esce come immagine a sé, con il suo nome. I mosaici si ricompongono come in ZEN.</li>
+<li>Si leggono tutte le compressioni di ZEN, compreso il JPEG XR dei vetrini. I vetrini troppo grandi si aprono ridotti, e Cedro dice di quanto.</li>
+<li>I pixel sono gli stessi che dà la libreria ufficiale di Zeiss.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.45.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.44.3"><header><h2>0.44.3</h2><time>12 novembre 2026</time></header>
+<p><strong>Componenti aggiornati, per sicurezza e manutenzione.</strong> Nessun cambiamento nell'uso.</p>
+<ul>
+<li>Firma digitale: aggiornate le librerie di crittografia (RSA, curve P-256/P-384, SHA-1/SHA-2). Chiudono due avvisi di sicurezza (RUSTSEC-2023-0071 e RUSTSEC-2026-0387) sui tempi di calcolo; in Cedro non erano sfruttabili, perché le chiavi private restano nella chiavetta o nella smart card.</li>
+<li>Riconoscimento del testo (OCR): ocrs 0.14 e rten 0.28, le versioni ufficiali. Il testo letto è identico a prima e la velocità è la stessa. Resta l'interruttore per spegnere AVX-512 nelle Impostazioni.</li>
+<li>Video: decoder H.264, VP8 e MPEG-4 aggiornati con correzioni.</li>
+<li>Aggiornati i certificati radice usati per i download e la libreria ZIP.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.44.3">Scarica questa versione</a></footer></article><article class="rel" id="v0.44.2"><header><h2>0.44.2</h2><time>12 novembre 2026</time></header>
+<p><strong>Correzioni per Cedro 4 Labs, trovate con un controllo di qualità su file veri.</strong></p>
+<ul>
+<li>Figura per l'articolo: con un vetrino SVS la barra di scala ora viene dalla misura del vetrino. Prima usava la calibrazione della fotocamera e poteva sbagliare di circa tre volte. La legenda dice proiezione, contrasto usato e da dove viene la barra.</li>
+<li>Anonimizzazione DICOM più completa: vanno via anche i testi dei referti strutturati, telefoni, organizzazioni, scritte sovrapposte (overlay), miniature e tutti gli identificativi dell'esame. Nei file più vecchi (Implicit VR) restavano alcuni nomi e date.</li>
+<li>Le radiografie DICOM compresse senza perdita a più di 8 bit si aprono con i valori giusti.</li>
+<li>Togli i nomi da Word, Excel e PowerPoint: vanno via anche autori e iniziali dei commenti di PowerPoint, i nomi utente di Excel, il percorso del modello collegato e la posizione GPS delle foto dentro il documento. Nei PDF i campi dei moduli restano funzionanti e la firma digitale va via con il certificato.</li>
+<li>Microscopia: si aprono i TIFF a piani separati e quelli a 32 bit, che prima davano errore o uscivano neri. Il contrasto automatico è lo stesso per tutti gli istanti dello stesso canale, così le differenze di intensità restano visibili. Il TIFF a 16 bit tiene la calibrazione in µm (Fiji la legge).</li>
+<li>Si leggono anche le acquisizioni ND2 interrotte, i progetti LIF con una serie rovinata e gli OME-TIFF divisi in più file.</li>
+<li>Vetrini: la copia anonima e le tessere non portano più il nome del file originale. Le tessere AI non vengono ingrandite oltre la scansione.</li>
+<li>Tabelle: «1,234» nei CSV americani non diventa più 1,234. Si tengono le durate oltre le 24 ore, le cifre decimali scritte (1,50) e le celle molto lunghe. Da Excel a CSV il separatore scelto è rispettato.</li>
+<li>Pacchetto di dati: un file rovinato dentro lo ZIP viene segnalato come cambiato invece di fermare la verifica; si controlla anche l'elenco delle impronte stesso.</li>
+<li>Cedro 4 Labs: per un Excel in coda la scheda propone il CSV, per uno ZIP la verifica del pacchetto.</li>
+<li>Nessun blocco del programma con file DICOM, JPEG o vetrini rovinati.</li>
+<li>Radiografie per il proprietario: Cedro non mette mai nello stesso PDF le lastre di animali diversi e salta i DICOM senza immagini (piani di cura, referti) invece di fermarsi.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.44.2">Scarica questa versione</a></footer></article><article class="rel" id="v0.44.1"><header><h2>0.44.1</h2><time>12 novembre 2026</time></header>
+<p><strong>Correzioni al nuovo aspetto di Cedro, trovate provandolo.</strong></p>
+<ul>
+<li>Il messaggio «Fatto: N file.» resta sulla pagina che ha fatto il lavoro, invece di comparire anche su Converti, Trascrivi, Video dal web e Firma.</li>
+<li>Tornando su «PDF» da un'altra pagina si ritrova la scelta lasciata (per esempio Unisci), invece di ripartire da «Word».</li>
+<li>In Impostazioni › Aspetto le viste si chiamano come nella finestra: Semplice e Completa. Anche la Guida usa i nomi nuovi.</li>
+<li>Nella vista Semplice la riga «Copie accanto agli originali · Impostazioni consigliate.» non è più scritta due volte.</li>
+<li>Il menu «Cartella di destinazione» è più largo: «Accanto all'originale» si legge tutto.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.44.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.44.0"><header><h2>0.44.0</h2><time>12 novembre 2026</time></header>
+<p><strong>Cedro ha un aspetto nuovo: una barra con le pagine a sinistra, il file grande al centro, i comandi a destra.</strong></p>
+<ul>
+<li><strong>Sei pagine nella barra</strong>: Inizio, Converti, PDF, Trascrivi, Video dal web e Firma, ognuna con il suo colore. YouTube e gli altri siti ora stanno insieme in «Video dal web».</li>
+<li><strong>Inizio con sei tessere</strong>: Immagini, PDF, Documenti e testi, Audio, Video e Archivi ZIP, più il campo per incollare un link e la scheda per firmare o verificare un documento. Trascinato un file, Cedro apre la pagina giusta.</li>
+<li><strong>Il file al centro</strong>: l'anteprima grande su uno sfondo che prende i colori del file, con la striscia delle miniature in basso; con un clic si passa all'elenco dei file.</li>
+<li><strong>PDF</strong>: Converti, Unisci, Dividi, Pagine e Comprimi, con le pagine e il file unito grandi al centro.</li>
+<li><strong>Semplice o Completa</strong>: in cima al pannello a destra. Si parte da «Semplice», con le scelte pronte; «Completa» mostra tutti i formati, gli strumenti e le opzioni.</li>
+<li><strong>Quattro tinte</strong>: Melanzana (quella di partenza), Notte, Bosco e Carta, in Impostazioni › Aspetto. I temi di prima restano lì, così come Comune di Bondeno e Cedro 4 Labs, che non cambiano.</li>
+<li>Chi aggiorna dall'aspetto di partenza passa da solo a quello nuovo, una volta sola; chi aveva scelto un altro tema lo ritrova com'era.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.44.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.43.0"><header><h2>0.43.0</h2><time>12 novembre 2026</time></header>
+<p><strong>Cedro 4 Labs ha una finestra nuova: una barra con le attività a sinistra, il file grande al centro, i comandi a destra.</strong></p>
+<ul>
+<li><strong>La barra del laboratorio</strong>: Salva immagini e vetrini, Togli i nomi, Prepara una figura, Converti dati e piastre, Firma e manda referti, Trascrivi e riassumi; sotto, «Cedro di sempre» con Converti file e Lavora sui PDF. Ogni voce ha il suo colore, che torna nel pulsante.</li>
+<li><strong>Il file al centro</strong>: l'anteprima grande su uno sfondo che prende i colori del file stesso, con la striscia delle miniature, «Aggiungi» e i file di altro tipo in coda a un clic.</li>
+<li><strong>Semplice o Completa</strong>: in cima al pannello a destra si sceglie. «Completa» mostra tutti i comandi (formato, dimensioni, qualità, salvataggio, cosa fare se il file esiste); «Semplice» solo le scelte pronte.</li>
+<li><strong>Inizio con sei tessere</strong>: Vetrino, Radiografia, Microscopia, Tabella, Referto, Audio. Si sceglie il tipo di file, si apre il file e Cedro dice che cosa ci si può fare, con il passaggio alla pagina giusta.</li>
+<li>La barra segue quello che si sta facendo: se dal menu dei formati si sceglie «Figura», si passa a «Prepara una figura».</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.43.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.42.0"><header><h2>0.42.0</h2><time>12 novembre 2026</time></header>
+<p><strong>Cedro per i laboratori: radiografie DICOM, microscopia, vetrini digitali, figure per gli articoli e pacchetti di dati con le impronte.</strong></p>
+<ul>
+<li><strong>DICOM</strong> (TC, RX, ecografie): si convertono in PNG, JPEG, TIFF o PDF con la finestra del file o quelle classiche (polmone, osso, tessuti molli), tutta la serie o solo la prima immagine, anche con i valori originali a 16 bit per misurare. «Anonimizza» è acceso di serie: nome, nascita, medico, clinica e codici non escono; in veterinaria restano specie, razza, età e sesso.</li>
+<li><strong>Radiografie per il proprietario</strong>: con un DICOM in coda, un PDF A4 con una pagina per lastra, il nome dell'animale, la specie, la razza, la parte del corpo e la data scritti in chiaro, il logo e il nome della clinica. Il logo basta metterlo in coda una volta: poi Cedro se lo ricorda.</li>
+<li><strong>Vetrini digitali (.svs)</strong>: copia anonima (via etichetta, foto del vetrino, nome del file e data), <strong>tessere per l'intelligenza artificiale</strong> solo dove c'è tessuto, <strong>zona per la conta mitotica</strong> (2,37 mm² in 10 campi numerati, scelta dove ci sono più nuclei, senza pieghe né vetro) e <strong>pacchetto per un consulto</strong> con la scheda da compilare.</li>
+<li><strong>Microscopia</strong>: si aprono i file Nikon (.nd2) e Leica (.lif), gli OME-TIFF e i TIFF di ImageJ a 16 bit, con canali, piani Z, contrasto automatico e barra di scala.</li>
+<li><strong>Figura per un articolo</strong>: le immagini in pannelli A, B, C larghi una o due colonne (8,5 o 17,5 cm), a 300 o 600 dpi, con la barra di scala e la legenda accanto. La barra c'è anche sulle foto della fotocamera del microscopio, dall'obiettivo e dalla calibrazione del 10x (si scrive una volta).</li>
+<li><strong>Pacchetto dei dati</strong>: dalla ruota, uno ZIP con l'impronta SHA-256 di ogni file (formato BagIt); in Archivi › Strumenti «Verifica» dice se qualcosa è cambiato.</li>
+<li><strong>Tabelle di laboratorio</strong>: CSV e TSV in Excel e ritorno, con la virgola dei decimali giusta e senza i nomi dei geni trasformati in date.</li>
+<li><strong>Togli autore e dati nascosti</strong> anche da PDF, Word, Excel, PowerPoint e OpenDocument.</li>
+<li><strong>Trascrizione</strong>: nella finestra «Quante persone parlano?» la spunta «Referti veterinari» suggerisce al motore i termini di anatomia patologica.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.42.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.41.0"><header><h2>0.41.0</h2><time>12 novembre 2026</time></header>
+<p><strong>Cedro ora c'è anche in versione portable per Windows: si apre senza installare niente.</strong></p>
+<ul>
+<li>Nella release c'è <code>Cedro-Portable-0.41.0-x64.zip</code> (Windows x64). Lo estrai dove vuoi, anche su una chiavetta, e apri <code>cedro.exe</code>.</li>
+<li>Impostazioni, registro, modelli della trascrizione e programmi scaricati (motore di trascrizione, video dal web) stanno nella cartella <code>Dati</code> accanto a <code>cedro.exe</code>: niente nel profilo di Windows. Per spostare Cedro basta portarsi dietro la cartella, per toglierlo basta cancellarla.</li>
+<li>Anche la versione portable si aggiorna da sola: scarica lo zip nuovo, ne controlla lo SHA-256, sostituisce i file della cartella (lasciando com'è <code>Dati</code>) e si riapre.</li>
+<li>L'installatore resta com'era: la portable è un pacchetto in più.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.41.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.40.0"><header><h2>0.40.0</h2><time>12 novembre 2026</time></header>
+<p><strong>Nuovo tema «Cedro 4 Labs», pensato per i laboratori, e l'installatore ti fa scegliere come lavorare.</strong></p>
+<ul>
+<li>Alla prima installazione a mano compare la pagina «Come lavori con Cedro?»: scegli <strong>Cedro standard</strong> oppure <strong>Cedro 4 Labs</strong>, con due anteprime animate. Gli aggiornamenti e le installazioni silenziose non la mostrano; da riga di comando si può scegliere con <code>/TEMA=labs</code>. Su Linux lo script di installazione ha l'opzione <code>--labs</code>.</li>
+<li><strong>Cedro 4 Labs</strong> è un tema nuovo (si sceglie anche da Impostazioni › Aspetto) in verde petrolio, con la sigla «4 LABS» in magenta accanto al nome. Mostra solo ciò che serve in laboratorio e in ufficio: conversioni, trascrizione e firma digitale, senza YouTube e video dal web.</li>
+<li>Nella Guida e nella finestra «Come vuoi usare Cedro?» con questo tema non compare più l'argomento su YouTube e sul web.</li>
+<li>I temi ora sono sette.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.40.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.39.1"><header><h2>0.39.1</h2><time>11 novembre 2026</time></header>
+<p><strong>Dopo l'installazione c'è l'icona di Cedro sul desktop, e con un doppio clic si apre la finestra.</strong></p>
+<ul>
+<li>Il collegamento sul desktop (e quello nel menu Start) ora apre davvero la finestra di Cedro, non solo l'icona vicino all'orologio. Se Cedro è già in esecuzione tra le iconcine, il doppio clic gli fa mostrare la finestra, senza aprire una seconda copia.</li>
+<li>L'avvio con Windows resta discreto: parte solo l'icona vicino all'orologio, come prima.</li>
+<li>Se togli il collegamento dal desktop, gli aggiornamenti automatici non lo rimettono.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.39.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.39.0"><header><h2>0.39.0</h2><time>11 novembre 2026</time></header>
+<p><strong>Cedro apre i vetrini digitali (.svs) e li converte in immagini.</strong></p>
+<ul>
+<li>Metti un vetrino Aperio (<code>.svs</code>) nella scheda Immagini e Cedro lo riconosce da solo: in coda compare «Vetrino» con la riga che dice quanti livelli ha, com'è compresso e a quanti ingrandimenti è stato scansionato.</li>
+<li>Nel riquadro «Vetrino» scegli il livello: <strong>Panoramica</strong> (per guardarlo o metterlo in un documento), <strong>Media</strong> (il più grande che sta comodo in memoria, è la scelta di partenza) o <strong>Piena</strong> (ogni dettaglio dello scanner). Accanto a ogni scelta vedi le misure e il peso a occhio.</li>
+<li>L'<strong>etichetta</strong> col codice del vetrino e la <strong>foto del vetrino intero</strong> escono accanto al file, nello stesso formato, e si tolgono con un interruttore.</li>
+<li>Il livello pieno, anche da miliardi di pixel, si scrive a strisce in PNG, JPEG o TIFF senza riempire la memoria, usando tutti i core: 1,5 miliardi di pixel in 15 secondi in PNG e 19 in JPEG su un PC a 4 core. I formati che non reggono quelle misure escono in TIFF, e il messaggio lo dice.</li>
+<li>Funzionano anche le tessere in JPEG 2000. OCR e PDF aprono i vetrini dal livello Media.</li>
+<li><strong>Salvare in JPEG è fino a 23 volte più veloce</strong>, per qualunque foto: prima la scrittura su disco era a piccoli pezzi.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.39.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.7"><header><h2>0.38.7</h2><time>11 novembre 2026</time></header>
+<p><strong>Le iconcine di «Cosa vuoi fare» nei PDF sono nuove, colorate e più grandi.</strong></p>
+<ul>
+<li>I cinque pulsanti della scheda PDF (Converti, Unisci, Dividi, Pagine, Comprimi) hanno ognuno il suo colore (blu, verde, arancio, viola, petrolio) e un disegno nuovo che fa vedere cosa succede ai fogli: due che diventano uno, uno tagliato in due, uno schiacciato.</li>
+<li>L'icona è più grande dentro il pulsante e la scritta un po' più piccola. Il pulsante scelto prende il colore della sua attività, non più quello del tema, e nei temi scuri i colori sono schiariti per leggersi bene.</li>
+<li>Gli stessi disegni compaiono anche sul pulsante grande in basso, nel Percorso guidato e nella ruota.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.7">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.6"><header><h2>0.38.6</h2><time>11 novembre 2026</time></header>
+<p><strong>«Aggiungi cartella» prende anche le sottocartelle, e «Togli GPS» toglie anche il video nascosto nelle foto in movimento.</strong></p>
+<ul>
+<li>«Aggiungi cartella» (in Conversioni, nel verificare e nel firmare le firme) prima prendeva solo i file direttamente nella cartella: ora scende anche nelle sottocartelle, in ordine di nome. Si saltano le cartelle nascoste (come <code>.git</code>) e i collegamenti a cartelle, e c'è un tetto di file per non riempire la coda con un disco intero.</li>
+<li>Togli GPS e dati nascosti: nelle foto in movimento (Motion Photo di Google, Samsung) il video, con la sua posizione, sta attaccato in fondo al JPEG e la versione prima lo lasciava dov'era. Ora si toglie, e nel messaggio compare «dati in coda». Le altre immagini dentro il file (come quelle dell'HDR) restano, i pixel restano identici.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.6">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.5"><header><h2>0.38.5</h2><time>10 novembre 2026</time></header>
+<p><strong>Il PDF in Word legge fino in fondo i calendari a caselle.</strong></p>
+<ul>
+<li>Le pagine fitte di caselle con scritte brevi (un calendario con i giorni, le etichette dei ritiri, i colori) non vengono più scambiate per un modulo: restano una tabella in Word, con le sue righe e colonne, invece di centinaia di forme sparse. Il calendario dei rifiuti di prova passa da una tabella a tre, con tutti i mesi.</li>
+<li>La riga dei giorni della settimana (LUN, MAR…) sopra il calendario è la prima riga della tabella, ognuno nella sua cella, anche se gli angoli sono arrotondati.</li>
+<li>Le etichette bianche sui bollini colorati («Umido», «Carta») non spariscono più sulla carta bianca: prendono il colore del bollino. Il numero del giorno e le etichette in basso nella stessa casella sono righe separate, e il numero non sparisce più.</li>
+<li>Il margine in fondo alla pagina lascia posto al piè di pagina, che non finisce da solo su una pagina in più.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.5">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.4"><header><h2>0.38.4</h2><time>10 novembre 2026</time></header>
+<p><strong>Il PDF in Word legge bene i calendari a caselle, e il WebP ha il cursore della qualità.</strong></p>
+<ul>
+<li>PDF in Word: le tabelle disegnate casella per casella (un calendario con un riquadro per ogni giorno, un planner, un orario) tornano una tabella sola, con le sue colonne e righe, invece di decine di tabelline. Un calendario di prova di 6 pagine, che veniva fuori di 51 pagine, ora resta di 6 con tutte le parole.</li>
+<li>PDF in Word: i titoli bianchi su una fascia colorata non spariscono più sulla carta bianca.</li>
+<li>WebP e AVIF: nella ruota e in Conversioni c'è il cursore «Qualità», come per il JPG; prima la scelta c'era solo per JPG e compressione.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.4">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.3"><header><h2>0.38.3</h2><time>10 novembre 2026</time></header>
+<p><strong>Due correzioni: le foto in WebP pesano molto meno e il PDF in Word non trasforma più in immagini i riquadri con il testo.</strong></p>
+<ul>
+<li>JPG (e altre immagini) in WebP: ora il WebP è «leggero» davvero, con la qualità che scegli. Una foto da 80 KB in JPG pesava 570 KB in WebP, ora ne pesa circa 60. Per loghi e grafica, dove il formato senza perdita pesa meno, Cedro tiene quello; la trasparenza resta esatta.</li>
+<li>PDF in Word: le schede colorate e i riquadri con frasi (per esempio un calendario o un volantino impaginato) restano testo da modificare, invece di diventare un'immagine; il testo chiaro su sfondo scuro prende il colore giusto invece di sparire su bianco.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.3">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.2"><header><h2>0.38.2</h2><time>10 novembre 2026</time></header>
+<p><strong>Audio e video in sincronia: tolto il piccolo ritardo che Cedro aggiungeva all'audio.</strong></p>
+<ul>
+<li>Video in MP4 con audio AAC (da MP4, MOV, MKV): l'audio non parte più circa 21 millisecondi dopo l'immagine.</li>
+<li>MP3 creati da Cedro: non partono più circa 50 millisecondi in ritardo, perché ora hanno l'informazione di ritardo che i lettori usano per un avvio esatto.</li>
+<li>Audio estratto da un video o da un m4a con AAC (in MP3, WAV, FLAC…): stesso ritardo tolto.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.2">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.1"><header><h2>0.38.1</h2><time>10 novembre 2026</time></header>
+<p><strong>Versione di sola correzione: ho riguardato tutto il codice e ho sistemato errori e punti deboli, senza funzioni nuove.</strong></p>
+<ul>
+<li>Firma digitale: un PDF costruito apposta con oggetti nascosti nello spazio della firma non risulta più «firma valida»; PDF e certificati rovinati non fanno più chiudere la verifica; il PIN resta in memoria solo se serve.</li>
+<li>Video: AVI con misure dispari, MKV di registrazioni interrotte e audio PCM dei MOV delle fotocamere ora si convertono; un pacchetto audio rovinato non fa più andare l'audio avanti al video.</li>
+<li>Trascrizione e riassunto: se la scheda video non parte si prosegue col processore; se il download di un modello nuovo non riesce si usa quello già presente; i file di testo a metà vengono tolti.</li>
+<li>Aggiornamenti su Linux più sicuri: se si spegne il PC a metà l'installazione non lascia un programma rotto.</li>
+<li>Linux: aprire un file con il nome in codifica non UTF-8 non chiude più Cedro.</li>
+<li>Interfaccia: niente più «caricamento» infinito o finestra che si ridisegna da ferma quando un'anteprima, un'onda audio o una verifica va male; meno memoria usata dalle immagini preparate; il lettore non si blocca se l'audio è rovinato.</li>
+<li>Windows: le finestre di Conversioni, Verifica, Guida e Impostazioni non restano invisibili se Windows non riesce ad aprirle.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.38.0"><header><h2>0.38.0</h2><time>10 novembre 2026</time></header>
+<p><strong>Firma digitale: ora firmi anche, con la chiavetta USB o la smart card (CNS), come con ArubaSign o Dike.</strong></p>
+<ul>
+<li>«Firma documenti» in tre passi: scegli i file (anche tanti insieme, o una cartella), come firmarli, poi scrivi il PIN una volta sola e firmo tutto.</li>
+<li>Due formati: la busta .p7m (CAdES) per qualsiasi file, e il PDF firmato (PAdES) con la firma dentro il PDF. In automatico i PDF restano PDF e gli altri diventano .p7m; puoi anche scegliere tutto .p7m o tutto PDF (i file non PDF li trasformo prima in PDF).</li>
+<li>Firma visibile nel PDF: nello spazio per la firma se c'è, dove la trascini tu sulla pagina, o invisibile. Nel riquadro nome, data e ora, e se vuoi uno stemma o la firma autografa scansionata.</li>
+<li>File già firmati: aggiungi la tua firma accanto a quelle che ci sono, sopra come controfirma, o in una busta nuova. Sui PDF firmati la nuova firma si aggiunge senza rompere quelle di prima.</li>
+<li>I file firmati vanno accanto agli originali (che non vengono toccati) o nella cartella che scegli; alla fine li apri nel visualizzatore per controllarli.</li>
+<li>«Chiavetta e certificati»: la chiavetta o la carta collegata, i suoi certificati con la scadenza, e cambio del PIN, sblocco con il PUK e cambio del PUK.</li>
+<li>Ti avviso quando il certificato di firma sta per scadere.</li>
+<li>Funziona con le chiavette Aruba (bit4id), le CNS e tessere sanitarie (Athena, Incard) e con OpenSC; il driver si trova da solo o si sceglie a mano in Opzioni.</li>
+<li>Trascinando file sulla sezione: quelli già firmati si aprono e si verificano, gli altri si preparano per la firma.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.38.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.37.0"><header><h2>0.37.0</h2><time>9 novembre 2026</time></header>
+<p><strong>Firma digitale: apri e verifica i file firmati, come con Dike o ArubaSign.</strong></p>
+<ul>
+<li>Nuova sezione «Firma digitale»: trascini un .p7m, .p7s, .m7m, .tsd, .tsr o un PDF firmato e Cedro ti dice subito se le firme valgono, in verde, giallo o rosso, con una frase chiara.</li>
+<li>Si apre il visualizzatore: il documento al centro (PDF, Word, testo, immagini) e a destra chi ha firmato, quando, e i quattro controlli: documento non modificato, certificato qualificato nell'elenco europeo, revoca, data certa.</li>
+<li>Buste una dentro l'altra, controfirme, firme staccate (.p7s con l'originale accanto), marche temporali (.tsd, .m7m, .tsr) e firme nei PDF, anche più di una.</li>
+<li>PDF cambiato dopo la firma: lo dice e ti fa vedere la versione firmata, com'era al momento della firma, da salvare a parte.</li>
+<li>Verifica alla data: oggi, quando è stato firmato o un altro giorno.</li>
+<li>«Verifica una cartella» (per esempio gli allegati di una PEC): tutti i file firmati in un elenco, quelli da guardare in cima, con un rapporto unico in PDF ed estrazione di tutti i documenti.</li>
+<li>Rapporto di verifica in PDF per ogni file, da allegare agli atti.</li>
+<li>Doppio clic sui file firmati: si aprono in Cedro (si può spegnere; per i PDF firmati è una scelta a parte).</li>
+<li>L'elenco europeo dei certificatori si aggiorna da solo ogni giorno; la revoca si controlla online (OCSP/CRL), e si può spegnere.</li>
+<li>Da terminale: <code>cedro firma &lt;file&gt;</code> stampa l'esito.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.37.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.36.0"><header><h2>0.36.0</h2><time>9 novembre 2026</time></header>
+<p><strong>Menu più chiari e colorati, foto ripulite senza perdere qualità, interfaccia più ordinata e viva.</strong></p>
+<ul>
+<li>Il menu «Formato» ha un'iconcina colorata per ogni voce e nomi che si capiscono: «Ruota di 90° a destra», «Togli GPS e dati nascosti» al posto di «Strumento · …», con una breve spiegazione a fianco e le voci divise fra «Converti in» e gli strumenti.</li>
+<li>Anche i menu delle impostazioni di conversione (dimensioni, pagina, qualità audio, video…) hanno l'iconcina e una spiegazione per ogni scelta.</li>
+<li>«Togli GPS e dati nascosti» funziona come Scrambled Exif: su JPEG, PNG e WebP toglie posizione, fotocamera, data di scatto, miniatura, XMP e commenti senza ricomprimere la foto (qualità identica, file più leggero), tiene il verso giusto e i colori, e salva una copia «-pulito» dicendo cosa ha tolto.</li>
+<li>La ruota al clic destro ora è spenta di default: si accende con «Usa la ruota» in Impostazioni &gt; Ruota. Spenta, su Windows Cedro non tiene più agganci a tastiera e mouse; su Linux il menu del file ha la sola voce «Apri in Cedro».</li>
+<li>Scritte e controlli tutti in riga, etichette delle opzioni in semigrassetto e più spazio fra un'opzione e l'altra.</li>
+<li>Animazioni leggere: pulsanti che sfumano e si premono, icone che si muovono, scheda scelta che scivola, menu in dissolvenza. Si fermano subito a movimento finito e spariscono se nel sistema hai spento gli effetti di animazione.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.36.0">Scarica questa versione</a></footer></article><article class="rel" id="v0.35.5"><header><h2>0.35.5</h2><time>9 novembre 2026</time></header>
+<p><strong>Installazione su Windows più affidabile: sempre una sola copia di Cedro.</strong></p>
+<ul>
+<li>Niente più due Cedro installati insieme: la procedura non chiede più «per tutti gli utenti / solo per me», che faceva finire una copia in Programmi e poi l'aggiornamento automatico ne metteva una seconda per l'utente (due voci in App, due collegamenti).</li>
+<li>Se Cedro è già installato per tutti gli utenti si aggiorna lì; se lo reinstalli a mano e ci sono due copie, propone di toglierne una.</li>
+<li>Gli aggiornamenti automatici non riaccendono più l'avvio con Windows se l'avevi spento dal menu, e non rimettono il collegamento sul desktop se l'avevi cancellato.</li>
+<li>Disinstallando a mano chiede se cancellare anche i modelli scaricati per trascrizione e Riassunto AI (possono pesare alcuni GB).</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.35.5">Scarica questa versione</a></footer></article><article class="rel" id="v0.35.4"><header><h2>0.35.4</h2><time>6 novembre 2026</time></header>
+<p><strong>Video più belli e più veloci su Windows.</strong></p>
+<ul>
+<li>I video 1080p H.264 convertiti uscivano coi colori spostati (una riga verde in alto, colori fuori posto): ora escono giusti, anche quando se ne riduce la risoluzione.</li>
+<li>Ridurre la risoluzione di un video è circa due volte più veloce (un 1080p portato a 720p: da 21 a 12 secondi; un 4K portato a 720p: da 44 a 24) e l'immagine è più nitida.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.35.4">Scarica questa versione</a></footer></article><article class="rel" id="v0.35.3"><header><h2>0.35.3</h2><time>6 novembre 2026</time></header>
+<p><strong>Aggiornamenti davvero silenziosi su Windows.</strong> Cedro si aggiorna da solo senza aprire finestre: alla fine compare solo la notifica «Cedro è stato aggiornato alla 0.35.3».</p>
+<ul>
+<li>L'aggiornamento automatico a volte non partiva («file utilizzato da un altro processo»): ora l'installatore si scarica ogni volta in una cartella sua.</li>
+<li>Anche il «Sì» da «Controlla aggiornamenti» aggiorna in silenzio, senza la procedura guidata dell'installatore.</li>
+<li>Chi ha una Cedro molto vecchia (fino alla 0.26.2), dopo il «Sì» non vede più la procedura guidata: l'installatore si rilancia da solo in silenzio.</li>
+</ul>
+<p><strong>Componenti aggiornati.</strong> Stessi risultati, librerie più nuove.</p>
+<ul>
+<li>OCR: il motore che legge il testo nelle immagini e nei PDF scansionati (rten) passa alla 0.27, la stessa già usata per riconoscere chi parla. Sui PDF di prova il testo letto è identico a prima.</li>
+<li>MP3: il codificatore LAME passa dalla 3.100 alla 4.0. Sulla prova di 10 minuti l'audio esce identico.</li>
+<li>Aggiornamenti minori di altre librerie (zip, flate2 e altre).</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.35.3">Scarica questa versione</a></footer></article><article class="rel" id="v0.35.2"><header><h2>0.35.2</h2><time>5 novembre 2026</time></header>
+<p><strong>Riassunto AI più preciso su decisioni e votazioni.</strong> Il modello resta Qwen3.5-4B (provati altri quattro modelli dello stesso peso, nessuno era migliore); sono cambiate le istruzioni.</p>
+<ul>
+<li>Nelle riunioni lunghe le decisioni non si perdono più: prima gli appunti di ogni parte si fermavano a metà e un consiglio comunale con cinque votazioni poteva finire in «Decisioni: Nessuna».</li>
+<li>In «Decisioni» ci sono anche gli emendamenti respinti e i punti rinviati, con l'esito del voto («all'unanimità» solo quando è stato detto, altrimenti a maggioranza con favorevoli, contrari e astenuti).</li>
+<li>Le dichiarazioni di voto dei gruppi e le proposte non vengono più scambiate per decisioni, e nelle riunioni senza votazioni non compaiono voti inventati.</li>
+<li>«Chi ha detto cosa» è più corto, una frase per persona, così il riassunto non si interrompe prima di decisioni e compiti.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.35.2">Scarica questa versione</a></footer></article><article class="rel" id="v0.35.1"><header><h2>0.35.1</h2><time>5 novembre 2026</time></header>
+<p><strong>Cedro nella tray pesa meno.</strong> Quando chiudi l'ultima finestra (Conversioni, Impostazioni, Guida), Cedro restituisce a Windows la memoria che gli serviva per disegnarla.</p>
+<ul>
+<li>Nel Task Manager Cedro fermo nella tray scende da circa 50 MB a circa 1 MB; la memoria privata da 16 a 11-12 MB.</li>
+<li>I caratteri di Windows (Segoe UI, Georgia, Consolas) si leggono direttamente dal file invece di copiarli in memoria.</li>
+<li>Nessun controllo a intervalli: la pulizia parte solo quando si chiude una finestra e mai durante una conversione.</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.35.1">Scarica questa versione</a></footer></article><article class="rel" id="v0.35.0"><header><h2>0.35.0</h2><time>5 novembre 2026</time></header>
+<p><strong>Componenti aggiornati.</strong> Cedro legge audio, video e PDF con le versioni nuove delle sue librerie (symphonia 0.6, hayro 0.9, lopdf 0.47, cfb 0.16, zip 9.3).</p>
+<ul>
+<li>MP3 e OGG convertiti hanno la durata esatta: non ci sono più i campioni di silenzio che l'encoder aggiunge all'inizio e alla fine.</li>
+<li>Titolo e artista degli AIFF si leggono e passano nel file convertito; quelli dei WAV non hanno più un carattere in più in fondo.</li>
+<li>Le pagine dei PDF in immagini vengono un po' più nitide e più leggere.</li>
+<li>Riassunto AI: in «Chi ha detto cosa» una riga senza nome non comincia più con «: ».</li>
+</ul>
+<footer><a href="https://github.com/realfulvio/cedro/releases/tag/v0.35.0">Scarica questa versione</a></footer></article></div></div></div>
+</main>
+<footer><div class="wrap"><span>Cedro · gratis e open source, licenza MIT</span><span><a href="https://github.com/realfulvio/cedro">GitHub</a> · <a href="https://github.com/realfulvio/cedro/releases">Tutte le versioni</a> · <a href="https://github.com/realfulvio/cedro/issues">Segnala un problema</a></span></div></footer>
+<script>
+(function(){var a=[].slice.call(document.querySelectorAll('.ind a'));if(!a.length||!('IntersectionObserver' in window))return;
+var o=new IntersectionObserver(function(e){e.forEach(function(x){if(x.isIntersecting){a.forEach(function(l){l.classList.toggle('on',l.getAttribute('href')==='#'+x.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+document.querySelectorAll('.rel').forEach(function(s){o.observe(s)})})();
+</script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Genera la pagina «Novità» del sito (novita.html e en/novita.html) dalle note delle release desktop.
+
+Uso: genera-novita.py CARTELLA_SITO [releases.json]
+CARTELLA_SITO è la cartella del sito (quella con index.html e formati.html: si copia da lì lo stile).
+Senza il secondo argomento legge le release con `gh api` (serve GH_TOKEN). Per ogni release desktop
+(tag vX.Y.Z, non bozza) prende la sezione «## Novità della X» delle note. Le note sono in italiano:
+la pagina inglese ha l'interfaccia in inglese e le note com'erano scritte.
+Se la rete non risponde non scrive niente e esce con 0 (resta la pagina che c'è, se c'è).
+"""
+import html, json, os, re, subprocess, sys
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+MESI_IT = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
+MESI_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+REPO = os.environ.get("GITHUB_REPOSITORY", "realfulvio/cedro")
+
+
+def carica(arg):
+    if arg:
+        return json.load(open(arg, encoding="utf-8"))
+    out = subprocess.run(["gh", "api", "--paginate", f"repos/{REPO}/releases?per_page=100"], capture_output=True, text=True, check=True).stdout
+    # --paginate stampa un array per pagina: si uniscono.
+    dec, pos, tutte = json.JSONDecoder(), 0, []
+    while pos < len(out):
+        while pos < len(out) and out[pos].isspace():
+            pos += 1
+        if pos >= len(out):
+            break
+        blocco, pos = dec.raw_decode(out, pos)
+        tutte += blocco
+    return tutte
+
+
+def vers(tag):
+    return tuple(int(x) for x in tag[1:].split("."))
+
+
+def novita(corpo):
+    """La parte «Novità della X»: dalla riga del titolo fino al prossimo titolo o all'analisi antivirus."""
+    m = re.search(r"^##\s+Novità della[^\n]*\n(.*?)(?=^##\s|<!-- antivirus -->|\Z)", corpo or "", re.S | re.M)
+    return m.group(1).strip() if m else ""
+
+
+def in_linea(t):
+    t = html.escape(t, quote=False)
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: f'<a href="{m.group(2)}">{m.group(1)}</a>', t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+    return t
+
+
+def markdown(md):
+    """Il poco Markdown che usano le note: paragrafi, elenchi con «-» e **grassetto**, `codice`, link."""
+    out, elenco = [], False
+    for riga in md.splitlines():
+        r = riga.strip()
+        if r.startswith(("- ", "* ")):
+            if not elenco:
+                out.append("<ul>")
+                elenco = True
+            out.append(f"<li>{in_linea(r[2:])}</li>")
+            continue
+        if elenco:
+            out.append("</ul>")
+            elenco = False
+        if r:
+            out.append(f"<p>{in_linea(r)}</p>")
+    if elenco:
+        out.append("</ul>")
+    return "\n".join(out)
+
+
+CSS = """
+.nh{background:radial-gradient(900px 520px at 90% -10%,#6A33BE 0%,transparent 60%),radial-gradient(700px 480px at -5% 110%,#8A3F12 0%,transparent 55%),linear-gradient(180deg,var(--night),var(--night2));color:var(--nink)}
+.nh .wrap{padding-block:54px 40px}
+.eye{font:500 12.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:#C9A8FF}
+.nh h1{font-size:clamp(38px,6vw,68px);line-height:.98;font-weight:900;letter-spacing:-.04em;margin-top:10px;max-width:15ch}
+.nh h1 em{font-style:normal;background:linear-gradient(90deg,#C9A8FF,#FFB37A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nh .lead{margin-top:16px;font-size:19px;color:var(--nmut);max-width:42em}
+.nh .lead a{color:var(--nink)}
+.main{padding-block:36px 72px}
+.cols{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px;align-items:start}
+.ind{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);display:grid;gap:4px;max-height:calc(100vh - 110px);overflow:auto}
+.ind a{text-decoration:none;font-weight:700;font-size:15px;padding:6px 12px;border-radius:10px;color:var(--mut);display:flex;justify-content:space-between;gap:10px}
+.ind a small{font:500 12px var(--mono);opacity:.8;align-self:center}
+.ind a:hover,.ind a.on{background:var(--alt);color:var(--ink)}
+.rel{background:var(--sf);border:1px solid var(--line);border-radius:22px;padding:26px 28px;margin-bottom:22px;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 80px)}
+.rel header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.rel h2{font-size:30px;font-weight:900;letter-spacing:-.03em}
+.rel time{font:500 13px var(--mono);color:var(--mut)}
+.rel .nuova{font:800 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;background:var(--brand);color:var(--brand-ink);border-radius:6px;padding:3px 8px}
+.rel p{margin:10px 0}
+.rel ul{margin:10px 0;padding-left:22px;display:grid;gap:8px}
+.rel code{font:500 .92em var(--mono);background:var(--alt);padding:1px 6px;border-radius:6px}
+.rel a{color:var(--brand)}
+.rel footer{background:none;padding:0;margin-top:14px;font-size:14.5px;color:var(--mut)}
+.rel footer a{color:var(--brand)}
+.vuoto{color:var(--mut);padding:20px 0}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.ind{position:static;display:flex;flex-wrap:wrap;max-height:112px}.ind a small{display:none}}
+@media (max-width:520px){nav a{padding:6px 9px;font-size:14px}.rel{padding:20px 18px}}
+"""
+
+TESTI = {
+    "it": dict(
+        lang="it", pref="", altro_href="en/novita.html", altro_lang="en",
+        title="Novità di Cedro: cosa cambia a ogni versione",
+        desc="Le novità di ogni versione di Cedro, dalla più recente alla più vecchia: cosa è cambiato, cosa è stato corretto, cosa si può fare in più.",
+        og_loc="it_IT", canon="https://cedrolabs.app/novita.html", eye="Novità",
+        h1="Cosa c'è di <em>nuovo.</em>",
+        lead='Le novità di ogni versione, dalla più recente. Cedro si aggiorna da solo: qui vedi cosa è cambiato. Il testo completo di ogni versione sta anche nella <a href="https://github.com/realfulvio/cedro/releases">pagina delle release</a>.',
+        nuova="Ultima", vuoto="Le novità non si leggono in questo momento. Le trovi nella pagina delle release su GitHub.",
+        scarica="Scarica questa versione", mesi=MESI_IT, aria_ind="Versioni",
+        nav=[("index.html#cosa-fa", "Cosa fa"), ("formati.html", "Formati"), ("novita.html", "Novità"), ("index.html#labs", "Cedro 4 Labs"), ("index.html#domande", "Domande")],
+        scarica_cta="Scarica", foot="Cedro · gratis e open source, licenza MIT", tutte="Tutte le versioni", segnala="Segnala un problema", aria_lang="Lingua"),
+    "en": dict(
+        lang="en", pref="../", altro_href="../novita.html", altro_lang="it",
+        title="What's new in Cedro: changes in every version",
+        desc="What changed in every version of Cedro, newest first: new features, fixes and improvements.",
+        og_loc="en_US", canon="https://cedrolabs.app/en/novita.html", eye="What's new",
+        h1="What's <em>new.</em>",
+        lead='What changed in every version, newest first. Cedro updates itself; here you can see what is different. The release notes are written in Italian. The full text of each version is also on the <a href="https://github.com/realfulvio/cedro/releases">releases page</a>.',
+        nuova="Latest", vuoto="The notes cannot be read right now. You can find them on the releases page on GitHub.",
+        scarica="Download this version", mesi=MESI_EN, aria_ind="Versions",
+        nav=[("index.html#cosa-fa", "Features"), ("formati.html", "Formats"), ("novita.html", "What's new"), ("index.html#labs", "Cedro 4 Labs"), ("index.html#domande", "FAQ")],
+        scarica_cta="Download", foot="Cedro · free and open source, MIT licence", tutte="All releases", segnala="Report a problem", aria_lang="Language"),
+}
+
+
+def data(r, mesi, lingua):
+    d = datetime.fromisoformat(r["published_at"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Rome"))
+    return f"{d.day} {mesi[d.month - 1]} {d.year}" if lingua == "it" else f"{mesi[d.month - 1]} {d.day}, {d.year}"
+
+
+def pagina(t, stile, versioni):
+    lingua, p = t["lang"], t["pref"]
+    stile = stile.replace("url(fonts/", f"url({p}fonts/")
+    nav = "".join(f'<a href="{h}"' + (' aria-current="page"' if h == "novita.html" else "") + (' class="nl"' if "labs" in h else "") + f">{n}</a>" for h, n in t["nav"])
+    nav += f'<a class="cta" href="index.html#scarica">{t["scarica_cta"]}</a>'
+    if versioni:
+        indice = "".join(f'<a href="#v{v}">{v}<small>{d}</small></a>' for v, d, _ in versioni)
+        schede = []
+        for i, (v, d, corpo) in enumerate(versioni):
+            nuova = f'<span class="nuova">{t["nuova"]}</span>' if i == 0 else ""
+            schede.append(
+                f'<article class="rel" id="v{v}"><header><h2>{v}</h2><time>{d}</time>{nuova}</header>\n{corpo}\n'
+                f'<footer><a href="https://github.com/{REPO}/releases/tag/v{v}">{t["scarica"]}</a></footer></article>')
+        corpo = f'<div class="cols"><nav class="ind" aria-label="{t["aria_ind"]}">{indice}</nav><div>{"".join(schede)}</div></div>'
+    else:
+        corpo = f'<p class="vuoto">{t["vuoto"]}</p>'
+    altro = f'{t["altro_href"]}'
+    link_lang = (
+        f'<a data-l="it" href="{"novita.html" if lingua == "it" else "../novita.html"}" hreflang="it" lang="it"' + (' aria-current="true"' if lingua == "it" else "") + ">IT</a>"
+        f'<a data-l="en" href="{"en/novita.html" if lingua == "it" else "novita.html"}" hreflang="en" lang="en"' + (' aria-current="true"' if lingua == "en" else "") + ">EN</a>")
+    it_url, en_url = "https://cedrolabs.app/novita.html", "https://cedrolabs.app/en/novita.html"
+    return f"""<!doctype html>
+<html lang="{lingua}"{' data-static="en"' if lingua == "en" else ""}><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="/lang.js"></script>
+<title>{html.escape(t["title"])}</title>
+<meta name="description" content="{html.escape(t["desc"])}">
+<meta name="google-site-verification" content="m7KlMO2mfHg1bHYOI0Z-ShSS7c2fN3vjTTrcR50YZg0">
+<meta name="msvalidate.01" content="EA6890E448EF877F25E3D52B80281DFC">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#1B1325">
+<link rel="canonical" href="{t["canon"]}">
+<link rel="alternate" hreflang="it" href="{it_url}">
+<link rel="alternate" hreflang="en" href="{en_url}">
+<link rel="alternate" hreflang="x-default" href="{it_url}">
+<link rel="icon" type="image/svg+xml" href="{p}img/icona.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="{p}img/favicon-48.png">
+<link rel="apple-touch-icon" href="{p}img/apple-touch-icon.png">
+<meta property="og:site_name" content="Cedro">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="{t["og_loc"]}">
+<meta property="og:url" content="{t["canon"]}">
+<meta property="og:title" content="{html.escape(t["title"])}">
+<meta property="og:description" content="{html.escape(t["desc"])}">
+<meta property="og:image" content="https://cedrolabs.app/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+{stile}{CSS}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="index.html"><img src="{p}img/icona-96.png" alt="" width="32" height="32">Cedro</a>
+  <nav aria-label="Sezioni">{nav}</nav>
+  <div class="lang" role="group" aria-label="{t["aria_lang"]}">{link_lang}</div>
+</div></header>
+<main>
+<section class="nh"><div class="wrap">
+  <div class="eye">{t["eye"]}</div>
+  <h1>{t["h1"]}</h1>
+  <p class="lead">{t["lead"]}</p>
+</div></section>
+<div class="wrap main">{corpo}</div>
+</main>
+<footer><div class="wrap"><span>{t["foot"]}</span><span><a href="https://github.com/realfulvio/cedro">GitHub</a> · <a href="https://github.com/{REPO}/releases">{t["tutte"]}</a> · <a href="https://github.com/{REPO}/issues">{t["segnala"]}</a></span></div></footer>
+<script>
+(function(){{var a=[].slice.call(document.querySelectorAll('.ind a'));if(!a.length||!('IntersectionObserver' in window))return;
+var o=new IntersectionObserver(function(e){{e.forEach(function(x){{if(x.isIntersecting){{a.forEach(function(l){{l.classList.toggle('on',l.getAttribute('href')==='#'+x.target.id)}})}}}})}},{{rootMargin:'-20% 0px -70% 0px'}});
+document.querySelectorAll('.rel').forEach(function(s){{o.observe(s)}})}})();
+</script>
+</body>
+</html>
+"""
+
+
+def main():
+    cartella = sys.argv[1]
+    try:
+        tutte = carica(sys.argv[2] if len(sys.argv) > 2 else None)
+    except Exception as e:  # rete o permessi: restano le pagine che ci sono
+        print("release non lette, pagine invariate:", e)
+        return
+    rel = [r for r in tutte if not r.get("draft") and re.fullmatch(r"v\d+\.\d+\.\d+", r.get("tag_name", ""))]
+    rel.sort(key=lambda r: vers(r["tag_name"]), reverse=True)
+    sorgente = open(os.path.join(cartella, "formati.html"), encoding="utf-8").read()
+    stile = sorgente[sorgente.index("<style>") + len("<style>"):sorgente.index("/* Layout")]
+    for lingua in ("it", "en"):
+        t = TESTI[lingua]
+        versioni = []
+        for r in rel:
+            testo = novita(r.get("body"))
+            if testo:
+                versioni.append((r["tag_name"][1:], data(r, t["mesi"], lingua), markdown(testo)))
+        dest = os.path.join(cartella, "novita.html" if lingua == "it" else os.path.join("en", "novita.html"))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        open(dest, "w", encoding="utf-8").write(pagina(t, stile, versioni))
+        print(f"{dest}: {len(versioni)} versioni")
+
+
+main()
