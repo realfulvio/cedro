@@ -109,6 +109,12 @@ pub(super) fn titolo(url: &str) -> String {
     if t.is_empty() { "video".into() } else { t }
 }
 
+/// Il sito del link (per la riga sotto il titolo).
+fn sito(url: &str) -> String {
+    let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
+    rest.split(['/', '?', '#']).next().unwrap_or("").rsplit('@').next().unwrap_or("").trim_start_matches("www.").to_string()
+}
+
 // ---------------------------------------------------------------------------
 // Segmenti
 
@@ -973,7 +979,7 @@ pub(super) fn scarica(r: &Request, url: &str, tipo: Tipo, index: usize, total: u
             if let Some(p) = gia(barra.emit, &[&finale]) {
                 return pronto(barra.emit, p);
             }
-            (barra.emit)(Event::Info { index, info: Info { title: titolo.clone(), author: String::new(), seconds: 0, entries: None, generic: false } });
+            (barra.emit)(Event::Info { index, info: Info { title: titolo.clone(), author: sito(url), seconds: 0, entries: None, generic: false } });
             (barra.emit)(Event::Log(format!("«{titolo}»: link diretto, lo scarico senza yt-dlp")));
             let part = tmp.join(format!("scarico.{ext}"));
             file_intero(url, &part, cancel, &mut barra)?;
@@ -1023,7 +1029,7 @@ pub(super) fn scarica(r: &Request, url: &str, tipo: Tipo, index: usize, total: u
                 let d = dash(&testo_, &base, r.quality, r.audio).map_err(Fallito::Passa)?;
                 (d.video, d.audio, d.durata)
             };
-            let info = Info { title: titolo.clone(), author: String::new(), seconds: durata as u64, entries: None, generic: false };
+            let info = Info { title: titolo.clone(), author: sito(url), seconds: durata as u64, entries: None, generic: false };
             (barra.emit)(Event::Log(format!("«{titolo}» · {} · flusso {}, lo scarico a segmenti senza yt-dlp", clock(durata as u64), if tipo == Tipo::Hls { "HLS" } else { "DASH" })));
             (barra.emit)(Event::Info { index, info });
             // ffmpeg serve comunque per unire: lo si prepara prima, così il lavoro lungo non si ferma alla fine.

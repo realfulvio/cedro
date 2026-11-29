@@ -2183,6 +2183,8 @@ impl App {
                             if let Some(r) = l.items.get_mut(index) {
                                 r.detail = match info.entries {
                                     Some(n) => format!("{} · playlist di {n} video", info.author),
+                                    // Link diretto a un file: la durata non si sa prima di scaricarlo.
+                                    None if info.seconds == 0 => info.author.clone(),
                                     None => format!("{} · {}", info.author, youtube::clock(info.seconds)),
                                 };
                                 r.title = info.title;
