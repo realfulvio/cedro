@@ -11,10 +11,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Cedro 4 Labs: la finestra di sempre, più ordinata per il laboratorio.**
+**Download molto più veloci.**
 
-- **Campo «Campione» sempre in vista.** In alto, accanto al nome, c'è il campione su cui lavori (o «nessuno»): un clic per cambiarlo. Il codice entra nei nomi dei file e nell'elenco dei lavori.
-- **I file in coda in un elenco, come in Esplora file.** Sotto l'anteprima c'è una tabella con nome, tipo (vetrino, DICOM, microscopia, strumento, tabella…), misure, dimensione e stato. Con le caselle scegli quali file entrano nel lavoro senza toglierli dalla coda; Spazio spunta la riga, Ctrl+A le sceglie tutte, le frecce passano di riga. «Miniature» torna alla striscia di prima.
-- **Stesso nome dappertutto.** Il pannello a destra si chiama come il comando scelto a sinistra e il pulsante usa lo stesso verbo: «Salva 3 file», «Togli i nomi da 1 file», «Prepara la figura con 2 file».
-- **Riga di stato in fondo.** Quanti file sono scelti, il campione, dove si salva e l'ultimo lavoro fatto, sempre nello stesso posto.
-- **Niente avviso vecchio.** Cambiando comando, il «Fatto» del lavoro precedente non resta più sul pannello.
+- **Modelli e componenti scaricati a blocchi.** I modelli della trascrizione, del riassunto e delle voci, e i programmi che Cedro prende al primo uso (yt-dlp, ffmpeg, deno), arrivano con otto connessioni insieme invece di una: un modello da 487 MB è passato da 70 a 10 secondi (da 7 a 48 MB/s). Se la rete cade, si riprende da dove era arrivato.
+- **Server di riserva.** Se Hugging Face o GitHub non rispondono, Cedro prova da solo un server di riserva pubblico, solo per i file di cui conosce già il codice di controllo SHA-256: se un solo byte è diverso, il file viene scartato.
+- **Video dal web senza yt-dlp per i link diretti.** I link che puntano direttamente a un file audio o video (.mp4, .webm, .mp3…) o a un flusso HLS (.m3u8) o DASH (.mpd) li scarica Cedro da solo, otto pezzi alla volta, anche i flussi cifrati AES-128 e quelli con audio e video separati. Per questi link non serve più scaricare yt-dlp e deno. Dirette e video protetti passano ancora a yt-dlp.
+- **yt-dlp più veloce sui flussi.** Per i siti che passano da yt-dlp, i video a pezzi scaricano otto pezzi alla volta.
