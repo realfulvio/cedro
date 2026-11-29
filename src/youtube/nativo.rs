@@ -1245,4 +1245,24 @@ mod tests {
         assert_eq!(std::fs::read(&out).unwrap(), pezzi.concat());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// Prova vera su un link dato (`CEDRO_PROVA_FLUSSO`): scarica, unisce e stampa i passi.
+    #[test]
+    #[ignore]
+    fn flusso_vero() {
+        let url = std::env::var("CEDRO_PROVA_FLUSSO").unwrap();
+        let dest = std::env::temp_dir().join("cedro-flusso-vero");
+        let _ = std::fs::remove_dir_all(&dest);
+        let mut r = Request::new(vec![url.clone()], std::env::var("CEDRO_PROVA_AUDIO").is_ok(), dest.clone());
+        r.quality = 720;
+        let t = Instant::now();
+        let mut emit = |e: Event| match e {
+            Event::Progress { .. } => {}
+            e => eprintln!("{e:?}"),
+        };
+        let got = scarica(&r, &url, tipo(&url).unwrap(), 0, 1, &mut emit, &AtomicBool::new(false)).unwrap();
+        for f in &got {
+            eprintln!("{} · {} MB in {:.1} s", f.display(), std::fs::metadata(f).unwrap().len() / 1_000_000, t.elapsed().as_secs_f64());
+        }
+    }
 }
