@@ -26,9 +26,9 @@
 
 ## What is it
 
-**Cedro is a program in its own right: a one-of-a-kind, independent project.** It is not a copy of a converter and does not depend on online services or other programs: it is written from scratch, entirely in **Rust**, with its own engine for images, PDFs, documents, audio and video. The code is open and the interface comes in English and Italian (it follows your system language).
+**Cedro is a program in its own right: a one-of-a-kind, independent project.** It is not a copy of a converter and does not depend on online services or other programs: it is written from scratch, entirely in **Rust**, with its own engine for images, PDFs, documents, audio and video. The code is open and the interface comes in English, Italian, Spanish, German, French and Brazilian Portuguese (it follows your system language).
 
-One window, many activities: **change the format** of photos, audio, video and documents; **work on PDFs** (merge, split, compress, turn into Word or Excel, scans too with OCR; **edit** by writing, highlighting, filling in forms and really blacking out text); **transcribe meetings**, recognise **who is speaking** and write the **summary**; **download video and audio** from the web; **sign** with a USB token or smart card (CNS) and verify signed files. The file stays at the centre, every command is in view, and the new copy shows up next to the original, which is never touched.
+One window, many activities: **change the format** of photos, audio, video and documents; **work on PDFs** (merge, split, compress, turn into Word or Excel, scans too with OCR; **edit** by writing, highlighting, filling in forms and really blacking out text; **organise pages**: insert from a scanner too, extract, crop, recognise text with OCR); **open office files** without Office (Word and Excel to PDF); **transcribe meetings**, recognise **who is speaking** and write the **summary**; **download video and audio** from the web, in parallel chunks with resume; **sign** with a USB token or smart card (CNS) and verify signed files. The file stays at the centre, every command is in view, and the new copy shows up next to the original, which is never touched.
 
 Everything happens **on your own computer**: your files are never uploaded anywhere.
 
@@ -59,7 +59,7 @@ On **Windows and Linux desktop**, *Settings › Appearance* offers only **Cedro 
 | **Windows 10 and 11, portable** | [`Cedro-Portable-….-x64.zip`](https://github.com/realfulvio/cedro/releases/latest): extract and open `cedro.exe`, nothing to install; data and settings stay in the `Dati` folder next to the exe (x64 only) |
 | **Windows on ARM** | paused: the last version is 0.39.1, from 0.40 releases are x64 only |
 | **Linux** (Wayland with KDE Plasma or GNOME) | [`cedro-….-linux-x64.tar.gz`](https://github.com/realfulvio/cedro/releases/latest): extract it and run `./install.sh`, no admin rights needed |
-| **Android** | development paused (latest: 0.28.0): signed APK from the [releases](https://github.com/realfulvio/cedro/releases?q=android-v) and our own F-Droid repository `https://realfulvio.github.io/cedro/fdroid/repo`. Never on Google Play |
+| **Android** | latest published: 0.54.0 (0.55.0 in preparation): signed APK from the [releases](https://github.com/realfulvio/cedro/releases?q=android-v) and our own F-Droid repository `https://realfulvio.github.io/cedro/fdroid/repo`. Never on Google Play |
 
 **Windows:** double-click the installer (it installs for your user only, no administrator rights). The first time, Windows may say "Windows protected your PC", because the installer is not yet code-signed: click *More info*, then *Run anyway*. At the end of the setup leave **Launch Cedro** ticked: no window opens, an icon appears next to the clock.
 
@@ -131,32 +131,37 @@ External components such as yt-dlp, deno, ffmpeg and the transcription engine ar
 
 | | Already there | Still missing |
 | --- | --- | --- |
-| Images | Digital slides `.svs` to image, DICOM (also anonymised), Zeiss CZI, ND2 and LIF, OME-TIFF, figure for a paper with a scale bar | Hamamatsu NDPI, 3DHistech MRXS, VSI; DICOM from CD with DICOMDIR |
-| Data | CSV/TSV ↔ Excel, data package with SHA-256 fingerprints (BagIt) | Colour plate map |
+| Images | Digital slides Aperio `.svs`, Hamamatsu `.ndpi`, 3DHistech `.mrxs` and Olympus `.vsi` to image and anonymised copy, DICOM (also anonymised, also from CD or USB stick with DICOMDIR), Zeiss CZI, ND2 and LIF, OME-TIFF, figure for a paper with a scale bar | More slide formats (Leica, Philips) |
+| Data | Exports from **34 instruments** (plate readers, qPCR and digital PCR, spectrophotometers, cell counters, multiplex) to clean Excel, CSV and Allotrope; CSV/TSV ↔ Excel with a colour plate map, data package with SHA-256 fingerprints (BagIt), job log in Excel | — |
 | Privacy | Strips names, authors, GPS and hidden data from PDF, Office, photos and DICOM | More proprietary formats |
-| Voice | Transcription with a veterinary glossary, summary | Report polishing |
+| Voice | Transcription with a veterinary glossary, summary, dictated reports already laid out (logo, case, species, sample) that stay "draft" until key numbers and words are confirmed | — |
 
 Everything stays on your computer, as in standard Cedro. If your lab misses a format or a feature, [open an issue](https://github.com/realfulvio/cedro/issues).
 
 ## All releases
 
-Since 21 October 2026, **91 versions** have come out for Windows and Linux. The latest:
+From 21 October to 30 November 2026, **more than 110 versions** have come out for Windows and Linux. The highlights:
 
 | Version | Date | What's new |
 | --- | --- | --- |
-| [0.45.0](https://github.com/realfulvio/cedro/releases/tag/v0.45.0) | 12/11 | Cedro 4 Labs reads Zeiss CZI files |
-| [0.44.3](https://github.com/realfulvio/cedro/releases/tag/v0.44.3) | 12/11 | Components updated for security and maintenance |
-| [0.44.2](https://github.com/realfulvio/cedro/releases/tag/v0.44.2) | 12/11 | Quality fixes for Cedro 4 Labs |
+| [0.63.0](https://github.com/realfulvio/cedro/releases/tag/v0.63.0) | 30/11 | **PDF editor with pages, OCR and text**: organise, insert (from a scanner too), extract, split, merge and crop pages; OCR with uncertain words to review; **new logo and icons** |
+| [0.62.0](https://github.com/realfulvio/cedro/releases/tag/v0.62.0) | 30/11 | **Much faster downloads**: eight connections with resume (a 487 MB model from 70 to 10 seconds), fallback servers checked with SHA-256, HLS and DASH without yt-dlp |
+| [0.61.0](https://github.com/realfulvio/cedro/releases/tag/v0.61.0) | 26/11 | Tidier Cedro 4 Labs: fixed "Sample" field, file queue with checkboxes like File Explorer, status bar |
+| [0.60.0](https://github.com/realfulvio/cedro/releases/tag/v0.60.0) | 25/11 | Cedro 4 Labs reads **exports from 34 lab instruments** (plate readers, qPCR, spectrophotometers, cell counters…) into Excel, CSV and Allotrope |
+| [0.59.0](https://github.com/realfulvio/cedro/releases/tag/v0.59.0) | 24/11 | **Edit PDFs inside Cedro**: text, highlighter, notes, stamps, shapes, images, forms and true redaction |
+| [0.58.1](https://github.com/realfulvio/cedro/releases/tag/v0.58.1) | 23/11 | Starts on a freshly installed Windows too: no more "VCRUNTIME140.dll was not found" |
+| [0.57.0](https://github.com/realfulvio/cedro/releases/tag/v0.57.0) | 20/11 | Dictated report terms right far more often (about 2000 veterinary and lab terms) |
+| [0.56.0](https://github.com/realfulvio/cedro/releases/tag/v0.56.0) | 20/11 | **Much more accurate transcription**: no repeated phrases or invented words on silence, every level moves up one model |
+| [0.55.0](https://github.com/realfulvio/cedro/releases/tag/v0.55.0) | 19/11 | **Faster and lighter**: photos, PDFs and video up to 3× quicker, window drawn in half the time |
+| [0.54.0](https://github.com/realfulvio/cedro/releases/tag/v0.54.0) | 17/11 | Cedro 4 Labs: Olympus VSI slides, DICOM CDs, laid-out dictated reports, colour plate map |
+| [0.51.0](https://github.com/realfulvio/cedro/releases/tag/v0.51.0) | 13/11 | Transcribe with a full-width audio track and the playing sentence highlighted |
+| [0.49.0](https://github.com/realfulvio/cedro/releases/tag/v0.49.0) | 13/11 | Office files without Office: faithful Word and Excel to PDF, iPhone HEIC photos |
+| [0.47.0](https://github.com/realfulvio/cedro/releases/tag/v0.47.0) | 12/11 | Interface also in Spanish, German, French and Brazilian Portuguese |
 | [0.44.0](https://github.com/realfulvio/cedro/releases/tag/v0.44.0) | 12/11 | New paged "Cedro" look with four tints |
-| [0.43.0](https://github.com/realfulvio/cedro/releases/tag/v0.43.0) | 12/11 | Cedro 4 Labs with the paged window |
-| [0.42.0](https://github.com/realfulvio/cedro/releases/tag/v0.42.0) | 12/11 | Lab features (DICOM, ND2/LIF, figure, data package) |
 | [0.41.0](https://github.com/realfulvio/cedro/releases/tag/v0.41.0) | 12/11 | Portable version for Windows |
-| [0.40.0](https://github.com/realfulvio/cedro/releases/tag/v0.40.0) | 12/11 | Cedro 4 Labs theme and look choice in the installer |
-| [0.39.0](https://github.com/realfulvio/cedro/releases/tag/v0.39.0) | 11/11 | Digital slides (.svs) |
+| [0.40.0](https://github.com/realfulvio/cedro/releases/tag/v0.40.0) | 12/11 | Cedro 4 Labs: the look for labs |
 | [0.38.0](https://github.com/realfulvio/cedro/releases/tag/v0.38.0) | 10/11 | Signing with a USB token or smart card |
 | [0.31.0](https://github.com/realfulvio/cedro/releases/tag/v0.31.0) | 03/11 | AI summary of meetings |
-| [0.26.10](https://github.com/realfulvio/cedro/releases/tag/v0.26.10) | 29/10 | Merge and split PDFs |
-| [0.22.0](https://github.com/realfulvio/cedro/releases/tag/v0.22.0) | 27/10 | English interface |
 | [0.6.0](https://github.com/realfulvio/cedro/releases/tag/v0.6.0) | 21/10 | Cedro comes to Linux |
 | [0.1.0](https://github.com/realfulvio/cedro/releases/tag/v0.1.0) | 21/10 | First version |
 
@@ -167,7 +172,7 @@ Since 21 October 2026, **91 versions** have come out for Windows and Linux. The 
 **Does it change the original file?** No, it always makes a copy next to it.
 **Does it need internet?** Only for updates and to download components the first time (and, of course, for YouTube and Web video).
 **Why does Windows warn me?** The installer doesn't have the paid code signature yet. The code is open and you can inspect it here.
-**What about Mac?** Not for now: Windows and Linux (Wayland). Android is paused.
+**What about Mac?** Not for now: Windows and Linux (Wayland), plus Android.
 
 ---
 
