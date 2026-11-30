@@ -11,9 +11,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Download molto più veloci.**
+**Editor PDF: pagine, OCR e testo come in un programma da ufficio. E un logo nuovo.**
 
-- **Modelli e componenti scaricati a blocchi.** I modelli della trascrizione, del riassunto e delle voci, e i programmi che Cedro prende al primo uso (yt-dlp, ffmpeg, deno), arrivano con otto connessioni insieme invece di una: un modello da 487 MB è passato da 70 a 10 secondi (da 7 a 48 MB/s). Se la rete cade, si riprende da dove era arrivato.
-- **Server di riserva.** Se Hugging Face o GitHub non rispondono, Cedro prova da solo un server di riserva pubblico, solo per i file di cui conosce già il codice di controllo SHA-256: se un solo byte è diverso, il file viene scartato.
-- **Video dal web senza yt-dlp per i link diretti.** I link che puntano direttamente a un file audio o video (.mp4, .webm, .mp3…) o a un flusso HLS (.m3u8) o DASH (.mpd) li scarica Cedro da solo, otto pezzi alla volta, anche i flussi cifrati AES-128 e quelli con audio e video separati. Per questi link non serve più scaricare yt-dlp e deno. Dirette e video protetti passano ancora a yt-dlp.
-- **yt-dlp più veloce sui flussi.** Per i siti che passano da yt-dlp, i video a pezzi scaricano otto pezzi alla volta.
+- **Pagine.** Nella scheda PDF «Modifica» c'è la griglia delle miniature: trascini per riordinare, ruoti, duplichi, estrai o elimini le pagine (anche col tasto Canc) e aggiungi pagine vuote. Puoi inserire pagine da un altro PDF, immagini JPEG, PNG e HEIC o fogli dallo scanner (WIA su Windows, anche tutto il caricatore; SANE su Linux), estrarre intervalli come «1-2, 5», dividere ogni N pagine, alle pagine vuote, ai segnalibri o per peso, unire più file e ritagliare i margini, anche in automatico. Annulla e ripeti valgono anche qui, e commenti e campi restano sulla loro pagina.
+- **OCR.** «Riconosci testo» rende ricercabili o modificabili le scansioni, in italiano, inglese, tedesco, francese e spagnolo, accenti compresi, anche sulle pagine girate. Le parole incerte sono sottolineate in arancione: le correggi o le accetti una per una o tutte insieme. «Raddrizza» corregge le pagine storte e toglie bordi neri e macchie.
+- **Testo.** Selezioni il testo trascinando su più righe (doppio clic per la parola, triplo per il paragrafo) e lo copi, evidenzi, sottolinei, oscuri o modifichi dalla barra che compare. «Caratteri» elenca i caratteri del file e li sostituisce in tutto il documento.
+- **Logo e icone nuovi.** Il simbolo di Cedro ha le sfumature e il lucido nuovi, nitido a ogni misura; Cedro 4 Labs ha la sua icona. Su Windows l'icona resta nitida anche con lo schermo al 125% e al 250%.
