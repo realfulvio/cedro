@@ -17,6 +17,13 @@ use crate::ui::voci;
 
 const TOP: f32 = 64.0;
 const RAIL: f32 = 300.0;
+/// La barra ridotta a sole icone (il pulsante «Riduci barra» in fondo).
+const RAIL_SMALL: f32 = 68.0;
+
+/// La larghezza della barra delle pagine: larga, o ridotta a sole icone.
+fn rail_w(f: &Frame) -> f32 {
+    if f.ui.rail_small { RAIL_SMALL } else { RAIL }
+}
 const PAD: f32 = 12.0;
 const SIDE: f32 = 412.0;
 const STRIP: f32 = 96.0;
@@ -135,28 +142,45 @@ fn frame(f: &mut Frame, app: &App) {
     let mut y = TOP + 4.0;
     rail_item(f, y, Lab::Home, Lab::Home.name(), app.lab == Lab::Home, Act::Lab(Lab::Home));
     y += 54.0;
-    f.p.text("Laboratorio", 24.0, y + 8.0, RAIL - 40.0, 26.0, 14.5, SEMI, LABS_MUTED, Align::Left);
+    rail_heading(f, "Laboratorio", y);
     y += 38.0;
     for lab in Lab::LAB {
         rail_item(f, y, lab, lab.name(), app.lab == lab, Act::Lab(lab));
         y += 54.0;
     }
-    f.p.text("Cedro di sempre", 24.0, y + 8.0, RAIL - 40.0, 26.0, 14.5, SEMI, LABS_MUTED, Align::Left);
+    rail_heading(f, "Cedro di sempre", y);
     y += 38.0;
     for lab in Lab::STANDARD {
         rail_item(f, y, lab, lab.name(), app.lab == lab, Act::Lab(lab));
         y += 54.0;
     }
-    for (k, (label, icon, act)) in [("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)].into_iter().enumerate() {
-        let r = (12.0, f.h - PAD - STATUS - 88.0 + k as f32 * 44.0, RAIL - 24.0, 40.0);
+    let small = f.ui.rail_small;
+    let (toggle_label, toggle_icon) = rail_toggle(small);
+    let items = [(toggle_label, toggle_icon, Act::RailToggle), ("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)];
+    for (k, (label, icon, act)) in items.into_iter().enumerate() {
+        let r = (12.0, f.h - PAD - STATUS - 132.0 + k as f32 * 44.0, rail_w(f) - 24.0, 40.0);
         let t = f.hover_t(&act, true);
         if t > 0.01 {
             f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, WHITE, 0.07 * t);
         }
-        f.icon(icon, r.0 + 14.0, r.1 + 9.0, 22.0, LABS_MUTED);
-        f.p.text(label, r.0 + 50.0, r.1, r.2 - 56.0, r.3, 16.0, SANS, LABS_MUTED, Align::Left);
+        if small {
+            f.icon(icon, r.0 + (r.2 - 22.0) / 2.0, r.1 + 9.0, 22.0, LABS_MUTED);
+            rail_tip(f, r, &act, label);
+        } else {
+            f.icon(icon, r.0 + 14.0, r.1 + 9.0, 22.0, LABS_MUTED);
+            f.p.text(label, r.0 + 50.0, r.1, r.2 - 56.0, r.3, 16.0, SANS, LABS_MUTED, Align::Left);
+        }
         f.focus_ring(r, 10.0, &act);
         f.hit(r, act);
+    }
+}
+
+/// Il titoletto di un gruppo della barra; ridotta, una lineetta al suo posto.
+fn rail_heading(f: &mut Frame, label: &str, y: f32) {
+    if f.ui.rail_small {
+        f.p.rrect_a(24.0, y + 20.0, RAIL_SMALL - 48.0, 2.0, 1.0, LABS_MUTED, 0.45);
+    } else {
+        f.p.text(label, 24.0, y + 8.0, RAIL - 40.0, 26.0, 14.5, SEMI, LABS_MUTED, Align::Left);
     }
 }
 
@@ -360,7 +384,8 @@ pub fn caso_dialog(f: &mut Frame, app: &App) {
 /// accende di quel colore.
 fn rail_item(f: &mut Frame, y: f32, lab: Lab, label: &str, on: bool, act: Act) {
     let (deep, bright) = lab_colors(lab);
-    let r = (12.0, y, RAIL - 24.0, 50.0);
+    let small = f.ui.rail_small;
+    let r = (12.0, y, rail_w(f) - 24.0, 50.0);
     if on {
         f.p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(bright, LABS_FRAME, 0.74)), Some((mix(bright, LABS_FRAME, 0.45), 1.0)));
     } else {
@@ -369,11 +394,18 @@ fn rail_item(f: &mut Frame, y: f32, lab: Lab, label: &str, on: bool, act: Act) {
             f.p.rrect_a(r.0, r.1, r.2, r.3, 12.0, WHITE, 0.07 * t);
         }
     }
-    let (tx, ty, ts) = (r.0 + 8.0, y + 8.0, 34.0);
+    let ts = 34.0;
+    let (tx, ty) = (if small { r.0 + (r.2 - ts) / 2.0 } else { r.0 + 8.0 }, y + 8.0);
     f.p.shadow(tx, ty, ts, ts, 10.0, 5.0, 0.3, 2.0);
     f.p.rrect_vgrad(tx, ty, ts, ts, 10.0, bright, deep);
     f.p.rrect_line(tx, ty, ts, ts, 10.0, WHITE, 1.0, 0.22, None);
     f.icon(lab_icon(lab), tx + 7.0, ty + 7.0, 20.0, WHITE);
+    if small {
+        rail_tip(f, r, &act, label);
+        f.focus_ring(r, 12.0, &act);
+        f.hit(r, act);
+        return;
+    }
     let c = if on { WHITE } else { LABS_INK };
     // Si traduce prima di andare a capo: le righe spezzate non si ritroverebbero nella tabella.
     let label = &crate::i18n::tr_string(label);
@@ -397,7 +429,8 @@ fn rail_item(f: &mut Frame, y: f32, lab: Lab, label: &str, on: bool, act: Act) {
 pub fn draw(f: &mut Frame, app: &App) {
     frame(f, app);
     status_bar(f, app);
-    let area = (RAIL, TOP, f.w - RAIL - PAD, f.h - TOP - PAD - STATUS);
+    let rail = rail_w(f);
+    let area = (rail, TOP, f.w - rail - PAD, f.h - TOP - PAD - STATUS);
     if app.lavori_aperti {
         lavori_page(f, app, area);
         return;

@@ -390,7 +390,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     let e = colors(f.theme);
     let area = if f.theme.is_cedro() {
         cedro::frame(f, app);
-        (cedro::RAIL, cedro::TOP, f.w - cedro::RAIL - cedro::PAD, f.h - cedro::TOP - cedro::PAD)
+        (cedro::rail_w(f), cedro::TOP, f.w - cedro::rail_w(f) - cedro::PAD, f.h - cedro::TOP - cedro::PAD)
     } else {
         plain_frame(f, e);
         (10.0, 52.0, f.w - 20.0, f.h - 62.0)

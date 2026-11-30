@@ -22,6 +22,13 @@ use crate::ui::theme::{kind_bright, kind_color, page_colors, Tint, STAGE};
 
 pub(super) const TOP: f32 = 60.0;
 pub(super) const RAIL: f32 = 252.0;
+/// La barra ridotta a sole icone (il pulsante «Riduci barra» in fondo).
+pub(super) const RAIL_SMALL: f32 = 68.0;
+
+/// La larghezza della barra delle pagine: larga, o ridotta a sole icone.
+pub(super) fn rail_w(f: &Frame) -> f32 {
+    if f.ui.rail_small { RAIL_SMALL } else { RAIL }
+}
 pub(super) const PAD: f32 = 12.0;
 /// Larghezza di base del pannello di destra, e i limiti entro cui si trascina il suo bordo.
 const SIDE: f32 = 440.0;
@@ -217,7 +224,8 @@ fn on_stage<T>(f: &mut Frame, body: impl FnOnce(&mut Frame) -> T) -> T {
 
 pub fn draw(f: &mut Frame, app: &App) {
     frame(f, app);
-    let area = (RAIL, TOP, f.w - RAIL - PAD, f.h - TOP - PAD);
+    let rail = rail_w(f);
+    let area = (rail, TOP, f.w - rail - PAD, f.h - TOP - PAD);
     if app.lab == Lab::Home {
         home(f, app, area);
         return;
@@ -278,15 +286,23 @@ pub(super) fn frame(f: &mut Frame, app: &App) {
         rail_item(f, app, t, y, lab);
         y += 54.0;
     }
-    for (k, (label, icon, act)) in [("Guida", ic::HELP, Act::OpenGuide), ("Impostazioni", ic::SETTINGS, Act::OpenSettings)].into_iter().enumerate() {
-        let r = (12.0, f.h - PAD - 88.0 + k as f32 * 44.0, RAIL - 24.0, 40.0);
+    let small = f.ui.rail_small;
+    let (toggle_label, toggle_icon) = rail_toggle(small);
+    let items = [(toggle_label, toggle_icon, Act::RailToggle), ("Guida", ic::HELP, Act::OpenGuide), ("Impostazioni", ic::SETTINGS, Act::OpenSettings)];
+    for (k, (label, icon, act)) in items.into_iter().enumerate() {
+        let r = (12.0, f.h - PAD - 132.0 + k as f32 * 44.0, rail_w(f) - 24.0, 40.0);
         let h = f.hover_t(&act, true);
         if h > 0.01 {
             f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, t.hover, 0.07 * h);
         }
         let c = if h > 0.5 { t.ink } else { t.muted };
-        f.icon(icon, r.0 + 14.0, r.1 + 10.0, 20.0, c);
-        f.p.text(label, r.0 + 46.0, r.1, r.2 - 52.0, r.3, 15.0, SANS, c, Align::Left);
+        if small {
+            f.icon(icon, r.0 + (r.2 - 20.0) / 2.0, r.1 + 10.0, 20.0, c);
+            rail_tip(f, r, &act, label);
+        } else {
+            f.icon(icon, r.0 + 14.0, r.1 + 10.0, 20.0, c);
+            f.p.text(label, r.0 + 46.0, r.1, r.2 - 52.0, r.3, 15.0, SANS, c, Align::Left);
+        }
         f.focus_ring(r, 10.0, &act);
         f.hit(r, act);
     }
@@ -310,7 +326,8 @@ fn rail_item(f: &mut Frame, app: &App, t: &Tint, y: f32, lab: Lab) {
     let (deep, bright) = page_colors(lab);
     let act = Act::Lab(lab);
     let on = app.lab == lab;
-    let r = (12.0, y, RAIL - 24.0, 50.0);
+    let small = f.ui.rail_small;
+    let r = (12.0, y, rail_w(f) - 24.0, 50.0);
     if on {
         let k = if t.light { 0.80 } else { 0.68 };
         f.p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(bright, t.frame, k)), Some((mix(bright, t.frame, 0.45), 1.0)));
@@ -320,11 +337,25 @@ fn rail_item(f: &mut Frame, app: &App, t: &Tint, y: f32, lab: Lab) {
             f.p.rrect_a(r.0, r.1, r.2, r.3, 12.0, t.hover, 0.07 * h);
         }
     }
-    let (tx, ty, ts) = (r.0 + 8.0, y + 8.0, 34.0);
+    let ts = 34.0;
+    let (tx, ty) = (if small { r.0 + (r.2 - ts) / 2.0 } else { r.0 + 8.0 }, y + 8.0);
     f.p.shadow(tx, ty, ts, ts, 10.0, 5.0, 0.3, 2.0);
     f.p.rrect_vgrad(tx, ty, ts, ts, 10.0, bright, deep);
     f.p.rrect_line(tx, ty, ts, ts, 10.0, WHITE, 1.0, 0.22, None);
     f.icon(page_icon(lab), tx + 7.0, ty + 7.0, 20.0, WHITE);
+    if small {
+        // Ridotta: solo la piastrella; il lavoro in corso è un puntino, il nome compare passandoci sopra.
+        if let Some((_, p)) = running_on(app).filter(|(l, _)| *l == lab) {
+            f.p.circle(tx + ts - 2.0, ty + 2.0, 6.0, Some(deep), Some((WHITE, 1.5)));
+            rail_tip(f, r, &act, &crate::i18n::lit(&format!("{} {}%", crate::i18n::tr_string(lab.cedro_name()), (p * 100.0).round() as u32)));
+            f.animating = true;
+        } else {
+            rail_tip(f, r, &act, lab.cedro_name());
+        }
+        f.focus_ring(r, 12.0, &act);
+        f.hit(r, act);
+        return;
+    }
     let c = if on { t.sel } else { t.ink };
     let mut lw = r.2 - 62.0;
     if let Some((busy, p)) = running_on(app).filter(|(l, _)| *l == lab) {

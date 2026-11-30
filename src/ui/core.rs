@@ -152,6 +152,8 @@ pub enum Act {
     SetSimple(bool),
     ResetRecommended,
     OpenGuide,
+    /// Riduce la barra delle pagine a sole icone, o la riallarga.
+    RailToggle,
     OpenSettings,
     /// Cedro 4 Labs: la finestrella del caso (si apre, si conferma, si toglie, si chiude) e l'elenco dei lavori.
     CasoApri,
@@ -432,6 +434,8 @@ pub struct UiState {
     pub drag: Option<(Act, R)>,
     /// Larghezza scelta per il pannello di destra (None = quella di base).
     pub side_w: Option<f32>,
+    /// La barra delle pagine a sinistra è ridotta a sole icone.
+    pub rail_small: bool,
     /// Quando è stato premuto per ultimo il bordo del pannello (il doppio clic ripristina la larghezza).
     pub side_click: Option<std::time::Instant>,
     /// Larghezza dell'ultimo fotogramma disegnato, in unità logiche (serve a trascinare il pannello).
@@ -486,6 +490,8 @@ pub struct Frame<'a> {
     pub animating: bool,
     /// Si muove qualcosa delle animazioni brevi (`anim`): la finestra va al ritmo dello schermo.
     pub gliding: bool,
+    /// Il nome della voce della barra ridotta sotto il mouse, da mostrare sopra a tutto (dove, testo).
+    pub tip: Option<(R, String)>,
 }
 
 pub const SANS: Weight = Weight::Regular;
