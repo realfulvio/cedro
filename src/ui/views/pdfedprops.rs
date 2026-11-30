@@ -912,7 +912,7 @@ fn fonts_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
 }
 
 fn organize_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
-    y = note(f, fl, y, "Al centro vedi tutte le pagine. Trascinale per cambiare l'ordine, clic per sceglierle (un altro clic le toglie), poi usa i pulsanti sopra o quelli che compaiono su ogni pagina.", 12.5, e.muted);
+    y = note(f, fl, y, "Al centro vedi tutte le pagine. Trascinale per cambiare l'ordine, clic per sceglierne una, il cerchio in alto a sinistra per sceglierne più di una, poi usa i pulsanti sopra o quelli che compaiono su ogni pagina.", 12.5, e.muted);
     let tw = ed.pr.thumb_w;
     y = slider_row(f, e, fl, y, "Grandezza delle miniature", &format!("{} px", tw.round()), (tw - 110.0) / 120.0, EdAct::ThumbSlider);
     let plan = ed.plan_now();

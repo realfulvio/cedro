@@ -41,6 +41,10 @@ fn guess_sure(text: &str) -> f32 {
     if t.is_empty() {
         return 90.0;
     }
+    // I pallini e i trattini degli elenchi: non c'è niente da controllare.
+    if t.chars().all(|c| "•·▪▫◦‣∙●○■□►▸–—-*".contains(c)) {
+        return 95.0;
+    }
     let letters = t.chars().filter(|c| c.is_alphabetic()).count();
     let digits = t.chars().filter(|c| c.is_ascii_digit()).count();
     let odd = t.chars().filter(|c| !c.is_alphanumeric() && !"-'/.,%€&@°".contains(*c)).count();
@@ -419,5 +423,7 @@ mod tests {
         assert!(guess_sure("c0mune") < UNSURE);
         assert!(guess_sure("pr§to") < UNSURE);
         assert!(guess_sure("doCumento") < UNSURE);
+        assert!(guess_sure("•") > UNSURE);
+        assert!(guess_sure("–") > UNSURE);
     }
 }
