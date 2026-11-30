@@ -108,7 +108,7 @@ fn frame(f: &mut Frame, app: &App) {
     f.p.clear(LABS_FRAME);
     f.p.rrect_vgrad(0.0, 0.0, f.w, (f.h * 0.5).round(), 0.0, LABS_FRAME_HI, LABS_FRAME);
     f.caption((0.0, 0.0, f.w, TOP));
-    f.p.symbol(24.0, 17.0, 30.0);
+    f.p.symbol_labs(24.0, 17.0, 30.0);
     f.p.text("Cedro", 64.0, 17.0, 120.0, 30.0, 22.0, BOLD, LABS_INK, Align::Left);
     let cw = f.measure("Cedro", 22.0, BOLD);
     f.p.text("4 Labs", 64.0 + cw + 8.0, 17.0, 120.0, 30.0, 22.0, BOLD, LABS_LEAF, Align::Left);

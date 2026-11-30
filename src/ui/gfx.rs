@@ -487,6 +487,19 @@ pub fn stemma(quale: crate::edizione::Stemma) -> Option<&'static Image> {
     .as_ref()
 }
 
+/// Il PNG di un simbolo (Cedro o Labs) decodificato una volta sola.
+fn simbolo_png(png: &'static [u8]) -> Option<&'static Image> {
+    static CEDRO: OnceLock<Option<Image>> = OnceLock::new();
+    static LABS: OnceLock<Option<Image>> = OnceLock::new();
+    let cell = if std::ptr::eq(png, crate::edizione::ICONA_LABS) { &LABS } else { &CEDRO };
+    cell.get_or_init(|| {
+        let rgba = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8();
+        let (w, h) = rgba.dimensions();
+        Image::from_rgba(w, h, rgba.as_raw())
+    })
+    .as_ref()
+}
+
 /// Come un'immagine riempie il suo riquadro.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Fit {
@@ -1494,9 +1507,20 @@ impl<'a> Painter<'a> {
         self.pixmap.fill_path(&path, &color(c, 0.9), FillRule::Winding, tf, m);
     }
 
-    /// Il simbolo Spicchio, quadrato di lato `size`.
+    /// Il simbolo Spicchio (la fetta di cedro con sfumature e lucido), quadrato di lato `size`.
     pub fn symbol(&mut self, x: f32, y: f32, size: f32) {
-        self.brand(x, y, size / 512.0, 2, None);
+        self.simbolo(crate::edizione::ICONA, x, y, size);
+    }
+
+    /// Lo stesso simbolo nei colori di Cedro 4 Labs (petrolio con lo spicchio ambra).
+    pub fn symbol_labs(&mut self, x: f32, y: f32, size: f32) {
+        self.simbolo(crate::edizione::ICONA_LABS, x, y, size);
+    }
+
+    fn simbolo(&mut self, png: &'static [u8], x: f32, y: f32, size: f32) {
+        if let Some(img) = simbolo_png(png) {
+            self.image(img, x, y, size, size, 0.0, Fit::Contain);
+        }
     }
 
     /// Lo stemma del Comune, quadrato di lato `size`.
@@ -1514,7 +1538,7 @@ impl<'a> Painter<'a> {
     /// Simbolo e scritta «Cedro», alti `h`; con `word` si cambia il colore della scritta (fondi scuri).
     pub fn lockup(&mut self, x: f32, y: f32, h: f32, word: Option<Rgb>) {
         let k = h / 512.0;
-        self.brand(x, y, k, 2, None);
+        self.symbol(x, y, h);
         if let Some(&(c, contours)) = super::assets::LOCKUP.get(2) {
             let col = word.unwrap_or(((c >> 16) as u8, (c >> 8) as u8, c as u8));
             self.contours(x, y, k, contours, col);

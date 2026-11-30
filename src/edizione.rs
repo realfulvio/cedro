@@ -43,6 +43,8 @@ const NOME: &str = "";
 /// L'icona dell'app (menu, area di notifica, Informazioni su Linux): lo Spicchio, con ogni tema.
 /// Su Windows la icona sta nell'exe (build.rs la prende da `assets/cedro.ico`).
 pub const ICONA: &[u8] = include_bytes!("../assets/icon-256.png");
+/// L'icona di Cedro 4 Labs: stessa fetta, petrolio con lo spicchio ambra.
+pub const ICONA_LABS: &[u8] = include_bytes!("../assets/brand/labs/icon-256.png");
 
 /// Gli stemmi stanno sempre nel programma e si disegnano solo con il tema Bondeno.
 ///
