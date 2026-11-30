@@ -359,6 +359,13 @@ impl Screen {
         self.gliding
     }
 
+    /// Per le prove: dove sta, nell'ultimo disegno, il pulsante che fa `act`, e chi prende davvero un clic al suo centro.
+    pub fn button_of(&self, act: &Act) -> Option<(super::core::R, Act)> {
+        let r = self.hits.iter().rev().find(|h| &h.act == act)?.r;
+        let top = self.hit_at(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0)?.act.clone();
+        Some((r, top))
+    }
+
     fn hit_at(&self, x: f32, y: f32) -> Option<&super::core::Hit> {
         self.hits.iter().rev().find(|h| inside(h.r, x, y))
     }

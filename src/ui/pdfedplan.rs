@@ -620,4 +620,16 @@ mod tests {
         e.rotate_pages(&[0], 3);
         assert!(e.plan().is_none());
     }
+
+    #[test]
+    fn undoing_back_to_the_start_leaves_nothing_unsaved() {
+        let mut e = ed(1);
+        assert_eq!(e.unsaved(), 0);
+        e.push(Edit::Note { page: 0, x: 10.0, y: 10.0, text: "x".into(), color: [0, 0, 0] });
+        assert!(e.unsaved() > 0);
+        e.undo();
+        assert_eq!(e.unsaved(), 0);
+        e.redo();
+        assert!(e.unsaved() > 0);
+    }
 }

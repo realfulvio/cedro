@@ -56,6 +56,15 @@ impl Screen {
                 let (w, h) = if n > 0 { ed.size_of(n - 1) } else { (595.0, 842.0) };
                 ed.insert_pages(n, vec![PageRef::new(Src::Blank(w, h))], None);
             }
+            EdAct::OrgToggle(p) => {
+                if let Some(k) = ed.pr.psel.iter().position(|x| *x == p) {
+                    ed.pr.psel.remove(k);
+                } else {
+                    ed.pr.psel.push(p);
+                    ed.pr.psel.sort_unstable();
+                }
+                ed.pr.anchor = Some(p);
+            }
             EdAct::InsWhat(v) => ed.pr.ins_what = v,
             EdAct::ScanDpi(v) => ed.pr.scan_dpi = v,
             EdAct::ScanColor => ed.pr.scan_color = !ed.pr.scan_color,

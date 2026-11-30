@@ -137,13 +137,14 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
         if matches!(ed.tool, Tool::EditText | Tool::Highlight | Tool::Underline | Tool::Strike | Tool::Find | Tool::SelectText) {
             ed.lay.borrow_mut().texts.push(pg);
         }
+        // Prima il clic sulla pagina, poi i disegni sopra: i loro pulsanti (la barra del testo scelto) vincono.
+        ed.lay.borrow_mut().pages.push((pg, pr));
+        f.hit_kind(clip(pr, cv), Act::Ed(EdAct::Page(pg)), HitKind::Slider);
         f.p.larger = false;
         f.p.text_scale = 1.0;
         overlays(f, ed, e, pg, pr, k);
         f.p.larger = keep.0;
         f.p.text_scale = keep.1;
-        ed.lay.borrow_mut().pages.push((pg, pr));
-        f.hit_kind(clip(pr, cv), Act::Ed(EdAct::Page(pg)), HitKind::Slider);
     }
     // Il testo che si sta scrivendo sta sopra a tutto e prende i clic (per mettere il cursore).
     if let Some(te) = ed.text.as_ref() {
@@ -174,6 +175,20 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
         }
     }
     f.p.pop_clip();
+    // La pagina chiesta con una miniatura resta quella attuale finché non si scorre.
+    if let Some((pg, at)) = ed.pick.get() {
+        let shown = visible.iter().any(|(p, _)| *p == pg);
+        if at.is_nan() && ed.scroll_to.get().is_none() {
+            ed.pick.set(Some((pg, off)));
+            if shown {
+                cur = pg;
+            }
+        } else if shown && (at.is_nan() || (off - at).abs() < 1.0) {
+            cur = pg;
+        } else {
+            ed.pick.set(None);
+        }
+    }
     {
         let mut lay = ed.lay.borrow_mut();
         lay.tops = tops;

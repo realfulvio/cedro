@@ -3689,3 +3689,6 @@ lo scanner si è fermato	der Scanner hat angehalten
 Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	Das Modell, das Zeilen mit Akzenten liest (beim ersten OCR heruntergeladen, in ONNX).
 PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 Latein (PaddleOCR)
 PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · herunterzuladen
+file non più grandi di {#} MB	Dateien nicht größer als {} MB
+{#} immagine	{} Bild
+{#} immagine · {#}°	{} Bild · {}°

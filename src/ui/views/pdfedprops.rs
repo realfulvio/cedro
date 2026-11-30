@@ -1001,7 +1001,8 @@ fn split_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     y = pick_row(f, e, fl, y, "Ogni tot pagine", "", matches!(by, SplitBy::Every(_)), EdAct::SplitBy(0));
     y = pick_row(f, e, fl, y, "Alle pagine vuote", "le pagine bianche fanno da separatore e si tolgono", by == SplitBy::Blank, EdAct::SplitBy(1));
     y = pick_row(f, e, fl, y, "Ai segnalibri", "un file per capitolo, col suo titolo", by == SplitBy::Bookmarks, EdAct::SplitBy(2));
-    y = pick_row(f, e, fl, y, "Per peso", "file non più grandi di", matches!(by, SplitBy::Size(_)), EdAct::SplitBy(3));
+    let mb = if let SplitBy::Size(v) = by { v } else { ed.pr.split_mb };
+    y = pick_row(f, e, fl, y, "Per peso", &format!("file non più grandi di {mb} MB"), matches!(by, SplitBy::Size(_)), EdAct::SplitBy(3));
     match by {
         SplitBy::Every(n) => y = slider_row(f, e, fl, y + 4.0, "Pagine per file", &n.to_string(), (n as f32 - 1.0) / 19.0, EdAct::SplitN),
         SplitBy::Size(mb) => y = slider_row(f, e, fl, y + 4.0, "Massimo per file", &format!("{mb} MB"), (mb as f32 - 1.0) / 49.0, EdAct::SplitMb),
@@ -1074,7 +1075,10 @@ fn ocr_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
         (None, None) => callout(f, fl, y, e.acc, "Guardo le pagine…", ""),
     };
     y = label(f, e, fl, y, "Lingue del documento");
-    let items: Vec<(String, Rgb, bool, EdAct)> = crate::ui::pdfedplan::OCR_LANGS.iter().enumerate().map(|(i, (code, name))| (name.to_string(), e.acc, ed.pr.ocr_langs.contains(code), EdAct::OcrLang(i))).collect();
+    let items: Vec<(String, Rgb, bool, EdAct)> = crate::ui::pdfedplan::OCR_LANGS.iter().enumerate().map(|(i, (code, name))| {
+        let on = ed.pr.ocr_langs.contains(code);
+        (name.to_string(), if on { e.acc } else { mix(e.e1, WHITE, 0.22) }, on, EdAct::OcrLang(i))
+    }).collect();
     y = chips(f, e, fl, y, &items, 2);
     y = label(f, e, fl, y + 4.0, "Quali pagine");
     if fl.vis(y, 32.0) {

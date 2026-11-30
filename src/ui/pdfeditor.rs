@@ -374,6 +374,8 @@ pub struct PdfEd {
     snap: Option<Snap>,
     pub dirty: bool,
     pub saved_len: usize,
+    /// Quante modifiche da annullare c'erano all'ultimo salvataggio (o all'apertura): tornati lì, il file è com'era.
+    pub clean_at: Option<usize>,
     pub tab: EdTab,
     pub tool: Tool,
     /// La scheda a sinistra: 0 pagine, 1 commenti.
@@ -450,6 +452,9 @@ pub struct PdfEd {
     pub leave_lab: Option<super::model::Lab>,
     pub lay: RefCell<Layout>,
     pub scroll_to: Cell<Option<f32>>,
+    /// La pagina scelta con una miniatura (o «vai a»): conta come quella attuale finché non si scorre, anche se in
+    /// fondo al documento non arriva in cima. Il secondo numero è lo scorrimento di quando è arrivata (NaN: non ancora).
+    pub pick: Cell<Option<(usize, f32)>>,
     pub busy_until: Cell<u64>,
     /// Le schede Pagine e OCR, la selezione del testo, i caratteri.
     pub pr: super::pdfedplan::Premium,
@@ -469,6 +474,7 @@ impl PdfEd {
             snap: None,
             dirty: false,
             saved_len: 0,
+            clean_at: Some(0),
             tab: EdTab::Text,
             tool: Tool::EditText,
             left: 0,
@@ -529,6 +535,7 @@ impl PdfEd {
             leave_lab: None,
             lay: RefCell::new(Layout::default()),
             scroll_to: Cell::new(None),
+            pick: Cell::new(None),
             busy_until: Cell::new(0),
             pr: super::pdfedplan::Premium::default(),
             next_id: 1,
@@ -565,7 +572,7 @@ impl PdfEd {
 
     /// Quante modifiche non sono ancora salvate.
     pub fn unsaved(&self) -> usize {
-        if self.dirty {
+        if self.dirty && self.clean_at != Some(self.undo.len()) {
             self.edits.len().abs_diff(self.saved_len).max(1)
         } else {
             0
@@ -575,9 +582,14 @@ impl PdfEd {
     /// Mette la lista di modifiche nuova: tiene la vecchia per annullare.
     pub fn commit(&mut self, edits: Vec<Edit>) {
         let old = std::mem::replace(&mut self.edits, edits);
+        // Una modifica nuova dopo un annulla: lo stato salvato (fra quelli da ripetere) non torna più.
+        if self.clean_at.is_some_and(|c| c > self.undo.len()) {
+            self.clean_at = None;
+        }
         self.undo.push(old);
         if self.undo.len() > 200 {
             self.undo.remove(0);
+            self.clean_at = self.clean_at.and_then(|c| c.checked_sub(1));
         }
         self.redo.clear();
         self.bump();
@@ -830,6 +842,7 @@ impl PdfEd {
         // Scrivere in un campo non fa una versione per lettera: il disegno si rifà con la prossima.
         self.rev += 1;
         self.dirty = true;
+        self.clean_at = None;
     }
 
     /// Il colore della modifica scelta.
@@ -1229,6 +1242,7 @@ impl App {
                     Ok((path, msg)) => {
                         ed.dirty = false;
                         ed.saved_len = ed.edits.len();
+                        ed.clean_at = Some(ed.undo.len());
                         ed.saved = Some(path.clone());
                         ed.save_msg = msg;
                         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -1351,6 +1365,7 @@ impl App {
 impl PdfEd {
     /// Porta la pagina `page` a quella y (punti) in cima alla zona.
     pub fn goto(&self, page: usize, y_pt: f32) {
+        self.pick.set(Some((page, f32::NAN)));
         let lay = self.lay.borrow();
         if let Some(top) = lay.tops.get(page) {
             self.scroll_to.set(Some((top + (y_pt * lay.k - 80.0).max(0.0)).max(0.0)));

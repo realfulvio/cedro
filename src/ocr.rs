@@ -816,69 +816,104 @@ fn detect_width() -> f32 {
     if crate::ocrpp::reader().is_some() { 1600.0 } else { 1000.0 }
 }
 
-/// I pezzi della stessa riga che il rilevamento ha diviso (succede attorno alle parole di una lettera, come «è»)
-/// tornano una riga sola: stessa altezza e poco spazio in mezzo. Le colonne, più lontane, restano separate.
-fn join_pieces(boxes: Vec<[f32; 4]>) -> Vec<[f32; 4]> {
-    let mut out: Vec<[f32; 4]> = Vec::new();
-    for b in boxes {
-        if let Some(l) = out.last_mut() {
-            let h = (l[3] - l[1]).min(b[3] - b[1]);
-            let overlap = l[3].min(b[3]) - l[1].max(b[1]);
-            let gap = b[0] - l[2];
-            if overlap > h * 0.6 && gap > -h && gap < h * 1.6 {
-                *l = [l[0].min(b[0]), l[1].min(b[1]), l[2].max(b[2]), l[3].max(b[3])];
-                continue;
-            }
-        }
-        out.push(b);
-    }
-    out
-}
-
 /// Le righe trovate da ocrs lette col modello migliore (PP-OCRv5 latino, accenti compresi), sull'immagine intera:
 /// (x, y, larghezza, altezza, riga letta). `None` se il modello non c'è (e non si è potuto scaricare).
+///
+/// Una riga si legge a pezzi, separati dove fra due parole c'è molto spazio (le colonne di una tabella): il modello
+/// legge bene gli spazi fra le parole, ma un buco largo lo salterebbe e incollerebbe le colonne.
 fn pp_read(original: &DynamicImage, factor: f32, lines: &[Vec<rten_imageproc::RotatedRect>]) -> Option<Vec<(f32, f32, f32, f32, crate::ocrpp::ReadLine)>> {
     let reader = crate::ocrpp::reader()?;
-    let mut boxes: Vec<[f32; 4]> = Vec::new();
-    for line in lines {
-        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        for r in line {
-            for p in r.corners() {
-                x0 = x0.min(p.x);
-                y0 = y0.min(p.y);
-                x1 = x1.max(p.x);
-                y1 = y1.max(p.y);
-            }
-        }
-        if x1 > x0 && y1 > y0 {
-            boxes.push([x0, y0, x1, y1]);
-        }
-    }
     let mut out = Vec::new();
-    for [x0, y0, x1, y1] in join_pieces(boxes) {
-        let (x, y, w, h) = (x0 / factor, y0 / factor, (x1 - x0) / factor, (y1 - y0) / factor);
-        let crop = crate::ocrpp::crop(original, x, y, w, h);
-        let read = reader.read(&crop).ok()?;
-        if !read.text.is_empty() {
-            // Le parole sono misurate sul ritaglio (che ha un po' di margine): si riportano sulla riga.
-            let pad = (h * 0.15).max(2.0);
-            let cx = (x - pad).max(0.0);
-            let cw = crop.width() as f32;
-            let words = read.words.iter().map(|(t, a, b, c)| (t.clone(), ((cx + a * cw - x) / w).clamp(0.0, 1.0), ((cx + b * cw - x) / w).clamp(0.0, 1.0), *c)).collect();
-            out.push((x, y, w, h, crate::ocrpp::ReadLine { text: read.text, conf: read.conf, words }));
+    for line in lines {
+        let mut boxes: Vec<[f32; 4]> = line
+            .iter()
+            .map(|r| {
+                let c = r.corners();
+                let xs = c.iter().map(|p| p.x);
+                let ys = c.iter().map(|p| p.y);
+                [xs.clone().fold(f32::MAX, f32::min) / factor, ys.clone().fold(f32::MAX, f32::min) / factor, xs.fold(f32::MIN, f32::max) / factor, ys.fold(f32::MIN, f32::max) / factor]
+            })
+            .filter(|b| b[2] > b[0] && b[3] > b[1])
+            .collect();
+        if boxes.is_empty() {
+            continue;
         }
+        boxes.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let y0 = boxes.iter().map(|b| b[1]).fold(f32::MAX, f32::min);
+        let y1 = boxes.iter().map(|b| b[3]).fold(f32::MIN, f32::max);
+        let h = y1 - y0;
+        let pieces = split_at_gaps(&boxes, h);
+        let mut text = String::new();
+        let mut words = Vec::new();
+        let mut confs = Vec::new();
+        for [x0, _, x1, _] in pieces {
+            let w = x1 - x0;
+            let crop = crate::ocrpp::crop(original, x0, y0, w, h);
+            let read = reader.read(&crop).ok()?;
+            if read.text.is_empty() {
+                continue;
+            }
+            // Le parole sono misurate sul ritaglio (che ha un po' di margine): si riportano sull'immagine.
+            let cx = (x0 - (h * 0.15).max(2.0)).max(0.0);
+            let cw = crop.width() as f32;
+            for (t, a, b, c) in read.words {
+                words.push((t, cx + a * cw, cx + b * cw, c));
+            }
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(&read.text);
+            confs.push(read.conf);
+        }
+        if text.is_empty() {
+            continue;
+        }
+        let x = boxes[0][0];
+        let w = boxes.iter().map(|b| b[2]).fold(f32::MIN, f32::max) - x;
+        let words = words.into_iter().map(|(t, a, b, c)| (t, ((a - x) / w).clamp(0.0, 1.0), ((b - x) / w).clamp(0.0, 1.0), c)).collect();
+        let conf = confs.iter().sum::<f32>() / confs.len().max(1) as f32;
+        out.push((x, y0, w, h, crate::ocrpp::ReadLine { text, conf, words }));
     }
     Some(out)
+}
+
+/// I pezzi di una riga: parole vicine insieme, un pezzo nuovo dove lo spazio supera l'altezza della riga.
+fn split_at_gaps(boxes: &[[f32; 4]], h: f32) -> Vec<[f32; 4]> {
+    let mut out: Vec<[f32; 4]> = Vec::new();
+    for b in boxes {
+        match out.last_mut() {
+            Some(l) if b[0] - l[2] < h => {
+                l[2] = l[2].max(b[2]);
+                l[1] = l[1].min(b[1]);
+                l[3] = l[3].max(b[3]);
+            }
+            _ => out.push(*b),
+        }
+    }
+    out
 }
 
 #[cfg(test)]
 mod pp_tests {
     /// Il lettore migliore (scaricato la prima volta) legge gli accenti italiani di una pagina vera.
     #[test]
-    fn pieces_of_one_line_join_but_columns_do_not() {
-        let joined = super::join_pieces(vec![[0.0, 0.0, 100.0, 20.0], [115.0, 1.0, 300.0, 21.0], [380.0, 0.0, 500.0, 20.0]]);
-        assert_eq!(joined.len(), 2);
-        assert_eq!(joined[0], [0.0, 0.0, 300.0, 21.0]);
+    #[ignore]
+    fn dump_table_lines() {
+        let img = image::load_from_memory(include_bytes!("../tests/fixtures/scan_tabella.jpg")).unwrap();
+        let straight = crate::ocrscan::deskew(&img);
+        let rules = crate::ocrscan::rules(&straight);
+        let clear = crate::ocrscan::enhance(&straight);
+        let lines = super::ocrs_lines(&crate::ocrscan::erase_rules(&clear, &rules)).unwrap();
+        for l in lines {
+            eprintln!("{:6.0} {:6.0} {:6.0} {:5.0} | {} | {:?}", l.x, l.y, l.w, l.h, l.text, l.words.iter().map(|w| (w.text.clone(), w.x as i32, w.w as i32)).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn words_stay_together_but_table_columns_split() {
+        let pieces = super::split_at_gaps(&[[0.0, 0.0, 100.0, 20.0], [110.0, 1.0, 300.0, 21.0], [380.0, 0.0, 500.0, 20.0]], 20.0);
+        assert_eq!(pieces.len(), 2);
+        assert_eq!(pieces[0], [0.0, 0.0, 300.0, 21.0]);
     }
 
     #[test]

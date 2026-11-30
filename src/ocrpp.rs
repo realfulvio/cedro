@@ -49,6 +49,9 @@ pub fn ready() -> bool {
 pub fn reader() -> Option<&'static Reader> {
     static R: OnceLock<Reader> = OnceLock::new();
     static TRIED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    if std::env::var_os("CEDRO_OCR_OCRS").is_some() {
+        return None;
+    }
     if let Some(r) = R.get() {
         return Some(r);
     }

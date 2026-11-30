@@ -153,7 +153,7 @@ mod wia {
     use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::System::Com::{
         CLSIDFromProgID, CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, CLSCTX_LOCAL_SERVER, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, DISPATCH_METHOD,
-        DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS,
+        DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS, EXCEPINFO,
     };
 
     /// Il formato PNG di WIA (wiaFormatPNG).
@@ -171,7 +171,17 @@ mod wia {
         let mut rev: Vec<VARIANT> = args.iter().rev().cloned().collect();
         let params = DISPPARAMS { rgvarg: if rev.is_empty() { std::ptr::null_mut() } else { rev.as_mut_ptr() }, rgdispidNamedArgs: std::ptr::null_mut(), cArgs: rev.len() as u32, cNamedArgs: 0 };
         let mut out = VARIANT::default();
-        obj.Invoke(id, &GUID::zeroed(), 0x0400, flags, &params, Some(&mut out), None, None).map_err(|e| format!("WIA: {} ({:#010x})", e.message(), e.code().0))?;
+        let mut ex = EXCEPINFO::default();
+        if let Err(e) = obj.Invoke(id, &GUID::zeroed(), 0x0400, flags, &params, Some(&mut out), Some(&mut ex), None) {
+            // Gli errori di WIA arrivano dentro l'eccezione (DISP_E_EXCEPTION): il codice vero è lì.
+            let code = if ex.scode != 0 { ex.scode } else { e.code().0 };
+            let text = ex.bstrDescription.to_string();
+            let text = if text.trim().is_empty() { e.message() } else { text };
+            let _ = std::mem::ManuallyDrop::into_inner(ex.bstrSource);
+            let _ = std::mem::ManuallyDrop::into_inner(ex.bstrDescription);
+            let _ = std::mem::ManuallyDrop::into_inner(ex.bstrHelpFile);
+            return Err(format!("WIA: {} ({:#010x})", text.trim(), code as u32));
+        }
         Ok(out)
     }
 
@@ -200,7 +210,8 @@ mod wia {
         // ShowAcquireImage(DeviceType, Intent, Bias, FormatID, AlwaysSelectDevice, UseCommonUI, CancelError)
         let args = [VARIANT::from(SCANNER), VARIANT::from(intent), VARIANT::from(MAX_QUALITY), VARIANT::from(BSTR::from(PNG)), VARIANT::from(false), VARIANT::from(true), VARIANT::from(false)];
         let got = call(&dlg, w!("ShowAcquireImage"), &args, DISPATCH_METHOD).map_err(|e| {
-            if e.contains("0x80210015") {
+            // 0x80210015: nessuno scanner; 0x80020009 senza altro dettaglio: lo stesso, visto su Windows 11.
+            if e.contains("0x80210015") || e.contains("0x80020009") {
                 "Nessuno scanner trovato: controlla che sia acceso e collegato.".to_string()
             } else {
                 e

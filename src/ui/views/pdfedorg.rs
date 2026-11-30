@@ -5,6 +5,7 @@
 
 use super::pdfeditor::{icons, E, WHITE};
 use crate::pdfmod::pages::Src;
+use crate::pdfmod::Edit;
 use crate::ui::core::{Act, Frame, HitKind, Scroll, BOLD, R, SEMI};
 use crate::ui::gfx::{Align as TA, Fit};
 use crate::ui::model::App;
@@ -151,6 +152,7 @@ pub(super) fn organizer(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
         let pr = ed.view_ref(p);
         let mut label = (p + 1).to_string();
         let src = match pr.src {
+            Src::Blank(..) if ed.edits.iter().any(|x| matches!(x, Edit::Image { page, .. } if *page == p)) => " immagine".to_string(),
             Src::Blank(..) => " vuota".to_string(),
             Src::File(fi, _) => format!(" · {}", crate::i18n::lit(&ed.pr.file_names.get(fi).map(|n| n.trim_end_matches(".pdf").chars().take(14).collect::<String>()).unwrap_or_default())),
             Src::Orig(_) => String::new(),
@@ -162,6 +164,20 @@ pub(super) fn organizer(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
         }
         f.p.text(&crate::i18n::lit(&label), cx - 6.0, cy + box_h + 4.0, tw + 12.0, 22.0, 12.5, if on { BOLD } else { SEMI }, if on { WHITE } else { (0xCF, 0xC6, 0xDC) }, TA::Center);
         f.hit_kind((cx - 8.0, cy - 8.0, tw + 16.0, box_h + 36.0), act, HitKind::Slider);
+        // La spunta in alto a sinistra aggiunge o toglie la pagina da quelle scelte (il clic sulla pagina sceglie solo lei).
+        if (hot || on || ns > 0) && drag.is_none() {
+            let (bx, by) = (img.0 + 6.0, img.1 + 6.0);
+            let tact = Act::Ed(EdAct::OrgToggle(p));
+            let t = f.hover_t(&tact, true);
+            f.p.shadow(bx, by, 24.0, 24.0, 12.0, 6.0, 0.4, 2.0);
+            if on {
+                f.p.circle(bx + 12.0, by + 12.0, 12.0, Some(e.acc), Some((mix(e.acc, WHITE, 0.4), 1.0)));
+                f.p.icon(crate::ui::assets::CHECK, bx + 5.0, by + 5.0, 14.0, WHITE);
+            } else {
+                f.p.circle(bx + 12.0, by + 12.0, 12.0, Some(mix((0x2A, 0x22, 0x3A), (0x4A, 0x3E, 0x66), t)), Some((mix(e.acc, WHITE, 0.5), 1.5)));
+            }
+            f.hit((bx, by, 24.0, 24.0), tact);
+        }
         if (hot || on) && drag.is_none() {
             let y0 = img.1 + 6.0;
             let x1 = img.0 + img.2 - 6.0;

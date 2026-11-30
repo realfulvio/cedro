@@ -263,7 +263,13 @@ fn selected_text_is_copied_highlighted_and_fonts_are_listed() {
         ed.pr.tsel = Some(cedro::ui::pdfedplan::TextSel { page: 0, from: w[0].center(), to: w[5].center() });
     }
     let _ = s.render(1536, 1024, 1.0);
-    s.act(Act::Ed(EdAct::TselCopy), &mut plat);
+    // La barra sopra il testo scelto prende davvero il clic (non la pagina sotto).
+    let copy = Act::Ed(EdAct::TselCopy);
+    let (r, top) = s.button_of(&copy).expect("manca la barra sopra il testo scelto");
+    assert_eq!(top, copy, "il clic su «Copia» lo prende un altro");
+    s.pointer_move(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
+    s.pointer_down(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
+    s.pointer_up(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0, &mut plat);
     assert!(plat.copiato.split_whitespace().count() >= 5, "copiato: {:?}", plat.copiato);
     s.act(Act::Ed(EdAct::TselMark(pdfmod::MarkKind::Highlight)), &mut plat);
     assert!(s.app.ed.as_ref().unwrap().edits.iter().any(|e| matches!(e, Edit::Mark { .. })));

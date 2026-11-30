@@ -113,6 +113,8 @@ pub enum EdAct {
     // --- Pagine
     /// Una pagina dell'organizzatore (clic per sceglierla, si trascina per spostarla).
     OrgCard(usize),
+    /// La spunta di una pagina nell'organizzatore: la aggiunge o la toglie da quelle scelte.
+    OrgToggle(usize),
     /// Gira di quarti di giro le pagine scelte (o quella indicata).
     OrgRotate(Option<usize>, i32),
     OrgDup,
@@ -993,12 +995,8 @@ impl Screen {
             Phase::Up => {
                 let Some(o) = ed.pr.org.take() else { return };
                 if !o.moved {
-                    if let Some(k) = ed.pr.psel.iter().position(|p| *p == o.from) {
-                        ed.pr.psel.remove(k);
-                    } else {
-                        ed.pr.psel.push(o.from);
-                        ed.pr.psel.sort_unstable();
-                    }
+                    // Il clic sceglie solo questa pagina (le altre si aggiungono con la spunta); e la mostra.
+                    ed.pr.psel = vec![o.from];
                     ed.pr.anchor = Some(o.from);
                     return;
                 }

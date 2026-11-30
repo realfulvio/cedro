@@ -3700,3 +3700,6 @@ lo scanner si è fermato	the scanner stopped
 Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	The model that reads lines with accents (downloaded at the first OCR, in ONNX).
 PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 Latin (PaddleOCR)
 PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · to download
+file non più grandi di {#} MB	files no bigger than {} MB
+{#} immagine	{} image
+{#} immagine · {#}°	{} image · {}°
