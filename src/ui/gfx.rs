@@ -487,17 +487,28 @@ pub fn stemma(quale: crate::edizione::Stemma) -> Option<&'static Image> {
     .as_ref()
 }
 
-/// Il PNG di un simbolo (Cedro o Labs) decodificato una volta sola.
-fn simbolo_png(png: &'static [u8]) -> Option<&'static Image> {
-    static CEDRO: OnceLock<Option<Image>> = OnceLock::new();
-    static LABS: OnceLock<Option<Image>> = OnceLock::new();
-    let cell = if std::ptr::eq(png, crate::edizione::ICONA_LABS) { &LABS } else { &CEDRO };
-    cell.get_or_init(|| {
-        let rgba = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8();
+/// Il simbolo (Cedro o Labs) già alla misura in pixel che serve: si parte dal PNG più vicino sopra quella misura
+/// e si riduce una volta sola con Lanczos, così i raggi restano nitidi anche a 20-30 px. Una copia per misura.
+fn simbolo_png(labs: bool, px: u32) -> Option<&'static Image> {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static CACHE: OnceLock<Mutex<HashMap<(bool, u32), Option<&'static Image>>>> = OnceLock::new();
+    let mut cache = CACHE.get_or_init(Default::default).lock().ok()?;
+    if let Some(r) = cache.get(&(labs, px)) {
+        return *r;
+    }
+    let fonti = if labs { &crate::edizione::SIMBOLO_LABS } else { &crate::edizione::SIMBOLO };
+    let img = (|| {
+        let bytes = [32u32, 64, 128, 256].iter().zip(fonti.iter()).find(|(l, _)| **l >= px).map(|(_, b)| *b).unwrap_or(fonti[3]);
+        let mut rgba = image::load_from_memory_with_format(bytes, image::ImageFormat::Png).ok()?.to_rgba8();
+        if rgba.width() != px {
+            rgba = image::imageops::resize(&rgba, px, px, image::imageops::FilterType::Lanczos3);
+        }
         let (w, h) = rgba.dimensions();
-        Image::from_rgba(w, h, rgba.as_raw())
-    })
-    .as_ref()
+        Image::from_rgba(w, h, rgba.as_raw()).map(|i| &*Box::leak(Box::new(i)))
+    })();
+    cache.insert((labs, px), img);
+    img
 }
 
 /// Come un'immagine riempie il suo riquadro.
@@ -1509,16 +1520,17 @@ impl<'a> Painter<'a> {
 
     /// Il simbolo Spicchio (la fetta di cedro con sfumature e lucido), quadrato di lato `size`.
     pub fn symbol(&mut self, x: f32, y: f32, size: f32) {
-        self.simbolo(crate::edizione::ICONA, x, y, size);
+        self.simbolo(false, x, y, size);
     }
 
     /// Lo stesso simbolo nei colori di Cedro 4 Labs (petrolio con lo spicchio ambra).
     pub fn symbol_labs(&mut self, x: f32, y: f32, size: f32) {
-        self.simbolo(crate::edizione::ICONA_LABS, x, y, size);
+        self.simbolo(true, x, y, size);
     }
 
-    fn simbolo(&mut self, png: &'static [u8], x: f32, y: f32, size: f32) {
-        if let Some(img) = simbolo_png(png) {
+    fn simbolo(&mut self, labs: bool, x: f32, y: f32, size: f32) {
+        let px = (size * self.scale).round().max(1.0) as u32;
+        if let Some(img) = simbolo_png(labs, px) {
             self.image(img, x, y, size, size, 0.0, Fit::Contain);
         }
     }
