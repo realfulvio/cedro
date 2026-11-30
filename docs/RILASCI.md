@@ -10,6 +10,7 @@ Ogni versione pubblicata finora, dalla più recente alla prima. Le note complete
 
 | Versione | Data | Cosa porta |
 | --- | --- | --- |
+| [0.63.0](https://github.com/realfulvio/cedro/releases/tag/v0.63.0) | 30/11 | **Editor PDF con pagine, OCR e testo**: organizza, inserisci (anche dallo scanner), estrai, dividi, unisci e ritaglia le pagine; OCR con parole incerte da rivedere e raddrizzamento; selezione del testo col trascinamento e sostituzione dei caratteri. **Logo e icone nuovi** |
 | [0.62.0](https://github.com/realfulvio/cedro/releases/tag/v0.62.0) | 30/11 | **Download molto più veloci**: modelli e componenti scaricati a blocchi con otto connessioni e ripresa (un modello da 487 MB da 70 a 10 secondi), server di riserva per Hugging Face e GitHub con controllo SHA-256, Video dal web che scarica da solo i link diretti a file, HLS e DASH senza yt-dlp |
 | [0.61.0](https://github.com/realfulvio/cedro/releases/tag/v0.61.0) | 26/11 | **Cedro 4 Labs più ordinata**: campo «Campione» fisso in alto, file in coda in un elenco con caselle come in Esplora file (Spazio, Ctrl+A, frecce; o le miniature di prima), stesso nome per comando, pannello e pulsante, riga di stato in fondo |
 | [0.60.1](https://github.com/realfulvio/cedro/releases/tag/v0.60.1) | 26/11 | **Correzioni della lettura degli strumenti**: messaggi d'errore dei 34 formati tradotti nelle 5 lingue, CSV piatto con la virgola decimale per l'Excel italiano, niente «2 pagine» sui file di dati nella coda; testi con numeri tradotti 80× più in fretta nelle lingue diverse dall'italiano |
