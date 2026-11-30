@@ -57,6 +57,9 @@ impl Screen {
                 ed.insert_pages(n, vec![PageRef::new(Src::Blank(w, h))], None);
             }
             EdAct::InsWhat(v) => ed.pr.ins_what = v,
+            EdAct::ScanDpi(v) => ed.pr.scan_dpi = v,
+            EdAct::ScanColor => ed.pr.scan_color = !ed.pr.scan_color,
+            EdAct::ScanFeeder => ed.pr.scan_feeder = !ed.pr.scan_feeder,
             EdAct::InsWhere(v) => ed.pr.ins_where = v,
             EdAct::InsertGo => self.ed_insert(plat),
             EdAct::ExtEach => ed.pr.ext_each = !ed.pr.ext_each,
@@ -322,6 +325,17 @@ impl Screen {
                     ed.push(Edit::Image { page: at, rect, data: Arc::new(data) });
                     at += 1;
                 }
+            }
+            3 => {
+                if ed.pr.scanning {
+                    return;
+                }
+                ed.pr.scanning = true;
+                ed.pr.scan_id += 1;
+                ed.pr.scan_at = at;
+                let opts = crate::scanner::Options { dpi: ed.pr.scan_dpi, color: ed.pr.scan_color, feeder: ed.pr.scan_feeder };
+                let id = ed.pr.scan_id;
+                self.app.edw.scan(id, opts);
             }
             _ => ed.insert_pages(at, vec![PageRef::new(Src::Blank(w, h))], None),
         }

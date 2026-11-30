@@ -3665,3 +3665,26 @@ Ruota a destra	Girar para a direita
 {#} vuota	{} em branco
 {#} vuota · {#}°	{} em branco · {}°
 nuovo	novo
+Dallo scanner…	Do scanner…
+con la finestra di scansione di Windows	com a janela de digitalização do Windows
+con SANE: lo scanner collegato	com SANE: o scanner conectado
+{#} dpi	{} dpi
+A colori	Em cores
+spento: in bianco e nero (grigi), file più leggero	desligado: preto e branco (cinza), arquivo mais leve
+Tutti i fogli del caricatore	Todas as folhas do alimentador
+se lo scanner ne ha uno: una pagina per foglio	se o scanner tiver um: uma página por folha
+Scansiono…	Digitalizando…
+Scansiona	Digitalizar
+Pagina scansionata e inserita.	Página digitalizada e inserida.
+{#} pagine scansionate e inserite.	{} páginas digitalizadas e inseridas.
+Per lo scanner serve SANE: installa il pacchetto «sane» (o «sane-utils») e riprova.	O scanner precisa do SANE: instale o pacote «sane» (ou «sane-utils») e tente de novo.
+Nessuno scanner trovato: controlla che sia acceso e collegato.	Nenhum scanner encontrado: verifique se está ligado e conectado.
+Lo scanner non ha scansionato: {}	O scanner não digitalizou: {}
+Il caricatore è vuoto: metti i fogli e riprova.	O alimentador está vazio: coloque as folhas e tente de novo.
+Windows non ha il servizio di scansione (WIA).	O Windows não tem o serviço de digitalização (WIA).
+scansione non leggibile: {}	digitalização ilegível: {}
+Su questo sistema lo scanner non si può usare da Cedro.	Neste sistema o scanner não pode ser usado pelo Cedro.
+lo scanner si è fermato	o scanner parou
+Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	O modelo que lê as linhas com acentos (baixado no primeiro OCR, em ONNX).
+PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 latino (PaddleOCR)
+PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · para baixar

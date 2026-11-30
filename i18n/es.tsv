@@ -3663,3 +3663,26 @@ Ruota a destra	Girar a la derecha
 {#} vuota	{} en blanco
 {#} vuota · {#}°	{} en blanco · {}°
 nuovo	nuevo
+Dallo scanner…	Desde el escáner…
+con la finestra di scansione di Windows	con la ventana de escaneo de Windows
+con SANE: lo scanner collegato	con SANE: el escáner conectado
+{#} dpi	{} dpi
+A colori	En color
+spento: in bianco e nero (grigi), file più leggero	apagado: blanco y negro (grises), archivo más ligero
+Tutti i fogli del caricatore	Todas las hojas del alimentador
+se lo scanner ne ha uno: una pagina per foglio	si el escáner tiene uno: una página por hoja
+Scansiono…	Escaneando…
+Scansiona	Escanear
+Pagina scansionata e inserita.	Página escaneada e insertada.
+{#} pagine scansionate e inserite.	{} páginas escaneadas e insertadas.
+Per lo scanner serve SANE: installa il pacchetto «sane» (o «sane-utils») e riprova.	El escáner necesita SANE: instala el paquete «sane» (o «sane-utils») y vuelve a intentarlo.
+Nessuno scanner trovato: controlla che sia acceso e collegato.	Ningún escáner encontrado: comprueba que esté encendido y conectado.
+Lo scanner non ha scansionato: {}	El escáner no escaneó: {}
+Il caricatore è vuoto: metti i fogli e riprova.	El alimentador está vacío: pon las hojas y vuelve a intentarlo.
+Windows non ha il servizio di scansione (WIA).	Windows no tiene el servicio de escaneo (WIA).
+scansione non leggibile: {}	escaneo ilegible: {}
+Su questo sistema lo scanner non si può usare da Cedro.	En este sistema el escáner no se puede usar desde Cedro.
+lo scanner si è fermato	el escáner se detuvo
+Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	El modelo que lee las líneas con acentos (descargado en el primer OCR, en ONNX).
+PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 latino (PaddleOCR)
+PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · por descargar

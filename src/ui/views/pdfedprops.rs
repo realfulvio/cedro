@@ -933,6 +933,19 @@ fn insert_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     y = pick_row(f, e, fl, y, "Pagina vuota", "della misura di quella scelta", w == 0, EdAct::InsWhat(0));
     y = pick_row(f, e, fl, y, "Da un altro PDF…", "tutte le sue pagine, con commenti e campi", w == 1, EdAct::InsWhat(1));
     y = pick_row(f, e, fl, y, "Da un'immagine…", "JPEG, PNG, HEIC: una per pagina", w == 2, EdAct::InsWhat(2));
+    let scan_sub = if cfg!(windows) { "con la finestra di scansione di Windows" } else { "con SANE: lo scanner collegato" };
+    y = pick_row(f, e, fl, y, "Dallo scanner…", scan_sub, w == 3, EdAct::InsWhat(3));
+    if w == 3 {
+        y = label(f, e, fl, y + 4.0, "Risoluzione");
+        if fl.vis(y, 32.0) {
+            let d = ed.pr.scan_dpi;
+            let items: Vec<(String, bool, Act)> = [150u32, 200, 300, 600].iter().map(|&v| (format!("{v} dpi"), d == v, Act::Ed(EdAct::ScanDpi(v)))).collect();
+            seg(f, e, (fl.x, y, fl.w, 32.0), &items);
+        }
+        y += 44.0;
+        y = toggle_row(f, e, fl, y, "A colori", "spento: in bianco e nero (grigi), file più leggero", ed.pr.scan_color, EdAct::ScanColor);
+        y = toggle_row(f, e, fl, y, "Tutti i fogli del caricatore", "se lo scanner ne ha uno: una pagina per foglio", ed.pr.scan_feeder, EdAct::ScanFeeder);
+    }
     y = label(f, e, fl, y + 4.0, "Dove");
     if fl.vis(y, 32.0) {
         let wh = ed.pr.ins_where;
@@ -952,7 +965,12 @@ fn insert_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
         (None, _) => "Nessuna pagina scelta: va in fondo.".to_string(),
     };
     y = note(f, fl, y, &hint, 12.5, e.muted);
-    big_button(f, e, fl, y, "Inserisci", EdAct::InsertGo, true)
+    let go = match (w, ed.pr.scanning) {
+        (3, true) => "Scansiono…",
+        (3, false) => "Scansiona",
+        _ => "Inserisci",
+    };
+    big_button(f, e, fl, y, go, EdAct::InsertGo, !(w == 3 && ed.pr.scanning))
 }
 
 fn extract_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {

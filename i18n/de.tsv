@@ -3666,3 +3666,26 @@ Ruota a destra	Nach rechts drehen
 {#} vuota	{} leer
 {#} vuota · {#}°	{} leer · {}°
 nuovo	neu
+Dallo scanner…	Vom Scanner…
+con la finestra di scansione di Windows	mit dem Scanfenster von Windows
+con SANE: lo scanner collegato	mit SANE: der angeschlossene Scanner
+{#} dpi	{} dpi
+A colori	In Farbe
+spento: in bianco e nero (grigi), file più leggero	aus: Schwarzweiß (Graustufen), kleinere Datei
+Tutti i fogli del caricatore	Alle Blätter im Einzug
+se lo scanner ne ha uno: una pagina per foglio	falls der Scanner einen hat: eine Seite pro Blatt
+Scansiono…	Scanne…
+Scansiona	Scannen
+Pagina scansionata e inserita.	Seite gescannt und eingefügt.
+{#} pagine scansionate e inserite.	{} Seiten gescannt und eingefügt.
+Per lo scanner serve SANE: installa il pacchetto «sane» (o «sane-utils») e riprova.	Für den Scanner wird SANE benötigt: das Paket «sane» (oder «sane-utils») installieren und erneut versuchen.
+Nessuno scanner trovato: controlla che sia acceso e collegato.	Kein Scanner gefunden: prüfen, ob er eingeschaltet und angeschlossen ist.
+Lo scanner non ha scansionato: {}	Der Scanner hat nicht gescannt: {}
+Il caricatore è vuoto: metti i fogli e riprova.	Der Einzug ist leer: Blätter einlegen und erneut versuchen.
+Windows non ha il servizio di scansione (WIA).	Windows hat den Scandienst (WIA) nicht.
+scansione non leggibile: {}	Scan nicht lesbar: {}
+Su questo sistema lo scanner non si può usare da Cedro.	Auf diesem System kann der Scanner nicht aus Cedro genutzt werden.
+lo scanner si è fermato	der Scanner hat angehalten
+Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	Das Modell, das Zeilen mit Akzenten liest (beim ersten OCR heruntergeladen, in ONNX).
+PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 Latein (PaddleOCR)
+PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · herunterzuladen

@@ -607,6 +607,7 @@ dependencies = [
  "roxmltree 0.21.2",
  "rsa",
  "rten",
+ "rten-imageproc",
  "rten-simd",
  "rten-tensor",
  "rust_xlsxwriter",

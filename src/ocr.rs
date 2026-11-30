@@ -260,8 +260,9 @@ fn join_line(out: &mut String, next: &str) {
 fn ocrs_lines(image: &DynamicImage) -> Result<Vec<Line>, String> {
     use ocrs::TextItem;
     crate::accel::apply();
+    let original = image;
     // Il modello latino legge meglio pagine larghe circa 1000 pixel.
-    let factor = (1000.0 / image.width().max(1) as f32).min(1.0);
+    let factor = (detect_width() / image.width().max(1) as f32).min(1.0);
     let small;
     let image = if factor < 1.0 {
         small = crate::imgfmt::ridimensiona_entro(
@@ -280,6 +281,19 @@ fn ocrs_lines(image: &DynamicImage) -> Result<Vec<Line>, String> {
     let input = engine.prepare_input(source).map_err(|e| e.to_string())?;
     let words = engine.detect_words(&input).map_err(|e| e.to_string())?;
     let rects = engine.find_text_lines(&input, &words);
+    if let Some(read) = pp_read(original, factor, &rects) {
+        return Ok(read
+            .into_iter()
+            .map(|(x, y, w, h, l)| Line {
+                text: l.text.clone(),
+                words: l.words.iter().map(|(t, a, b, _)| Word { text: t.clone(), x: x + a * w, w: (b - a) * w }).collect(),
+                x,
+                y,
+                w,
+                h,
+            })
+            .collect());
+    }
     let found = engine.recognize_text(&input, &rects).map_err(|e| e.to_string())?;
     Ok(found
         .into_iter()
@@ -683,7 +697,8 @@ fn parse_tsv_words(tsv: &str) -> Vec<WordBox> {
 
 fn ocrs_words(image: &DynamicImage) -> Result<Vec<WordBox>, String> {
     crate::accel::apply();
-    let factor = (1000.0 / image.width().max(1) as f32).min(1.0);
+    let original = image;
+    let factor = (detect_width() / image.width().max(1) as f32).min(1.0);
     let small;
     let image = if factor < 1.0 {
         small = crate::imgfmt::ridimensiona_entro(image, (image.width() as f32 * factor) as u32, (image.height() as f32 * factor) as u32, image::imageops::FilterType::Lanczos3);
@@ -697,6 +712,15 @@ fn ocrs_words(image: &DynamicImage) -> Result<Vec<WordBox>, String> {
     let input = engine.prepare_input(source).map_err(|e| e.to_string())?;
     let words = engine.detect_words(&input).map_err(|e| e.to_string())?;
     let rects = engine.find_text_lines(&input, &words);
+    if let Some(read) = pp_read(original, factor, &rects) {
+        let mut out = Vec::new();
+        for (x, y, w, h, l) in read {
+            for (t, a, b, conf) in l.words {
+                out.push(WordBox { text: t, x: x + a * w, y, w: (b - a) * w, h, conf });
+            }
+        }
+        return Ok(out);
+    }
     let found = engine.recognize_text(&input, &rects).map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for line in found.into_iter().flatten() {
@@ -784,4 +808,94 @@ fn windows_words(image: &DynamicImage, langs: &[String]) -> Result<Vec<WordBox>,
         }
     }
     Ok(out)
+}
+
+/// La larghezza a cui ocrs cerca le righe: 1000 pixel per il suo lettore; col lettore migliore più grande,
+/// così si trovano anche le parole di una lettera («è», «a») in fondo alle righe.
+fn detect_width() -> f32 {
+    if crate::ocrpp::reader().is_some() { 1600.0 } else { 1000.0 }
+}
+
+/// I pezzi della stessa riga che il rilevamento ha diviso (succede attorno alle parole di una lettera, come «è»)
+/// tornano una riga sola: stessa altezza e poco spazio in mezzo. Le colonne, più lontane, restano separate.
+fn join_pieces(boxes: Vec<[f32; 4]>) -> Vec<[f32; 4]> {
+    let mut out: Vec<[f32; 4]> = Vec::new();
+    for b in boxes {
+        if let Some(l) = out.last_mut() {
+            let h = (l[3] - l[1]).min(b[3] - b[1]);
+            let overlap = l[3].min(b[3]) - l[1].max(b[1]);
+            let gap = b[0] - l[2];
+            if overlap > h * 0.6 && gap > -h && gap < h * 1.6 {
+                *l = [l[0].min(b[0]), l[1].min(b[1]), l[2].max(b[2]), l[3].max(b[3])];
+                continue;
+            }
+        }
+        out.push(b);
+    }
+    out
+}
+
+/// Le righe trovate da ocrs lette col modello migliore (PP-OCRv5 latino, accenti compresi), sull'immagine intera:
+/// (x, y, larghezza, altezza, riga letta). `None` se il modello non c'è (e non si è potuto scaricare).
+fn pp_read(original: &DynamicImage, factor: f32, lines: &[Vec<rten_imageproc::RotatedRect>]) -> Option<Vec<(f32, f32, f32, f32, crate::ocrpp::ReadLine)>> {
+    let reader = crate::ocrpp::reader()?;
+    let mut boxes: Vec<[f32; 4]> = Vec::new();
+    for line in lines {
+        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        for r in line {
+            for p in r.corners() {
+                x0 = x0.min(p.x);
+                y0 = y0.min(p.y);
+                x1 = x1.max(p.x);
+                y1 = y1.max(p.y);
+            }
+        }
+        if x1 > x0 && y1 > y0 {
+            boxes.push([x0, y0, x1, y1]);
+        }
+    }
+    let mut out = Vec::new();
+    for [x0, y0, x1, y1] in join_pieces(boxes) {
+        let (x, y, w, h) = (x0 / factor, y0 / factor, (x1 - x0) / factor, (y1 - y0) / factor);
+        let crop = crate::ocrpp::crop(original, x, y, w, h);
+        let read = reader.read(&crop).ok()?;
+        if !read.text.is_empty() {
+            // Le parole sono misurate sul ritaglio (che ha un po' di margine): si riportano sulla riga.
+            let pad = (h * 0.15).max(2.0);
+            let cx = (x - pad).max(0.0);
+            let cw = crop.width() as f32;
+            let words = read.words.iter().map(|(t, a, b, c)| (t.clone(), ((cx + a * cw - x) / w).clamp(0.0, 1.0), ((cx + b * cw - x) / w).clamp(0.0, 1.0), *c)).collect();
+            out.push((x, y, w, h, crate::ocrpp::ReadLine { text: read.text, conf: read.conf, words }));
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod pp_tests {
+    /// Il lettore migliore (scaricato la prima volta) legge gli accenti italiani di una pagina vera.
+    #[test]
+    fn pieces_of_one_line_join_but_columns_do_not() {
+        let joined = super::join_pieces(vec![[0.0, 0.0, 100.0, 20.0], [115.0, 1.0, 300.0, 21.0], [380.0, 0.0, 500.0, 20.0]]);
+        assert_eq!(joined.len(), 2);
+        assert_eq!(joined[0], [0.0, 0.0, 300.0, 21.0]);
+    }
+
+    #[test]
+    fn the_better_reader_keeps_italian_accents() {
+        if crate::ocrpp::reader().is_none() {
+            eprintln!("modello OCR non scaricabile qui: prova saltata");
+            return;
+        }
+        let pdf = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/circolare.pdf")).unwrap();
+        let (w, h, rgba) = super::render_page_rgba(&pdf, 0, 2400.0).unwrap();
+        let img = image::DynamicImage::ImageRgba8(image::RgbaImage::from_raw(w, h, rgba).unwrap());
+        let words = super::ocrs_words(&img).unwrap();
+        let text: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
+        let all = text.join(" ");
+        eprintln!("{all}");
+        assert!(text.iter().filter(|t| **t == "è").count() >= 15, "mancano le «è»: {all}");
+        assert!(all.contains("Circolare"), "{all}");
+        assert!(words.iter().all(|w| w.conf >= 0.0 && w.w > 0.0));
+    }
 }

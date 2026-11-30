@@ -3677,3 +3677,26 @@ Ruota a destra	Rotate right
 {#} vuota	{} blank
 {#} vuota · {#}°	{} blank · {}°
 nuovo	new
+Dallo scanner…	From the scanner…
+con la finestra di scansione di Windows	with the Windows scan window
+con SANE: lo scanner collegato	with SANE: the connected scanner
+{#} dpi	{} dpi
+A colori	In color
+spento: in bianco e nero (grigi), file più leggero	off: black and white (gray), lighter file
+Tutti i fogli del caricatore	All sheets in the feeder
+se lo scanner ne ha uno: una pagina per foglio	if the scanner has one: one page per sheet
+Scansiono…	Scanning…
+Scansiona	Scan
+Pagina scansionata e inserita.	Page scanned and inserted.
+{#} pagine scansionate e inserite.	{} pages scanned and inserted.
+Per lo scanner serve SANE: installa il pacchetto «sane» (o «sane-utils») e riprova.	The scanner needs SANE: install the «sane» (or «sane-utils») package and try again.
+Nessuno scanner trovato: controlla che sia acceso e collegato.	No scanner found: check that it's on and connected.
+Lo scanner non ha scansionato: {}	The scanner didn't scan: {}
+Il caricatore è vuoto: metti i fogli e riprova.	The feeder is empty: load the sheets and try again.
+Windows non ha il servizio di scansione (WIA).	Windows doesn't have the scan service (WIA).
+scansione non leggibile: {}	unreadable scan: {}
+Su questo sistema lo scanner non si può usare da Cedro.	On this system the scanner can't be used from Cedro.
+lo scanner si è fermato	the scanner stopped
+Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	The model that reads lines with accents (downloaded at the first OCR, in ONNX).
+PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 Latin (PaddleOCR)
+PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · to download

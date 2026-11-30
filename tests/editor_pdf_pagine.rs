@@ -276,3 +276,32 @@ fn selected_text_is_copied_highlighted_and_fonts_are_listed() {
     assert!(aspetta(&mut s, 60, |s| s.app.ed.as_ref().is_some_and(|e| !e.pr.swapping)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// «Inserisci > Dallo scanner…» col vero SANE: gira solo dove c'è lo scanner di prova di SANE («test», da abilitare in
+/// /etc/sane.d/dll.conf); altrove non c'è niente da scansionare.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_page_from_the_scanner_is_inserted_where_asked() {
+    let list = std::process::Command::new("scanimage").args(["-f", "%d%n"]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    if !list.lines().next().is_some_and(|d| d.starts_with("test")) {
+        return;
+    }
+    italiano();
+    let dir = cartella("scanner");
+    let path = dir.join("Circolare.pdf");
+    std::fs::write(&path, fixture("circolare.pdf")).unwrap();
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    let mut plat = Finta { scelti: Vec::new(), copiato: String::new() };
+    apri_editor(&mut s, &mut plat, &path);
+    let before = s.app.ed.as_ref().unwrap().page_count();
+    for a in [EdAct::InsWhat(3), EdAct::ScanDpi(150), EdAct::ScanColor, EdAct::InsWhere(0), EdAct::InsertGo] {
+        s.act(Act::Ed(a), &mut plat);
+    }
+    assert!(aspetta(&mut s, 60, |s| s.app.ed.as_ref().is_some_and(|e| !e.pr.scanning)), "lo scanner non ha risposto");
+    let ed = s.app.ed.as_ref().unwrap();
+    assert_eq!(ed.page_count(), before + 1, "{:?}", s.app.notice.as_ref().map(|n| n.text.clone()));
+    // Nessuna pagina scelta e «Prima»: va all'inizio, grande quanto il foglio scansionato a 150 dpi.
+    let (w, h) = ed.size_of(0);
+    assert!(w > 100.0 && h > 100.0, "{w}x{h}");
+    assert!(ed.edits.iter().any(|e| matches!(e, Edit::Image { page: 0, .. })));
+}

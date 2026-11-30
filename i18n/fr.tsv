@@ -3665,3 +3665,26 @@ Ruota a destra	Pivoter à droite
 {#} vuota	{} vierge
 {#} vuota · {#}°	{} vierge · {}°
 nuovo	nouveau
+Dallo scanner…	Depuis le scanner…
+con la finestra di scansione di Windows	avec la fenêtre de numérisation de Windows
+con SANE: lo scanner collegato	avec SANE : le scanner branché
+{#} dpi	{} dpi
+A colori	En couleur
+spento: in bianco e nero (grigi), file più leggero	désactivé : noir et blanc (gris), fichier plus léger
+Tutti i fogli del caricatore	Toutes les feuilles du chargeur
+se lo scanner ne ha uno: una pagina per foglio	si le scanner en a un : une page par feuille
+Scansiono…	Numérisation…
+Scansiona	Numériser
+Pagina scansionata e inserita.	Page numérisée et insérée.
+{#} pagine scansionate e inserite.	{} pages numérisées et insérées.
+Per lo scanner serve SANE: installa il pacchetto «sane» (o «sane-utils») e riprova.	Le scanner a besoin de SANE : installez le paquet «sane» (ou «sane-utils») et réessayez.
+Nessuno scanner trovato: controlla che sia acceso e collegato.	Aucun scanner trouvé : vérifiez qu'il est allumé et branché.
+Lo scanner non ha scansionato: {}	Le scanner n'a pas numérisé : {}
+Il caricatore è vuoto: metti i fogli e riprova.	Le chargeur est vide : mettez les feuilles et réessayez.
+Windows non ha il servizio di scansione (WIA).	Windows n'a pas le service de numérisation (WIA).
+scansione non leggibile: {}	numérisation illisible : {}
+Su questo sistema lo scanner non si può usare da Cedro.	Sur ce système le scanner ne peut pas être utilisé depuis Cedro.
+lo scanner si è fermato	le scanner s'est arrêté
+Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	Le modèle qui lit les lignes avec accents (téléchargé au premier OCR, en ONNX).
+PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 latin (PaddleOCR)
+PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · à télécharger

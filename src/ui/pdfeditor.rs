@@ -1204,6 +1204,25 @@ impl App {
                     }
                 }
             }
+            Msg::Scanned { id, pages } => {
+                if id == ed.pr.scan_id {
+                    ed.pr.scanning = false;
+                    match pages {
+                        Ok(list) if list.is_empty() => {}
+                        Ok(list) => {
+                            let mut at = ed.pr.scan_at.min(ed.page_count());
+                            let n = list.len();
+                            for (jpeg, w, h, dpi) in list {
+                                ed.insert_scan(at, jpeg, w, h, dpi);
+                                at += 1;
+                            }
+                            let text = if n == 1 { "Pagina scansionata e inserita.".to_string() } else { format!("{n} pagine scansionate e inserite.") };
+                            self.notice = Some(Notice { text, error: false });
+                        }
+                        Err(e) => self.notice = Some(Notice { text: e, error: true }),
+                    }
+                }
+            }
             Msg::Saved(r) => {
                 ed.saving = false;
                 match r {

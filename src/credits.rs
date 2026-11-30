@@ -59,6 +59,7 @@ pub const GROUPS: &[Group] = &[
             c("openreadout-jpegxr, ruzstd", "The OpenReadout Authors (da jxrlib di Microsoft), Moritz Borcherding", "BSD-2-Clause o MIT", "Legge le tessere JPEG XR e zstd dei file Zeiss CZI.", "github.com/openreadout/openreadout"),
             c("ocrs, rten", "Robert Knight", "MIT o Apache-2.0", "Fa i calcoli dei modelli: riconoscimento del testo e delle voci.", "github.com/robertknight/ocrs"),
             c("Modelli OCR di ocrs", "Robert Knight", "CC BY-SA 4.0", "I modelli che leggono il testo nelle immagini.", "github.com/robertknight/ocrs-models"),
+            c("PP-OCRv5 latino (PaddleOCR)", "PaddlePaddle", "Apache-2.0", "Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).", "github.com/PaddlePaddle/PaddleOCR"),
         ],
     },
     Group {
@@ -148,6 +149,7 @@ pub fn version_text(item: &Component) -> Option<String> {
             let have = trascrizione::installed_models();
             Some(if have.is_empty() { format!("{} · da scaricare", trascrizione::model_names(trascrizione::DEFAULT_MODEL)) } else { have.join(", ") })
         }
+        "PP-OCRv5 latino (PaddleOCR)" => Some(if crate::ocrpp::ready() { "PP-OCRv5 mobile".to_string() } else { "PP-OCRv5 mobile · da scaricare".to_string() }),
         "yt-dlp" => tool("yt-dlp", "ultima versione · da scaricare"),
         "FFmpeg" => tool("ffmpeg", "ultima versione · da scaricare"),
         "Deno" => tool("deno", "ultima versione · da scaricare"),

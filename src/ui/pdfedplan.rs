@@ -57,6 +57,14 @@ pub struct Premium {
     /// «Inserisci»: cosa (0 vuota, 1 da un PDF, 2 da un'immagine) e dove (0 prima, 1 dopo, 2 in fondo).
     pub ins_what: u8,
     pub ins_where: u8,
+    /// Lo scanner: dpi, colore, caricatore; `scanning` mentre la finestra dello scanner è aperta; `scan_at` dove vanno le pagine.
+    pub scan_dpi: u32,
+    pub scan_color: bool,
+    pub scan_feeder: bool,
+    pub scanning: bool,
+    pub scan_id: u64,
+    pub scan_at: usize,
+    pub scan_size: (f32, f32),
     /// «Estrai»: le pagine scritte, un file per pagina, toglierle poi da qui.
     pub ext_text: String,
     pub ext_each: bool,
@@ -121,6 +129,13 @@ impl Default for Premium {
             crop: [0.0; 4],
             crop_on: 0,
             export_id: 0,
+            scan_dpi: 300,
+            scan_color: true,
+            scan_feeder: false,
+            scanning: false,
+            scan_id: 0,
+            scan_at: 0,
+            scan_size: (595.0, 842.0),
             exporting: false,
             margins_id: 0,
             ocr_langs: vec!["ita", "eng"],
@@ -375,6 +390,14 @@ impl PdfEd {
     }
 
     /// Inserisce pagine nuove (vuote o da un altro PDF) alla posizione `at`.
+    /// Una pagina scansionata: grande quanto il foglio vero (pixel e dpi), con la scansione che la riempie.
+    pub fn insert_scan(&mut self, at: usize, jpeg: Arc<Vec<u8>>, w: u32, h: u32, dpi: u32) {
+        let k = 72.0 / dpi.max(50) as f32;
+        let (pw, ph) = ((w as f32 * k).clamp(36.0, 14400.0), (h as f32 * k).clamp(36.0, 14400.0));
+        self.insert_pages(at, vec![PageRef::new(Src::Blank(pw, ph))], None);
+        self.push(Edit::Image { page: at, rect: Rect::new(0.0, 0.0, pw, ph), data: jpeg });
+    }
+
     pub fn insert_pages(&mut self, at: usize, add: Vec<PageRef>, file: Option<(Arc<Vec<u8>>, Vec<PageSize>, String)>) {
         let plan = self.plan_now();
         let mut files: Vec<Arc<Vec<u8>>> = self.plan_files().to_vec();

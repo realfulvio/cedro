@@ -89,6 +89,8 @@ pub enum Msg {
     Swapped { id: u64, edits: Result<(Vec<Edit>, usize, usize), String> },
     /// I file scritti da «Estrai» e «Dividi»; `drop` sono le pagine da togliere poi da questo file.
     Exported { id: u64, files: Result<Vec<PathBuf>, String>, drop: Vec<usize> },
+    /// Le pagine arrivate dallo scanner: JPEG, misure in pixel, dpi.
+    Scanned { id: u64, pages: Result<Vec<(Arc<Vec<u8>>, u32, u32, u32)>, String> },
 }
 
 /// Una parola letta dall'OCR, in punti della pagina, con quanto è sicura (0-100).
@@ -156,6 +158,8 @@ struct Queue {
 
 pub struct Worker {
     queue: Arc<(Mutex<Queue>, Condvar)>,
+    tx: Sender<Event>,
+    wake: Arc<dyn Fn() + Send + Sync>,
 }
 
 /// Lo stato del thread: il file com'era e l'ultima copia modificata (un solo conto per tutte le pagine).
@@ -420,6 +424,7 @@ impl Worker {
     pub fn new(tx: Sender<Event>, wake: Arc<dyn Fn() + Send + Sync>) -> Worker {
         let queue = Arc::new((Mutex::new(Queue { jobs: VecDeque::new(), closed: false }), Condvar::new()));
         let q = queue.clone();
+        let (tx2, wake2) = (tx.clone(), wake.clone());
         std::thread::spawn(move || {
             let mut st = State { orig: None, cache: None };
             loop {
@@ -445,7 +450,19 @@ impl Worker {
                 wake();
             }
         });
-        Worker { queue }
+        Worker { queue, tx: tx2, wake: wake2 }
+    }
+
+    /// Scansiona in un thread suo (la finestra dello scanner può restare aperta a lungo): le pagine arrivano con `Msg::Scanned`.
+    pub fn scan(&self, id: u64, opts: crate::scanner::Options) {
+        let (tx, wake) = (self.tx.clone(), self.wake.clone());
+        std::thread::spawn(move || {
+            let pages = std::panic::catch_unwind(|| crate::scanner::acquire(opts))
+                .unwrap_or_else(|p| Err(super::model::panic_text(&*p)))
+                .map(|list| list.into_iter().map(|s| (Arc::new(s.jpeg), s.w, s.h, s.dpi)).collect());
+            let _ = tx.send(Event::PdEd(Msg::Scanned { id, pages }));
+            wake();
+        });
     }
 
     fn push(&self, job: Job, front: bool) {
