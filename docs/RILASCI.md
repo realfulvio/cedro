@@ -4,7 +4,7 @@
 
 Ogni versione pubblicata finora, dalla più recente alla prima. Le note complete di ciascuna, con i file da scaricare e il controllo antivirus, sono nella pagina [Releases](https://github.com/realfulvio/cedro/releases).
 
-> In tre settimane, dal 21 ottobre al 13 novembre 2026: **95 versioni** per Windows e Linux.
+> Dal 21 ottobre al 30 novembre 2026: **oltre 110 versioni** per Windows e Linux.
 
 ## Novembre 2026: Cedro 4 Labs e il nuovo aspetto
 
