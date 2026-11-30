@@ -17,12 +17,13 @@ pub mod fonts;
 pub mod form;
 pub mod geom;
 pub mod newtext;
+pub mod pages;
 pub mod redact;
 pub mod text;
 
 use std::sync::Arc;
 
-pub use apply::{apply, apply_with_report, open, read_all_texts, read_text, read_texts, Opened, SaveOpts};
+pub use apply::{apply, apply_upright, apply_with_report, open, read_all_texts, read_text, read_texts, Opened, SaveOpts};
 pub use text::{Align, TextBlock, TextPage, Word};
 
 /// Un rettangolo in punti, origine in alto a sinistra della pagina vista.
@@ -140,6 +141,15 @@ pub enum Edit {
     Redact { page: usize, rect: Rect, applied: bool },
     /// Toglie un commento che il file aveva già (oggetto della pagina).
     DeleteAnnot { page: usize, id: (u32, u16) },
+    /// Le pagine del file in un ordine nuovo (girate, ritagliate, doppie, vuote, da altri PDF): si applica prima
+    /// di tutto il resto, e le altre modifiche parlano delle pagine come escono. Ce n'è al massimo una.
+    Pages { files: Arc<Vec<Arc<Vec<u8>>>>, pages: Vec<pages::PageRef> },
+    /// Il testo letto dall'OCR su una pagina: una parola per riquadro. Invisibile sopra la scansione (si cerca e si
+    /// copia) o, con `visible`, testo vero al posto dell'immagine delle parole (si modifica come il resto).
+    OcrText { page: usize, words: Arc<Vec<(Rect, String)>>, visible: bool },
+    /// La pagina diventa questa immagine (JPEG) nel riquadro `rect` (di solito tutta la pagina): la scansione
+    /// raddrizzata e ripulita. Quello che c'era sulla pagina si toglie.
+    PageImage { page: usize, rect: Rect, data: Arc<Vec<u8>>, w: u32, h: u32 },
 }
 
 impl Edit {
@@ -156,8 +166,10 @@ impl Edit {
             | Edit::EditText { page, .. }
             | Edit::NewField { page, .. }
             | Edit::Redact { page, .. }
-            | Edit::DeleteAnnot { page, .. } => Some(*page),
-            Edit::FieldValue { .. } => None,
+            | Edit::DeleteAnnot { page, .. }
+            | Edit::OcrText { page, .. }
+            | Edit::PageImage { page, .. } => Some(*page),
+            Edit::FieldValue { .. } | Edit::Pages { .. } => None,
         }
     }
 

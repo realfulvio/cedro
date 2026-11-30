@@ -11,6 +11,7 @@ use super::gfx::Image;
 use super::model::Event;
 use crate::engine::Exists;
 use crate::pdfmod::text::Why;
+use crate::pdfmod::pages::PageRef;
 use crate::pdfmod::{self, find, Align, Edit, Opened, Rect, SaveOpts, Word};
 
 /// Le modifiche com'erano a una certa versione: il numero cambia a ogni modifica, e con lui i disegni.
@@ -71,6 +72,62 @@ pub enum Msg {
     Saved(Result<(PathBuf, String), String>),
     /// Quanti caratteri, immagini e commenti toglierebbe l'oscuramento applicato (per dirlo a chi lo ha fatto).
     Reported { rev: u64, glyphs: usize, images: usize, annots: usize },
+    /// Il file riletto dopo un cambio di pagine (commenti, campi e misure come sono adesso).
+    Reopened { rev: u64, opened: Opened },
+    /// L'OCR: a che punto è (pagine lette su quante) e, alla fine, le parole di ogni pagina.
+    OcrProgress { id: u64, done: usize, total: usize },
+    OcrDone { id: u64, pages: Result<Vec<(usize, Vec<OcrWord>)>, String> },
+    /// Le pagine scansionate e quanto sono storte (gradi), per la versione `rev`.
+    Inspected { rev: u64, scans: Vec<(usize, f32)> },
+    /// Le scansioni raddrizzate e ripulite: pagina, riquadro, JPEG, misure.
+    Deskewed { id: u64, pages: Result<Vec<(usize, Rect, Arc<Vec<u8>>, u32, u32)>, String> },
+    /// Dove sta il contenuto di ogni pagina (per togliere i margini bianchi).
+    Margins { id: u64, boxes: Vec<(usize, Rect)> },
+    /// I caratteri usati nel file.
+    Fonts { rev: u64, list: Vec<FontRow> },
+    /// Le modifiche che cambiano carattere ai paragrafi (quante, e quanti non si possono cambiare).
+    Swapped { id: u64, edits: Result<(Vec<Edit>, usize, usize), String> },
+    /// I file scritti da «Estrai» e «Dividi»; `drop` sono le pagine da togliere poi da questo file.
+    Exported { id: u64, files: Result<Vec<PathBuf>, String>, drop: Vec<usize> },
+    /// Le pagine arrivate dallo scanner: JPEG, misure in pixel, dpi.
+    Scanned { id: u64, pages: Result<Vec<(Arc<Vec<u8>>, u32, u32, u32)>, String> },
+}
+
+/// Una parola letta dall'OCR, in punti della pagina, con quanto è sicura (0-100).
+#[derive(Clone, Debug, PartialEq)]
+pub struct OcrWord {
+    pub rect: Rect,
+    pub text: String,
+    pub sure: f32,
+}
+
+/// Un carattere del file: nome, pagine (da 0) dove compare, se è incorporato (0 no, 1 solo le lettere usate, 2 tutto).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FontRow {
+    pub name: String,
+    pub pages: Vec<usize>,
+    pub embedded: u8,
+}
+
+/// Come dividere il file in più file.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SplitBy {
+    /// Ogni tot pagine.
+    Every(usize),
+    /// Alle pagine vuote (che si tolgono).
+    Blank,
+    /// Ai segnalibri del primo livello.
+    Bookmarks,
+    /// File non più grandi di tanti MB.
+    Size(u32),
+}
+
+/// Cosa esce da «Estrai» e «Dividi».
+#[derive(Clone, Debug, PartialEq)]
+pub enum Export {
+    /// Queste pagine (da 0): in un file solo o un file per pagina; `drop` = poi si tolgono da questo file.
+    Pages { pages: Vec<usize>, each: bool, drop: bool },
+    Split(SplitBy),
 }
 
 pub enum Job {
@@ -83,6 +140,15 @@ pub enum Job {
     Patterns { snap: Snap, id: u64, which: Vec<find::Pattern> },
     Replace { snap: Snap, id: u64, query: String, with: String, case: bool, whole: bool },
     Save { snap: Snap, opts: SaveOpts, source: PathBuf, dir: Option<PathBuf>, exists: Exists },
+    /// Rilegge commenti, campi e misure dopo un cambio di pagine.
+    Reopen { snap: Snap },
+    Ocr { snap: Snap, id: u64, pages: Vec<usize>, langs: Vec<String>, fast: bool },
+    Inspect { snap: Snap },
+    Deskew { snap: Snap, id: u64, pages: Vec<usize>, borders: bool, spots: bool },
+    Margins { snap: Snap, id: u64, pages: Vec<usize> },
+    Fonts { snap: Snap },
+    FontSwap { snap: Snap, id: u64, from: String, to: Option<String> },
+    Export { snap: Snap, id: u64, how: Export, source: PathBuf, dir: Option<PathBuf>, exists: Exists },
 }
 
 struct Queue {
@@ -92,6 +158,8 @@ struct Queue {
 
 pub struct Worker {
     queue: Arc<(Mutex<Queue>, Condvar)>,
+    tx: Sender<Event>,
+    wake: Arc<dyn Fn() + Send + Sync>,
 }
 
 /// Lo stato del thread: il file com'era e l'ultima copia modificata (un solo conto per tutte le pagine).
@@ -108,7 +176,8 @@ impl State {
                 return Ok(bytes.clone());
             }
         }
-        let bytes = if snap.edits.is_empty() { orig } else { Arc::new(pdfmod::apply(&orig, &snap.edits, &SaveOpts::default())?) };
+        // Le pagine dritte e intere: le gira e le ritaglia la schermata (i punti delle modifiche restano quelli).
+        let bytes = if snap.edits.is_empty() { orig } else { Arc::new(pdfmod::apply_upright(&orig, &snap.edits)?) };
         self.cache = Some((snap.rev, bytes.clone()));
         Ok(bytes)
     }
@@ -142,8 +211,9 @@ pub fn page_text(tp: &pdfmod::TextPage) -> PageText {
     PageText { w: tp.w, h: tp.h, blocks, words: tp.words.clone(), scan }
 }
 
-/// Disegna le pagine `pages` (da 0) di una copia del PDF: (pagina, lato lungo in pixel) → immagine.
-fn render_pages(bytes: &[u8], pages: &[(usize, u32)]) -> Vec<(usize, u32, Option<Image>)> {
+/// Disegna le pagine `pages` (da 0) di una copia del PDF: (pagina, lato lungo in pixel) → immagine. Con il piano
+/// delle pagine, l'immagine esce girata e ritagliata come la pagina uscirà (la copia ha le pagine dritte e intere).
+fn render_pages(bytes: &[u8], pages: &[(usize, u32)], plan: Option<&[PageRef]>) -> Vec<(usize, u32, Option<Image>)> {
     use hayro::hayro_interpret::InterpreterSettings;
     use hayro::hayro_syntax::Pdf;
     use hayro::vello_cpu::color::palette::css::WHITE;
@@ -157,19 +227,64 @@ fn render_pages(bytes: &[u8], pages: &[(usize, u32)]) -> Vec<(usize, u32, Option
         .map(|&(page, side)| {
             let img = all.get(page).and_then(|p| {
                 let (w, h) = p.render_dimensions();
-                let scale = side as f32 / w.max(h).max(1.0);
+                let pref = plan.and_then(|pl| pl.get(page));
+                // Il lato lungo chiesto è quello della pagina ritagliata: la pagina intera si disegna più grande.
+                let shown = pref.map(|r| pdfmod::pages::size_of(pdfmod::PageSize { w, h }, r)).unwrap_or(pdfmod::PageSize { w, h });
+                let side = side as f32 * (w.max(h) / shown.w.max(shown.h).max(1.0)).clamp(1.0, 4.0);
+                let scale = (side / w.max(h).max(1.0)).min(8000.0 / w.max(h).max(1.0));
                 let pixmap = PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE };
                 let rendered = render(p, &RenderCache::new(), &settings, &RenderSettings::default(), &pixmap);
-                let (w, h) = (rendered.width() as u32, rendered.height() as u32);
-                if w == 0 || h == 0 {
+                let (iw, ih) = (rendered.width() as u32, rendered.height() as u32);
+                if iw == 0 || ih == 0 {
                     return None;
                 }
                 let rgba = rendered.take_rgba8(hayro::vello_cpu::peniko::ImageAlphaType::Alpha);
-                Image::from_rgba(w, h, &rgba)
+                match pref {
+                    Some(r) if r.rot.rem_euclid(4) != 0 || r.crop.is_some() => {
+                        let (tw, th, px) = turn_crop(iw, ih, rgba, r, iw as f32 / w.max(1.0));
+                        Image::from_rgba(tw, th, &px)
+                    }
+                    _ => Image::from_rgba(iw, ih, &rgba),
+                }
             });
             (page, side, img)
         })
         .collect()
+}
+
+/// I pixel RGBA di una pagina dritta girati di `r.rot` quarti e ritagliati (`per_pt` pixel per punto).
+pub fn turn_crop(w: u32, h: u32, rgba: Vec<u8>, r: &PageRef, per_pt: f32) -> (u32, u32, Vec<u8>) {
+    let q = r.rot.rem_euclid(4);
+    let (tw, th) = if q % 2 == 1 { (h, w) } else { (w, h) };
+    let turned = if q == 0 {
+        rgba
+    } else {
+        let mut out = vec![0u8; rgba.len()];
+        for y in 0..h {
+            for x in 0..w {
+                let (nx, ny) = match q {
+                    1 => (h - 1 - y, x),
+                    2 => (w - 1 - x, h - 1 - y),
+                    _ => (y, w - 1 - x),
+                };
+                let s = ((y * w + x) * 4) as usize;
+                let d = ((ny * tw + nx) * 4) as usize;
+                out[d..d + 4].copy_from_slice(&rgba[s..s + 4]);
+            }
+        }
+        out
+    };
+    let Some(c) = r.crop else { return (tw, th, turned) };
+    let x0 = ((c.x * per_pt).round().max(0.0) as u32).min(tw.saturating_sub(1));
+    let y0 = ((c.y * per_pt).round().max(0.0) as u32).min(th.saturating_sub(1));
+    let cw = ((c.w * per_pt).round() as u32).clamp(1, tw - x0);
+    let ch = ((c.h * per_pt).round() as u32).clamp(1, th - y0);
+    let mut out = Vec::with_capacity((cw * ch * 4) as usize);
+    for y in y0..y0 + ch {
+        let s = ((y * tw + x0) * 4) as usize;
+        out.extend_from_slice(&turned[s..s + (cw * 4) as usize]);
+    }
+    (cw, ch, out)
 }
 
 fn is_boundary(c: &[char], a: usize, b: usize) -> bool {
@@ -249,7 +364,54 @@ fn target_for(source: &Path, dir: Option<&Path>, exists: Exists, tx: &Sender<Eve
     }
 }
 
-fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
+/// Un nome di file libero per `first` secondo la scelta «se esiste già» (`None` = saltarlo).
+fn target_free(first: &Path, exists: Exists, tx: &Sender<Event>) -> Option<PathBuf> {
+    if !first.exists() {
+        return Some(first.to_path_buf());
+    }
+    let stem = first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let dir = first.parent().map(Path::to_path_buf).unwrap_or_default();
+    let numbered = || (2..10_000).map(|n| dir.join(format!("{stem}-{n}.pdf"))).find(|p| !p.exists());
+    let choice = match exists {
+        Exists::Number => crate::engine::ExistsChoice::KeepBoth,
+        Exists::Replace => crate::engine::ExistsChoice::Replace,
+        Exists::Skip => crate::engine::ExistsChoice::Skip,
+        Exists::Ask => {
+            let (rtx, rrx) = std::sync::mpsc::channel();
+            tx.send(Event::Ask(first.to_path_buf(), rtx)).ok()?;
+            rrx.recv().unwrap_or(crate::engine::ExistsChoice::Skip)
+        }
+    };
+    match choice {
+        crate::engine::ExistsChoice::Replace => Some(first.to_path_buf()),
+        crate::engine::ExistsChoice::KeepBoth => numbered(),
+        crate::engine::ExistsChoice::Skip => None,
+    }
+}
+
+/// Le modifiche che riscrivono con il carattere `to` (`None` = quello del file) tutti i paragrafi scritti con
+/// `from`: (modifiche, quanti paragrafi, quanti non si potevano cambiare).
+fn swap_edits(bytes: &[u8], from: &str, to: Option<&str>) -> Result<(Vec<Edit>, usize, usize), String> {
+    let mut edits = Vec::new();
+    let mut skipped = 0;
+    for (page, tp) in pdfmod::read_all_texts(bytes)?.into_iter().enumerate() {
+        for b in tp.blocks.iter().filter(|b| b.font_name == from) {
+            if !(b.editable() && tp.complete) {
+                skipped += 1;
+                continue;
+            }
+            let font = match to {
+                Some(f) => pdfmod::FontChoice::Family(f.to_string()),
+                None => pdfmod::FontChoice::Same,
+            };
+            edits.push(Edit::EditText { page, rect: b.rect, text: b.text.clone(), size: None, bold: None, italic: None, color: None, font, align: None });
+        }
+    }
+    let n = edits.len();
+    Ok((edits, n, skipped))
+}
+
+pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = target.with_extension("pdf.cedro-tmp");
     std::fs::write(&tmp, bytes).map_err(|e| format!("non riesco a scrivere il file: {e}"))?;
     std::fs::rename(&tmp, target).map_err(|e| {
@@ -262,6 +424,7 @@ impl Worker {
     pub fn new(tx: Sender<Event>, wake: Arc<dyn Fn() + Send + Sync>) -> Worker {
         let queue = Arc::new((Mutex::new(Queue { jobs: VecDeque::new(), closed: false }), Condvar::new()));
         let q = queue.clone();
+        let (tx2, wake2) = (tx.clone(), wake.clone());
         std::thread::spawn(move || {
             let mut st = State { orig: None, cache: None };
             loop {
@@ -277,7 +440,7 @@ impl Worker {
                     g.jobs.pop_front()
                 };
                 let Some(job) = job else { continue };
-                let msgs = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut st, job, &tx)))
+                let msgs = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut st, job, &tx, &*wake)))
                     .unwrap_or_else(|p| vec![Msg::Failed(u64::MAX, super::model::panic_text(&*p))]);
                 for m in msgs {
                     if tx.send(Event::PdEd(m)).is_err() {
@@ -287,7 +450,19 @@ impl Worker {
                 wake();
             }
         });
-        Worker { queue }
+        Worker { queue, tx: tx2, wake: wake2 }
+    }
+
+    /// Scansiona in un thread suo (la finestra dello scanner può restare aperta a lungo): le pagine arrivano con `Msg::Scanned`.
+    pub fn scan(&self, id: u64, opts: crate::scanner::Options) {
+        let (tx, wake) = (self.tx.clone(), self.wake.clone());
+        std::thread::spawn(move || {
+            let pages = std::panic::catch_unwind(|| crate::scanner::acquire(opts))
+                .unwrap_or_else(|p| Err(super::model::panic_text(&*p)))
+                .map(|list| list.into_iter().map(|s| (Arc::new(s.jpeg), s.w, s.h, s.dpi)).collect());
+            let _ = tx.send(Event::PdEd(Msg::Scanned { id, pages }));
+            wake();
+        });
     }
 
     fn push(&self, job: Job, front: bool) {
@@ -350,7 +525,7 @@ impl Drop for Worker {
     }
 }
 
-fn run(st: &mut State, job: Job, tx: &Sender<Event>) -> Vec<Msg> {
+fn run(st: &mut State, job: Job, tx: &Sender<Event>, wake: &(dyn Fn() + Send + Sync)) -> Vec<Msg> {
     match job {
         Job::Open(path) => {
             let r = crate::input_file::read(&path).map_err(|e| format!("Non riesco a leggere il file: {e}")).and_then(|bytes| {
@@ -386,11 +561,12 @@ fn run(st: &mut State, job: Job, tx: &Sender<Event>) -> Vec<Msg> {
                     out.push(Msg::Text { rev: snap.rev, page: *page, text: tp.map(|t| Arc::new(page_text(&t))) });
                 }
             }
-            for (page, side, img) in render_pages(&bytes, &pages) {
+            let plan = pdfmod::apply::plan_of(&snap.edits).map(|(_, p)| p);
+            for (page, side, img) in render_pages(&bytes, &pages, plan) {
                 out.push(Msg::Page { rev: snap.rev, page, side, img });
             }
-            let small: Vec<(usize, u32)> = thumbs.iter().map(|p| (*p, 240)).collect();
-            for (page, _, img) in render_pages(&bytes, &small) {
+            let small: Vec<(usize, u32)> = thumbs.iter().map(|p| (*p, 320)).collect();
+            for (page, _, img) in render_pages(&bytes, &small, plan) {
                 out.push(Msg::Thumb { rev: snap.rev, page, img });
             }
             out
@@ -406,6 +582,70 @@ fn run(st: &mut State, job: Job, tx: &Sender<Event>) -> Vec<Msg> {
         Job::Replace { snap, id, query, with, case, whole } => {
             let edits = st.derived(&snap).and_then(|b| replace_edits(&b, &query, &with, case, whole));
             vec![Msg::Replaced { id, edits }]
+        }
+        Job::Reopen { snap } => {
+            let r = (|| {
+                let orig = st.orig.clone().ok_or("nessun file aperto")?;
+                let bytes = match pdfmod::apply::plan_of(&snap.edits) {
+                    Some((files, plan)) => pdfmod::apply::apply_pages(&orig, files, plan)?,
+                    None => orig.to_vec(),
+                };
+                pdfmod::open(&bytes)
+            })();
+            match r {
+                Ok(opened) => vec![Msg::Reopened { rev: snap.rev, opened }],
+                Err(e) => vec![Msg::Failed(snap.rev, e)],
+            }
+        }
+        Job::Ocr { snap, id, pages, langs, fast } => {
+            let bytes = match st.derived(&snap) {
+                Ok(b) => b,
+                Err(e) => return vec![Msg::OcrDone { id, pages: Err(e) }],
+            };
+            let total = pages.len();
+            let mut out = Vec::new();
+            for (k, page) in pages.iter().enumerate() {
+                let _ = tx.send(Event::PdEd(Msg::OcrProgress { id, done: k, total }));
+                wake();
+                let rot = pdfmod::apply::plan_of(&snap.edits).and_then(|(_, p)| p.get(*page)).map_or(0, |r| r.rot);
+                match super::pdfedocr::read_page(&bytes, *page, &langs, fast, rot) {
+                    Ok(words) => out.push((*page, words)),
+                    Err(e) => return vec![Msg::OcrDone { id, pages: Err(format!("pagina {}: {e}", page + 1)) }],
+                }
+            }
+            vec![Msg::OcrDone { id, pages: Ok(out) }]
+        }
+        Job::Inspect { snap } => match st.derived(&snap) {
+            Ok(b) => vec![Msg::Inspected { rev: snap.rev, scans: super::pdfedocr::inspect(&b) }],
+            Err(_) => Vec::new(),
+        },
+        Job::Deskew { snap, id, pages, borders, spots } => {
+            let r = st.derived(&snap).and_then(|b| super::pdfedocr::clean_pages(&b, &pages, borders, spots));
+            vec![Msg::Deskewed { id, pages: r }]
+        }
+        Job::Margins { snap, id, pages } => match st.derived(&snap) {
+            Ok(b) => vec![Msg::Margins { id, boxes: super::pdfedocr::content_boxes(&b, &pages) }],
+            Err(_) => vec![Msg::Margins { id, boxes: Vec::new() }],
+        },
+        Job::Fonts { snap } => match st.derived(&snap) {
+            Ok(b) => vec![Msg::Fonts { rev: snap.rev, list: super::pdfedocr::fonts_of(&b) }],
+            Err(_) => Vec::new(),
+        },
+        Job::FontSwap { snap, id, from, to } => {
+            let edits = st.derived(&snap).and_then(|b| swap_edits(&b, &from, to.as_deref()));
+            vec![Msg::Swapped { id, edits }]
+        }
+        Job::Export { snap, id, how, source, dir, exists } => {
+            let drop = match &how {
+                Export::Pages { pages, drop: true, .. } => pages.clone(),
+                _ => Vec::new(),
+            };
+            let files = (|| {
+                let orig = st.orig.clone().ok_or("nessun file aperto")?;
+                let bytes = pdfmod::apply(&orig, &snap.edits, &SaveOpts::default())?;
+                super::pdfedocr::export(&bytes, &how, &source, dir.as_deref(), exists, &|p: &Path| target_free(p, exists, tx))
+            })();
+            vec![Msg::Exported { id, files, drop }]
         }
         Job::Save { snap, opts, source, dir, exists } => {
             let r = (|| {

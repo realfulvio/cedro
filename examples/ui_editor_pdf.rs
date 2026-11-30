@@ -233,6 +233,56 @@ fn main() {
     settle(&mut s, 800);
     shot(&mut s, &out, "08-due-pagine");
 
+    // Le schede nuove: Pagine, OCR, testo scelto, caratteri.
+    s.act(Act::Ed(EdAct::TwoPages(false)), &mut plat);
+    s.act(Act::Ed(EdAct::Tab(EdTab::Pages)), &mut plat);
+    if let Some(ed) = s.app.ed.as_mut() {
+        ed.pr.psel = vec![1];
+    }
+    s.act(Act::Ed(EdAct::OrgRotate(None, 1)), &mut plat);
+    s.act(Act::Ed(EdAct::OrgAddBlank), &mut plat);
+    settle(&mut s, 2500);
+    shot(&mut s, &out, "10-pagine-organizza");
+    s.act(Act::Ed(EdAct::Tool(Tool::PgSplit)), &mut plat);
+    settle(&mut s, 600);
+    shot(&mut s, &out, "11-pagine-dividi");
+    s.act(Act::Ed(EdAct::Tool(Tool::PgCrop)), &mut plat);
+    if let Some(ed) = s.app.ed.as_mut() {
+        ed.pr.crop = [15.0, 15.0, 20.0, 20.0];
+    }
+    s.act(Act::Ed(EdAct::Thumb(0)), &mut plat);
+    settle(&mut s, 2000);
+    shot(&mut s, &out, "12-pagine-ritaglia");
+    if let Some(ed) = s.app.ed.as_mut() {
+        ed.pr.crop = [0.0; 4];
+    }
+    s.act(Act::Ed(EdAct::Tool(Tool::PgOrganize)), &mut plat);
+    s.act(Act::Ed(EdAct::Thumb(1)), &mut plat);
+    s.act(Act::Ed(EdAct::Tab(EdTab::Ocr)), &mut plat);
+    settle(&mut s, 2000);
+    shot(&mut s, &out, "13-ocr");
+    s.act(Act::Ed(EdAct::Tool(Tool::Deskew)), &mut plat);
+    settle(&mut s, 1500);
+    shot(&mut s, &out, "14-raddrizza");
+    s.act(Act::Ed(EdAct::Tab(EdTab::Text)), &mut plat);
+    s.act(Act::Ed(EdAct::Tool(Tool::SelectText)), &mut plat);
+    s.act(Act::Ed(EdAct::Thumb(0)), &mut plat);
+    settle(&mut s, 1500);
+    {
+        let ed = s.app.ed.as_ref().expect("editor");
+        let words: Vec<_> = ed.fresh_text(0).map(|t| t.words.iter().take(40).map(|w| w.rect).collect()).unwrap_or_default();
+        if words.len() > 20 {
+            let a = at(&s, 0, words[10].x + 1.0, words[10].y + 3.0);
+            let b = at(&s, 0, words[20].right() - 1.0, words[20].y + 3.0);
+            drag(&mut s, &mut plat, a, b);
+        }
+    }
+    settle(&mut s, 600);
+    shot(&mut s, &out, "15-testo-scelto");
+    s.act(Act::Ed(EdAct::Tool(Tool::Fonts)), &mut plat);
+    settle(&mut s, 1500);
+    shot(&mut s, &out, "16-caratteri");
+
     // Il salvataggio.
     s.act(Act::Ed(EdAct::Save), &mut plat);
     settle(&mut s, 3000);

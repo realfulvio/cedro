@@ -460,14 +460,14 @@ fn edit_text(doc: &mut Document, cx: &mut Ctx, page: ObjectId, geom: &Geom, rect
     let page_w = geom.w;
     let (box_w, wrap) = if multi {
         (block.rect.w, block.rect.w)
-    } else if align == Align::Left {
+    } else if matches!(align, Align::Left | Align::Justify) {
         let w = block.rect.w.max(page_w - 36.0 - block.rect.x);
         (w, w)
     } else {
         (block.rect.w, 0.0)
     };
     let lines = newtext::layout(&chars, wrap, &tp.fonts, &mut cx.bank);
-    let first_indent = if multi && align == Align::Left { (first_x0 - block.rect.x).max(0.0) } else { 0.0 };
+    let first_indent = if multi && matches!(align, Align::Left | Align::Justify) { (first_x0 - block.rect.x).max(0.0) } else { 0.0 };
     let base = first.base;
     let line_h = block.line_h * size_ratio;
 
@@ -507,6 +507,27 @@ fn add_text(doc: &mut Document, cx: &mut Ctx, page: ObjectId, geom: &Geom, x: f3
 
 /// Applica le modifiche al file e dà il PDF nuovo (con quello che si è tolto davvero con l'oscuramento).
 pub fn apply_with_report(bytes: &[u8], edits: &[Edit], opts: &SaveOpts) -> Result<(Vec<u8>, Report), String> {
+    apply_inner(bytes, edits, opts, true)
+}
+
+/// Come `apply`, ma senza il giro e il ritaglio delle pagine: le pagine come le vede l'editor mentre si lavora
+/// (le gira e le ritaglia la schermata, così i punti delle modifiche restano quelli della pagina dritta).
+pub fn apply_upright(bytes: &[u8], edits: &[Edit]) -> Result<Vec<u8>, String> {
+    apply_inner(bytes, edits, &SaveOpts::default(), false).map(|r| r.0)
+}
+
+fn apply_inner(bytes: &[u8], edits: &[Edit], opts: &SaveOpts, finish: bool) -> Result<(Vec<u8>, Report), String> {
+    // L'ordine delle pagine prima di tutto: le altre modifiche parlano delle pagine come escono. Il file con le
+    // pagine nuove si riscrive e si rilegge, così l'oscuramento ritrova anche le immagini dei PDF aggiunti.
+    let planned;
+    let plan = plan_of(edits);
+    let bytes = match plan {
+        Some((files, plan)) => {
+            planned = apply_pages(bytes, files, plan)?;
+            planned.as_slice()
+        }
+        None => bytes,
+    };
     let mut doc = load(bytes)?;
     let pages = pages_of(&doc);
     let geoms: Vec<Geom> = pages.iter().map(|p| Geom::of(&doc, *p)).collect();
@@ -571,10 +592,21 @@ pub fn apply_with_report(bytes: &[u8], edits: &[Edit], opts: &SaveOpts) -> Resul
                 form::forget(&mut doc, *annot_id);
                 annot::delete(&mut doc, id, *annot_id)?;
             }
-            Edit::FieldValue { .. } => {}
+            Edit::FieldValue { .. } | Edit::Pages { .. } => {}
+            Edit::OcrText { words, visible, .. } => {
+                ocr_text(&mut doc, &mut cx, id, geom, words, *visible)?;
+            }
+            Edit::PageImage { rect, data, w, h, .. } => {
+                cx.counter += 1;
+                page_image(&mut doc, id, geom, *rect, data, *w, *h, cx.counter)?;
+                cx.wrapped.remove(&id);
+            }
         }
     }
     cx.bank.finish(&mut doc);
+    if let (true, Some((_, plan))) = (finish, plan) {
+        super::pages::finish(&mut doc, plan)?;
+    }
     if opts.flatten {
         flatten(&mut doc, &mut cx.wrapped)?;
     }
@@ -585,6 +617,87 @@ pub fn apply_with_report(bytes: &[u8], edits: &[Edit], opts: &SaveOpts) -> Resul
     let mut out = Vec::new();
     doc.save_to(&mut out).map_err(|e| e.to_string())?;
     Ok((out, cx.report))
+}
+
+/// Il piano delle pagine nella lista (l'ultimo, se per sbaglio ce ne fosse più d'uno).
+pub fn plan_of(edits: &[Edit]) -> Option<(&[std::sync::Arc<Vec<u8>>], &[super::pages::PageRef])> {
+    edits.iter().rev().find_map(|e| match e {
+        Edit::Pages { files, pages } => Some((files.as_slice(), pages.as_slice())),
+        _ => None,
+    })
+}
+
+/// Solo l'ordine delle pagine del piano (dritte e intere): il file da cui ripartono le altre modifiche, e da cui
+/// l'editor rilegge commenti e campi.
+pub fn apply_pages(bytes: &[u8], files: &[std::sync::Arc<Vec<u8>>], plan: &[super::pages::PageRef]) -> Result<Vec<u8>, String> {
+    let mut doc = load(bytes)?;
+    super::pages::arrange(&mut doc, files, plan)?;
+    doc.prune_objects();
+    let mut out = Vec::new();
+    doc.save_to(&mut out).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// Il testo dell'OCR scritto nella pagina: ogni parola nel suo riquadro, allargata o stretta per riempirlo.
+/// Invisibile («3 Tr») sopra la scansione, oppure visibile su un fondo bianco che copre le lettere dell'immagine.
+fn ocr_text(doc: &mut Document, cx: &mut Ctx, page: ObjectId, geom: &Geom, words: &[(Rect, String)], visible: bool) -> Result<(), String> {
+    let mut ops = String::new();
+    let mut res: Vec<(String, ObjectId)> = Vec::new();
+    if visible {
+        // Prima i fondi bianchi (una riga alla volta, un poco più larghi delle parole), poi il testo sopra.
+        ops.push_str("q 1 1 1 rg\n");
+        for (r, _) in words {
+            let b = geom.rect_to_file(&r.inflate(1.0));
+            ops.push_str(&format!("{} {} {} {} re f\n", fmt_num(b[0]), fmt_num(b[1]), fmt_num(b[2] - b[0]), fmt_num(b[3] - b[1])));
+        }
+        ops.push_str("Q\n");
+    }
+    for (r, text) in words {
+        let text = text.trim();
+        if text.is_empty() || r.w <= 0.5 || r.h <= 0.5 {
+            continue;
+        }
+        let size = (r.h / 1.18).clamp(3.0, 200.0);
+        let st = Style { font: FontRef::Family("Carlito".into()), bold: false, italic: false, size, color: [0x10, 0x10, 0x10] };
+        let chars: Vec<(char, Style)> = text.chars().map(|c| (c, st.clone())).collect();
+        let lines = newtext::layout(&chars, 0.0, &[], &mut cx.bank);
+        let natural = lines.first().map_or(0.0, |l| l.width);
+        if natural <= 0.0 {
+            continue;
+        }
+        let tz = (r.w / natural * 100.0).clamp(20.0, 400.0);
+        let base = r.bottom() - size * 0.22;
+        let mut one = newtext::emit(&lines, r.x, base, 0.0, natural, Align::Left, size, geom, &[], &mut cx.bank, doc, &mut res);
+        let mode = if visible { 0 } else { 3 };
+        one = one.replace("BT ", &format!("BT {mode} Tr {} Tz ", fmt_num(tz)));
+        ops.push_str(&one);
+    }
+    for (n, id) in res {
+        newtext::add_resource(doc, page, "Font", &n, Object::Reference(id))?;
+    }
+    annot::push_content(doc, page, &ops, &mut cx.wrapped)
+}
+
+/// La pagina diventa solo l'immagine (JPEG) a tutta pagina: il contenuto di prima si toglie.
+#[allow(clippy::too_many_arguments)]
+fn page_image(doc: &mut Document, page: ObjectId, geom: &Geom, rect: Rect, data: &[u8], w: u32, h: u32, counter: usize) -> Result<(), String> {
+    let gray = image::load_from_memory(data).map(|i| i.color().channel_count() == 1).unwrap_or(false);
+    let dict = lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => w as i64, "Height" => h as i64, "BitsPerComponent" => 8, "ColorSpace" => if gray { "DeviceGray" } else { "DeviceRGB" }, "Filter" => "DCTDecode" };
+    let img = doc.add_object(Object::Stream(lopdf::Stream::new(dict, data.to_vec()).with_compression(false)));
+    let name = format!("CedroScan{counter}");
+    let bl = geom.to_file(rect.x, rect.bottom());
+    let br = geom.to_file(rect.right(), rect.bottom());
+    let tl = geom.to_file(rect.x, rect.y);
+    let ops = format!("q {} {} {} {} {} {} cm /{name} Do Q\n", fmt_num(br.0 - bl.0), fmt_num(br.1 - bl.1), fmt_num(tl.0 - bl.0), fmt_num(tl.1 - bl.1), fmt_num(bl.0), fmt_num(bl.1));
+    let content = doc.add_object(lopdf::Stream::new(lopdf::Dictionary::new(), ops.into_bytes()));
+    let mut xo = lopdf::Dictionary::new();
+    xo.set(name.as_bytes().to_vec(), Object::Reference(img));
+    let mut res = lopdf::Dictionary::new();
+    res.set("XObject", Object::Dictionary(xo));
+    let d = doc.get_dictionary_mut(page).map_err(|e| e.to_string())?;
+    d.set("Contents", Object::Reference(content));
+    d.set("Resources", Object::Dictionary(res));
+    Ok(())
 }
 
 pub fn apply(bytes: &[u8], edits: &[Edit], opts: &SaveOpts) -> Result<Vec<u8>, String> {

@@ -16,6 +16,7 @@ pub(crate) mod labs;
 mod onda;
 mod pagine;
 mod pdfeditor;
+mod pdfedorg;
 mod pdfedpage;
 mod pdfedprops;
 mod revisione;

@@ -24,6 +24,8 @@ pub enum Align {
     Left,
     Center,
     Right,
+    /// Allineato a sinistra e a destra (l'ultima riga del capoverso a sinistra).
+    Justify,
 }
 
 /// Un carattere della pagina, in punti della pagina vista.
@@ -778,7 +780,14 @@ impl TextPage {
         let align = if line_rects.len() < 2 {
             Align::Left
         } else if line_rects.iter().all(|l| (l.x - line_rects[0].x).abs() < 1.5) {
-            Align::Left
+            // A sinistra; se anche tutte le righe tranne l'ultima finiscono allo stesso punto, è giustificato.
+            let body = &line_rects[..line_rects.len() - 1];
+            let right = body.iter().map(|l| l.right()).fold(f32::MIN, f32::max);
+            if line_rects.len() >= 3 && body.iter().all(|l| (l.right() - right).abs() < 1.5) && line_rects[line_rects.len() - 1].right() < right - 2.0 * size.max(4.0) {
+                Align::Justify
+            } else {
+                Align::Left
+            }
         } else if line_rects.iter().all(|l| ((l.x + l.right()) - (line_rects[0].x + line_rects[0].right())).abs() < 3.0) {
             Align::Center
         } else if line_rects.iter().all(|l| (l.right() - line_rects[0].right()).abs() < 1.5) {

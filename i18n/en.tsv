@@ -3502,3 +3502,204 @@ Togli i nomi da {#} file	Remove names from {} files
 Prepara la figura	Prepare the figure
 Prepara la figura con 1 file	Prepare the figure from 1 file
 Prepara la figura con {#} file	Prepare the figure from {} files
+Seleziona e caratteri	Select and fonts
+Segna il testo	Mark the text
+Annota	Annotate
+Forme	Shapes
+Campi	Fields
+Ordine	Order
+Dividi e unisci	Split and merge
+Riconosci	Recognize
+Seleziona testo	Select text
+Organizza	Organize
+Inserisci	Insert
+Unisci file	Merge files
+Ritaglia	Crop
+Riconosci testo	Recognize text
+Parole incerte	Doubtful words
+Raddrizza	Straighten
+Trascina sulle parole: poi copi, evidenzi, oscuri o modifichi.	Drag over the words: then copy, highlight, redact or edit.
+I caratteri del file: li vedi e li sostituisci in tutto il documento.	The file's fonts: see them and replace them in the whole document.
+Trascina le pagine per cambiare l'ordine. Clic per sceglierle.	Drag the pages to change the order. Click to select them.
+Pagina vuota, da un altro PDF o da un'immagine.	Blank page, from another PDF or from an image.
+Le pagine scelte escono in un PDF a parte.	The selected pages go out to a separate PDF.
+Ogni tot pagine, alle pagine vuote, ai segnalibri o per peso.	Every few pages, at blank pages, at bookmarks or by size.
+Aggiunge in fondo le pagine di altri PDF.	Adds the pages of other PDFs at the end.
+Togli i margini: il riquadro tratteggiato è quello che resta.	Remove the margins: the dashed box is what stays.
+Legge le pagine scansionate e mette il testo dentro il file.	Reads the scanned pages and puts the text inside the file.
+Le parole che l'OCR non ha letto bene, da controllare una per una.	The words the OCR didn't read well, to check one by one.
+Raddrizza le scansioni storte e toglie bordi neri e macchie.	Straightens crooked scans and removes black borders and specks.
+Non ho trovato testo da leggere.	I found no text to read.
+Testo riconosciuto: {} da controllare in «Parole incerte».	Text recognized: {} to check in «Doubtful words».
+1 parola incerta	1 doubtful word
+{#} parole incerte	{} doubtful words
+Testo riconosciuto su {}.	Text recognized on {}.
+OCR non riuscito: {}	OCR failed: {}
+Raddrizzate e ripulite {}.	Straightened and cleaned {}.
+Nessuna pagina da raddrizzare.	No pages to straighten.
+Le pagine sono vuote: non c'è niente da ritagliare.	The pages are blank: there's nothing to crop.
+Carattere cambiato in {}.	Font changed in {}.
+{} non si possono riscrivere.	{} can't be rewritten.
+1 paragrafo	1 paragraph
+{#} paragrafi	{} paragraphs
+Questi paragrafi non si possono riscrivere ({#}).	These paragraphs can't be rewritten ({}).
+Nessun paragrafo con questo carattere.	No paragraph uses this font.
+Scritto {}	Written {}
+Scritti {#} file, il primo è {}	Wrote {} files, the first is {}
+{}. Le pagine estratte sono tolte da qui.	{}. The extracted pages are removed from here.
+Pagine riordinate	Pages rearranged
+Testo riconosciuto	Recognized text
+Scansione raddrizzata	Straightened scan
+Giustificato	Justified
+Trascina sulle parole, anche su più righe: la selezione resta e sopra compare la barra con Copia, Evidenzia, Sottolinea, Oscura e Modifica. Doppio clic prende una parola, triplo clic tutto il paragrafo.	Drag over the words, even across several lines: the selection stays and a bar appears above it with Copy, Highlight, Underline, Redact and Edit. Double click takes a word, triple click the whole paragraph.
+Selezionate {}	Selected {}
+Togli la selezione	Clear the selection
+Funziona anche sulle scansioni dopo l'OCR.	Also works on scans after OCR.
+Caratteri nel file	Fonts in the file
+Leggo i caratteri…	Reading the fonts…
+Questo file non ha testo scritto con caratteri (è fatto solo di immagini): passa dall'OCR.	This file has no text written with fonts (it's only images): go through OCR.
+incorporato, tutte le lettere	embedded, all letters
+incorporato, solo le lettere usate	embedded, only the letters used
+non incorporato	not embedded
+pag. {} · {}	p. {} · {}
+Sostituisci {} con	Replace {} with
+Riscrivo i paragrafi…	Rewriting the paragraphs…
+Cambia in tutte le pagine. Le righe si ricompongono da sole: il paragrafo va a capo su più righe e il giustificato resta giustificato. Con «Annulla» torna com'era.	Changes it on every page. The lines reflow by themselves: the paragraph wraps over several lines and justified text stays justified. «Undo» puts it back as it was.
+Al centro vedi tutte le pagine. Trascinale per cambiare l'ordine, clic per sceglierne una, il cerchio in alto a sinistra per sceglierne più di una, poi usa i pulsanti sopra o quelli che compaiono su ogni pagina.	In the middle you see all the pages. Drag them to change the order, click to select one, use the circle at the top left to select more than one, then use the buttons above or the ones that appear on each page.
+Grandezza delle miniature	Thumbnail size
+Girate	Rotated
+Aggiunte	Added
+Canc toglie le pagine scelte. Tutto si annulla con Ctrl+Z, e il file di partenza non si tocca.	Del removes the selected pages. Everything can be undone with Ctrl+Z, and the original file isn't touched.
+Cosa inserisco	What to insert
+Pagina vuota	Blank page
+della misura di quella scelta	the size of the selected one
+Da un altro PDF…	From another PDF…
+tutte le sue pagine, con commenti e campi	all its pages, with comments and fields
+Da un'immagine…	From an image…
+JPEG, PNG, HEIC: una per pagina	JPEG, PNG, HEIC: one per page
+Dove	Where
+In fondo	At the end
+In fondo al documento.	At the end of the document.
+Prima della pagina {#}, quella scelta.	Before page {}, the selected one.
+Dopo la pagina {#}, quella scelta.	After page {}, the selected one.
+Nessuna pagina scelta: va all'inizio.	No page selected: it goes at the start.
+Nessuna pagina scelta: va in fondo.	No page selected: it goes at the end.
+per esempio «1-2, 5»	for example «1-2, 5»
+Escono {}: {} e avanti.	Out come {}: {} and so on.
+Un file per pagina	One file per page
+Toglile da questo file	Remove them from this file
+dopo averle estratte	after extracting them
+Estraggo…	Extracting…
+Ogni tot pagine	Every few pages
+Alle pagine vuote	At blank pages
+le pagine bianche fanno da separatore e si tolgono	blank pages act as separators and are removed
+un file per capitolo, col suo titolo	one file per chapter, with its title
+Per peso	By size
+file non più grandi di	files no bigger than
+Massimo per file	Maximum per file
+i file	the files
+Le forbici al centro mostrano dove si taglia. Escono {}: {} accanto all'originale; questo resta com'è.	The scissors in the middle show where it's cut. Out come {}: {} next to the original; this one stays as it is.
+Divido…	Splitting…
+Le pagine dei PDF scelti arrivano in fondo: poi le sposti trascinandole. Commenti e campi restano.	The pages of the chosen PDFs arrive at the end: then move them by dragging. Comments and fields stay.
+Scegli i PDF da aggiungere…	Choose the PDFs to add…
+Aggiunti	Added
+Il riquadro tratteggiato sulla pagina è quello che resta. Il contenuto non si cancella: si nasconde, e si può rimettere.	The dashed box on the page is what stays. The content isn't deleted: it's hidden, and can be put back.
+Sopra	Top
+Sotto	Bottom
+Su quali pagine	On which pages
+Questa	This one
+Togli i margini bianchi	Remove white margins
+Azzera	Reset
+Letto: {}	Read: {}
+Il testo c'è: si cerca, si copia, si seleziona. {} da controllare.	The text is there: it can be searched, copied, selected. {} to check.
+Il testo c'è: si cerca, si copia, si seleziona.	The text is there: it can be searched, copied, selected.
+Nessuna scansione	No scans
+Le pagine hanno già il loro testo. Per rileggerle lo stesso scegli «Tutte».	The pages already have their text. To read them again anyway choose «All».
+{} da leggere	{} to read
+1 pagina è una scansione	1 page is a scan
+{#} pagine sono scansioni	{} pages are scans
+Un'immagine: non si cerca e non si copia finché non la leggo.	An image: it can't be searched or copied until I read it.
+Guardo le pagine…	Looking at the pages…
+Lingue del documento	Document languages
+Quali pagine	Which pages
+Le scansioni	The scans
+Testo ricercabile	Searchable text
+la pagina resta l'immagine, il testo va sotto	the page stays an image, the text goes underneath
+Testo modificabile	Editable text
+diventa testo vero, si cambia come le altre pagine	becomes real text, editable like the other pages
+Accurata	Accurate
+Leggo la pagina {#} di {#}…	Reading page {} of {}…
+Rileggi	Read again
+Riconosci il testo	Recognize the text
+L'OCR non ha parole incerte: tutto letto bene.	The OCR has no doubtful words: everything read well.
+Prima passa da «Riconosci testo»: qui compaiono le parole che l'OCR ha letto male.	First go through «Recognize text»: the words the OCR misread appear here.
+{#} da controllare	{} to check
+tutte a posto	all fine
+Pag. {#} · letto «{}»	P. {} · read «{}»
+✓ a posto	✓ fine
+Va bene	OK
+Accetta tutte	Accept all
+Sulla pagina sono sottolineate in arancione: un clic su una parola la porta qui.	On the page they're underlined in orange: clicking a word brings it here.
+Le pagine sono testo vero: non c'è niente da raddrizzare.	The pages are real text: there's nothing to straighten.
+Scansioni dritte	Straight scans
+Si possono comunque togliere bordi neri e puntini.	Black borders and specks can still be removed.
+Pagina {#} storta di {}°	Page {} tilted by {}°
+Lo scanner l'ha presa un po' di traverso.	The scanner took it a bit crooked.
+{#} pagine storte	{} tilted pages
+La più storta di {}°.	The most tilted by {}°.
+Raddrizzo…	Straightening…
+Raddrizza le pagine	Straighten the pages
+Togli i bordi neri	Remove black borders
+attorno alla scansione	around the scan
+Togli macchie e puntini	Remove specks and dots
+lascia testo e disegni	keeps text and drawings
+La pagina diventa l'immagine ripulita: se c'era già il testo dell'OCR, rileggila dopo.	The page becomes the cleaned image: if it already had OCR text, read it again afterwards.
+Tedesco	German
+Francese	French
+Spagnolo	Spanish
+Scegli prima le pagine da girare (clic sulle pagine).	First choose the pages to rotate (click on the pages).
+Se le togli tutte, qui non resta niente: lascia almeno una pagina o spegni «Toglile da questo file».	If you remove them all, nothing is left here: keep at least one page or turn off «Remove them from this file».
+Aggiunte in fondo {#} pagine: trascinale per metterle al loro posto.	Added {} pages at the end: drag them to put them in place.
+Non ci sono scansioni: il testo delle pagine si cerca e si copia già. Per leggere lo stesso, scegli «Tutte».	There are no scans: the pages' text can already be searched and copied. To read anyway, choose «All».
+Nessuna scansione da raddrizzare.	No scans to straighten.
+Testo copiato.	Text copied.
+Segnate da oscurare: applica dalla scheda «Oscura».	Marked for redaction: apply from the «Redact» tab.
+{}: non riesco a leggerlo ({})	{}: I can't read it ({})
+{}: non è un'immagine che so aprire.	{}: it's not an image I can open.
+(senza nome)	(no name)
+non ho trovato pagine bianche in mezzo al documento: non c'è niente da dividere	I found no blank pages inside the document: there's nothing to split
+nessun file scritto	no file written
+Clic per scegliere una o più pagine	Click to select one or more pages
+1 pagina scelta	1 page selected
+{#} pagine scelte	{} pages selected
+Ruota a sinistra	Rotate left
+Ruota a destra	Rotate right
+{#} vuota	{} blank
+{#} vuota · {#}°	{} blank · {}°
+nuovo	new
+Dallo scanner…	From the scanner…
+con la finestra di scansione di Windows	with the Windows scan window
+con SANE: lo scanner collegato	with SANE: the connected scanner
+{#} dpi	{} dpi
+A colori	In color
+spento: in bianco e nero (grigi), file più leggero	off: black and white (gray), lighter file
+Tutti i fogli del caricatore	All sheets in the feeder
+se lo scanner ne ha uno: una pagina per foglio	if the scanner has one: one page per sheet
+Scansiono…	Scanning…
+Scansiona	Scan
+Pagina scansionata e inserita.	Page scanned and inserted.
+{#} pagine scansionate e inserite.	{} pages scanned and inserted.
+Per lo scanner serve SANE: installa il pacchetto «sane» (o «sane-utils») e riprova.	The scanner needs SANE: install the «sane» (or «sane-utils») package and try again.
+Nessuno scanner trovato: controlla che sia acceso e collegato.	No scanner found: check that it's on and connected.
+Lo scanner non ha scansionato: {}	The scanner didn't scan: {}
+Il caricatore è vuoto: metti i fogli e riprova.	The feeder is empty: load the sheets and try again.
+Windows non ha il servizio di scansione (WIA).	Windows doesn't have the scan service (WIA).
+scansione non leggibile: {}	unreadable scan: {}
+Su questo sistema lo scanner non si può usare da Cedro.	On this system the scanner can't be used from Cedro.
+lo scanner si è fermato	the scanner stopped
+Il modello che legge le righe con gli accenti (scaricato al primo OCR, in ONNX).	The model that reads lines with accents (downloaded at the first OCR, in ONNX).
+PP-OCRv5 latino (PaddleOCR)	PP-OCRv5 Latin (PaddleOCR)
+PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · to download
+file non più grandi di {#} MB	files no bigger than {} MB
+{#} immagine	{} image
+{#} immagine · {#}°	{} image · {}°

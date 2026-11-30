@@ -24,9 +24,11 @@ pub(super) const BLUE: Rgb = (0x4C, 0x9B, 0xF5);
 /// L'ambra degli avvisi.
 pub(super) const AMBER: Rgb = (0xF2, 0xC1, 0x4B);
 
-/// Quanto sono alte le barre.
+/// Quanto sono alte le barre: la riga del file, quella delle schede (a cartella) e quella degli strumenti
+/// (pulsanti in rilievo con la didascalia del gruppo sotto).
 pub(super) const ROW: f32 = 46.0;
-pub(super) const TOOLS: f32 = 80.0;
+pub(super) const TABS: f32 = 38.0;
+pub(super) const TOOLS: f32 = 92.0;
 pub(super) const STATUS: f32 = 38.0;
 pub(super) const LEFT: f32 = 188.0;
 
@@ -129,13 +131,21 @@ pub(super) fn ghost(f: &mut Frame, r: R, rad: f32, act: Act, on: bool, enabled: 
     }
 }
 
-/// Un pulsante pieno dell'accento (Salva, Applica, Segna).
+/// Un pulsante pieno dell'accento (Salva, Applica, Segna): lucido, con la sfumatura dall'alto e l'alone sotto.
 pub(super) fn solid(f: &mut Frame, e: E, r: R, label: &str, size: f32, act: Act, enabled: bool) {
     let t = f.hover_t(&act, enabled);
     let press = f.press_t(&act, enabled);
     let rr = Frame::pressed_rect(r, press);
-    let c = if enabled { mix(e.acc, WHITE, 0.08 * t) } else { mix(e.acc, e.e1, 0.65) };
-    f.p.rrect(rr.0, rr.1, rr.2, rr.3, 8.0, Some(c), None);
+    if enabled {
+        f.p.shadow(rr.0 + 4.0, rr.1 + 6.0, rr.2 - 8.0, rr.3 - 6.0, 8.0, 10.0, 0.45, 4.0);
+        let top = mix(mix(e.acc, WHITE, 0.45), WHITE, 0.10 * t);
+        let bot = mix(mix(e.acc, (0, 0, 0), 0.18), WHITE, 0.08 * t);
+        f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 8.0, top, bot);
+        f.p.rrect_a(rr.0 + 1.0, rr.1 + rr.3 * 0.55, rr.2 - 2.0, rr.3 * 0.45 - 1.0, 7.0, e.acc, 0.55);
+        f.p.fill_a(rr.0 + 6.0, rr.1 + 1.0, rr.2 - 12.0, 1.0, WHITE, 0.55);
+    } else {
+        f.p.rrect(rr.0, rr.1, rr.2, rr.3, 8.0, Some(mix(e.acc, e.e1, 0.65)), None);
+    }
     let tc = if enabled { e.on_acc } else { mix(e.ink, e.e1, 0.4) };
     f.p.text(label, rr.0 + 8.0, rr.1, rr.2 - 16.0, rr.3, size, BOLD, tc, TA::Center);
     if enabled {
@@ -176,7 +186,10 @@ pub(super) fn seg(f: &mut Frame, e: E, r: R, items: &[(String, bool, Act)]) {
             veil(f, cell, 7.0, 0.05 + 0.06 * t);
             f.p.rrect(cell.0, cell.1, cell.2, cell.3, 7.0, None, Some((mix(e.e1, WHITE, 0.16), 1.0)));
         }
-        f.p.text(label, cell.0 + 4.0, cell.1, cell.2 - 8.0, cell.3, 13.0, if *on { BOLD } else { SEMI }, if *on { WHITE } else { e.ink }, TA::Center);
+        let wt = if *on { BOLD } else { SEMI };
+        let lw = f.measure(label, 13.0, wt).max(1.0);
+        let size = if lw > cell.2 - 10.0 { (13.0 * (cell.2 - 10.0) / lw).max(10.5) } else { 13.0 };
+        f.p.text(label, cell.0 + 4.0, cell.1, cell.2 - 8.0, cell.3, size, wt, if *on { WHITE } else { e.ink }, TA::Center);
         f.focus_ring(cell, 7.0, act);
         f.hit(cell, act.clone());
     }
@@ -296,6 +309,21 @@ pub(super) mod icons {
     pub const FIT: &str = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
     pub const ONE: &str = "M7 3h10v18H7z";
     pub const TWO: &str = "M3 4h8v16H3zM13 4h8v16h-8z";
+    pub const SEL_TEXT: &str = "M5 6h6M5 11h10M5 16h7M18 4v16M16 4h4M16 20h4";
+    pub const FONT: &str = "M3 20 9 4h1.5l6 16M5.4 14h9.2M18 20h3.5";
+    pub const PG_ORG: &str = "M4 4h6v7H4zM14 4h6v7h-6zM4 14h6v6H4zM14 14h6v6h-6z";
+    pub const PG_INS: &str = "M6 3h9l4 4v14H6zM12 10v7M8.5 13.5h7";
+    pub const PG_EXT: &str = "M6 21V3h9l4 4v5M15 17h7M19 14l3 3-3 3";
+    pub const PG_SPLIT: &str = "M6 3h12v6H6zM6 15h12v6H6zM3 12h2.5M8.5 12h2.5M13 12h2.5M18.5 12h2.5";
+    pub const PG_CROP: &str = "M6 2v16h16M2 6h16v16";
+    pub const PG_MERGE: &str = "M4 3h7v9H4zM13 12h7v9h-7zM11 7.5h4.5V12";
+    pub const OCR_RUN: &str = "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M12 9v7";
+    pub const OCR_FIX: &str = "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12.5l2.7 2.7L16 9.5";
+    pub const DESKEW: &str = "M8 3.5l11 2.4-3.3 15.4L4.7 18.9zM3 21h4";
+    pub const ROT_L: &str = "M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3v5h5";
+    pub const ROT_R: &str = "M20.5 12a8.5 8.5 0 1 1-2.5-6M21 3v5h-5";
+    pub const DUP: &str = "M8 8h12v12H8zM4 16V4h12";
+    pub const CUT: &str = "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12";
 }
 
 pub(super) fn tool_icon(t: Tool) -> &'static str {
@@ -324,6 +352,17 @@ pub(super) fn tool_icon(t: Tool) -> &'static str {
         Tool::Area => icons::REDACT,
         Tool::SearchRedact => icons::SEARCH_REDACT,
         Tool::Hidden => icons::HIDDEN,
+        Tool::SelectText => icons::SEL_TEXT,
+        Tool::Fonts => icons::FONT,
+        Tool::PgOrganize => icons::PG_ORG,
+        Tool::PgInsert => icons::PG_INS,
+        Tool::PgExtract => icons::PG_EXT,
+        Tool::PgSplit => icons::PG_SPLIT,
+        Tool::PgMerge => icons::PG_MERGE,
+        Tool::PgCrop => icons::PG_CROP,
+        Tool::OcrRun => icons::OCR_RUN,
+        Tool::OcrFix => icons::OCR_FIX,
+        Tool::Deskew => icons::DESKEW,
     }
 }
 
@@ -376,14 +415,25 @@ fn editor(f: &mut Frame, app: &App, ed: &PdfEd, e: E, area: R) {
     f.p.rrect(x0, y0, w, h, 14.0, Some(e.e1), Some((mix(e.e1, WHITE, 0.09), 1.0)));
     f.p.push_clip(x0 + 1.0, y0 + 1.0, w - 2.0, h - 2.0);
     let rows = ed.comments();
-    top_bar(f, ed, e, (x0, y0, w, ROW), rows.len());
-    toolbar(f, ed, e, (x0, y0 + ROW, w, TOOLS));
-    let body_y = y0 + ROW + TOOLS;
-    let body_h = h - ROW - TOOLS - STATUS;
+    // La fascia in alto (riga del file e schede): un rilievo che scende dal chiaro al fondo.
+    let band = ROW + TABS;
+    f.p.rrect_vgrad(x0, y0, w, band * 0.6, 0.0, mix(e.e1, WHITE, 0.17), e.e1);
+    f.p.fill(x0, y0 + band * 0.6, w, band * 0.4, e.e1);
+    f.p.fill_a(x0 + 12.0, y0 + 1.0, w - 24.0, 1.0, WHITE, 0.12);
+    top_bar(f, ed, e, (x0, y0, w, ROW));
+    tab_row(f, ed, e, (x0, y0 + ROW, w, TABS), rows.len());
+    let tools_r = (x0, y0 + ROW + TABS, w, TOOLS);
+    toolbar(f, ed, e, tools_r);
+    let body_y = y0 + band + TOOLS;
+    let body_h = h - band - TOOLS - STATUS;
     let rw = (w * 0.283).clamp(322.0, 400.0);
     left_panel(f, ed, e, (x0, body_y, LEFT, body_h), &rows);
     super::pdfedpage::canvas(f, app, ed, e, (x0 + LEFT, body_y, w - LEFT - rw, body_h));
     super::pdfedprops::panel(f, app, ed, e, (x0 + w - rw, body_y, rw, body_h));
+    // L'ombra della barra degli strumenti sopra il resto: la barra sta un poco più in alto.
+    for i in 0..8 {
+        f.p.fill_a(x0, body_y + i as f32, w, 1.0, (0, 0, 0), 0.30 * (1.0 - i as f32 / 8.0).powi(2));
+    }
     status_bar(f, ed, e, (x0, y0 + h - STATUS, w, STATUS));
     f.p.pop_clip();
     if ed.leave.is_some() {
@@ -391,13 +441,31 @@ fn editor(f: &mut Frame, app: &App, ed: &PdfEd, e: E, area: R) {
     }
 }
 
+/// Il colore della barra degli strumenti (in alto e in basso): le schede scelte finiscono nel suo colore.
+pub(super) fn strip_colors(e: E) -> (Rgb, Rgb) {
+    (mix(e.e1, (0x2A, 0x22, 0x34), 0.30), mix(e.e1, (0, 0, 0), 0.08))
+}
+
+/// Il fondo «in rilievo» dei pannelli: un poco più chiaro in cima, che scende nel fondo.
+pub(super) fn panel_bg(f: &mut Frame, e: E, r: R) {
+    f.p.fill(r.0, r.1, r.2, r.3, e.e1);
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3.min(120.0), 0.0, mix(e.e1, WHITE, 0.10), e.e1);
+}
+
+/// La testata di un pannello (Proprietà, Pagine | Commenti): un velo che sfuma verso il basso e il filo chiaro.
+pub(super) fn head_bg(f: &mut Frame, r: R) {
+    for i in 0..(r.3 as i32) {
+        f.p.fill_a(r.0, r.1 + i as f32, r.2, 1.0, WHITE, 0.07 * (1.0 - i as f32 / r.3));
+    }
+    f.p.fill_a(r.0, r.1, r.2, 1.0, WHITE, 0.08);
+}
+
 // ---------------------------------------------------------------------------------------------
 // La riga in alto
 
-fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R, comments: usize) {
-    f.p.fill(r.0, r.1 + r.3 - 1.0, r.2, 1.0, mix(e.e1, WHITE, 0.09));
+fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
     // «PDF / Modifica ⌄»: torna alla scheda PDF o passa a un altro modo.
-    let mut x = r.0 + 8.0;
+    let x = r.0 + 8.0;
     let act = Act::Ed(EdAct::LeaveMenu);
     let open = f.ui.menu.as_ref().is_some_and(|m| m.items.first().is_some_and(|i| i.1 == Act::Ed(EdAct::Leave(None))));
     let (pdf_w, edit_w) = (f.measure("PDF", 14.0, SANS), f.measure("Modifica", 14.0, BOLD));
@@ -414,50 +482,17 @@ fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R, comments: usize) {
     f.p.text("Modifica", tx, br.1, edit_w + 2.0, br.3, 14.0, BOLD, WHITE, TA::Left);
     tx += edit_w + 7.0;
     f.icon(ic::CHEVRON_DOWN, tx, cy - 7.5, 15.0, (0xE9, 0xE3, 0xF2));
-    x += bw + 6.0;
-    f.p.fill(x, r.1 + 11.0, 1.0, r.3 - 22.0, mix(e.e1, WHITE, 0.09));
-    x += 9.0;
-    // Le schede.
-    let pending = ed.pending_redacts();
-    for t in EdTab::ALL {
-        let on = ed.tab == t;
-        let count = match t {
-            EdTab::Comments => comments,
-            EdTab::Redact => pending,
-            EdTab::Forms => ed.filled_fields(),
-            _ => 0,
-        };
-        let lw = f.measure(t.label(), 14.5, BOLD);
-        let badge_w = if count > 0 { f.measure(&count.to_string(), 11.5, BOLD).max(7.0) + 12.0 } else { 0.0 };
-        let tw = 30.0 + lw + if count > 0 { 7.0 + badge_w } else { 0.0 };
-        let tr = (x, r.1, tw, r.3);
-        let act = Act::Ed(EdAct::Tab(t));
-        let h = f.hover_t(&act, true);
-        let c = if on { WHITE } else { mix((0xB2, 0xA7, 0xC2), WHITE, h) };
-        f.p.text(t.label(), x + 15.0, r.1, lw + 2.0, r.3, 14.5, if on { BOLD } else { SEMI }, c, TA::Left);
-        if count > 0 {
-            let bx = x + 15.0 + lw + 7.0;
-            let (bg, fg) = if on { (e.acc, e.on_acc) } else { (mix(e.e1, WHITE, 0.16), (0xE8, 0xE0, 0xF2)) };
-            f.p.rrect(bx, cy - 9.0, badge_w, 18.0, 9.0, Some(bg), None);
-            f.p.text(&count.to_string(), bx, cy - 9.0, badge_w, 18.0, 11.5, BOLD, fg, TA::Center);
-        }
-        if on {
-            f.p.rrect(x + 8.0, r.1 + r.3 - 2.5, tw - 16.0, 2.5, 1.25, Some(e.acc), None);
-        }
-        f.focus_ring(tr, 4.0, &act);
-        f.hit(tr, act);
-        x += tw;
-    }
-    // A destra: annulla, ripeti, cerca.
+    let left_end = x + bw + 12.0;
+    // A destra: annulla, ripeti, cerca (il campo incavato).
     let mut rx = r.0 + r.2 - 10.0;
-    let find_w = 214.0f32.min((rx - x - 90.0).max(120.0));
+    let find_w = 214.0f32.min((rx - left_end - 90.0).max(120.0));
     rx -= find_w;
     let fr = (rx, r.1 + 7.0, find_w, 32.0);
+    f.p.rrect_vgrad(fr.0, fr.1, fr.2, fr.3, 7.0, mix(e.e1, (0, 0, 0), 0.28), mix(e.e1, (0, 0, 0), 0.14));
+    f.p.fill_a(fr.0 + 6.0, fr.1 + fr.3, fr.2 - 12.0, 1.0, WHITE, 0.08);
     let hits = if ed.find_done && !ed.found.is_empty() { ed.found.len().to_string() } else { String::new() };
-    let tfr = if hits.is_empty() { fr } else { (fr.0, fr.1, fr.2 - 30.0, fr.3) };
     input(f, e, fr, EdField::TopFind, &ed.find, "Cerca nel PDF", 14.0, Some(ic::SEARCH));
     if !hits.is_empty() {
-        let _ = tfr;
         f.p.text(&hits, fr.0 + fr.2 - 34.0, fr.1, 28.0, fr.3, 12.5, BOLD, e.acc, TA::Right);
     }
     rx -= 8.0;
@@ -466,44 +501,173 @@ fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R, comments: usize) {
         let br = (rx, r.1 + 6.0, 34.0, 34.0);
         let act = Act::Ed(act);
         ghost(f, br, 7.0, act, false, enabled);
-        f.icon(icon, rx + 8.5, br.1 + 8.5, 17.0, if enabled { (0xE9, 0xE3, 0xF2) } else { mix(e.e1, WHITE, 0.25) });
+        if enabled {
+            f.p.icon_vgrad(icon, rx + 8.5, br.1 + 8.5, 17.0, WHITE, ICON_LOW, 1.8);
+        } else {
+            f.icon(icon, rx + 8.5, br.1 + 8.5, 17.0, mix(e.e1, WHITE, 0.25));
+        }
         rx -= 2.0;
     }
+}
+
+/// Il basso della sfumatura delle icone luminose (dal bianco a questo lilla).
+pub(super) const ICON_LOW: Rgb = (0xC7, 0xB5, 0xF2);
+/// Il pallino e la targhetta delle cose nuove.
+const GOLD: Rgb = (0xF2, 0xC1, 0x4B);
+
+/// Le schede, a cartella: quella scelta ha il rilievo e scende nel colore della barra degli strumenti.
+fn tab_row(f: &mut Frame, ed: &PdfEd, e: E, r: R, comments: usize) {
+    let (strip_top, _) = strip_colors(e);
+    let pending = ed.pending_redacts();
+    let mut x = r.0 + 10.0;
+    f.p.push_clip(r.0, r.1, r.2, r.3);
+    for t in EdTab::ALL {
+        let on = ed.tab == t;
+        let count = match t {
+            EdTab::Comments => comments,
+            EdTab::Redact => pending,
+            EdTab::Forms => ed.filled_fields(),
+            EdTab::Ocr => ed.unsure_left(),
+            _ => 0,
+        };
+        let lw = f.measure(t.label(), 14.0, BOLD);
+        let dot = if t.is_new() { 12.0 } else { 0.0 };
+        let badge_w = if count > 0 { f.measure(&count.to_string(), 11.0, BOLD).max(7.0) + 11.0 } else { 0.0 };
+        let tw = 26.0 + dot + lw + if count > 0 { 6.0 + badge_w } else { 0.0 };
+        let tr = (x, r.1 + 2.0, tw, r.3 - 2.0);
+        let act = Act::Ed(EdAct::Tab(t));
+        let h = f.hover_t(&act, true);
+        if on {
+            // La cartella: angoli tondi in alto, il fondo che continua nella barra sotto.
+            let top = mix(mix((0x3A, 0x30, 0x46), e.e1, 0.35), e.acc, 0.34);
+            f.p.rrect_vgrad(tr.0, tr.1, tr.2, tr.3 + 12.0, 10.0, top, strip_top);
+            f.p.fill_a(tr.0 + 7.0, tr.1 + 0.5, tr.2 - 14.0, 1.0, WHITE, 0.30);
+            f.p.fill_a(tr.0, tr.1 + 8.0, 1.0, tr.3, WHITE, 0.08);
+            f.p.fill_a(tr.0 + tr.2 - 1.0, tr.1 + 8.0, 1.0, tr.3, WHITE, 0.08);
+        } else if h > 0.01 {
+            for i in 0..(tr.3 as i32) {
+                let a = (0.08 - 0.06 * i as f32 / tr.3) * h;
+                f.p.fill_a(tr.0 + if i < 4 { 4.0 - i as f32 } else { 0.0 }, tr.1 + i as f32, tr.2 - if i < 4 { 2.0 * (4.0 - i as f32) } else { 0.0 }, 1.0, WHITE, a);
+            }
+        }
+        let cy = tr.1 + tr.3 / 2.0;
+        let mut lx = x + 13.0;
+        if t.is_new() {
+            f.p.glow(lx + 3.5, cy, 7.0, GOLD, 0.45);
+            f.p.circle(lx + 3.5, cy, 3.5, Some(GOLD), None);
+            lx += dot;
+        }
+        let c = if on { WHITE } else { mix((0xBD, 0xB2, 0xCC), WHITE, h) };
+        if on {
+            f.p.text(t.label(), lx, tr.1 + 1.0, lw + 2.0, tr.3, 14.0, BOLD, mix(top_shadow(e), (0, 0, 0), 0.5), TA::Left);
+        }
+        f.p.text(t.label(), lx, tr.1, lw + 2.0, tr.3, 14.0, if on { BOLD } else { SEMI }, c, TA::Left);
+        if count > 0 {
+            let bx = lx + lw + 6.0;
+            let (bg, fg) = if on { (e.acc, e.on_acc) } else { (mix(e.e1, WHITE, 0.16), (0xE8, 0xE0, 0xF2)) };
+            f.p.rrect(bx, cy - 8.5, badge_w, 17.0, 8.5, Some(bg), None);
+            f.p.text(&count.to_string(), bx, cy - 8.5, badge_w, 17.0, 11.0, BOLD, fg, TA::Center);
+        }
+        f.focus_ring(tr, 6.0, &act);
+        f.hit(tr, act);
+        x += tw + 3.0;
+    }
+    f.p.pop_clip();
+}
+
+fn top_shadow(e: E) -> Rgb {
+    mix(e.e1, (0, 0, 0), 0.4)
 }
 
 // ---------------------------------------------------------------------------------------------
 // Gli strumenti
 
+/// Una riga verticale che sfuma in alto e in basso, con il filo scuro accanto (tra un gruppo e l'altro).
+fn group_sep(f: &mut Frame, x: f32, y: f32, h: f32) {
+    let n = 16;
+    for i in 0..n {
+        let t = (i as f32 + 0.5) / n as f32;
+        let a = (t * std::f32::consts::PI).sin();
+        let sy = y + h * i as f32 / n as f32;
+        f.p.fill_a(x, sy, 1.0, h / n as f32 + 0.5, WHITE, 0.16 * a);
+        f.p.fill_a(x + 1.0, sy, 1.0, h / n as f32 + 0.5, (0, 0, 0), 0.35 * a);
+    }
+}
+
 fn toolbar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
-    f.p.fill(r.0, r.1, r.2, r.3, mix(e.e1, WHITE, 0.035));
-    f.p.fill(r.0, r.1 + r.3 - 1.0, r.2, 1.0, mix(e.e1, WHITE, 0.09));
-    let mut x = r.0 + 12.0;
-    for (gi, group) in ed.tab.tools().iter().enumerate() {
+    let (top, bot) = strip_colors(e);
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 0.0, top, bot);
+    f.p.fill_a(r.0, r.1 + r.3 - 2.0, r.2, 1.0, WHITE, 0.05);
+    f.p.fill_a(r.0, r.1 + r.3 - 1.0, r.2, 1.0, (0, 0, 0), 0.45);
+    let tile_h = 64.0;
+    let ty = r.1 + 5.0;
+    let mut x = r.0 + 10.0;
+    for (gi, (caption, group)) in ed.tab.groups().iter().enumerate() {
         if gi > 0 {
-            x += 4.0;
-            f.p.fill(x, r.1 + 12.0, 1.0, r.3 - 24.0, mix(e.e1, WHITE, 0.09));
-            x += 7.0;
+            x += 5.0;
+            group_sep(f, x, r.1 + 8.0, r.3 - 16.0);
+            x += 8.0;
         }
+        let gx = x;
         for &t in group.iter() {
             // Le righe escono già tradotte: `lit` evita che passino da `tr` una seconda volta.
             let lines: Vec<String> = f.p.wrap_lines(t.label(), 12.5, SEMI, 80.0, 2).iter().map(|l| crate::i18n::lit(l)).collect();
             let lw = lines.iter().map(|l| f.measure(l, 12.5, SEMI)).fold(0.0f32, f32::max);
-            let bw = (lw + 20.0).clamp(70.0, 98.0);
-            let br = (x, r.1 + 7.0, bw, r.3 - 14.0);
+            let bw = (lw + 20.0).clamp(66.0, 98.0);
+            let br = (x, ty, bw, tile_h);
             let on = ed.tool == t;
             let act = Act::Ed(EdAct::Tool(t));
-            ghost(f, br, 8.0, act, on, true);
-            if on {
-                f.p.rrect(br.0 + 6.0, br.1 + br.3 - 2.5, br.2 - 12.0, 2.5, 1.25, Some(e.acc), None);
-            }
-            let block = 23.0 + 5.0 + lines.len() as f32 * 14.5;
-            let top = br.1 + (br.3 - block) / 2.0 - 1.0;
-            f.icon(tool_icon(t), br.0 + (bw - 23.0) / 2.0, top, 23.0, if on { e.acc } else { (0xE7, 0xE0, 0xF1) });
-            for (k, l) in lines.iter().enumerate() {
-                f.p.text(l, br.0 + 4.0, top + 28.0 + k as f32 * 14.5, bw - 8.0, 14.5, 12.5, SEMI, if on { WHITE } else { (0xDD, 0xD5, 0xE9) }, TA::Center);
-            }
-            x += bw + 2.0;
+            tool_tile(f, e, br, t, &lines, on, act);
+            x += bw + 3.0;
         }
+        // La didascalia del gruppo, in maiuscolo, sotto i suoi strumenti.
+        let gw = x - 3.0 - gx;
+        let cap = crate::i18n::tr(caption).to_uppercase();
+        let cap = crate::i18n::lit(&cap);
+        let cw = f.measure(&cap, 10.5, BOLD);
+        let size = if cw > gw + 16.0 { (10.5 * (gw + 16.0) / cw.max(1.0)).max(8.5) } else { 10.5 };
+        f.p.text(&cap, gx - 8.0, ty + tile_h + 3.0, gw + 16.0, 16.0, size, BOLD, (0x9B, 0x90, 0xAC), TA::Center);
+    }
+}
+
+/// Un pulsante della barra degli strumenti: icona luminosa sopra, nome sotto; scelto, in rilievo con l'alone.
+fn tool_tile(f: &mut Frame, e: E, br: R, t: Tool, lines: &[String], on: bool, act: Act) {
+    let (top, _) = strip_colors(e);
+    let hov = f.hover_t(&act, true);
+    let press = f.press_t(&act, true);
+    let rr = Frame::pressed_rect(br, press);
+    if on {
+        f.p.glow(rr.0 + rr.2 / 2.0, rr.1 + rr.3 - 2.0, rr.2 * 0.55, e.acc, 0.30);
+        f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 9.0, mix(top, e.acc, 0.48), mix(top, e.acc, 0.16));
+        f.p.rrect_line(rr.0, rr.1, rr.2, rr.3, 9.0, e.acc, 1.0, 0.6, None);
+        f.p.fill_a(rr.0 + 7.0, rr.1 + 1.0, rr.2 - 14.0, 1.0, WHITE, 0.35);
+    } else if hov > 0.01 {
+        f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 9.0, mix(top, WHITE, 0.12 * hov), mix(top, WHITE, 0.03 * hov));
+        f.p.fill_a(rr.0 + 7.0, rr.1 + 1.0, rr.2 - 14.0, 1.0, WHITE, 0.14 * hov);
+    }
+    f.focus_ring(br, 9.0, &act);
+    f.hit(br, act);
+    let isz = 26.0;
+    let (ix, iy) = (rr.0 + (rr.2 - isz) / 2.0, rr.1 + 7.0);
+    if on {
+        f.p.glow(ix + isz / 2.0, iy + isz / 2.0, 20.0, e.acc, 0.55);
+        f.p.icon_vgrad(tool_icon(t), ix, iy + 1.5, isz, (0, 0, 0), (0, 0, 0), 1.5);
+        f.p.icon_vgrad(tool_icon(t), ix, iy, isz, WHITE, WHITE, 1.6);
+    } else {
+        // L'ombra sotto l'icona, poi l'icona con il tratto che va dal bianco al lilla.
+        f.p.icon_vgrad(tool_icon(t), ix, iy + 2.0, isz, mix(top, (0, 0, 0), 0.55), mix(top, (0, 0, 0), 0.55), 1.5);
+        f.p.icon_vgrad(tool_icon(t), ix, iy, isz, WHITE, ICON_LOW, 1.5);
+    }
+    for (k, l) in lines.iter().enumerate() {
+        f.p.text(l, rr.0 + 3.0, iy + isz + 2.0 + k as f32 * 13.5, rr.2 - 6.0, 13.5, 12.5, SEMI, if on { WHITE } else { (0xE4, 0xDC, 0xEF) }, TA::Center);
+    }
+    if t.is_new() {
+        let tag = crate::i18n::tr("nuovo").to_uppercase();
+        let tag = crate::i18n::lit(&tag);
+        let tw = f.measure(&tag, 8.5, BOLD) + 10.0;
+        let (tx, tyy) = (rr.0 + rr.2 - tw - 2.0, rr.1 - 3.0);
+        f.p.rrect_vgrad(tx, tyy, tw, 13.0, 6.5, mix(GOLD, WHITE, 0.25), mix(GOLD, (0, 0, 0), 0.12));
+        f.p.text(&tag, tx, tyy, tw, 13.0, 8.5, BOLD, (0x3A, 0x2A, 0x00), TA::Center);
     }
 }
 
@@ -511,7 +675,9 @@ fn toolbar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
 // Pagine e commenti a sinistra
 
 fn left_panel(f: &mut Frame, ed: &PdfEd, e: E, r: R, rows: &[CommentRow]) {
-    f.p.fill(r.0 + r.2 - 1.0, r.1, 1.0, r.3, mix(e.e1, WHITE, 0.09));
+    panel_bg(f, e, r);
+    head_bg(f, (r.0, r.1, r.2 - 1.0, 38.0));
+    f.p.fill(r.0 + r.2 - 1.0, r.1, 1.0, r.3, mix(e.e1, (0, 0, 0), 0.35));
     // Le due schede.
     let half = (r.2 - 1.0) / 2.0;
     for (i, (label, icon, count)) in [("Pagine", icons::PAGES, 0usize), ("Commenti", icons::NOTE, rows.len())].into_iter().enumerate() {
@@ -595,7 +761,7 @@ fn thumbs(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
     clip_hits(f, from, r);
     {
         let mut lay = ed.lay.borrow_mut();
-        lay.thumbs = wanted;
+        lay.thumbs.extend(wanted);
         lay.heights[1] = y + off - r.1 + 4.0;
     }
     f.scrollbar(r, Scroll::EdThumbs, y + off - r.1 + 4.0);
@@ -667,7 +833,9 @@ fn comment_list(f: &mut Frame, ed: &PdfEd, e: E, r: R, rows: &[CommentRow]) {
 // La riga di stato
 
 fn status_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
-    f.p.fill(r.0, r.1, r.2, 1.0, mix(e.e1, WHITE, 0.09));
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 0.0, mix(e.e1, (0, 0, 0), 0.08), mix(e.e1, (0, 0, 0), 0.15));
+    f.p.fill(r.0, r.1, r.2, 1.0, mix(e.e1, (0, 0, 0), 0.4));
+    f.p.fill_a(r.0, r.1 + 1.0, r.2, 1.0, WHITE, 0.07);
     let cy = r.1 + r.3 / 2.0;
     let name = crate::i18n::lit(&ed.name);
     let nw = f.measure(&name, 13.0, BOLD).min(r.2 * 0.4);

@@ -27,6 +27,10 @@ pub enum EdField {
     StampText,
     /// Il campo del modulo in compilazione.
     FieldText,
+    /// «Estrai»: le pagine scritte («1-3, 5»).
+    ExtPages,
+    /// La correzione di una parola incerta dell'OCR.
+    Unsure(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -106,6 +110,58 @@ pub enum EdAct {
     FieldsClear,
     /// Dopo il salvataggio: torna ai comandi per modificare ancora.
     KeepEditing,
+    // --- Pagine
+    /// Una pagina dell'organizzatore (clic per sceglierla, si trascina per spostarla).
+    OrgCard(usize),
+    /// La spunta di una pagina nell'organizzatore: la aggiunge o la toglie da quelle scelte.
+    OrgToggle(usize),
+    /// Gira di quarti di giro le pagine scelte (o quella indicata).
+    OrgRotate(Option<usize>, i32),
+    OrgDup,
+    OrgExtract,
+    OrgDelete(Option<usize>),
+    OrgAll,
+    OrgAddBlank,
+    ThumbSlider,
+    InsWhat(u8),
+    ScanDpi(u32),
+    ScanColor,
+    ScanFeeder,
+    InsWhere(u8),
+    InsertGo,
+    ExtEach,
+    ExtDrop,
+    ExtractGo,
+    SplitBy(u8),
+    SplitN,
+    SplitMb,
+    SplitGo,
+    MergePick,
+    CropSlider(u8),
+    CropOn(u8),
+    CropAuto,
+    CropZero,
+    CropApply,
+    // --- OCR
+    OcrLang(usize),
+    OcrPages(u8),
+    OcrOut(bool),
+    OcrFast(bool),
+    OcrGo,
+    UnsureOk(usize),
+    UnsureAll,
+    UnsureGo(usize),
+    DeskewGo,
+    Borders,
+    Spots,
+    // --- Testo
+    FontRow(usize),
+    FontSub(Option<usize>),
+    TselCopy,
+    TselMark(MarkKind),
+    TselRedact,
+    TselEdit,
+    TselClear,
 }
 
 /// Quanto è grande un campo nuovo se si fa solo un clic (punti).
@@ -138,6 +194,8 @@ impl PdfEd {
             EdField::SelText => self.sel_text().unwrap_or_default(),
             EdField::StampText => self.stamp_text.clone(),
             EdField::FieldText => self.field.as_ref().map(|t| t.text.clone()).unwrap_or_default(),
+            EdField::ExtPages => self.pr.ext_text.clone(),
+            EdField::Unsure(i) => self.pr.unsure.get(i).map(|u| u.fix.clone()).unwrap_or_default(),
         }
     }
 
@@ -157,6 +215,13 @@ impl PdfEd {
             EdField::Free => self.free = text,
             EdField::SelText => self.set_sel_text(text),
             EdField::StampText => self.stamp_text = text,
+            EdField::ExtPages => self.pr.ext_text = text,
+            EdField::Unsure(i) => {
+                if let Some(u) = self.pr.unsure.get_mut(i) {
+                    u.fix = text;
+                    u.ok = false;
+                }
+            }
             EdField::FieldText => {
                 if let Some(t) = self.field.as_mut() {
                     t.text = if t.max_len > 0 { text.chars().take(t.max_len).collect() } else { text };
@@ -167,8 +232,8 @@ impl PdfEd {
 }
 
 fn clamp_pt(ed: &PdfEd, page: usize, p: (f32, f32)) -> (f32, f32) {
-    let (w, h) = ed.size_of(page);
-    (p.0.clamp(0.0, w), p.1.clamp(0.0, h))
+    let b = ed.base_size(page);
+    (p.0.clamp(0.0, b.w), p.1.clamp(0.0, b.h))
 }
 
 impl Screen {
@@ -258,7 +323,7 @@ impl Screen {
         }
     }
 
-    fn ed_notice(&mut self, text: &str, error: bool) {
+    pub(super) fn ed_notice(&mut self, text: &str, error: bool) {
         self.app.notice = Some(Notice { text: text.into(), error });
     }
 
@@ -268,18 +333,7 @@ impl Screen {
             self.ed_notice("Non riesco a leggere l'immagine.", true);
             return;
         };
-        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let dims = |b: &[u8]| image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format().ok().and_then(|r| r.into_dimensions().ok());
-        let ready = if matches!(ext.as_str(), "png" | "jpg" | "jpeg") && dims(&bytes).is_some() {
-            dims(&bytes).map(|(w, h)| (bytes, w, h))
-        } else {
-            image::load_from_memory(&bytes).ok().and_then(|img| {
-                let (w, h) = (img.width(), img.height());
-                let mut out = Vec::new();
-                img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
-                Some((out, w, h))
-            })
-        };
+        let ready = image_ready(path, bytes);
         match ready {
             Some((data, w, h)) => {
                 if let Some(ed) = self.app.ed.as_mut() {
@@ -643,7 +697,8 @@ impl Screen {
                 }
             }
             EdAct::KeepEditing => self.app.ed.as_mut().expect("editor").saved = None,
-            EdAct::Page(_) | EdAct::TextBox | EdAct::SizeSlider | EdAct::WidthSlider | EdAct::HBar => {}
+            EdAct::Page(_) | EdAct::TextBox | EdAct::SizeSlider | EdAct::WidthSlider | EdAct::HBar | EdAct::OrgCard(_) | EdAct::ThumbSlider | EdAct::SplitN | EdAct::SplitMb | EdAct::CropSlider(_) => {}
+            other => self.ed_act_premium(other, plat),
         }
     }
 
@@ -699,8 +754,8 @@ impl Screen {
     /// Un cursore o la pagina premuta e trascinata (gli `Slider` dell'editor).
     pub fn ed_drag(&mut self, a: &EdAct, r: R, x: f32, y: f32, ph: Phase) {
         match a {
-            EdAct::Page(_) | EdAct::TextBox => self.ed_pointer(a.clone(), r, x, y, ph),
-            EdAct::SizeSlider | EdAct::WidthSlider | EdAct::HBar if ph != Phase::Up => {
+            EdAct::Page(_) | EdAct::TextBox | EdAct::OrgCard(_) => self.ed_pointer(a.clone(), r, x, y, ph),
+            EdAct::SizeSlider | EdAct::WidthSlider | EdAct::HBar | EdAct::ThumbSlider | EdAct::SplitN | EdAct::SplitMb | EdAct::CropSlider(_) if ph != Phase::Up => {
                 let frac = if *a == EdAct::HBar { ((x - r.0) / r.2.max(1.0)).clamp(0.0, 1.0) } else { ((x - r.0 - 10.0) / (r.2 - 20.0).max(1.0)).clamp(0.0, 1.0) };
                 self.ed_slide(a, frac);
             }
@@ -743,6 +798,20 @@ impl Screen {
                 }
             }
             EdAct::WidthSlider => ed.width = (1.0 + frac * 15.0).round(),
+            EdAct::ThumbSlider => ed.pr.thumb_w = (110.0 + frac * 120.0).round(),
+            EdAct::SplitN => {
+                ed.pr.split_n = (1.0 + frac * 19.0).round() as usize;
+                ed.pr.split = super::pdfedwork::SplitBy::Every(ed.pr.split_n);
+            }
+            EdAct::SplitMb => {
+                ed.pr.split_mb = (1.0 + frac * 49.0).round() as u32;
+                ed.pr.split = super::pdfedwork::SplitBy::Size(ed.pr.split_mb);
+            }
+            EdAct::CropSlider(k) => {
+                if let Some(v) = ed.pr.crop.get_mut(*k as usize) {
+                    *v = (frac * 60.0).round();
+                }
+            }
             EdAct::HBar => {
                 let max = ed.lay.borrow().max_x;
                 self.ui.scroll.insert(super::core::Scroll::EdPageX, frac * max);
@@ -755,12 +824,13 @@ impl Screen {
     pub fn ed_pointer(&mut self, a: EdAct, r: R, x: f32, y: f32, ph: Phase) {
         match a {
             EdAct::TextBox => self.ed_text_click(x, y),
+            EdAct::OrgCard(i) => self.ed_org_pointer(i, x, y, ph),
             EdAct::Page(i) => {
                 let Some(ed) = self.app.ed.as_ref() else { return };
                 // Il rettangolo del clic è tagliato dalla zona che si vede: la pagina intera sta in `lay.pages`.
                 let r = ed.lay.borrow().pages.iter().find(|(p, _)| *p == i).map_or(r, |(_, full)| *full);
                 let (pw, phh) = ed.size_of(i);
-                let pt = clamp_pt(ed, i, ((x - r.0) / r.2.max(1.0) * pw, (y - r.1) / r.3.max(1.0) * phh));
+                let pt = clamp_pt(ed, i, ed.to_base(i, ((x - r.0) / r.2.max(1.0) * pw, (y - r.1) / r.3.max(1.0) * phh)));
                 match ph {
                     Phase::Down => self.ed_down(i, pt),
                     Phase::Move => self.ed_move(i, pt),
@@ -777,7 +847,8 @@ impl Screen {
         let new = over.and_then(|i| {
             let r = ed.lay.borrow().pages.iter().find(|(p, _)| *p == i).map(|(_, r)| *r)?;
             let (pw, ph) = ed.size_of(i);
-            Some((i, (x - r.0) / r.2.max(1.0) * pw, (y - r.1) / r.3.max(1.0) * ph))
+            let p = ed.to_base(i, ((x - r.0) / r.2.max(1.0) * pw, (y - r.1) / r.3.max(1.0) * ph));
+            Some((i, p.0, p.1))
         });
         let changed = match (&ed.mouse, &new) {
             (None, None) => false,
@@ -807,7 +878,7 @@ impl Screen {
         self.ui.edit = Some(Field::Ed(if on_field { EdField::FieldText } else { EdField::Text }));
     }
 
-    fn ed_down(&mut self, page: usize, p: (f32, f32)) {
+    pub(super) fn ed_down(&mut self, page: usize, p: (f32, f32)) {
         self.ed_sync();
         self.ui.edit = None;
         self.ed_sync();
@@ -890,7 +961,49 @@ impl Screen {
                 self.ed_begin_text(TextEdit { page, target: Target::Note, rect, orig: String::new(), text: String::new(), size: 12.0, color: [0x1D, 0x1D, 0x1F], bold: false, italic: false, align: Align::Left, font: FontChoice::Same, font_name: String::new(), ovr: Ovr::default(), has: None });
             }
             Tool::Fill => self.ed_fill_click(page, p),
-            Tool::Find | Tool::SearchRedact | Tool::Hidden => {}
+            Tool::SelectText => {
+                ed.pr.tsel = None;
+                ed.drag = Some(Drag::Words { page, from: p, to: p });
+            }
+            Tool::OcrFix => {
+                // Un clic su una parola sottolineata la porta in cima all'elenco da correggere.
+                let hit = ed.unsure_live().find(|(_, u)| u.page == page && u.rect.inflate(2.0).contains(p.0, p.1)).map(|(i, _)| i);
+                if let Some(i) = hit {
+                    self.ui.edit = Some(Field::Ed(EdField::Unsure(i)));
+                    self.ui.caret = ed.pr.unsure[i].fix.chars().count();
+                    self.ui.sel_all = true;
+                }
+            }
+            Tool::Find | Tool::SearchRedact | Tool::Hidden | Tool::Fonts => {}
+            Tool::PgOrganize | Tool::PgInsert | Tool::PgExtract | Tool::PgSplit | Tool::PgMerge | Tool::PgCrop | Tool::OcrRun | Tool::Deskew => {}
+        }
+    }
+
+    /// Il mouse su una pagina dell'organizzatore: clic per sceglierla (un altro clic la toglie), trascinata si sposta.
+    fn ed_org_pointer(&mut self, i: usize, x: f32, y: f32, ph: Phase) {
+        let Some(ed) = self.app.ed.as_mut() else { return };
+        match ph {
+            Phase::Down => ed.pr.org = Some(super::pdfedplan::OrgDrag { from: i, start: (x, y), at: (x, y), moved: false }),
+            Phase::Move => {
+                if let Some(o) = ed.pr.org.as_mut() {
+                    o.at = (x, y);
+                    if (x - o.start.0).hypot(y - o.start.1) > 6.0 {
+                        o.moved = true;
+                    }
+                }
+            }
+            Phase::Up => {
+                let Some(o) = ed.pr.org.take() else { return };
+                if !o.moved {
+                    // Il clic sceglie solo questa pagina (le altre si aggiungono con la spunta); e la mostra.
+                    ed.pr.psel = vec![o.from];
+                    ed.pr.anchor = Some(o.from);
+                    return;
+                }
+                let to = org_drop_index(&ed.lay.borrow().org_cells, x, y);
+                let which = if ed.pr.psel.contains(&o.from) { ed.pr.psel.clone() } else { vec![o.from] };
+                ed.move_pages(&which, to);
+            }
         }
     }
 
@@ -940,7 +1053,10 @@ impl Screen {
         let Some(ed) = self.app.ed.as_ref() else { return (0.0, 0.0) };
         let lay = ed.lay.borrow();
         match lay.pages.iter().find(|(p, _)| *p == page) {
-            Some((_, r)) => (r.0 + x * lay.k, r.1 + y * lay.k),
+            Some((_, r)) => {
+                let (vx, vy) = ed.to_view(page, (x, y));
+                (r.0 + vx * lay.k, r.1 + vy * lay.k)
+            }
             None => (lay.canvas.0, lay.canvas.1),
         }
     }
@@ -974,6 +1090,30 @@ impl Screen {
                     let mut v = ed.edits.clone();
                     v[index] = e;
                     ed.commit(v);
+                }
+            }
+            Drag::Words { page, from, to } if ed.tool == Tool::SelectText => {
+                let click = (from.0 - to.0).abs() + (from.1 - to.1).abs() < 3.0;
+                let now = std::time::Instant::now();
+                let count = match ed.pr.clicks {
+                    Some((t, pg, at, n)) if click && pg == page && now.duration_since(t).as_millis() < 450 && (at.0 - from.0).abs() + (at.1 - from.1).abs() < 6.0 => n + 1,
+                    _ => 1,
+                };
+                ed.pr.clicks = if click { Some((now, page, from, count)) } else { None };
+                if click && count >= 3 {
+                    // Triplo clic: tutto il paragrafo.
+                    if let Some(b) = ed.block_at(page, from.0, from.1).map(|b| b.rect) {
+                        ed.pr.tsel = Some(super::pdfedplan::TextSel { page, from: (b.x + 0.5, b.y + 1.0), to: (b.right() - 0.5, b.bottom() - 1.0) });
+                    }
+                } else if click && count == 2 {
+                    ed.pr.tsel = Some(super::pdfedplan::TextSel { page, from, to: from });
+                } else if !click {
+                    ed.pr.tsel = Some(super::pdfedplan::TextSel { page, from, to });
+                } else {
+                    ed.pr.tsel = None;
+                }
+                if ed.tsel_words().is_none() {
+                    ed.pr.tsel = None;
                 }
             }
             Drag::Words { page, from, to } => {
@@ -1166,7 +1306,13 @@ impl Screen {
             }
             Key::Delete | Key::Backspace => {
                 let ed = self.app.ed.as_mut().expect("editor");
-                if ed.sel.is_some() || ed.sel_file.is_some() {
+                if ed.tool.organizer() && !ed.pr.psel.is_empty() {
+                    let which = ed.pr.psel.clone();
+                    if !ed.delete_pages(&which) {
+                        self.ed_notice("Deve restare almeno una pagina.", true);
+                    }
+                    true
+                } else if ed.sel.is_some() || ed.sel_file.is_some() {
                     ed.delete_selected();
                     true
                 } else {
@@ -1209,6 +1355,35 @@ impl Screen {
             _ => false,
         }
     }
+}
+
+/// I byte di un'immagine come vanno nel PDF (PNG o JPEG com'è, gli altri formati diventano PNG) e le misure.
+pub(super) fn image_ready(path: &std::path::Path, bytes: Vec<u8>) -> Option<(Vec<u8>, u32, u32)> {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let dims = |b: &[u8]| image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format().ok().and_then(|r| r.into_dimensions().ok());
+    if matches!(ext.as_str(), "png" | "jpg" | "jpeg") && dims(&bytes).is_some() {
+        dims(&bytes).map(|(w, h)| (bytes, w, h))
+    } else {
+        let img = crate::ocr::open_upright(path).ok().or_else(|| image::load_from_memory(&bytes).ok())?;
+        let (w, h) = (img.width(), img.height());
+        let mut out = Vec::new();
+        img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
+        Some((out, w, h))
+    }
+}
+
+/// Dove cade una pagina trascinata nell'organizzatore: prima della pagina sotto il mouse (o dopo, se si è oltre
+/// la sua metà); in fondo se si è dopo l'ultima.
+pub(super) fn org_drop_index(cells: &[(usize, R)], x: f32, y: f32) -> usize {
+    let mut best: Option<(f32, usize)> = None;
+    for (i, r) in cells {
+        let (cx, cy) = (r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
+        let d = (x - cx).hypot((y - cy) * 1.5);
+        if best.is_none_or(|b| d < b.0) {
+            best = Some((d, if x > cx { i + 1 } else { *i }));
+        }
+    }
+    best.map_or(0, |b| b.1)
 }
 
 fn e_bounds(e: &Edit) -> Rect {

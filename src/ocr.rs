@@ -260,8 +260,9 @@ fn join_line(out: &mut String, next: &str) {
 fn ocrs_lines(image: &DynamicImage) -> Result<Vec<Line>, String> {
     use ocrs::TextItem;
     crate::accel::apply();
+    let original = image;
     // Il modello latino legge meglio pagine larghe circa 1000 pixel.
-    let factor = (1000.0 / image.width().max(1) as f32).min(1.0);
+    let factor = (detect_width() / image.width().max(1) as f32).min(1.0);
     let small;
     let image = if factor < 1.0 {
         small = crate::imgfmt::ridimensiona_entro(
@@ -280,6 +281,19 @@ fn ocrs_lines(image: &DynamicImage) -> Result<Vec<Line>, String> {
     let input = engine.prepare_input(source).map_err(|e| e.to_string())?;
     let words = engine.detect_words(&input).map_err(|e| e.to_string())?;
     let rects = engine.find_text_lines(&input, &words);
+    if let Some(read) = pp_read(original, factor, &rects) {
+        return Ok(read
+            .into_iter()
+            .map(|(x, y, w, h, l)| Line {
+                text: l.text.clone(),
+                words: l.words.iter().map(|(t, a, b, _)| Word { text: t.clone(), x: x + a * w, w: (b - a) * w }).collect(),
+                x,
+                y,
+                w,
+                h,
+            })
+            .collect());
+    }
     let found = engine.recognize_text(&input, &rects).map_err(|e| e.to_string())?;
     Ok(found
         .into_iter()
@@ -611,5 +625,312 @@ mod tests {
         assert!(open_upright(&path).is_err());
         // Anche la miniatura nell'elenco dei file: prima abortiva allocando decine di GB.
         assert!(crate::ui::media::image_thumb(&path, 64).is_none());
+    }
+}
+
+/// Una parola letta dall'OCR: il riquadro in pixel dell'immagine e quanto è sicura (0-100; -1 = l'OCR non lo dice).
+#[derive(Clone, Debug, PartialEq)]
+pub struct WordBox {
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub conf: f32,
+}
+
+/// Le parole di un'immagine, ciascuna col suo riquadro, nelle lingue `langs` (codici di Tesseract: «ita», «eng»,
+/// «deu», «fra», «spa»…). Su Windows l'OCR di Windows nella prima lingua che ha; su Linux Tesseract con le lingue
+/// installate; se mancano, il modello latino incluso.
+pub fn image_words(image: &DynamicImage, langs: &[String]) -> Result<Vec<WordBox>, String> {
+    #[cfg(windows)]
+    if let Ok(words) = windows_words(image, langs) {
+        return Ok(words);
+    }
+    #[cfg(not(windows))]
+    {
+        let installed = tesseract_langs();
+        let have: Vec<&str> = langs.iter().map(String::as_str).filter(|l| installed.iter().any(|x| x == l)).collect();
+        if !have.is_empty() {
+            if let Some(words) = tesseract_words(image, &have.join("+")) {
+                return Ok(words);
+            }
+        }
+    }
+    ocrs_words(image)
+}
+
+#[cfg(not(windows))]
+fn tesseract_words(image: &DynamicImage, lang: &str) -> Option<Vec<WordBox>> {
+    use std::process::Command;
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
+    let tmp = std::env::temp_dir().join(format!("cedro-ocrw-{}-{n}.bmp", std::process::id()));
+    if image.to_rgb8().save(&tmp).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    let out = Command::new("tesseract").arg(&tmp).arg("-").args(["-l", lang, "--psm", "3", "tsv"]).output();
+    let _ = std::fs::remove_file(&tmp);
+    let out = out.ok().filter(|o| o.status.success())?;
+    Some(parse_tsv_words(&String::from_utf8_lossy(&out.stdout)))
+}
+
+/// Le parole dal TSV di Tesseract (livello 5), con il riquadro e la fiducia.
+#[cfg(not(windows))]
+fn parse_tsv_words(tsv: &str) -> Vec<WordBox> {
+    tsv.lines()
+        .skip(1)
+        .filter_map(|row| {
+            let cols: Vec<&str> = row.split('\t').collect();
+            if cols.len() < 12 || cols[0] != "5" {
+                return None;
+            }
+            let num = |i: usize| cols[i].trim().parse::<f32>().unwrap_or(0.0);
+            let text = cols[11].trim();
+            if text.is_empty() || text.chars().all(|c| matches!(c, '|' | '¦')) {
+                return None;
+            }
+            Some(WordBox { text: text.to_string(), x: num(6), y: num(7), w: num(8), h: num(9), conf: num(10) })
+        })
+        .collect()
+}
+
+fn ocrs_words(image: &DynamicImage) -> Result<Vec<WordBox>, String> {
+    crate::accel::apply();
+    let original = image;
+    let factor = (detect_width() / image.width().max(1) as f32).min(1.0);
+    let small;
+    let image = if factor < 1.0 {
+        small = crate::imgfmt::ridimensiona_entro(image, (image.width() as f32 * factor) as u32, (image.height() as f32 * factor) as u32, image::imageops::FilterType::Lanczos3);
+        &small
+    } else {
+        image
+    };
+    let engine = engine()?;
+    let rgb = image.to_rgb8();
+    let source = ImageSource::from_bytes(rgb.as_raw(), rgb.dimensions()).map_err(|e| e.to_string())?;
+    let input = engine.prepare_input(source).map_err(|e| e.to_string())?;
+    let words = engine.detect_words(&input).map_err(|e| e.to_string())?;
+    let rects = engine.find_text_lines(&input, &words);
+    if let Some(read) = pp_read(original, factor, &rects) {
+        let mut out = Vec::new();
+        for (x, y, w, h, l) in read {
+            for (t, a, b, conf) in l.words {
+                out.push(WordBox { text: t, x: x + a * w, y, w: (b - a) * w, h, conf });
+            }
+        }
+        return Ok(out);
+    }
+    let found = engine.recognize_text(&input, &rects).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for line in found.into_iter().flatten() {
+        use ocrs::TextItem;
+        let lr = line.bounding_rect();
+        for w in line.words() {
+            let r = w.bounding_rect();
+            let text = w.to_string();
+            if text.trim().is_empty() {
+                continue;
+            }
+            out.push(WordBox {
+                text: text.trim().to_string(),
+                x: r.left() as f32 / factor,
+                y: lr.top() as f32 / factor,
+                w: r.width() as f32 / factor,
+                h: lr.height() as f32 / factor,
+                conf: -1.0,
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(windows)]
+fn windows_words(image: &DynamicImage, langs: &[String]) -> Result<Vec<WordBox>, String> {
+    use windows::core::HSTRING;
+    use windows::Globalization::Language;
+    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+    use windows::Media::Ocr::OcrEngine as WinOcr;
+    use windows::Security::Cryptography::CryptographicBuffer;
+    use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
+
+    let e = |e: windows::core::Error| format!("OCR di Windows: {e}");
+    unsafe {
+        let _ = RoInitialize(RO_INIT_MULTITHREADED);
+    }
+    let tag = |l: &str| match l {
+        "ita" => "it",
+        "eng" => "en-US",
+        "deu" => "de",
+        "fra" => "fr",
+        "spa" => "es",
+        "por" => "pt",
+        _ => "",
+    };
+    let mut engine = None;
+    for l in langs {
+        let t = tag(l);
+        if t.is_empty() {
+            continue;
+        }
+        if let Ok(lang) = Language::CreateLanguage(&HSTRING::from(t)) {
+            if WinOcr::IsLanguageSupported(&lang).unwrap_or(false) {
+                engine = WinOcr::TryCreateFromLanguage(&lang).ok();
+                break;
+            }
+        }
+    }
+    let engine = match engine {
+        Some(en) => en,
+        None => windows_engine()?,
+    };
+    let max = WinOcr::MaxImageDimension().map_err(e)? as f32;
+    let factor = (max / image.width().max(image.height()).max(1) as f32).min(1.0);
+    let small;
+    let image = if factor < 1.0 {
+        small = crate::imgfmt::ridimensiona_entro(image, (image.width() as f32 * factor) as u32, (image.height() as f32 * factor) as u32, image::imageops::FilterType::Lanczos3);
+        &small
+    } else {
+        image
+    };
+    let mut bgra = image.to_rgba8();
+    for px in bgra.pixels_mut() {
+        px.0.swap(0, 2);
+    }
+    let buffer = CryptographicBuffer::CreateFromByteArray(bgra.as_raw()).map_err(e)?;
+    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Bgra8, bgra.width() as i32, bgra.height() as i32).map_err(e)?;
+    let result = engine.RecognizeAsync(&bitmap).map_err(e)?.get().map_err(e)?;
+    let mut out = Vec::new();
+    for line in result.Lines().map_err(e)? {
+        for word in line.Words().map_err(e)? {
+            let r = word.BoundingRect().map_err(e)?;
+            out.push(WordBox { text: word.Text().map_err(e)?.to_string(), x: r.X / factor, y: r.Y / factor, w: r.Width / factor, h: r.Height / factor, conf: -1.0 });
+        }
+    }
+    Ok(out)
+}
+
+/// La larghezza a cui ocrs cerca le righe: 1000 pixel per il suo lettore; col lettore migliore più grande,
+/// così si trovano anche le parole di una lettera («è», «a») in fondo alle righe.
+fn detect_width() -> f32 {
+    if crate::ocrpp::reader().is_some() { 1600.0 } else { 1000.0 }
+}
+
+/// Le righe trovate da ocrs lette col modello migliore (PP-OCRv5 latino, accenti compresi), sull'immagine intera:
+/// (x, y, larghezza, altezza, riga letta). `None` se il modello non c'è (e non si è potuto scaricare).
+///
+/// Una riga si legge a pezzi, separati dove fra due parole c'è molto spazio (le colonne di una tabella): il modello
+/// legge bene gli spazi fra le parole, ma un buco largo lo salterebbe e incollerebbe le colonne.
+fn pp_read(original: &DynamicImage, factor: f32, lines: &[Vec<rten_imageproc::RotatedRect>]) -> Option<Vec<(f32, f32, f32, f32, crate::ocrpp::ReadLine)>> {
+    let reader = crate::ocrpp::reader()?;
+    let mut out = Vec::new();
+    for line in lines {
+        let mut boxes: Vec<[f32; 4]> = line
+            .iter()
+            .map(|r| {
+                let c = r.corners();
+                let xs = c.iter().map(|p| p.x);
+                let ys = c.iter().map(|p| p.y);
+                [xs.clone().fold(f32::MAX, f32::min) / factor, ys.clone().fold(f32::MAX, f32::min) / factor, xs.fold(f32::MIN, f32::max) / factor, ys.fold(f32::MIN, f32::max) / factor]
+            })
+            .filter(|b| b[2] > b[0] && b[3] > b[1])
+            .collect();
+        if boxes.is_empty() {
+            continue;
+        }
+        boxes.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let y0 = boxes.iter().map(|b| b[1]).fold(f32::MAX, f32::min);
+        let y1 = boxes.iter().map(|b| b[3]).fold(f32::MIN, f32::max);
+        let h = y1 - y0;
+        let pieces = split_at_gaps(&boxes, h);
+        let mut text = String::new();
+        let mut words = Vec::new();
+        let mut confs = Vec::new();
+        for [x0, _, x1, _] in pieces {
+            let w = x1 - x0;
+            let crop = crate::ocrpp::crop(original, x0, y0, w, h);
+            let read = reader.read(&crop).ok()?;
+            if read.text.is_empty() {
+                continue;
+            }
+            // Le parole sono misurate sul ritaglio (che ha un po' di margine): si riportano sull'immagine.
+            let cx = (x0 - (h * 0.15).max(2.0)).max(0.0);
+            let cw = crop.width() as f32;
+            for (t, a, b, c) in read.words {
+                words.push((t, cx + a * cw, cx + b * cw, c));
+            }
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(&read.text);
+            confs.push(read.conf);
+        }
+        if text.is_empty() {
+            continue;
+        }
+        let x = boxes[0][0];
+        let w = boxes.iter().map(|b| b[2]).fold(f32::MIN, f32::max) - x;
+        let words = words.into_iter().map(|(t, a, b, c)| (t, ((a - x) / w).clamp(0.0, 1.0), ((b - x) / w).clamp(0.0, 1.0), c)).collect();
+        let conf = confs.iter().sum::<f32>() / confs.len().max(1) as f32;
+        out.push((x, y0, w, h, crate::ocrpp::ReadLine { text, conf, words }));
+    }
+    Some(out)
+}
+
+/// I pezzi di una riga: parole vicine insieme, un pezzo nuovo dove lo spazio supera l'altezza della riga.
+fn split_at_gaps(boxes: &[[f32; 4]], h: f32) -> Vec<[f32; 4]> {
+    let mut out: Vec<[f32; 4]> = Vec::new();
+    for b in boxes {
+        match out.last_mut() {
+            Some(l) if b[0] - l[2] < h => {
+                l[2] = l[2].max(b[2]);
+                l[1] = l[1].min(b[1]);
+                l[3] = l[3].max(b[3]);
+            }
+            _ => out.push(*b),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod pp_tests {
+    /// Il lettore migliore (scaricato la prima volta) legge gli accenti italiani di una pagina vera.
+    #[test]
+    #[ignore]
+    fn dump_table_lines() {
+        let img = image::load_from_memory(include_bytes!("../tests/fixtures/scan_tabella.jpg")).unwrap();
+        let straight = crate::ocrscan::deskew(&img);
+        let rules = crate::ocrscan::rules(&straight);
+        let clear = crate::ocrscan::enhance(&straight);
+        let lines = super::ocrs_lines(&crate::ocrscan::erase_rules(&clear, &rules)).unwrap();
+        for l in lines {
+            eprintln!("{:6.0} {:6.0} {:6.0} {:5.0} | {} | {:?}", l.x, l.y, l.w, l.h, l.text, l.words.iter().map(|w| (w.text.clone(), w.x as i32, w.w as i32)).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn words_stay_together_but_table_columns_split() {
+        let pieces = super::split_at_gaps(&[[0.0, 0.0, 100.0, 20.0], [110.0, 1.0, 300.0, 21.0], [380.0, 0.0, 500.0, 20.0]], 20.0);
+        assert_eq!(pieces.len(), 2);
+        assert_eq!(pieces[0], [0.0, 0.0, 300.0, 21.0]);
+    }
+
+    #[test]
+    fn the_better_reader_keeps_italian_accents() {
+        if crate::ocrpp::reader().is_none() {
+            eprintln!("modello OCR non scaricabile qui: prova saltata");
+            return;
+        }
+        let pdf = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/circolare.pdf")).unwrap();
+        let (w, h, rgba) = super::render_page_rgba(&pdf, 0, 2400.0).unwrap();
+        let img = image::DynamicImage::ImageRgba8(image::RgbaImage::from_raw(w, h, rgba).unwrap());
+        let words = super::ocrs_words(&img).unwrap();
+        let text: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
+        let all = text.join(" ");
+        eprintln!("{all}");
+        assert!(text.iter().filter(|t| **t == "è").count() >= 15, "mancano le «è»: {all}");
+        assert!(all.contains("Circolare"), "{all}");
+        assert!(words.iter().all(|w| w.conf >= 0.0 && w.w > 0.0));
     }
 }
