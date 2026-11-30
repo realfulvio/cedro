@@ -31,6 +31,10 @@ fn dashed(f: &mut Frame, r: R, c: (u8, u8, u8), lw: f32) {
 
 pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
     f.p.fill(r.0, r.1, r.2, r.3, e.e2);
+    if ed.tool.organizer() && ed.opened.is_some() {
+        super::pdfedorg::organizer(f, app, ed, e, r);
+        return;
+    }
     // La riga sopra la pagina: cosa si sta facendo (scrivere dentro il file, l'oscuramento fatto…).
     let msg = (ed.text.is_some() || ed.field.is_some() || ed.applied.is_some()).then(|| ed.banner());
     let top = match &msg {
@@ -130,7 +134,7 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
                 ed.lay.borrow_mut().wants.push((pg, side));
             }
         }
-        if matches!(ed.tool, Tool::EditText | Tool::Highlight | Tool::Underline | Tool::Strike | Tool::Find) {
+        if matches!(ed.tool, Tool::EditText | Tool::Highlight | Tool::Underline | Tool::Strike | Tool::Find | Tool::SelectText) {
             ed.lay.borrow_mut().texts.push(pg);
         }
         f.p.larger = false;
@@ -198,8 +202,53 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
 /// Quel che sta sopra una pagina: il paragrafo sotto il mouse, la cosa scelta, i risultati della ricerca, i campi
 /// del modulo, il gesto in corso.
 fn overlays(f: &mut Frame, ed: &PdfEd, e: E, pg: usize, pr: R, k: f32) {
-    let rc = |r: &Rect| (pr.0 + r.x * k, pr.1 + r.y * k, r.w * k, r.h * k);
-    let pt = |p: (f32, f32)| (pr.0 + p.0 * k, pr.1 + p.1 * k);
+    // I punti delle modifiche sono della pagina dritta e intera: sullo schermo la pagina può essere girata e ritagliata.
+    let rc = |r: &Rect| {
+        let r = ed.rect_to_view(pg, *r);
+        (pr.0 + r.x * k, pr.1 + r.y * k, r.w * k, r.h * k)
+    };
+    let pt = |p: (f32, f32)| {
+        let p = ed.to_view(pg, p);
+        (pr.0 + p.0 * k, pr.1 + p.1 * k)
+    };
+    // Le parole dell'OCR da controllare: sottolineate in arancione.
+    for (_, u) in ed.unsure_live().filter(|(_, u)| u.page == pg && !u.ok) {
+        let b = rc(&u.rect);
+        f.p.rrect_a(b.0 - 1.0, b.1 - 1.0, b.2 + 2.0, b.3 + 2.0, 2.0, (0xFF, 0x9F, 0x2E), if ed.tool == Tool::OcrFix { 0.18 } else { 0.08 });
+        f.p.fill(b.0, b.1 + b.3 + 0.5, b.2, 2.0, (0xF0, 0x84, 0x10));
+    }
+    // Il testo scelto col trascinamento, e la barra dei comandi sopra.
+    if ed.tool == Tool::SelectText {
+        if let Some((p, rects, _)) = ed.tsel_words() {
+            if p == pg {
+                for r in &rects {
+                    let b = rc(r);
+                    f.p.rrect_a(b.0, b.1, b.2, b.3, 1.0, (0x4C, 0x9B, 0xF5), 0.35);
+                }
+                if let Some(first) = rects.first() {
+                    sel_bar(f, e, rc(first), pr);
+                }
+            }
+        }
+        if let Some(Drag::Words { page, from, to }) = ed.drag.as_ref() {
+            if *page == pg {
+                for r in ed.words_between(pg, *from, *to) {
+                    let b = rc(&r);
+                    f.p.rrect_a(b.0, b.1, b.2, b.3, 1.0, (0x4C, 0x9B, 0xF5), 0.35);
+                }
+            }
+        }
+    }
+    // Il ritaglio che si sta preparando: quello che resta, tratteggiato; il resto velato.
+    if ed.tool == Tool::PgCrop && ed.pr.crop.iter().any(|v| *v > 0.0) && ed.crop_targets().contains(&pg) {
+        let [t, b, l, r] = ed.pr.crop.map(crate::ui::pdfedplan::mm);
+        let keep = (pr.0 + l * k, pr.1 + t * k, (pr.2 - (l + r) * k).max(8.0), (pr.3 - (t + b) * k).max(8.0));
+        f.p.rrect_a(pr.0, pr.1, pr.2, keep.1 - pr.1, 0.0, (0, 0, 0), 0.35);
+        f.p.rrect_a(pr.0, keep.1 + keep.3, pr.2, pr.1 + pr.3 - keep.1 - keep.3, 0.0, (0, 0, 0), 0.35);
+        f.p.rrect_a(pr.0, keep.1, keep.0 - pr.0, keep.3, 0.0, (0, 0, 0), 0.35);
+        f.p.rrect_a(keep.0 + keep.2, keep.1, pr.0 + pr.2 - keep.0 - keep.2, keep.3, 0.0, (0, 0, 0), 0.35);
+        dashed(f, keep, e.acc, 2.0);
+    }
     // I risultati di «Trova».
     if ed.tool == Tool::Find {
         for (i, (p, hit)) in ed.found.iter().enumerate() {
@@ -265,7 +314,7 @@ fn overlays(f: &mut Frame, ed: &PdfEd, e: E, pg: usize, pr: R, k: f32) {
                 Tool::Highlight => ed.mark,
                 _ => if ed.mark == MARK_COLORS[0] { [0xD6, 0x32, 0x3C] } else { ed.mark },
             };
-            for r in ed.words_between(pg, *from, *to) {
+            for r in ed.words_between(pg, *from, *to).into_iter().filter(|_| ed.tool != Tool::SelectText) {
                 let b = rc(&r);
                 match ed.tool {
                     Tool::Underline => f.p.fill(b.0, b.1 + b.3 - 1.0, b.2, 1.5, rgb(col)),
@@ -380,14 +429,39 @@ fn draw_lines(f: &mut Frame, lines: &mut [(usize, usize, Vec<f32>)], text: &str,
     for (i, (s, en, xs)) in lines.iter_mut().enumerate() {
         let lw = xs.last().copied().unwrap_or(0.0);
         let off = match align {
-            crate::pdfmod::Align::Left => 0.0,
+            crate::pdfmod::Align::Left | crate::pdfmod::Align::Justify => 0.0,
             crate::pdfmod::Align::Center => ((w - lw) / 2.0).max(0.0),
             crate::pdfmod::Align::Right => (w - lw).max(0.0),
         };
+        let base = y + i as f32 * lh + (lh - (asc + desc) / f.p.scale) / 2.0 + asc / f.p.scale;
+        // Giustificato: le righe che non chiudono il capoverso allargano gli spazi fino al bordo.
+        let ends_para = *en >= chars.len() || chars[*en] == '\n';
+        let body_end = (*s..*en).rev().find(|j| chars[*j] != ' ').map_or(*s, |j| j + 1);
+        let spaces = (*s..body_end).filter(|j| chars[*j] == ' ').count();
+        if align == crate::pdfmod::Align::Justify && !ends_para && spaces > 0 {
+            let used = xs.get(body_end - *s).copied().unwrap_or(lw);
+            let extra = ((w - used) / spaces as f32).clamp(0.0, size * 2.0);
+            let mut seen = 0usize;
+            for (j, v) in xs.iter_mut().enumerate() {
+                *v += extra * seen as f32;
+                if *s + j < chars.len() && chars[*s + j] == ' ' && *s + j < body_end {
+                    seen += 1;
+                }
+            }
+            let mut a = *s;
+            while a < *en {
+                let b = (a..*en).find(|j| chars[*j] == ' ').unwrap_or(*en);
+                if b > a {
+                    let word: String = chars[a..b].iter().collect();
+                    f.p.text_at(&word, x + xs[a - *s], base, size, weight, color);
+                }
+                a = b + 1;
+            }
+            continue;
+        }
         for v in xs.iter_mut() {
             *v += off;
         }
-        let base = y + i as f32 * lh + (lh - (asc + desc) / f.p.scale) / 2.0 + asc / f.p.scale;
         let line: String = chars[*s..*en].iter().collect();
         f.p.text_at(&line, x + off, base, size, weight, color);
     }
@@ -418,11 +492,11 @@ fn simple(lines: Vec<(usize, usize, Vec<f32>)>) -> Vec<(usize, Vec<f32>)> {
 }
 
 fn text_edit(f: &mut Frame, ed: &PdfEd, e: E, te: &TextEdit, pr: R, k: f32) -> Box3 {
-    let _ = ed;
     let size = te.size * k;
     let lh = size * crate::pdfmod::newtext::LEADING;
     let weight = if te.bold { BOLD } else { SANS };
-    let (x, y) = (pr.0 + te.rect.x * k, pr.1 + te.rect.y * k);
+    let vr = ed.rect_to_view(te.page, te.rect);
+    let (x, y) = (pr.0 + vr.x * k, pr.1 + vr.y * k);
     let is_note = matches!(te.target, Target::Note | Target::NoteAgain(_));
     let w = if is_note { 220.0 } else { (te.rect.w * k).max(size * 2.0) };
     if is_note {
@@ -460,8 +534,8 @@ fn text_edit(f: &mut Frame, ed: &PdfEd, e: E, te: &TextEdit, pr: R, k: f32) -> B
 }
 
 fn field_edit(f: &mut Frame, ed: &PdfEd, fe: &crate::ui::pdfeditor::FieldEdit, pr: R, k: f32) -> Box3 {
-    let _ = ed;
-    let (x, y, w, h) = (pr.0 + fe.rect.x * k, pr.1 + fe.rect.y * k, fe.rect.w * k, fe.rect.h * k);
+    let vr = ed.rect_to_view(fe.page, fe.rect);
+    let (x, y, w, h) = (pr.0 + vr.x * k, pr.1 + vr.y * k, vr.w * k, vr.h * k);
     let pt = (fe.rect.h * 0.62).clamp(8.0, 14.0);
     let size = pt * k;
     let lh = size * 1.2;
@@ -499,4 +573,38 @@ fn wrap_single(f: &Frame, text: &str, size: f32, weight: Weight) -> Vec<(usize, 
 #[allow(dead_code)]
 pub(super) fn over(r: R, x: f32, y: f32) -> bool {
     inside(r, x, y)
+}
+
+/// La barra sopra il testo scelto: Copia, Evidenzia, Sottolinea, Oscura, Modifica.
+fn sel_bar(f: &mut Frame, e: E, first: R, pr: R) {
+    use crate::pdfmod::MarkKind;
+    let items: [(&str, EdAct); 5] = [
+        ("Copia", EdAct::TselCopy),
+        ("Evidenzia", EdAct::TselMark(MarkKind::Highlight)),
+        ("Sottolinea", EdAct::TselMark(MarkKind::Underline)),
+        ("Oscura", EdAct::TselRedact),
+        ("Modifica", EdAct::TselEdit),
+    ];
+    let pad = 12.0;
+    let widths: Vec<f32> = items.iter().map(|(t, _)| f.measure(t, 12.5, BOLD) + 2.0 * pad).collect();
+    let bw: f32 = widths.iter().sum::<f32>() + 8.0;
+    let bh = 34.0;
+    let x = first.0.clamp(pr.0 + 4.0, (pr.0 + pr.2 - bw - 4.0).max(pr.0 + 4.0));
+    let y = (first.1 - bh - 8.0).max(pr.1 + 4.0);
+    f.p.shadow(x, y, bw, bh, 9.0, 14.0, 0.55, 5.0);
+    f.p.rrect_vgrad(x, y, bw, bh, 9.0, mix(e.e1, WHITE, 0.10), mix(e.e1, (0, 0, 0), 0.15));
+    f.p.rrect(x, y, bw, bh, 9.0, None, Some((mix(e.e1, WHITE, 0.22), 1.0)));
+    let mut cx = x + 4.0;
+    for ((label, act), w) in items.into_iter().zip(widths) {
+        let r = (cx, y + 3.0, w, bh - 6.0);
+        let act = Act::Ed(act);
+        let t = f.hover_t(&act, true);
+        if t > 0.01 {
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 6.0, WHITE, 0.10 * t);
+        }
+        let c = if label == "Oscura" { (0xFF, 0x8A, 0x94) } else { WHITE };
+        f.p.text(label, r.0, r.1, r.2, r.3, 12.5, BOLD, c, TA::Center);
+        f.hit(r, act);
+        cx += w;
+    }
 }

@@ -3491,3 +3491,178 @@ Togli i nomi da {#} file	Namen aus {} Dateien entfernen
 Prepara la figura	Abbildung vorbereiten
 Prepara la figura con 1 file	Abbildung aus 1 Datei vorbereiten
 Prepara la figura con {#} file	Abbildung aus {} Dateien vorbereiten
+Seleziona e caratteri	Auswahl und Schriften
+Segna il testo	Text markieren
+Annota	Anmerken
+Forme	Formen
+Campi	Felder
+Ordine	Reihenfolge
+Dividi e unisci	Teilen und zusammenführen
+Riconosci	Erkennen
+Seleziona testo	Text auswählen
+Organizza	Organisieren
+Inserisci	Einfügen
+Unisci file	Dateien zusammenführen
+Ritaglia	Zuschneiden
+Riconosci testo	Text erkennen
+Parole incerte	Unsichere Wörter
+Raddrizza	Begradigen
+Trascina sulle parole: poi copi, evidenzi, oscuri o modifichi.	Über die Wörter ziehen: dann kopieren, markieren, schwärzen oder bearbeiten.
+I caratteri del file: li vedi e li sostituisci in tutto il documento.	Die Schriften der Datei: ansehen und im ganzen Dokument ersetzen.
+Trascina le pagine per cambiare l'ordine. Clic per sceglierle.	Seiten ziehen, um die Reihenfolge zu ändern. Klicken, um sie auszuwählen.
+Pagina vuota, da un altro PDF o da un'immagine.	Leere Seite, aus einem anderen PDF oder aus einem Bild.
+Le pagine scelte escono in un PDF a parte.	Die gewählten Seiten kommen in ein eigenes PDF.
+Ogni tot pagine, alle pagine vuote, ai segnalibri o per peso.	Alle paar Seiten, an leeren Seiten, an Lesezeichen oder nach Größe.
+Aggiunge in fondo le pagine di altri PDF.	Fügt die Seiten anderer PDFs am Ende hinzu.
+Togli i margini: il riquadro tratteggiato è quello che resta.	Ränder entfernen: Der gestrichelte Rahmen bleibt.
+Legge le pagine scansionate e mette il testo dentro il file.	Liest die gescannten Seiten und legt den Text in die Datei.
+Le parole che l'OCR non ha letto bene, da controllare una per una.	Die Wörter, die die OCR nicht gut gelesen hat, einzeln zu prüfen.
+Raddrizza le scansioni storte e toglie bordi neri e macchie.	Begradigt schiefe Scans und entfernt schwarze Ränder und Flecken.
+Non ho trovato testo da leggere.	Kein lesbarer Text gefunden.
+Testo riconosciuto: {} da controllare in «Parole incerte».	Text erkannt: {} in «Unsichere Wörter» zu prüfen.
+1 parola incerta	1 unsicheres Wort
+{#} parole incerte	{} unsichere Wörter
+Testo riconosciuto su {}.	Text erkannt auf {}.
+OCR non riuscito: {}	OCR fehlgeschlagen: {}
+Raddrizzate e ripulite {}.	{} begradigt und gesäubert.
+Nessuna pagina da raddrizzare.	Keine Seiten zu begradigen.
+Le pagine sono vuote: non c'è niente da ritagliare.	Die Seiten sind leer: Es gibt nichts zuzuschneiden.
+Carattere cambiato in {}.	Schrift in {} geändert.
+{} non si possono riscrivere.	{} können nicht neu geschrieben werden.
+1 paragrafo	1 Absatz
+{#} paragrafi	{} Absätze
+Questi paragrafi non si possono riscrivere ({#}).	Diese Absätze können nicht neu geschrieben werden ({}).
+Nessun paragrafo con questo carattere.	Kein Absatz mit dieser Schrift.
+Scritto {}	{} geschrieben
+Scritti {#} file, il primo è {}	{} Dateien geschrieben, die erste ist {}
+{}. Le pagine estratte sono tolte da qui.	{}. Die extrahierten Seiten sind hier entfernt.
+Pagine riordinate	Seiten neu angeordnet
+Testo riconosciuto	Erkannter Text
+Scansione raddrizzata	Begradigter Scan
+Giustificato	Blocksatz
+Trascina sulle parole, anche su più righe: la selezione resta e sopra compare la barra con Copia, Evidenzia, Sottolinea, Oscura e Modifica. Doppio clic prende una parola, triplo clic tutto il paragrafo.	Über die Wörter ziehen, auch über mehrere Zeilen: Die Auswahl bleibt, darüber erscheint die Leiste mit Kopieren, Markieren, Unterstreichen, Schwärzen und Bearbeiten. Doppelklick nimmt ein Wort, Dreifachklick den ganzen Absatz.
+Selezionate {}	{} ausgewählt
+Togli la selezione	Auswahl aufheben
+Funziona anche sulle scansioni dopo l'OCR.	Funktioniert nach der OCR auch bei Scans.
+Caratteri nel file	Schriften in der Datei
+Leggo i caratteri…	Lese die Schriften…
+Questo file non ha testo scritto con caratteri (è fatto solo di immagini): passa dall'OCR.	Diese Datei hat keinen Text mit Schriften (nur Bilder): erst die OCR verwenden.
+incorporato, tutte le lettere	eingebettet, alle Zeichen
+incorporato, solo le lettere usate	eingebettet, nur die verwendeten Zeichen
+non incorporato	nicht eingebettet
+pag. {} · {}	S. {} · {}
+Sostituisci {} con	{} ersetzen durch
+Riscrivo i paragrafi…	Schreibe die Absätze neu…
+Cambia in tutte le pagine. Le righe si ricompongono da sole: il paragrafo va a capo su più righe e il giustificato resta giustificato. Con «Annulla» torna com'era.	Ändert es auf allen Seiten. Die Zeilen ordnen sich selbst neu: Der Absatz bricht über mehrere Zeilen um und Blocksatz bleibt Blocksatz. Mit «Rückgängig» wird es wie vorher.
+Al centro vedi tutte le pagine. Trascinale per cambiare l'ordine, clic per sceglierle (un altro clic le toglie), poi usa i pulsanti sopra o quelli che compaiono su ogni pagina.	In der Mitte sehen Sie alle Seiten. Ziehen, um die Reihenfolge zu ändern, klicken zum Auswählen (ein weiterer Klick hebt auf), dann die Knöpfe oben oder auf jeder Seite verwenden.
+Grandezza delle miniature	Größe der Miniaturen
+Girate	Gedreht
+Aggiunte	Hinzugefügt
+Canc toglie le pagine scelte. Tutto si annulla con Ctrl+Z, e il file di partenza non si tocca.	Entf entfernt die gewählten Seiten. Alles lässt sich mit Strg+Z rückgängig machen, die Ausgangsdatei bleibt unberührt.
+Cosa inserisco	Was einfügen
+Pagina vuota	Leere Seite
+della misura di quella scelta	in der Größe der gewählten
+Da un altro PDF…	Aus einem anderen PDF…
+tutte le sue pagine, con commenti e campi	alle seine Seiten, mit Kommentaren und Feldern
+Da un'immagine…	Aus einem Bild…
+JPEG, PNG, HEIC: una per pagina	JPEG, PNG, HEIC: eins pro Seite
+Dove	Wo
+In fondo	Am Ende
+In fondo al documento.	Am Ende des Dokuments.
+Prima della pagina {#}, quella scelta.	Vor Seite {}, der gewählten.
+Dopo la pagina {#}, quella scelta.	Nach Seite {}, der gewählten.
+Nessuna pagina scelta: va all'inizio.	Keine Seite gewählt: kommt an den Anfang.
+Nessuna pagina scelta: va in fondo.	Keine Seite gewählt: kommt ans Ende.
+per esempio «1-2, 5»	zum Beispiel «1-2, 5»
+Escono {}: {} e avanti.	Es entstehen {}: {} und so weiter.
+Un file per pagina	Eine Datei pro Seite
+Toglile da questo file	Aus dieser Datei entfernen
+dopo averle estratte	nach dem Extrahieren
+Estraggo…	Extrahiere…
+Ogni tot pagine	Alle paar Seiten
+Alle pagine vuote	An leeren Seiten
+le pagine bianche fanno da separatore e si tolgono	leere Seiten trennen und werden entfernt
+un file per capitolo, col suo titolo	eine Datei pro Kapitel, mit seinem Titel
+Per peso	Nach Größe
+file non più grandi di	Dateien nicht größer als
+Massimo per file	Höchstens pro Datei
+i file	die Dateien
+Le forbici al centro mostrano dove si taglia. Escono {}: {} accanto all'originale; questo resta com'è.	Die Scheren in der Mitte zeigen, wo geteilt wird. Es entstehen {}: {} neben dem Original; dieses bleibt, wie es ist.
+Divido…	Teile…
+Le pagine dei PDF scelti arrivano in fondo: poi le sposti trascinandole. Commenti e campi restano.	Die Seiten der gewählten PDFs kommen ans Ende: dann per Ziehen verschieben. Kommentare und Felder bleiben.
+Scegli i PDF da aggiungere…	PDFs zum Hinzufügen wählen…
+Aggiunti	Hinzugefügt
+Il riquadro tratteggiato sulla pagina è quello che resta. Il contenuto non si cancella: si nasconde, e si può rimettere.	Der gestrichelte Rahmen auf der Seite bleibt. Der Inhalt wird nicht gelöscht: Er wird ausgeblendet und lässt sich zurückholen.
+Sopra	Oben
+Sotto	Unten
+Su quali pagine	Auf welchen Seiten
+Questa	Diese
+Togli i margini bianchi	Weiße Ränder entfernen
+Azzera	Zurücksetzen
+Letto: {}	Gelesen: {}
+Il testo c'è: si cerca, si copia, si seleziona. {} da controllare.	Der Text ist da: durchsuchbar, kopierbar, auswählbar. {} zu prüfen.
+Il testo c'è: si cerca, si copia, si seleziona.	Der Text ist da: durchsuchbar, kopierbar, auswählbar.
+Nessuna scansione	Keine Scans
+Le pagine hanno già il loro testo. Per rileggerle lo stesso scegli «Tutte».	Die Seiten haben schon ihren Text. Um sie trotzdem zu lesen, «Alle» wählen.
+{} da leggere	{} zu lesen
+1 pagina è una scansione	1 Seite ist ein Scan
+{#} pagine sono scansioni	{} Seiten sind Scans
+Un'immagine: non si cerca e non si copia finché non la leggo.	Ein Bild: nicht durchsuchbar oder kopierbar, bis ich es lese.
+Guardo le pagine…	Sehe die Seiten an…
+Lingue del documento	Sprachen des Dokuments
+Quali pagine	Welche Seiten
+Le scansioni	Die Scans
+Testo ricercabile	Durchsuchbarer Text
+la pagina resta l'immagine, il testo va sotto	die Seite bleibt ein Bild, der Text liegt darunter
+Testo modificabile	Bearbeitbarer Text
+diventa testo vero, si cambia come le altre pagine	wird echter Text, bearbeitbar wie die anderen Seiten
+Accurata	Genau
+Leggo la pagina {#} di {#}…	Lese Seite {} von {}…
+Rileggi	Erneut lesen
+Riconosci il testo	Text erkennen
+L'OCR non ha parole incerte: tutto letto bene.	Die OCR hat keine unsicheren Wörter: alles gut gelesen.
+Prima passa da «Riconosci testo»: qui compaiono le parole che l'OCR ha letto male.	Zuerst «Text erkennen» verwenden: Hier erscheinen die Wörter, die die OCR falsch gelesen hat.
+{#} da controllare	{} zu prüfen
+tutte a posto	alles in Ordnung
+Pag. {#} · letto «{}»	S. {} · gelesen «{}»
+✓ a posto	✓ in Ordnung
+Va bene	In Ordnung
+Accetta tutte	Alle annehmen
+Sulla pagina sono sottolineate in arancione: un clic su una parola la porta qui.	Auf der Seite sind sie orange unterstrichen: Ein Klick auf ein Wort bringt es hierher.
+Le pagine sono testo vero: non c'è niente da raddrizzare.	Die Seiten sind echter Text: Es gibt nichts zu begradigen.
+Scansioni dritte	Gerade Scans
+Si possono comunque togliere bordi neri e puntini.	Schwarze Ränder und Punkte lassen sich trotzdem entfernen.
+Pagina {#} storta di {}°	Seite {} um {}° schief
+Lo scanner l'ha presa un po' di traverso.	Der Scanner hat sie etwas schief erfasst.
+{#} pagine storte	{} schiefe Seiten
+La più storta di {}°.	Die schiefste um {}°.
+Raddrizzo…	Begradige…
+Raddrizza le pagine	Seiten begradigen
+Togli i bordi neri	Schwarze Ränder entfernen
+attorno alla scansione	um den Scan herum
+Togli macchie e puntini	Flecken und Punkte entfernen
+lascia testo e disegni	lässt Text und Zeichnungen
+La pagina diventa l'immagine ripulita: se c'era già il testo dell'OCR, rileggila dopo.	Die Seite wird zum gesäuberten Bild: Wenn sie schon OCR-Text hatte, danach erneut lesen.
+Tedesco	Deutsch
+Francese	Französisch
+Spagnolo	Spanisch
+Scegli prima le pagine da girare (clic sulle pagine).	Zuerst die zu drehenden Seiten wählen (auf die Seiten klicken).
+Se le togli tutte, qui non resta niente: lascia almeno una pagina o spegni «Toglile da questo file».	Wenn alle entfernt werden, bleibt hier nichts: mindestens eine Seite lassen oder «Aus dieser Datei entfernen» ausschalten.
+Aggiunte in fondo {#} pagine: trascinale per metterle al loro posto.	{} Seiten am Ende hinzugefügt: an ihren Platz ziehen.
+Non ci sono scansioni: il testo delle pagine si cerca e si copia già. Per leggere lo stesso, scegli «Tutte».	Es gibt keine Scans: Der Text der Seiten ist schon durchsuchbar und kopierbar. Um trotzdem zu lesen, «Alle» wählen.
+Nessuna scansione da raddrizzare.	Keine Scans zu begradigen.
+Testo copiato.	Text kopiert.
+Segnate da oscurare: applica dalla scheda «Oscura».	Zum Schwärzen markiert: über den Reiter «Schwärzen» anwenden.
+{}: non riesco a leggerlo ({})	{}: kann ich nicht lesen ({})
+{}: non è un'immagine che so aprire.	{}: kein Bild, das ich öffnen kann.
+(senza nome)	(ohne Namen)
+non ho trovato pagine bianche in mezzo al documento: non c'è niente da dividere	keine leeren Seiten im Dokument gefunden: es gibt nichts zu teilen
+nessun file scritto	keine Datei geschrieben
+Clic per scegliere una o più pagine	Klicken, um eine oder mehrere Seiten zu wählen
+1 pagina scelta	1 Seite gewählt
+{#} pagine scelte	{} Seiten gewählt
+Ruota a sinistra	Nach links drehen
+Ruota a destra	Nach rechts drehen
+{#} vuota	{} leer
+{#} vuota · {#}°	{} leer · {}°
+nuovo	neu

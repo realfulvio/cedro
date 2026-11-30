@@ -1474,6 +1474,27 @@ impl<'a> Painter<'a> {
         self.pixmap.stroke_path(&path, &color(c, 1.0), &st, tf, m);
     }
 
+    /// Come `icon`, con il tratto sfumato dall'alto (`top`) al basso (`bottom`) e lo spessore `lw` (le icone
+    /// «luminose» della barra dell'editor dei PDF).
+    pub fn icon_vgrad(&mut self, d: &str, x: f32, y: f32, size: f32, top: Rgb, bottom: Rgb, lw: f32) {
+        let k = size / 24.0;
+        let Some(path) = super::svgpath::parse(d) else { return };
+        let st = Stroke { width: lw, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+        let stops = vec![
+            tiny_skia::GradientStop::new(0.0, tiny_skia::Color::from_rgba8(top.0, top.1, top.2, 255)),
+            tiny_skia::GradientStop::new(1.0, tiny_skia::Color::from_rgba8(bottom.0, bottom.1, bottom.2, 255)),
+        ];
+        let tf = self.tf().pre_translate(x, y).pre_scale(k, k);
+        let m = maschera_per(&self.clips, path.bounds(), tf, 8.0);
+        match tiny_skia::LinearGradient::new(tiny_skia::Point::from_xy(0.0, 2.0), tiny_skia::Point::from_xy(0.0, 22.0), stops, tiny_skia::SpreadMode::Pad, Transform::identity()) {
+            Some(shader) => {
+                let paint = Paint { shader, anti_alias: true, ..Default::default() };
+                self.pixmap.stroke_path(&path, &paint, &st, tf, m);
+            }
+            None => self.pixmap.stroke_path(&path, &color(top, 1.0), &st, tf, m),
+        }
+    }
+
     /// Come `icon`, girata di `deg` gradi attorno al suo centro (le icone che si muovono sotto il mouse).
     pub fn icon_turned(&mut self, d: &str, x: f32, y: f32, size: f32, c: Rgb, deg: f32) {
         let k = size / 24.0;

@@ -57,6 +57,8 @@ pub struct Seg {
 pub struct LineOut {
     pub segs: Vec<Seg>,
     pub width: f32,
+    /// L'ultima riga del capoverso (nel giustificato resta a sinistra).
+    pub end: bool,
 }
 
 struct Used {
@@ -276,7 +278,8 @@ pub fn layout(chars: &[(char, Style)], width: f32, fonts: &[FontInfo], bank: &mu
         let mut cur: Option<Seg> = None;
         for it in &items[..end] {
             match &mut cur {
-                Some(s) if s.sel == it.sel && (s.size - it.size).abs() < 0.01 && s.color == it.color => {
+                // Un pezzo finisce dopo ogni spazio: il giustificato allarga gli spazi spostando i pezzi.
+                Some(s) if s.sel == it.sel && (s.size - it.size).abs() < 0.01 && s.color == it.color && !s.text.ends_with(' ') => {
                     s.text.push(it.c);
                     s.w += it.w;
                 }
@@ -298,6 +301,9 @@ pub fn layout(chars: &[(char, Style)], width: f32, fonts: &[FontInfo], bank: &mu
     for items in paras {
         if width <= 0.0 {
             flush(&items, &mut out);
+            if let Some(l) = out.last_mut() {
+                l.end = true;
+            }
             continue;
         }
         let mut start = 0;
@@ -325,6 +331,9 @@ pub fn layout(chars: &[(char, Style)], width: f32, fonts: &[FontInfo], bank: &mu
             i += 1;
         }
         flush(&items[start..], &mut out);
+        if let Some(l) = out.last_mut() {
+            l.end = true;
+        }
     }
     out
 }
@@ -374,15 +383,21 @@ pub fn emit(
         let y = base + li as f32 * line_h;
         let indent = if li == 0 { first_indent } else { 0.0 };
         let left = match align {
-            Align::Left => x + indent,
+            Align::Left | Align::Justify => x + indent,
             Align::Center => x + (box_w - line.width) / 2.0,
             Align::Right => x + box_w - line.width,
         };
+        // Giustificato: lo spazio che avanza si divide tra gli spazi della riga (non nell'ultima del capoverso).
+        let spaces = line.segs.iter().map(|s| s.text.chars().filter(|c| *c == ' ').count()).sum::<usize>();
+        let extra = if align == Align::Justify && !line.end && spaces > 0 { ((box_w - indent - line.width) / spaces as f32).clamp(0.0, line.segs.first().map_or(12.0, |s| s.size) * 2.0) } else { 0.0 };
+        let mut seen = 0usize;
         for seg in &line.segs {
+            let shift = extra * seen as f32;
+            seen += seg.text.chars().filter(|c| *c == ' ').count();
             if seg.text.is_empty() {
                 continue;
             }
-            let (px, py) = geom.to_file(left + seg.x, y);
+            let (px, py) = geom.to_file(left + seg.x + shift, y);
             let m = geom.m;
             let (name, shown, skew, bold_w) = match seg.sel {
                 Sel::Orig(i) => {

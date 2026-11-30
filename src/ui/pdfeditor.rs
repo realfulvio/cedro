@@ -15,18 +15,20 @@ use super::model::{App, Notice};
 use super::pdfedwork::{Blk, Job, Msg, PageText, Snap};
 use crate::pdfmod::{find, Align, Color, Edit, FieldKind, FontChoice, MarkKind, Opened, Rect, ShapeKind};
 
-/// Le cinque schede in alto.
+/// Le schede in alto.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum EdTab {
     Text,
     Comments,
     Shapes,
     Forms,
+    Pages,
+    Ocr,
     Redact,
 }
 
 impl EdTab {
-    pub const ALL: [EdTab; 5] = [EdTab::Text, EdTab::Comments, EdTab::Shapes, EdTab::Forms, EdTab::Redact];
+    pub const ALL: [EdTab; 7] = [EdTab::Text, EdTab::Comments, EdTab::Shapes, EdTab::Forms, EdTab::Pages, EdTab::Ocr, EdTab::Redact];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -34,23 +36,37 @@ impl EdTab {
             EdTab::Comments => "Commenti",
             EdTab::Shapes => "Immagini e forme",
             EdTab::Forms => "Moduli",
+            EdTab::Pages => "Pagine",
+            EdTab::Ocr => "OCR",
             EdTab::Redact => "Oscura",
         }
     }
 
-    /// Gli strumenti della scheda, in gruppi (la riga sotto le schede).
-    pub fn tools(self) -> &'static [&'static [Tool]] {
+    /// Una scheda nuova (il pallino d'oro accanto al nome).
+    pub fn is_new(self) -> bool {
+        matches!(self, EdTab::Pages | EdTab::Ocr)
+    }
+
+    /// Gli strumenti della scheda in gruppi, ognuno con la sua didascalia (sotto, in maiuscolo).
+    pub fn groups(self) -> &'static [(&'static str, &'static [Tool])] {
         match self {
-            EdTab::Text => &[&[Tool::EditText, Tool::AddText], &[Tool::Find]],
-            EdTab::Comments => &[&[Tool::Highlight, Tool::Underline, Tool::Strike], &[Tool::Note, Tool::Pen, Tool::Stamp]],
-            EdTab::Shapes => &[&[Tool::Image], &[Tool::Rect, Tool::Ellipse, Tool::Line, Tool::Arrow]],
-            EdTab::Forms => &[&[Tool::Fill], &[Tool::NewText, Tool::NewCheck, Tool::NewRadio, Tool::NewList, Tool::NewSign]],
-            EdTab::Redact => &[&[Tool::Area, Tool::SearchRedact], &[Tool::Hidden]],
+            EdTab::Text => &[("Modifica", &[Tool::EditText, Tool::AddText]), ("Cerca", &[Tool::Find]), ("Seleziona e caratteri", &[Tool::SelectText, Tool::Fonts])],
+            EdTab::Comments => &[("Segna il testo", &[Tool::Highlight, Tool::Underline, Tool::Strike]), ("Annota", &[Tool::Note, Tool::Pen, Tool::Stamp])],
+            EdTab::Shapes => &[("Immagini", &[Tool::Image]), ("Forme", &[Tool::Rect, Tool::Ellipse, Tool::Line, Tool::Arrow])],
+            EdTab::Forms => &[("Compila", &[Tool::Fill]), ("Campi", &[Tool::NewText, Tool::NewCheck, Tool::NewRadio, Tool::NewList, Tool::NewSign])],
+            EdTab::Pages => &[("Ordine", &[Tool::PgOrganize, Tool::PgInsert, Tool::PgExtract]), ("Dividi e unisci", &[Tool::PgSplit, Tool::PgMerge]), ("Margini", &[Tool::PgCrop])],
+            EdTab::Ocr => &[("Riconosci", &[Tool::OcrRun, Tool::OcrFix]), ("Scansione", &[Tool::Deskew])],
+            EdTab::Redact => &[("Oscura", &[Tool::Area, Tool::SearchRedact]), ("Dati nascosti", &[Tool::Hidden])],
         }
     }
 
+    /// Gli strumenti della scheda, gruppo per gruppo.
+    pub fn tools(self) -> Vec<&'static [Tool]> {
+        self.groups().iter().map(|g| g.1).collect()
+    }
+
     pub fn first_tool(self) -> Tool {
-        self.tools()[0][0]
+        self.groups()[0].1[0]
     }
 }
 
@@ -61,6 +77,8 @@ pub enum Tool {
     EditText,
     AddText,
     Find,
+    SelectText,
+    Fonts,
     Highlight,
     Underline,
     Strike,
@@ -78,6 +96,15 @@ pub enum Tool {
     NewRadio,
     NewList,
     NewSign,
+    PgOrganize,
+    PgInsert,
+    PgExtract,
+    PgSplit,
+    PgMerge,
+    PgCrop,
+    OcrRun,
+    OcrFix,
+    Deskew,
     Area,
     SearchRedact,
     Hidden,
@@ -86,12 +113,19 @@ pub enum Tool {
 impl Tool {
     pub fn tab(self) -> EdTab {
         match self {
-            Tool::Select | Tool::EditText | Tool::AddText | Tool::Find => EdTab::Text,
+            Tool::Select | Tool::EditText | Tool::AddText | Tool::Find | Tool::SelectText | Tool::Fonts => EdTab::Text,
             Tool::Highlight | Tool::Underline | Tool::Strike | Tool::Note | Tool::Pen | Tool::Stamp => EdTab::Comments,
             Tool::Image | Tool::Rect | Tool::Ellipse | Tool::Line | Tool::Arrow => EdTab::Shapes,
             Tool::Fill | Tool::NewText | Tool::NewCheck | Tool::NewRadio | Tool::NewList | Tool::NewSign => EdTab::Forms,
+            Tool::PgOrganize | Tool::PgInsert | Tool::PgExtract | Tool::PgSplit | Tool::PgMerge | Tool::PgCrop => EdTab::Pages,
+            Tool::OcrRun | Tool::OcrFix | Tool::Deskew => EdTab::Ocr,
             Tool::Area | Tool::SearchRedact | Tool::Hidden => EdTab::Redact,
         }
+    }
+
+    /// Uno strumento nuovo dentro una scheda che c'era già (la targhetta «NUOVO» sul pulsante).
+    pub fn is_new(self) -> bool {
+        matches!(self, Tool::SelectText | Tool::Fonts)
     }
 
     /// Il nome sul pulsante (a capo dove serve).
@@ -101,6 +135,8 @@ impl Tool {
             Tool::EditText => "Modifica testo",
             Tool::AddText => "Aggiungi testo",
             Tool::Find => "Trova e sostituisci",
+            Tool::SelectText => "Seleziona testo",
+            Tool::Fonts => "Caratteri",
             Tool::Highlight => "Evidenzia",
             Tool::Underline => "Sottolinea",
             Tool::Strike => "Barra",
@@ -118,6 +154,15 @@ impl Tool {
             Tool::NewRadio => "Scelta",
             Tool::NewList => "Elenco",
             Tool::NewSign => "Firma",
+            Tool::PgOrganize => "Organizza",
+            Tool::PgInsert => "Inserisci",
+            Tool::PgExtract => "Estrai",
+            Tool::PgSplit => "Dividi",
+            Tool::PgMerge => "Unisci file",
+            Tool::PgCrop => "Ritaglia",
+            Tool::OcrRun => "Riconosci testo",
+            Tool::OcrFix => "Parole incerte",
+            Tool::Deskew => "Raddrizza",
             Tool::Area => "Oscura un'area",
             Tool::SearchRedact => "Cerca e oscura",
             Tool::Hidden => "Dati nascosti",
@@ -131,6 +176,8 @@ impl Tool {
             Tool::EditText => "Clic su un paragrafo e scrivi: il testo cambia dentro il file.",
             Tool::AddText => "Clic sulla pagina (o trascina un riquadro) e scrivi un testo nuovo.",
             Tool::Find => "Cerca una parola o una frase in tutto il file e sostituiscila.",
+            Tool::SelectText => "Trascina sulle parole: poi copi, evidenzi, oscuri o modifichi.",
+            Tool::Fonts => "I caratteri del file: li vedi e li sostituisci in tutto il documento.",
             Tool::Highlight => "Trascina sul testo per evidenziarlo.",
             Tool::Underline => "Trascina sul testo per sottolinearlo.",
             Tool::Strike => "Trascina sul testo per barrarlo.",
@@ -142,6 +189,15 @@ impl Tool {
             Tool::Line | Tool::Arrow => "Trascina da un punto all'altro.",
             Tool::Fill => "Clic su un campo del modulo per compilarlo.",
             Tool::NewText | Tool::NewCheck | Tool::NewRadio | Tool::NewList | Tool::NewSign => "Trascina sulla pagina per mettere il campo.",
+            Tool::PgOrganize => "Trascina le pagine per cambiare l'ordine. Clic per sceglierle.",
+            Tool::PgInsert => "Pagina vuota, da un altro PDF o da un'immagine.",
+            Tool::PgExtract => "Le pagine scelte escono in un PDF a parte.",
+            Tool::PgSplit => "Ogni tot pagine, alle pagine vuote, ai segnalibri o per peso.",
+            Tool::PgMerge => "Aggiunge in fondo le pagine di altri PDF.",
+            Tool::PgCrop => "Togli i margini: il riquadro tratteggiato è quello che resta.",
+            Tool::OcrRun => "Legge le pagine scansionate e mette il testo dentro il file.",
+            Tool::OcrFix => "Le parole che l'OCR non ha letto bene, da controllare una per una.",
+            Tool::Deskew => "Raddrizza le scansioni storte e toglie bordi neri e macchie.",
             Tool::Area => "Trascina un rettangolo: testo e immagini sotto spariscono davvero.",
             Tool::SearchRedact => "Scegli cosa cercare nel pannello: le parole trovate si segnano da sole.",
             Tool::Hidden => "Quello che il file porta con sé e non si vede.",
@@ -149,8 +205,13 @@ impl Tool {
     }
 
     /// Lo strumento che lavora con un clic o un trascinamento sulla pagina.
+    /// Gli strumenti che al centro mostrano tutte le pagine in griglia (l'organizzatore).
+    pub fn organizer(self) -> bool {
+        matches!(self, Tool::PgOrganize | Tool::PgInsert | Tool::PgExtract | Tool::PgSplit | Tool::PgMerge)
+    }
+
     pub fn on_page(self) -> bool {
-        !matches!(self, Tool::Find | Tool::SearchRedact | Tool::Hidden)
+        !matches!(self, Tool::Find | Tool::SearchRedact | Tool::Hidden | Tool::Fonts | Tool::PgOrganize | Tool::PgInsert | Tool::PgExtract | Tool::PgSplit | Tool::PgMerge | Tool::PgCrop | Tool::OcrRun | Tool::Deskew)
     }
 }
 
@@ -292,6 +353,8 @@ pub struct Layout {
     pub texts: Vec<usize>,
     /// Il testo che si sta scrivendo: la zona sullo schermo e, per ogni riga, dove comincia e le x dei caratteri.
     pub edit_box: Option<(R, f32, Vec<(usize, Vec<f32>)>)>,
+    /// Le pagine dell'organizzatore sullo schermo (per sapere dove cade quella trascinata).
+    pub org_cells: Vec<(usize, R)>,
     /// La zona delle miniature.
     pub thumb_view: R,
     /// Quanto sono alti i contenuti che scorrono nel pannello (proprietà, miniature, commenti), dall'ultimo disegno.
@@ -388,6 +451,8 @@ pub struct PdfEd {
     pub lay: RefCell<Layout>,
     pub scroll_to: Cell<Option<f32>>,
     pub busy_until: Cell<u64>,
+    /// Le schede Pagine e OCR, la selezione del testo, i caratteri.
+    pub pr: super::pdfedplan::Premium,
     next_id: u64,
 }
 
@@ -465,6 +530,7 @@ impl PdfEd {
             lay: RefCell::new(Layout::default()),
             scroll_to: Cell::new(None),
             busy_until: Cell::new(0),
+            pr: super::pdfedplan::Premium::default(),
             next_id: 1,
         }
     }
@@ -478,8 +544,16 @@ impl PdfEd {
         self.opened.as_ref().map_or(0, |o| o.sizes.len())
     }
 
+    /// Quanto è grande la pagina come si vede (girata e ritagliata come uscirà).
     pub fn size_of(&self, page: usize) -> (f32, f32) {
-        self.opened.as_ref().and_then(|o| o.sizes.get(page)).map_or((595.0, 842.0), |s| (s.w, s.h))
+        let base = self.base_size(page);
+        match self.plan().and_then(|p| p.get(page)) {
+            Some(r) => {
+                let s = crate::pdfmod::pages::size_of(base, r);
+                (s.w, s.h)
+            }
+            None => (base.w, base.h),
+        }
     }
 
     pub fn snap(&mut self) -> Snap {
@@ -1016,6 +1090,120 @@ impl App {
                     ed.applied = Some((glyphs, images, annots));
                 }
             }
+            Msg::Reopened { rev, opened } => {
+                // Commenti, campi e dati nascosti delle pagine come escono (le misure le sa già il piano).
+                if rev == ed.rev || ed.plan().map(|p| p.to_vec()) == ed.pr.seen_plan {
+                    if let Some(o) = ed.opened.as_mut() {
+                        o.comments = opened.comments;
+                        o.fields = opened.fields;
+                        o.hidden = opened.hidden;
+                    }
+                }
+            }
+            Msg::OcrProgress { id, done, total } => {
+                if id == ed.pr.ocr_id {
+                    ed.pr.ocr_busy = Some((done, total));
+                }
+            }
+            Msg::OcrDone { id, pages } => {
+                if id == ed.pr.ocr_id {
+                    ed.pr.ocr_busy = None;
+                    match pages {
+                        Ok(p) => {
+                            let read = p.len();
+                            let words = ed.put_ocr(p);
+                            ed.pr.ocr_done = Some(read);
+                            let left = ed.unsure_left();
+                            let text = if words == 0 {
+                                "Non ho trovato testo da leggere.".to_string()
+                            } else if left > 0 {
+                                format!("Testo riconosciuto: {} da controllare in «Parole incerte».", plural(left, "parola incerta", "parole incerte"))
+                            } else {
+                                format!("Testo riconosciuto su {}.", plural(read, "pagina", "pagine"))
+                            };
+                            self.notice = Some(Notice { text, error: false });
+                        }
+                        Err(e) => self.notice = Some(Notice { text: format!("OCR non riuscito: {e}"), error: true }),
+                    }
+                }
+            }
+            Msg::Inspected { rev, scans } => {
+                ed.pr.scans = Some((rev, scans));
+            }
+            Msg::Deskewed { id, pages } => {
+                if id == ed.pr.deskew_id {
+                    ed.pr.deskewing = false;
+                    match pages {
+                        Ok(list) if !list.is_empty() => {
+                            let n = list.len();
+                            let mut v = ed.edits.clone();
+                            for (page, rect, data, w, h) in list {
+                                v.retain(|e| !matches!(e, Edit::PageImage { page: p, .. } if *p == page));
+                                v.push(Edit::PageImage { page, rect, data, w, h });
+                            }
+                            ed.commit(v);
+                            ed.pr.scans = None;
+                            self.notice = Some(Notice { text: format!("Raddrizzate e ripulite {}.", plural(n, "pagina", "pagine")), error: false });
+                        }
+                        Ok(_) => self.notice = Some(Notice { text: "Nessuna pagina da raddrizzare.".into(), error: false }),
+                        Err(e) => self.notice = Some(Notice { text: e, error: true }),
+                    }
+                }
+            }
+            Msg::Margins { id, boxes } => {
+                if id == ed.pr.margins_id {
+                    if boxes.is_empty() {
+                        self.notice = Some(Notice { text: "Le pagine sono vuote: non c'è niente da ritagliare.".into(), error: false });
+                    } else {
+                        ed.crop_to_boxes(&boxes);
+                    }
+                }
+            }
+            Msg::Fonts { rev, list } => {
+                ed.pr.fonts = Some((rev, list));
+            }
+            Msg::Swapped { id, edits } => {
+                if id == ed.pr.swap_id {
+                    ed.pr.swapping = false;
+                    match edits {
+                        Ok((new, n, skipped)) if n > 0 => {
+                            let mut v = ed.edits.clone();
+                            // Lo stesso paragrafo cambiato prima: vale l'ultima.
+                            v.retain(|e| !matches!(e, Edit::EditText { page, rect, .. } if new.iter().any(|x| matches!(x, Edit::EditText { page: p2, rect: r2, .. } if p2 == page && r2 == rect))));
+                            v.extend(new);
+                            ed.commit(v);
+                            let mut text = format!("Carattere cambiato in {}.", plural(n, "paragrafo", "paragrafi"));
+                            if skipped > 0 {
+                                text.push_str(&format!(" {} non si possono riscrivere.", plural(skipped, "paragrafo", "paragrafi")));
+                            }
+                            self.notice = Some(Notice { text, error: false });
+                        }
+                        Ok((_, _, skipped)) => {
+                            let text = if skipped > 0 { format!("Questi paragrafi non si possono riscrivere ({skipped}).") } else { "Nessun paragrafo con questo carattere.".into() };
+                            self.notice = Some(Notice { text, error: false })
+                        }
+                        Err(e) => self.notice = Some(Notice { text: e, error: true }),
+                    }
+                }
+            }
+            Msg::Exported { id, files, drop } => {
+                if id == ed.pr.export_id {
+                    ed.pr.exporting = false;
+                    match files {
+                        Ok(list) => {
+                            let first = list.first().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                            let text = if list.len() == 1 { format!("Scritto {}", crate::i18n::lit(&first)) } else { format!("Scritti {} file, il primo è {}", list.len(), crate::i18n::lit(&first)) };
+                            if !drop.is_empty() && ed.delete_pages(&drop) {
+                                self.notice = Some(Notice { text: format!("{text}. Le pagine estratte sono tolte da qui."), error: false });
+                            } else {
+                                self.notice = Some(Notice { text, error: false });
+                            }
+                            ed.saved = list.first().cloned();
+                        }
+                        Err(e) => self.notice = Some(Notice { text: e, error: true }),
+                    }
+                }
+            }
             Msg::Saved(r) => {
                 ed.saving = false;
                 match r {
@@ -1078,6 +1266,22 @@ impl App {
         if ed.opened.is_none() {
             return;
         }
+        ed.sync_plan();
+        if std::mem::take(&mut ed.pr.need_reopen) {
+            let snap = ed.snap();
+            self.edw.other(Job::Reopen { snap });
+        }
+        // Le scansioni da raddrizzare e i caratteri del file: si guardano quando servono, una volta per versione.
+        if matches!(ed.tool, Tool::Deskew | Tool::OcrRun) && ed.pr.scans_asked != ed.rev {
+            ed.pr.scans_asked = ed.rev;
+            let snap = ed.snap();
+            self.edw.other(Job::Inspect { snap });
+        }
+        if ed.tool == Tool::Fonts && ed.pr.fonts_asked != ed.rev {
+            ed.pr.fonts_asked = ed.rev;
+            let snap = ed.snap();
+            self.edw.other(Job::Fonts { snap });
+        }
         let lay = std::mem::take(&mut *ed.lay.borrow_mut());
         let rev = ed.rev;
         let mut pages = Vec::new();
@@ -1099,7 +1303,7 @@ impl App {
             }
         }
         // Lo stato del disegno resta quello dell'ultimo fotogramma (lo rimette il prossimo).
-        let keep = Layout { canvas: lay.canvas, pages: lay.pages.clone(), tops: lay.tops.clone(), content_h: lay.content_h, k: lay.k, cur: lay.cur, thumb_view: lay.thumb_view, edit_box: lay.edit_box.clone(), heights: lay.heights, max_x: lay.max_x, ..Layout::default() };
+        let keep = Layout { canvas: lay.canvas, pages: lay.pages.clone(), tops: lay.tops.clone(), content_h: lay.content_h, k: lay.k, cur: lay.cur, thumb_view: lay.thumb_view, edit_box: lay.edit_box.clone(), org_cells: lay.org_cells.clone(), heights: lay.heights, max_x: lay.max_x, ..Layout::default() };
         *ed.lay.borrow_mut() = keep;
         if pages.is_empty() && thumbs.is_empty() && texts.is_empty() {
             return;

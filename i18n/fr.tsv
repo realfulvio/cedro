@@ -3490,3 +3490,178 @@ Togli i nomi da {#} file	Retirer les noms de {} fichiers
 Prepara la figura	Préparer la figure
 Prepara la figura con 1 file	Préparer la figure avec 1 fichier
 Prepara la figura con {#} file	Préparer la figure avec {} fichiers
+Seleziona e caratteri	Sélection et polices
+Segna il testo	Marquer le texte
+Annota	Annoter
+Forme	Formes
+Campi	Champs
+Ordine	Ordre
+Dividi e unisci	Diviser et fusionner
+Riconosci	Reconnaître
+Seleziona testo	Sélectionner le texte
+Organizza	Organiser
+Inserisci	Insérer
+Unisci file	Fusionner des fichiers
+Ritaglia	Rogner
+Riconosci testo	Reconnaître le texte
+Parole incerte	Mots douteux
+Raddrizza	Redresser
+Trascina sulle parole: poi copi, evidenzi, oscuri o modifichi.	Faites glisser sur les mots : puis copiez, surlignez, caviardez ou modifiez.
+I caratteri del file: li vedi e li sostituisci in tutto il documento.	Les polices du fichier : voyez-les et remplacez-les dans tout le document.
+Trascina le pagine per cambiare l'ordine. Clic per sceglierle.	Faites glisser les pages pour changer l'ordre. Cliquez pour les choisir.
+Pagina vuota, da un altro PDF o da un'immagine.	Page vierge, d'un autre PDF ou d'une image.
+Le pagine scelte escono in un PDF a parte.	Les pages choisies sortent dans un PDF à part.
+Ogni tot pagine, alle pagine vuote, ai segnalibri o per peso.	Toutes les N pages, aux pages vierges, aux signets ou par taille.
+Aggiunge in fondo le pagine di altri PDF.	Ajoute à la fin les pages d'autres PDF.
+Togli i margini: il riquadro tratteggiato è quello che resta.	Retirez les marges : le cadre en pointillé est ce qui reste.
+Legge le pagine scansionate e mette il testo dentro il file.	Lit les pages numérisées et met le texte dans le fichier.
+Le parole che l'OCR non ha letto bene, da controllare una per una.	Les mots que l'OCR a mal lus, à vérifier un par un.
+Raddrizza le scansioni storte e toglie bordi neri e macchie.	Redresse les numérisations de travers et retire bords noirs et taches.
+Non ho trovato testo da leggere.	Je n'ai trouvé aucun texte à lire.
+Testo riconosciuto: {} da controllare in «Parole incerte».	Texte reconnu : {} à vérifier dans «Mots douteux».
+1 parola incerta	1 mot douteux
+{#} parole incerte	{} mots douteux
+Testo riconosciuto su {}.	Texte reconnu sur {}.
+OCR non riuscito: {}	Échec de l'OCR : {}
+Raddrizzate e ripulite {}.	{} redressées et nettoyées.
+Nessuna pagina da raddrizzare.	Aucune page à redresser.
+Le pagine sono vuote: non c'è niente da ritagliare.	Les pages sont vierges : il n'y a rien à rogner.
+Carattere cambiato in {}.	Police changée dans {}.
+{} non si possono riscrivere.	{} ne peuvent pas être réécrits.
+1 paragrafo	1 paragraphe
+{#} paragrafi	{} paragraphes
+Questi paragrafi non si possono riscrivere ({#}).	Ces paragraphes ne peuvent pas être réécrits ({}).
+Nessun paragrafo con questo carattere.	Aucun paragraphe avec cette police.
+Scritto {}	{} écrit
+Scritti {#} file, il primo è {}	{} fichiers écrits, le premier est {}
+{}. Le pagine estratte sono tolte da qui.	{}. Les pages extraites sont retirées d'ici.
+Pagine riordinate	Pages réorganisées
+Testo riconosciuto	Texte reconnu
+Scansione raddrizzata	Numérisation redressée
+Giustificato	Justifié
+Trascina sulle parole, anche su più righe: la selezione resta e sopra compare la barra con Copia, Evidenzia, Sottolinea, Oscura e Modifica. Doppio clic prende una parola, triplo clic tutto il paragrafo.	Faites glisser sur les mots, même sur plusieurs lignes : la sélection reste et la barre apparaît au-dessus avec Copier, Surligner, Souligner, Caviarder et Modifier. Double clic prend un mot, triple clic tout le paragraphe.
+Selezionate {}	{} sélectionnés
+Togli la selezione	Retirer la sélection
+Funziona anche sulle scansioni dopo l'OCR.	Fonctionne aussi sur les numérisations après l'OCR.
+Caratteri nel file	Polices du fichier
+Leggo i caratteri…	Lecture des polices…
+Questo file non ha testo scritto con caratteri (è fatto solo di immagini): passa dall'OCR.	Ce fichier n'a pas de texte écrit avec des polices (ce ne sont que des images) : passez par l'OCR.
+incorporato, tutte le lettere	incorporée, toutes les lettres
+incorporato, solo le lettere usate	incorporée, seulement les lettres utilisées
+non incorporato	non incorporée
+pag. {} · {}	p. {} · {}
+Sostituisci {} con	Remplacer {} par
+Riscrivo i paragrafi…	Réécriture des paragraphes…
+Cambia in tutte le pagine. Le righe si ricompongono da sole: il paragrafo va a capo su più righe e il giustificato resta giustificato. Con «Annulla» torna com'era.	Change sur toutes les pages. Les lignes se recomposent seules : le paragraphe revient à la ligne et le justifié reste justifié. «Annuler» remet tout comme avant.
+Al centro vedi tutte le pagine. Trascinale per cambiare l'ordine, clic per sceglierle (un altro clic le toglie), poi usa i pulsanti sopra o quelli che compaiono su ogni pagina.	Au centre vous voyez toutes les pages. Faites-les glisser pour changer l'ordre, cliquez pour les choisir (un autre clic les retire), puis utilisez les boutons du haut ou ceux de chaque page.
+Grandezza delle miniature	Taille des miniatures
+Girate	Pivotées
+Aggiunte	Ajoutées
+Canc toglie le pagine scelte. Tutto si annulla con Ctrl+Z, e il file di partenza non si tocca.	Suppr retire les pages choisies. Tout s'annule avec Ctrl+Z, et le fichier de départ n'est pas touché.
+Cosa inserisco	Quoi insérer
+Pagina vuota	Page vierge
+della misura di quella scelta	de la taille de celle choisie
+Da un altro PDF…	D'un autre PDF…
+tutte le sue pagine, con commenti e campi	toutes ses pages, avec commentaires et champs
+Da un'immagine…	D'une image…
+JPEG, PNG, HEIC: una per pagina	JPEG, PNG, HEIC : une par page
+Dove	Où
+In fondo	À la fin
+In fondo al documento.	À la fin du document.
+Prima della pagina {#}, quella scelta.	Avant la page {}, celle choisie.
+Dopo la pagina {#}, quella scelta.	Après la page {}, celle choisie.
+Nessuna pagina scelta: va all'inizio.	Aucune page choisie : elle va au début.
+Nessuna pagina scelta: va in fondo.	Aucune page choisie : elle va à la fin.
+per esempio «1-2, 5»	par exemple «1-2, 5»
+Escono {}: {} e avanti.	Sortent {} : {} et ainsi de suite.
+Un file per pagina	Un fichier par page
+Toglile da questo file	Les retirer de ce fichier
+dopo averle estratte	après les avoir extraites
+Estraggo…	Extraction…
+Ogni tot pagine	Toutes les N pages
+Alle pagine vuote	Aux pages vierges
+le pagine bianche fanno da separatore e si tolgono	les pages blanches servent de séparateur et sont retirées
+un file per capitolo, col suo titolo	un fichier par chapitre, avec son titre
+Per peso	Par taille
+file non più grandi di	fichiers pas plus gros que
+Massimo per file	Maximum par fichier
+i file	les fichiers
+Le forbici al centro mostrano dove si taglia. Escono {}: {} accanto all'originale; questo resta com'è.	Les ciseaux au centre montrent où l'on coupe. Sortent {} : {} à côté de l'original ; celui-ci reste tel quel.
+Divido…	Division…
+Le pagine dei PDF scelti arrivano in fondo: poi le sposti trascinandole. Commenti e campi restano.	Les pages des PDF choisis arrivent à la fin : déplacez-les ensuite en les faisant glisser. Commentaires et champs restent.
+Scegli i PDF da aggiungere…	Choisir les PDF à ajouter…
+Aggiunti	Ajoutés
+Il riquadro tratteggiato sulla pagina è quello che resta. Il contenuto non si cancella: si nasconde, e si può rimettere.	Le cadre en pointillé sur la page est ce qui reste. Le contenu n'est pas effacé : il est caché, et peut être remis.
+Sopra	Haut
+Sotto	Bas
+Su quali pagine	Sur quelles pages
+Questa	Celle-ci
+Togli i margini bianchi	Retirer les marges blanches
+Azzera	Remettre à zéro
+Letto: {}	Lu : {}
+Il testo c'è: si cerca, si copia, si seleziona. {} da controllare.	Le texte est là : on peut le chercher, le copier, le sélectionner. {} à vérifier.
+Il testo c'è: si cerca, si copia, si seleziona.	Le texte est là : on peut le chercher, le copier, le sélectionner.
+Nessuna scansione	Aucune numérisation
+Le pagine hanno già il loro testo. Per rileggerle lo stesso scegli «Tutte».	Les pages ont déjà leur texte. Pour les relire quand même choisissez «Toutes».
+{} da leggere	{} à lire
+1 pagina è una scansione	1 page est une numérisation
+{#} pagine sono scansioni	{} pages sont des numérisations
+Un'immagine: non si cerca e non si copia finché non la leggo.	Une image : on ne peut ni la chercher ni la copier tant que je ne la lis pas.
+Guardo le pagine…	J'examine les pages…
+Lingue del documento	Langues du document
+Quali pagine	Quelles pages
+Le scansioni	Les numérisations
+Testo ricercabile	Texte consultable
+la pagina resta l'immagine, il testo va sotto	la page reste l'image, le texte va dessous
+Testo modificabile	Texte modifiable
+diventa testo vero, si cambia come le altre pagine	devient du vrai texte, modifiable comme les autres pages
+Accurata	Précise
+Leggo la pagina {#} di {#}…	Lecture de la page {} sur {}…
+Rileggi	Relire
+Riconosci il testo	Reconnaître le texte
+L'OCR non ha parole incerte: tutto letto bene.	L'OCR n'a aucun mot douteux : tout est bien lu.
+Prima passa da «Riconosci testo»: qui compaiono le parole che l'OCR ha letto male.	Passez d'abord par «Reconnaître le texte» : ici apparaissent les mots mal lus par l'OCR.
+{#} da controllare	{} à vérifier
+tutte a posto	toutes bonnes
+Pag. {#} · letto «{}»	P. {} · lu «{}»
+✓ a posto	✓ correct
+Va bene	D'accord
+Accetta tutte	Tout accepter
+Sulla pagina sono sottolineate in arancione: un clic su una parola la porta qui.	Sur la page elles sont soulignées en orange : un clic sur un mot l'amène ici.
+Le pagine sono testo vero: non c'è niente da raddrizzare.	Les pages sont du vrai texte : il n'y a rien à redresser.
+Scansioni dritte	Numérisations droites
+Si possono comunque togliere bordi neri e puntini.	On peut quand même retirer bords noirs et points.
+Pagina {#} storta di {}°	Page {} inclinée de {}°
+Lo scanner l'ha presa un po' di traverso.	Le scanner l'a prise un peu de travers.
+{#} pagine storte	{} pages inclinées
+La più storta di {}°.	La plus inclinée de {}°.
+Raddrizzo…	Redressement…
+Raddrizza le pagine	Redresser les pages
+Togli i bordi neri	Retirer les bords noirs
+attorno alla scansione	autour de la numérisation
+Togli macchie e puntini	Retirer taches et points
+lascia testo e disegni	garde texte et dessins
+La pagina diventa l'immagine ripulita: se c'era già il testo dell'OCR, rileggila dopo.	La page devient l'image nettoyée : si elle avait déjà le texte de l'OCR, relisez-la ensuite.
+Tedesco	Allemand
+Francese	Français
+Spagnolo	Espagnol
+Scegli prima le pagine da girare (clic sulle pagine).	Choisissez d'abord les pages à faire pivoter (clic sur les pages).
+Se le togli tutte, qui non resta niente: lascia almeno una pagina o spegni «Toglile da questo file».	Si vous les retirez toutes, il ne reste rien ici : gardez au moins une page ou désactivez «Les retirer de ce fichier».
+Aggiunte in fondo {#} pagine: trascinale per metterle al loro posto.	{} pages ajoutées à la fin : faites-les glisser à leur place.
+Non ci sono scansioni: il testo delle pagine si cerca e si copia già. Per leggere lo stesso, scegli «Tutte».	Il n'y a pas de numérisations : le texte des pages se cherche et se copie déjà. Pour lire quand même, choisissez «Toutes».
+Nessuna scansione da raddrizzare.	Aucune numérisation à redresser.
+Testo copiato.	Texte copié.
+Segnate da oscurare: applica dalla scheda «Oscura».	Marquées à caviarder : appliquez depuis l'onglet «Caviarder».
+{}: non riesco a leggerlo ({})	{} : je n'arrive pas à le lire ({})
+{}: non è un'immagine che so aprire.	{} : ce n'est pas une image que je sais ouvrir.
+(senza nome)	(sans nom)
+non ho trovato pagine bianche in mezzo al documento: non c'è niente da dividere	je n'ai trouvé aucune page blanche dans le document : il n'y a rien à diviser
+nessun file scritto	aucun fichier écrit
+Clic per scegliere una o più pagine	Cliquez pour choisir une ou plusieurs pages
+1 pagina scelta	1 page choisie
+{#} pagine scelte	{} pages choisies
+Ruota a sinistra	Pivoter à gauche
+Ruota a destra	Pivoter à droite
+{#} vuota	{} vierge
+{#} vuota · {#}°	{} vierge · {}°
+nuovo	nouveau

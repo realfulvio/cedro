@@ -3488,3 +3488,178 @@ Togli i nomi da {#} file	Quitar los nombres de {} archivos
 Prepara la figura	Preparar la figura
 Prepara la figura con 1 file	Preparar la figura con 1 archivo
 Prepara la figura con {#} file	Preparar la figura con {} archivos
+Seleziona e caratteri	Selección y fuentes
+Segna il testo	Marcar el texto
+Annota	Anotar
+Forme	Formas
+Campi	Campos
+Ordine	Orden
+Dividi e unisci	Dividir y unir
+Riconosci	Reconocer
+Seleziona testo	Seleccionar texto
+Organizza	Organizar
+Inserisci	Insertar
+Unisci file	Unir archivos
+Ritaglia	Recortar
+Riconosci testo	Reconocer texto
+Parole incerte	Palabras dudosas
+Raddrizza	Enderezar
+Trascina sulle parole: poi copi, evidenzi, oscuri o modifichi.	Arrastra sobre las palabras: luego copia, resalta, oculta o edita.
+I caratteri del file: li vedi e li sostituisci in tutto il documento.	Las fuentes del archivo: míralas y sustitúyelas en todo el documento.
+Trascina le pagine per cambiare l'ordine. Clic per sceglierle.	Arrastra las páginas para cambiar el orden. Haz clic para elegirlas.
+Pagina vuota, da un altro PDF o da un'immagine.	Página en blanco, de otro PDF o de una imagen.
+Le pagine scelte escono in un PDF a parte.	Las páginas elegidas salen en un PDF aparte.
+Ogni tot pagine, alle pagine vuote, ai segnalibri o per peso.	Cada pocas páginas, en las páginas en blanco, en los marcadores o por tamaño.
+Aggiunge in fondo le pagine di altri PDF.	Añade al final las páginas de otros PDF.
+Togli i margini: il riquadro tratteggiato è quello che resta.	Quita los márgenes: el recuadro discontinuo es lo que queda.
+Legge le pagine scansionate e mette il testo dentro il file.	Lee las páginas escaneadas y pone el texto dentro del archivo.
+Le parole che l'OCR non ha letto bene, da controllare una per una.	Las palabras que el OCR no leyó bien, para revisar una a una.
+Raddrizza le scansioni storte e toglie bordi neri e macchie.	Endereza los escaneos torcidos y quita bordes negros y manchas.
+Non ho trovato testo da leggere.	No encontré texto que leer.
+Testo riconosciuto: {} da controllare in «Parole incerte».	Texto reconocido: {} por revisar en «Palabras dudosas».
+1 parola incerta	1 palabra dudosa
+{#} parole incerte	{} palabras dudosas
+Testo riconosciuto su {}.	Texto reconocido en {}.
+OCR non riuscito: {}	El OCR falló: {}
+Raddrizzate e ripulite {}.	{} enderezadas y limpiadas.
+Nessuna pagina da raddrizzare.	Ninguna página que enderezar.
+Le pagine sono vuote: non c'è niente da ritagliare.	Las páginas están en blanco: no hay nada que recortar.
+Carattere cambiato in {}.	Fuente cambiada en {}.
+{} non si possono riscrivere.	{} no se pueden reescribir.
+1 paragrafo	1 párrafo
+{#} paragrafi	{} párrafos
+Questi paragrafi non si possono riscrivere ({#}).	Estos párrafos no se pueden reescribir ({}).
+Nessun paragrafo con questo carattere.	Ningún párrafo con esta fuente.
+Scritto {}	Escrito {}
+Scritti {#} file, il primo è {}	Escritos {} archivos, el primero es {}
+{}. Le pagine estratte sono tolte da qui.	{}. Las páginas extraídas se quitan de aquí.
+Pagine riordinate	Páginas reordenadas
+Testo riconosciuto	Texto reconocido
+Scansione raddrizzata	Escaneo enderezado
+Giustificato	Justificado
+Trascina sulle parole, anche su più righe: la selezione resta e sopra compare la barra con Copia, Evidenzia, Sottolinea, Oscura e Modifica. Doppio clic prende una parola, triplo clic tutto il paragrafo.	Arrastra sobre las palabras, incluso en varias líneas: la selección queda y encima aparece la barra con Copiar, Resaltar, Subrayar, Ocultar y Editar. Doble clic toma una palabra, triple clic todo el párrafo.
+Selezionate {}	Seleccionadas {}
+Togli la selezione	Quitar la selección
+Funziona anche sulle scansioni dopo l'OCR.	También funciona en los escaneos después del OCR.
+Caratteri nel file	Fuentes del archivo
+Leggo i caratteri…	Leyendo las fuentes…
+Questo file non ha testo scritto con caratteri (è fatto solo di immagini): passa dall'OCR.	Este archivo no tiene texto escrito con fuentes (solo son imágenes): pasa por el OCR.
+incorporato, tutte le lettere	incrustada, todas las letras
+incorporato, solo le lettere usate	incrustada, solo las letras usadas
+non incorporato	no incrustada
+pag. {} · {}	pág. {} · {}
+Sostituisci {} con	Sustituir {} por
+Riscrivo i paragrafi…	Reescribiendo los párrafos…
+Cambia in tutte le pagine. Le righe si ricompongono da sole: il paragrafo va a capo su più righe e il giustificato resta giustificato. Con «Annulla» torna com'era.	Cambia en todas las páginas. Las líneas se recomponen solas: el párrafo salta de línea y el justificado sigue justificado. Con «Deshacer» vuelve a como estaba.
+Al centro vedi tutte le pagine. Trascinale per cambiare l'ordine, clic per sceglierle (un altro clic le toglie), poi usa i pulsanti sopra o quelli che compaiono su ogni pagina.	En el centro ves todas las páginas. Arrástralas para cambiar el orden, haz clic para elegirlas (otro clic las quita) y luego usa los botones de arriba o los de cada página.
+Grandezza delle miniature	Tamaño de las miniaturas
+Girate	Giradas
+Aggiunte	Añadidas
+Canc toglie le pagine scelte. Tutto si annulla con Ctrl+Z, e il file di partenza non si tocca.	Supr quita las páginas elegidas. Todo se deshace con Ctrl+Z y el archivo original no se toca.
+Cosa inserisco	Qué insertar
+Pagina vuota	Página en blanco
+della misura di quella scelta	del tamaño de la elegida
+Da un altro PDF…	De otro PDF…
+tutte le sue pagine, con commenti e campi	todas sus páginas, con comentarios y campos
+Da un'immagine…	De una imagen…
+JPEG, PNG, HEIC: una per pagina	JPEG, PNG, HEIC: una por página
+Dove	Dónde
+In fondo	Al final
+In fondo al documento.	Al final del documento.
+Prima della pagina {#}, quella scelta.	Antes de la página {}, la elegida.
+Dopo la pagina {#}, quella scelta.	Después de la página {}, la elegida.
+Nessuna pagina scelta: va all'inizio.	Ninguna página elegida: va al principio.
+Nessuna pagina scelta: va in fondo.	Ninguna página elegida: va al final.
+per esempio «1-2, 5»	por ejemplo «1-2, 5»
+Escono {}: {} e avanti.	Salen {}: {} y así sucesivamente.
+Un file per pagina	Un archivo por página
+Toglile da questo file	Quitarlas de este archivo
+dopo averle estratte	después de extraerlas
+Estraggo…	Extrayendo…
+Ogni tot pagine	Cada pocas páginas
+Alle pagine vuote	En las páginas en blanco
+le pagine bianche fanno da separatore e si tolgono	las páginas en blanco hacen de separador y se quitan
+un file per capitolo, col suo titolo	un archivo por capítulo, con su título
+Per peso	Por tamaño
+file non più grandi di	archivos no más grandes que
+Massimo per file	Máximo por archivo
+i file	los archivos
+Le forbici al centro mostrano dove si taglia. Escono {}: {} accanto all'originale; questo resta com'è.	Las tijeras del centro muestran dónde se corta. Salen {}: {} junto al original; este queda como está.
+Divido…	Dividiendo…
+Le pagine dei PDF scelti arrivano in fondo: poi le sposti trascinandole. Commenti e campi restano.	Las páginas de los PDF elegidos llegan al final: luego muévelas arrastrándolas. Comentarios y campos se mantienen.
+Scegli i PDF da aggiungere…	Elige los PDF que añadir…
+Aggiunti	Añadidos
+Il riquadro tratteggiato sulla pagina è quello che resta. Il contenuto non si cancella: si nasconde, e si può rimettere.	El recuadro discontinuo de la página es lo que queda. El contenido no se borra: se oculta y se puede recuperar.
+Sopra	Arriba
+Sotto	Abajo
+Su quali pagine	En qué páginas
+Questa	Esta
+Togli i margini bianchi	Quitar los márgenes blancos
+Azzera	Restablecer
+Letto: {}	Leído: {}
+Il testo c'è: si cerca, si copia, si seleziona. {} da controllare.	El texto está: se busca, se copia, se selecciona. {} por revisar.
+Il testo c'è: si cerca, si copia, si seleziona.	El texto está: se busca, se copia, se selecciona.
+Nessuna scansione	Ningún escaneo
+Le pagine hanno già il loro testo. Per rileggerle lo stesso scegli «Tutte».	Las páginas ya tienen su texto. Para releerlas igualmente elige «Todas».
+{} da leggere	{} por leer
+1 pagina è una scansione	1 página es un escaneo
+{#} pagine sono scansioni	{} páginas son escaneos
+Un'immagine: non si cerca e non si copia finché non la leggo.	Una imagen: no se busca ni se copia hasta que la lea.
+Guardo le pagine…	Mirando las páginas…
+Lingue del documento	Idiomas del documento
+Quali pagine	Qué páginas
+Le scansioni	Los escaneos
+Testo ricercabile	Texto con búsqueda
+la pagina resta l'immagine, il testo va sotto	la página sigue siendo la imagen, el texto va debajo
+Testo modificabile	Texto editable
+diventa testo vero, si cambia come le altre pagine	se vuelve texto real, se edita como las demás páginas
+Accurata	Precisa
+Leggo la pagina {#} di {#}…	Leyendo la página {} de {}…
+Rileggi	Releer
+Riconosci il testo	Reconocer el texto
+L'OCR non ha parole incerte: tutto letto bene.	El OCR no tiene palabras dudosas: todo leído bien.
+Prima passa da «Riconosci testo»: qui compaiono le parole che l'OCR ha letto male.	Primero pasa por «Reconocer texto»: aquí aparecen las palabras que el OCR leyó mal.
+{#} da controllare	{} por revisar
+tutte a posto	todas bien
+Pag. {#} · letto «{}»	Pág. {} · leído «{}»
+✓ a posto	✓ bien
+Va bene	Está bien
+Accetta tutte	Aceptar todas
+Sulla pagina sono sottolineate in arancione: un clic su una parola la porta qui.	En la página están subrayadas en naranja: un clic en una palabra la trae aquí.
+Le pagine sono testo vero: non c'è niente da raddrizzare.	Las páginas son texto real: no hay nada que enderezar.
+Scansioni dritte	Escaneos rectos
+Si possono comunque togliere bordi neri e puntini.	Igualmente se pueden quitar bordes negros y puntitos.
+Pagina {#} storta di {}°	Página {} torcida {}°
+Lo scanner l'ha presa un po' di traverso.	El escáner la tomó un poco torcida.
+{#} pagine storte	{} páginas torcidas
+La più storta di {}°.	La más torcida {}°.
+Raddrizzo…	Enderezando…
+Raddrizza le pagine	Enderezar las páginas
+Togli i bordi neri	Quitar los bordes negros
+attorno alla scansione	alrededor del escaneo
+Togli macchie e puntini	Quitar manchas y puntitos
+lascia testo e disegni	deja texto y dibujos
+La pagina diventa l'immagine ripulita: se c'era già il testo dell'OCR, rileggila dopo.	La página se convierte en la imagen limpia: si ya tenía el texto del OCR, reléela después.
+Tedesco	Alemán
+Francese	Francés
+Spagnolo	Español
+Scegli prima le pagine da girare (clic sulle pagine).	Elige primero las páginas que girar (clic en las páginas).
+Se le togli tutte, qui non resta niente: lascia almeno una pagina o spegni «Toglile da questo file».	Si las quitas todas, aquí no queda nada: deja al menos una página o apaga «Quitarlas de este archivo».
+Aggiunte in fondo {#} pagine: trascinale per metterle al loro posto.	Añadidas {} páginas al final: arrástralas a su sitio.
+Non ci sono scansioni: il testo delle pagine si cerca e si copia già. Per leggere lo stesso, scegli «Tutte».	No hay escaneos: el texto de las páginas ya se busca y se copia. Para leer igualmente, elige «Todas».
+Nessuna scansione da raddrizzare.	Ningún escaneo que enderezar.
+Testo copiato.	Texto copiado.
+Segnate da oscurare: applica dalla scheda «Oscura».	Marcadas para ocultar: aplica desde la pestaña «Ocultar».
+{}: non riesco a leggerlo ({})	{}: no puedo leerlo ({})
+{}: non è un'immagine che so aprire.	{}: no es una imagen que sepa abrir.
+(senza nome)	(sin nombre)
+non ho trovato pagine bianche in mezzo al documento: non c'è niente da dividere	no encontré páginas en blanco dentro del documento: no hay nada que dividir
+nessun file scritto	ningún archivo escrito
+Clic per scegliere una o più pagine	Haz clic para elegir una o varias páginas
+1 pagina scelta	1 página elegida
+{#} pagine scelte	{} páginas elegidas
+Ruota a sinistra	Girar a la izquierda
+Ruota a destra	Girar a la derecha
+{#} vuota	{} en blanco
+{#} vuota · {#}°	{} en blanco · {}°
+nuovo	nuevo

@@ -9,7 +9,7 @@ use crate::ui::core::{Act, Frame, Scroll, BOLD, R, SANS, SEMI};
 use crate::ui::gfx::Align as TA;
 use crate::ui::model::App;
 use crate::ui::pdfedact::{EdAct, EdField};
-use crate::ui::pdfeditor::{PdfEd, Target, Tool, INK_COLORS, MARK_COLORS, STAMPS};
+use crate::ui::pdfeditor::{PdfEd, Target, Tool, FONTS, INK_COLORS, MARK_COLORS, STAMPS};
 use crate::ui::theme::mix;
 
 type Rgb = (u8, u8, u8);
@@ -270,6 +270,17 @@ fn tool_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, y: f32) -> f32 {
         Tool::Area => area_panel(f, ed, e, fl, y),
         Tool::SearchRedact => search_redact_panel(f, ed, e, fl, y),
         Tool::Hidden => hidden_panel(f, ed, e, fl, y),
+        Tool::SelectText => select_text_panel(f, ed, e, fl, y),
+        Tool::Fonts => fonts_panel(f, ed, e, fl, y),
+        Tool::PgOrganize => organize_panel(f, ed, e, fl, y),
+        Tool::PgInsert => insert_panel(f, ed, e, fl, y),
+        Tool::PgExtract => extract_panel(f, ed, e, fl, y),
+        Tool::PgSplit => split_panel(f, ed, e, fl, y),
+        Tool::PgMerge => merge_panel(f, ed, e, fl, y),
+        Tool::PgCrop => crop_panel(f, ed, e, fl, y),
+        Tool::OcrRun => ocr_panel(f, ed, e, fl, y),
+        Tool::OcrFix => unsure_panel(f, ed, e, fl, y),
+        Tool::Deskew => deskew_panel(f, ed, e, fl, y),
     }
 }
 
@@ -297,6 +308,9 @@ fn edit_name(e: &Edit) -> (&'static str, &'static str) {
         Edit::NewField { .. } => ("Campo nuovo", icons::NEW_TEXT),
         Edit::Redact { .. } => ("Area da oscurare", icons::REDACT),
         Edit::DeleteAnnot { .. } => ("Commento tolto", icons::NOTE),
+        Edit::Pages { .. } => ("Pagine riordinate", icons::PG_ORG),
+        Edit::OcrText { .. } => ("Testo riconosciuto", icons::OCR_RUN),
+        Edit::PageImage { .. } => ("Scansione raddrizzata", icons::DESKEW),
     }
 }
 
@@ -406,6 +420,7 @@ fn text_controls(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 
             ("Sinistra".to_string(), align == Align::Left, Act::Ed(EdAct::Align(Align::Left))),
             ("Centro".to_string(), align == Align::Center, Act::Ed(EdAct::Align(Align::Center))),
             ("Destra".to_string(), align == Align::Right, Act::Ed(EdAct::Align(Align::Right))),
+            ("Giustificato".to_string(), align == Align::Justify, Act::Ed(EdAct::Align(Align::Justify))),
         ];
         seg(f, e, (fl.x, y, fl.w, 32.0), &items);
     }
@@ -760,4 +775,386 @@ fn foot(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
     y += 54.0;
     let out = format!("Esce come {}", crate::i18n::lit(&ed.out_name()));
     note(f, &fl, y, &out, 12.0, e.muted);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Le schede nuove: testo scelto, caratteri, pagine, OCR
+
+/// Una scelta con titolo e riga sotto (cosa inserisco, cosa ne faccio del testo letto).
+fn pick_row(f: &mut Frame, e: E, fl: &Flow, y: f32, title: &str, sub: &str, on: bool, act: EdAct) -> f32 {
+    let h = if sub.is_empty() { 40.0 } else { 52.0 };
+    if fl.vis(y, h) {
+        let r = (fl.x, y, fl.w, h);
+        let act = Act::Ed(act);
+        let t = f.hover_t(&act, true);
+        veil(f, r, 8.0, if on { 0.13 } else { 0.05 + 0.05 * t });
+        f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if on { (e.acc, 1.5) } else { (mix(e.e1, WHITE, 0.16), 1.0) }));
+        f.p.circle(r.0 + 18.0, r.1 + h / 2.0, 7.0, if on { Some(e.acc) } else { None }, Some((if on { e.acc } else { mix(e.e1, WHITE, 0.35) }, 1.5)));
+        if on {
+            f.p.circle(r.0 + 18.0, r.1 + h / 2.0, 3.0, Some(e.on_acc), None);
+        }
+        if sub.is_empty() {
+            f.p.text(title, r.0 + 34.0, r.1, r.2 - 44.0, h, 13.5, BOLD, WHITE, TA::Left);
+        } else {
+            f.p.text(title, r.0 + 34.0, r.1 + 7.0, r.2 - 44.0, 20.0, 13.5, BOLD, WHITE, TA::Left);
+            f.p.text(sub, r.0 + 34.0, r.1 + 27.0, r.2 - 44.0, 18.0, 12.0, SANS, e.muted, TA::Left);
+        }
+        f.focus_ring(r, 8.0, &act);
+        f.hit(r, act);
+    }
+    y + h + 8.0
+}
+
+/// Una riga «nome … valore».
+fn kv(f: &mut Frame, e: E, fl: &Flow, y: f32, k: &str, v: &str) -> f32 {
+    if fl.vis(y, 26.0) {
+        f.p.text(k, fl.x, y, fl.w * 0.6, 26.0, 12.5, SEMI, e.muted, TA::Left);
+        f.p.text(v, fl.x + fl.w * 0.4, y, fl.w * 0.6, 26.0, 13.0, BOLD, WHITE, TA::Right);
+    }
+    y + 28.0
+}
+
+fn big_button(f: &mut Frame, e: E, fl: &Flow, y: f32, text: &str, act: EdAct, enabled: bool) -> f32 {
+    if fl.vis(y, 44.0) {
+        solid(f, e, (fl.x, y, fl.w, 44.0), text, 14.0, Act::Ed(act), enabled);
+    }
+    y + 54.0
+}
+
+fn line_button(f: &mut Frame, e: E, fl: &Flow, y: f32, text: &str, act: EdAct, enabled: bool) -> f32 {
+    if fl.vis(y, 38.0) {
+        outline(f, e, (fl.x, y, fl.w, 38.0), text, 13.0, Act::Ed(act), enabled);
+    }
+    y + 46.0
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    if n == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{n} {many}")
+    }
+}
+
+fn select_text_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    y = note(f, fl, y, "Trascina sulle parole, anche su più righe: la selezione resta e sopra compare la barra con Copia, Evidenzia, Sottolinea, Oscura e Modifica. Doppio clic prende una parola, triplo clic tutto il paragrafo.", 12.5, e.muted);
+    if let Some((_, rects, text)) = ed.tsel_words() {
+        let short: String = text.replace('\n', " ").chars().take(70).collect();
+        let more = if text.chars().count() > 70 { "…" } else { "" };
+        y = callout(f, fl, y, e.acc, &format!("Selezionate {}", plural(rects.len(), "parola", "parole")), &format!("«{}{more}»", crate::i18n::lit(&short)));
+        let (a, b) = two(fl, y, 38.0);
+        if fl.vis(y, 38.0) {
+            outline(f, e, a, "Copia", 13.0, Act::Ed(EdAct::TselCopy), true);
+            outline(f, e, b, "Evidenzia", 13.0, Act::Ed(EdAct::TselMark(MarkKind::Highlight)), true);
+        }
+        y += 46.0;
+        let (a, b) = two(fl, y, 38.0);
+        if fl.vis(y, 38.0) {
+            outline(f, e, a, "Sottolinea", 13.0, Act::Ed(EdAct::TselMark(MarkKind::Underline)), true);
+            outline(f, e, b, "Oscura", 13.0, Act::Ed(EdAct::TselRedact), true);
+        }
+        y += 46.0;
+        let (a, b) = two(fl, y, 38.0);
+        if fl.vis(y, 38.0) {
+            outline(f, e, a, "Modifica", 13.0, Act::Ed(EdAct::TselEdit), true);
+            outline(f, e, b, "Togli la selezione", 13.0, Act::Ed(EdAct::TselClear), true);
+        }
+        y += 46.0;
+    }
+    if ed.complete {
+        y = note(f, fl, y, "Funziona anche sulle scansioni dopo l'OCR.", 12.5, e.muted);
+    }
+    y
+}
+
+fn fonts_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    y = label(f, e, fl, y, "Caratteri nel file");
+    let Some((_, list)) = ed.pr.fonts.as_ref() else {
+        if fl.vis(y, 30.0) {
+            f.spinner(fl.x + 12.0, y + 12.0, 9.0, e.acc);
+            f.p.text("Leggo i caratteri…", fl.x + 30.0, y, fl.w - 30.0, 24.0, 13.0, SEMI, e.muted, TA::Left);
+            f.animating = true;
+        }
+        return y + 36.0;
+    };
+    if list.is_empty() {
+        return note(f, fl, y, "Questo file non ha testo scritto con caratteri (è fatto solo di immagini): passa dall'OCR.", 12.5, e.muted);
+    }
+    let from = ed.pr.font_from.clone().unwrap_or_else(|| list[0].name.clone());
+    for (i, row) in list.iter().enumerate() {
+        let r = (fl.x, y, fl.w, 54.0);
+        if fl.vis(r.1, r.3) {
+            let on = row.name == from;
+            let act = Act::Ed(EdAct::FontRow(i));
+            let t = f.hover_t(&act, true);
+            veil(f, r, 8.0, if on { 0.13 } else { 0.05 + 0.05 * t });
+            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if on { (e.acc, 1.5) } else { (mix(e.e1, WHITE, 0.16), 1.0) }));
+            f.p.text(&crate::i18n::lit(&row.name), r.0 + 12.0, r.1 + 6.0, r.2 - 24.0, 22.0, 13.5, BOLD, WHITE, TA::Left);
+            let pages = crate::pdfmod::pages::ranges_text(&row.pages);
+            let emb = match row.embedded {
+                2 => "incorporato, tutte le lettere",
+                1 => "incorporato, solo le lettere usate",
+                _ => "non incorporato",
+            };
+            f.p.text(&format!("pag. {pages} · {emb}"), r.0 + 12.0, r.1 + 28.0, r.2 - 24.0, 18.0, 12.0, SANS, e.muted, TA::Left);
+            f.focus_ring(r, 8.0, &act);
+            f.hit(r, act);
+        }
+        y += 62.0;
+    }
+    y = label(f, e, fl, y + 4.0, &format!("Sostituisci {} con", crate::i18n::lit(&from)));
+    let items: Vec<(String, Rgb, bool, EdAct)> = FONTS.iter().enumerate().map(|(i, n)| (n.to_string(), e.acc, false, EdAct::FontSub(Some(i)))).collect();
+    y = chips(f, e, fl, y, &items, 2);
+    if ed.pr.swapping {
+        y = note(f, fl, y, "Riscrivo i paragrafi…", 12.5, e.acc);
+    }
+    note(f, fl, y, "Cambia in tutte le pagine. Le righe si ricompongono da sole: il paragrafo va a capo su più righe e il giustificato resta giustificato. Con «Annulla» torna com'era.", 12.5, e.muted)
+}
+
+fn organize_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    y = note(f, fl, y, "Al centro vedi tutte le pagine. Trascinale per cambiare l'ordine, clic per sceglierle (un altro clic le toglie), poi usa i pulsanti sopra o quelli che compaiono su ogni pagina.", 12.5, e.muted);
+    let tw = ed.pr.thumb_w;
+    y = slider_row(f, e, fl, y, "Grandezza delle miniature", &format!("{} px", tw.round()), (tw - 110.0) / 120.0, EdAct::ThumbSlider);
+    let plan = ed.plan_now();
+    let turned = plan.iter().filter(|r| r.rot.rem_euclid(4) != 0).count();
+    let added = plan.iter().filter(|r| !matches!(r.src, crate::pdfmod::pages::Src::Orig(_))).count();
+    let orig = ed.pr.orig_sizes.len();
+    let kept: std::collections::HashSet<usize> = plan.iter().filter_map(|r| if let crate::pdfmod::pages::Src::Orig(i) = r.src { Some(i) } else { None }).collect();
+    y = kv(f, e, fl, y + 4.0, "Pagine", &plan.len().to_string());
+    y = kv(f, e, fl, y, "Girate", &turned.to_string());
+    y = kv(f, e, fl, y, "Aggiunte", &added.to_string());
+    y = kv(f, e, fl, y, "Tolte", &orig.saturating_sub(kept.len()).to_string());
+    note(f, fl, y + 8.0, "Canc toglie le pagine scelte. Tutto si annulla con Ctrl+Z, e il file di partenza non si tocca.", 12.5, e.muted)
+}
+
+fn insert_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    y = label(f, e, fl, y, "Cosa inserisco");
+    let w = ed.pr.ins_what;
+    y = pick_row(f, e, fl, y, "Pagina vuota", "della misura di quella scelta", w == 0, EdAct::InsWhat(0));
+    y = pick_row(f, e, fl, y, "Da un altro PDF…", "tutte le sue pagine, con commenti e campi", w == 1, EdAct::InsWhat(1));
+    y = pick_row(f, e, fl, y, "Da un'immagine…", "JPEG, PNG, HEIC: una per pagina", w == 2, EdAct::InsWhat(2));
+    y = label(f, e, fl, y + 4.0, "Dove");
+    if fl.vis(y, 32.0) {
+        let wh = ed.pr.ins_where;
+        let items = vec![
+            ("Prima".to_string(), wh == 0, Act::Ed(EdAct::InsWhere(0))),
+            ("Dopo".to_string(), wh == 1, Act::Ed(EdAct::InsWhere(1))),
+            ("In fondo".to_string(), wh == 2, Act::Ed(EdAct::InsWhere(2))),
+        ];
+        seg(f, e, (fl.x, y, fl.w, 32.0), &items);
+    }
+    y += 44.0;
+    let hint = match (ed.pr.psel.first(), ed.pr.ins_where) {
+        (_, 2) => "In fondo al documento.".to_string(),
+        (Some(p), 0) => format!("Prima della pagina {}, quella scelta.", p + 1),
+        (Some(_), _) => format!("Dopo la pagina {}, quella scelta.", ed.pr.psel.last().copied().unwrap_or(0) + 1),
+        (None, 0) => "Nessuna pagina scelta: va all'inizio.".to_string(),
+        (None, _) => "Nessuna pagina scelta: va in fondo.".to_string(),
+    };
+    y = note(f, fl, y, &hint, 12.5, e.muted);
+    big_button(f, e, fl, y, "Inserisci", EdAct::InsertGo, true)
+}
+
+fn extract_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    y = label(f, e, fl, y, "Pagine");
+    let auto = crate::pdfmod::pages::ranges_text(&ed.pr.psel);
+    if fl.vis(y, 38.0) {
+        let ph = if auto.is_empty() { "per esempio «1-2, 5»".to_string() } else { auto.clone() };
+        input(f, e, (fl.x, y, fl.w, 38.0), EdField::ExtPages, &ed.pr.ext_text, &ph, 13.5, None);
+    }
+    y += 48.0;
+    let text = if ed.pr.ext_text.trim().is_empty() { auto } else { ed.pr.ext_text.clone() };
+    let stem = ed.path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let out = match crate::pdfmod::pages::parse_ranges(&text, ed.page_count()) {
+        Ok(list) if ed.pr.ext_each => format!("Escono {}: {} e avanti.", plural(list.len(), "file", "file"), crate::i18n::lit(&format!("{stem}-p{}.pdf", list.first().map_or(1, |p| p + 1)))),
+        Ok(list) => format!("Esce come {}", crate::i18n::lit(&format!("{stem}-pagine {}.pdf", crate::pdfmod::pages::ranges_text(&list)))),
+        Err(e2) => e2,
+    };
+    y = note(f, fl, y, &out, 12.5, e.muted);
+    y = toggle_row(f, e, fl, y, "Un file per pagina", "", ed.pr.ext_each, EdAct::ExtEach);
+    y = toggle_row(f, e, fl, y, "Toglile da questo file", "dopo averle estratte", ed.pr.ext_drop, EdAct::ExtDrop);
+    big_button(f, e, fl, y + 8.0, if ed.pr.exporting { "Estraggo…" } else { "Estrai" }, EdAct::ExtractGo, !ed.pr.exporting)
+}
+
+fn split_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    use crate::ui::pdfedwork::SplitBy;
+    y = label(f, e, fl, y, "Dividi");
+    let by = ed.pr.split;
+    y = pick_row(f, e, fl, y, "Ogni tot pagine", "", matches!(by, SplitBy::Every(_)), EdAct::SplitBy(0));
+    y = pick_row(f, e, fl, y, "Alle pagine vuote", "le pagine bianche fanno da separatore e si tolgono", by == SplitBy::Blank, EdAct::SplitBy(1));
+    y = pick_row(f, e, fl, y, "Ai segnalibri", "un file per capitolo, col suo titolo", by == SplitBy::Bookmarks, EdAct::SplitBy(2));
+    y = pick_row(f, e, fl, y, "Per peso", "file non più grandi di", matches!(by, SplitBy::Size(_)), EdAct::SplitBy(3));
+    match by {
+        SplitBy::Every(n) => y = slider_row(f, e, fl, y + 4.0, "Pagine per file", &n.to_string(), (n as f32 - 1.0) / 19.0, EdAct::SplitN),
+        SplitBy::Size(mb) => y = slider_row(f, e, fl, y + 4.0, "Massimo per file", &format!("{mb} MB"), (mb as f32 - 1.0) / 49.0, EdAct::SplitMb),
+        _ => {}
+    }
+    let stem = ed.path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let parts = match by {
+        SplitBy::Every(k) => format!("{} file", ed.page_count().div_ceil(k.max(1))),
+        _ => "i file".to_string(),
+    };
+    let names = crate::i18n::lit(&format!("{stem}-1.pdf, {stem}-2.pdf…"));
+    y = note(f, fl, y, &format!("Le forbici al centro mostrano dove si taglia. Escono {parts}: {names} accanto all'originale; questo resta com'è."), 12.5, e.muted);
+    big_button(f, e, fl, y, if ed.pr.exporting { "Divido…" } else { "Dividi" }, EdAct::SplitGo, !ed.pr.exporting)
+}
+
+fn merge_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    y = note(f, fl, y, "Le pagine dei PDF scelti arrivano in fondo: poi le sposti trascinandole. Commenti e campi restano.", 12.5, e.muted);
+    y = big_button(f, e, fl, y, "Scegli i PDF da aggiungere…", EdAct::MergePick, true);
+    let names: Vec<&String> = ed.pr.file_names.iter().filter(|n| !n.is_empty()).collect();
+    if !names.is_empty() {
+        y = label(f, e, fl, y, "Aggiunti");
+        for n in names {
+            if fl.vis(y, 30.0) {
+                f.p.circle(fl.x + 8.0, y + 13.0, 7.0, Some(mix(e.acc, (0, 0, 0), 0.1)), None);
+                f.p.text("✓", fl.x + 1.0, y + 1.0, 14.0, 24.0, 10.5, BOLD, e.on_acc, TA::Center);
+                f.p.text(&crate::i18n::lit(n), fl.x + 24.0, y, fl.w - 24.0, 26.0, 13.0, SEMI, WHITE, TA::Left);
+            }
+            y += 30.0;
+        }
+    }
+    y
+}
+
+fn crop_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    y = note(f, fl, y, "Il riquadro tratteggiato sulla pagina è quello che resta. Il contenuto non si cancella: si nasconde, e si può rimettere.", 12.5, e.muted);
+    for (k, name) in ["Sopra", "Sotto", "Sinistra", "Destra"].iter().enumerate() {
+        let v = ed.pr.crop[k];
+        y = slider_row(f, e, fl, y, name, &format!("{} mm", v.round()), v / 60.0, EdAct::CropSlider(k as u8));
+    }
+    if ed.complete {
+        y = label(f, e, fl, y, "Su quali pagine");
+        if fl.vis(y, 32.0) {
+            let c = ed.pr.crop_on;
+            let items = vec![
+                ("Tutte".to_string(), c == 0, Act::Ed(EdAct::CropOn(0))),
+                ("Questa".to_string(), c == 1, Act::Ed(EdAct::CropOn(1))),
+                ("Scelte".to_string(), c == 2, Act::Ed(EdAct::CropOn(2))),
+            ];
+            seg(f, e, (fl.x, y, fl.w, 32.0), &items);
+        }
+        y += 44.0;
+    }
+    let any = ed.pr.crop.iter().any(|v| *v > 0.0);
+    y = big_button(f, e, fl, y, "Ritaglia", EdAct::CropApply, any);
+    let (a, b) = two(fl, y, 38.0);
+    if fl.vis(y, 38.0) {
+        outline(f, e, a, "Togli i margini bianchi", 12.5, Act::Ed(EdAct::CropAuto), true);
+        outline(f, e, b, "Azzera", 13.0, Act::Ed(EdAct::CropZero), true);
+    }
+    y + 46.0
+}
+
+fn ocr_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    let scans = ed.pr.scans.as_ref().map(|s| s.1.len());
+    let left = ed.unsure_left();
+    y = match (ed.pr.ocr_done, scans) {
+        (Some(n), _) => callout(f, fl, y, (0x3D, 0xCB, 0x8A), &format!("Letto: {}", plural(n, "pagina", "pagine")), &if left > 0 { format!("Il testo c'è: si cerca, si copia, si seleziona. {} da controllare.", plural(left, "parola incerta", "parole incerte")) } else { "Il testo c'è: si cerca, si copia, si seleziona.".to_string() }),
+        (None, Some(0)) => callout(f, fl, y, e.acc, "Nessuna scansione", "Le pagine hanno già il loro testo. Per rileggerle lo stesso scegli «Tutte»."),
+        (None, Some(n)) => callout(f, fl, y, AMBER, &format!("{} da leggere", if n == 1 { "1 pagina è una scansione".to_string() } else { format!("{n} pagine sono scansioni") }), "Un'immagine: non si cerca e non si copia finché non la leggo."),
+        (None, None) => callout(f, fl, y, e.acc, "Guardo le pagine…", ""),
+    };
+    y = label(f, e, fl, y, "Lingue del documento");
+    let items: Vec<(String, Rgb, bool, EdAct)> = crate::ui::pdfedplan::OCR_LANGS.iter().enumerate().map(|(i, (code, name))| (name.to_string(), e.acc, ed.pr.ocr_langs.contains(code), EdAct::OcrLang(i))).collect();
+    y = chips(f, e, fl, y, &items, 2);
+    y = label(f, e, fl, y + 4.0, "Quali pagine");
+    if fl.vis(y, 32.0) {
+        let c = ed.pr.ocr_pages;
+        let items = vec![
+            ("Le scansioni".to_string(), c == 0, Act::Ed(EdAct::OcrPages(0))),
+            ("Tutte".to_string(), c == 1, Act::Ed(EdAct::OcrPages(1))),
+            ("Questa".to_string(), c == 2, Act::Ed(EdAct::OcrPages(2))),
+        ];
+        seg(f, e, (fl.x, y, fl.w, 32.0), &items);
+    }
+    y += 44.0;
+    y = label(f, e, fl, y, "Cosa ne faccio");
+    y = pick_row(f, e, fl, y, "Testo ricercabile", "la pagina resta l'immagine, il testo va sotto", !ed.pr.ocr_edit, EdAct::OcrOut(false));
+    y = pick_row(f, e, fl, y, "Testo modificabile", "diventa testo vero, si cambia come le altre pagine", ed.pr.ocr_edit, EdAct::OcrOut(true));
+    if ed.complete {
+        y = label(f, e, fl, y + 4.0, "Precisione");
+        if fl.vis(y, 32.0) {
+            let items = vec![("Veloce".to_string(), ed.pr.ocr_fast, Act::Ed(EdAct::OcrFast(true))), ("Accurata".to_string(), !ed.pr.ocr_fast, Act::Ed(EdAct::OcrFast(false)))];
+            seg(f, e, (fl.x, y, fl.w, 32.0), &items);
+        }
+        y += 44.0;
+    }
+    match ed.pr.ocr_busy {
+        Some((done, total)) => {
+            if fl.vis(y, 44.0) {
+                f.p.rrect_a(fl.x, y, fl.w, 44.0, 8.0, e.acc, 0.16);
+                let frac = if total == 0 { 0.0 } else { done as f32 / total as f32 };
+                f.p.rrect(fl.x, y, (fl.w * frac).max(16.0), 44.0, 8.0, Some(mix(e.acc, e.e1, 0.35)), None);
+                f.p.text(&format!("Leggo la pagina {} di {total}…", (done + 1).min(total)), fl.x, y, fl.w, 44.0, 13.5, BOLD, WHITE, TA::Center);
+                f.animating = true;
+            }
+            y + 54.0
+        }
+        None => big_button(f, e, fl, y, if ed.pr.ocr_done.is_some() { "Rileggi" } else { "Riconosci il testo" }, EdAct::OcrGo, true),
+    }
+}
+
+fn unsure_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    let live: Vec<(usize, &crate::ui::pdfedplan::Unsure)> = ed.unsure_live().collect();
+    if live.is_empty() {
+        y = note(f, fl, y, if ed.pr.ocr_done.is_some() { "L'OCR non ha parole incerte: tutto letto bene." } else { "Prima passa da «Riconosci testo»: qui compaiono le parole che l'OCR ha letto male." }, 12.5, e.muted);
+        return big_button(f, e, fl, y, "Riconosci il testo", EdAct::OcrGo, ed.pr.ocr_busy.is_none());
+    }
+    let todo = live.iter().filter(|(_, u)| !u.ok).count();
+    if fl.vis(y, 24.0) {
+        f.p.text("Parole incerte", fl.x, y, fl.w * 0.6, 22.0, 13.5, BOLD, WHITE, TA::Left);
+        f.p.text(&if todo > 0 { format!("{todo} da controllare") } else { "tutte a posto".to_string() }, fl.x + fl.w * 0.4, y, fl.w * 0.6, 22.0, 12.5, SEMI, if todo > 0 { AMBER } else { e.muted }, TA::Right);
+    }
+    y += 32.0;
+    for (i, u) in live {
+        let r = (fl.x, y, fl.w, 76.0);
+        if fl.vis(r.1, r.3) {
+            veil(f, r, 8.0, if u.ok { 0.03 } else { 0.07 });
+            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some((if u.ok { mix(e.e1, WHITE, 0.12) } else { mix(AMBER, e.e1, 0.4) }, 1.0)));
+            let go = Act::Ed(EdAct::UnsureGo(i));
+            let head = (r.0 + 10.0, r.1 + 6.0, r.2 - 20.0, 22.0);
+            f.p.text(&format!("Pag. {} · letto «{}»", u.page + 1, crate::i18n::lit(&u.read)), head.0, head.1, head.2, head.3, 12.0, SEMI, e.muted, TA::Left);
+            f.hit(head, go);
+            let bw = 84.0;
+            input(f, e, (r.0 + 10.0, r.1 + 32.0, r.2 - bw - 28.0, 34.0), EdField::Unsure(i), &u.fix, "correzione", 13.5, None);
+            let b = (r.0 + r.2 - bw - 10.0, r.1 + 32.0, bw, 34.0);
+            if u.ok {
+                f.p.rrect(b.0, b.1, b.2, b.3, 8.0, Some(mix((0x3D, 0xCB, 0x8A), e.e1, 0.55)), None);
+                f.p.text("✓ a posto", b.0, b.1, b.2, b.3, 12.5, BOLD, WHITE, TA::Center);
+            } else {
+                solid(f, e, b, "Va bene", 12.5, Act::Ed(EdAct::UnsureOk(i)), true);
+            }
+        }
+        y += 84.0;
+    }
+    y = line_button(f, e, fl, y + 2.0, "Accetta tutte", EdAct::UnsureAll, todo > 0);
+    note(f, fl, y, "Sulla pagina sono sottolineate in arancione: un clic su una parola la porta qui.", 12.5, e.muted)
+}
+
+fn deskew_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    let list = ed.pr.scans.as_ref().map(|s| s.1.clone());
+    y = match &list {
+        None => callout(f, fl, y, e.acc, "Guardo le pagine…", ""),
+        Some(l) if l.is_empty() => callout(f, fl, y, e.acc, "Nessuna scansione", "Le pagine sono testo vero: non c'è niente da raddrizzare."),
+        Some(l) => {
+            let bent: Vec<&(usize, f32)> = l.iter().filter(|x| x.1.abs() >= 0.15).collect();
+            match bent.as_slice() {
+                [] => callout(f, fl, y, (0x3D, 0xCB, 0x8A), "Scansioni dritte", "Si possono comunque togliere bordi neri e puntini."),
+                [(p, a)] => callout(f, fl, y, AMBER, &format!("Pagina {} storta di {}°", p + 1, deg(*a)), "Lo scanner l'ha presa un po' di traverso."),
+                many => callout(f, fl, y, AMBER, &format!("{} pagine storte", many.len()), &format!("La più storta di {}°.", deg(many.iter().map(|x| x.1.abs()).fold(0.0, f32::max)))),
+            }
+        }
+    };
+    let can = list.as_ref().is_some_and(|l| !l.is_empty()) && !ed.pr.deskewing;
+    y = big_button(f, e, fl, y, if ed.pr.deskewing { "Raddrizzo…" } else { "Raddrizza le pagine" }, EdAct::DeskewGo, can);
+    y = toggle_row(f, e, fl, y, "Togli i bordi neri", "attorno alla scansione", ed.pr.borders, EdAct::Borders);
+    y = toggle_row(f, e, fl, y, "Togli macchie e puntini", "lascia testo e disegni", ed.pr.spots, EdAct::Spots);
+    note(f, fl, y + 6.0, "La pagina diventa l'immagine ripulita: se c'era già il testo dell'OCR, rileggila dopo.", 12.5, e.muted)
+}
+
+/// Un angolo con un decimale, con la virgola in italiano.
+fn deg(a: f32) -> String {
+    let t = format!("{:.1}", a.abs());
+    if crate::i18n::english() { t } else { t.replace('.', ",") }
 }
