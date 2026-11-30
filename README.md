@@ -14,8 +14,15 @@
 </p>
 
 <p align="center">
+  <b>🌐 Sito ufficiale: <a href="https://cedrolabs.app">cedrolabs.app</a></b>
+  &nbsp;·&nbsp; <a href="https://cedrolabs.app/novita.html">Novità</a>
+  &nbsp;·&nbsp; <a href="https://cedrolabs.app/formati.html">Che file hai?</a>
+</p>
+
+<p align="center">
   <a href="#scarica-e-installa"><b>⬇ Scarica</b></a>
   &nbsp;·&nbsp; <a href="#come-si-usa">Come si usa</a>
+  &nbsp;·&nbsp; <a href="#novità-delle-ultime-versioni">Novità</a>
   &nbsp;·&nbsp; <a href="#cosa-converte">Formati</a>
   &nbsp;·&nbsp; <a href="#più-di-una-conversione">Strumenti</a>
   &nbsp;·&nbsp; <a href="#trascrizione-e-riassunto">Trascrizione</a>
@@ -28,11 +35,28 @@
 
 **Cedro è un programma a sé: un progetto unico nel suo genere e indipendente.** Non è la copia di un convertitore e non dipende da servizi online né da altri programmi: è scritto da zero, interamente in **Rust**, con un motore suo per immagini, PDF, documenti, audio e video. Il codice è aperto, l'interfaccia è in italiano e in inglese (segue la lingua del sistema).
 
-Un'unica finestra, tante attività: **cambia formato** a foto, audio, video e documenti; **lavora sui PDF** (unisci, dividi, comprimi, porta in Word o Excel, anche le scansioni con l'OCR; **modifica** scrivendo, evidenziando, compilando i moduli e oscurando davvero); **trascrive le riunioni**, riconosce **chi parla** e scrive il **riassunto**; **scarica video e audio** dal web; **firma** con chiavetta o smart card (CNS) e verifica i file firmati. Il file resta al centro, i comandi sono tutti in vista, e la copia nuova compare accanto all'originale, che non si tocca.
+Un'unica finestra, tante attività: **cambia formato** a foto, audio, video e documenti; **lavora sui PDF** (unisci, dividi, comprimi, porta in Word o Excel, anche le scansioni con l'OCR; **modifica** il testo, riordina le pagine, evidenzia, compila i moduli e oscura davvero); **trascrive le riunioni**, riconosce **chi parla** e scrive il **riassunto**; **scarica video e audio** dal web (anche link diretti, HLS e DASH); **firma** con chiavetta o smart card (CNS) e verifica i file firmati. Il file resta al centro, i comandi sono tutti in vista, e la copia nuova compare accanto all'originale, che non si tocca.
 
 Tutto avviene **sul tuo computer**: i file non vengono caricati da nessuna parte.
 
-Sei un laboratorio biotech, veterinario o di ricerca? C'è anche **[Cedro 4 Labs](#cedro-4-labs-beta)**, ora in beta.
+Sei un laboratorio biotech, veterinario o di ricerca? C'è anche **[Cedro 4 Labs](#cedro-4-labs-beta)**, ora in beta, che legge anche gli export degli strumenti.
+
+👉 **Sito ufficiale, con novità e guida ai formati: [cedrolabs.app](https://cedrolabs.app)**
+
+## Novità delle ultime versioni
+
+Dalla 0.56 alla **0.63** (20–30 novembre 2026):
+
+- **0.63.0, editor PDF con pagine, OCR e testo e logo nuovo.** Organizzi, inserisci (anche dallo scanner), estrai, dividi, unisci e ritagli le pagine; l'OCR segna le parole incerte da rivedere e raddrizza la scansione; il testo si seleziona col trascinamento e si sostituiscono i caratteri. Nuovi logo e icone.
+- **0.62.0, download molto più veloci.** Modelli e componenti arrivano a blocchi con otto connessioni e ripresa (un modello da 487 MB da 70 a 10 secondi), con server di riserva e controllo SHA-256. **Video dal web** scarica da solo link diretti a file, HLS e DASH, senza yt-dlp.
+- **0.61.0, Cedro 4 Labs più ordinata.** Campo «Campione» sempre in vista, file in coda in un elenco con caselle come in Esplora file, riga di stato in fondo.
+- **0.60.0 e 0.60.1, Cedro 4 Labs legge gli strumenti di laboratorio.** 34 formati (lettori di piastre, qPCR, spettrofotometri, contacellule, multiplex): trascini l'export e vedi la piastra con i valori veri, ruoli dei pozzetti, Excel pulito o Allotrope.
+- **0.59.0, «Modifica» nella scheda PDF.** Riscrivi e aggiungi testo, evidenzia, note, timbri, forme, immagini, compili e crei campi di modulo e oscuri davvero; si salva sempre una copia.
+- **0.58.1, parte anche su un Windows appena installato.** Il runtime di Visual C++ è dentro il programma: niente più «VCRUNTIME140.dll non trovato».
+- **0.57.0 e 0.58.0, termini tecnici dettati giusti.** Circa 2000 termini di veterinaria, anatomia patologica e laboratorio corretti dopo la trascrizione.
+- **0.56.0, trascrizione molto più precisa.** Rilevatore di parlato (niente frasi ripetute né parole inventate sui silenzi) e ogni livello sale di un gradino: Veloce = large-v3-turbo, Buona = large-v3, Massima = large-v3 con ricerca più ampia.
+
+Il dettaglio di ogni versione è nel [registro](docs/RILASCI.md) e sul [sito](https://cedrolabs.app/novita.html).
 
 ## Come appare
 
@@ -49,7 +73,7 @@ Sei un laboratorio biotech, veterinario o di ricerca? C'è anche **[Cedro 4 Labs
   <img src="docs/v4/tinte.webp" width="49%" alt="Le quattro tinte di Cedro: Cedro, Notte, Bosco e Carta">
 </p>
 
-Sul **desktop Windows e Linux**, *Impostazioni › Aspetto* offre solo **Cedro Melanzana, Cedro Notte, Cedro Bosco, Cedro Carta e Cedro for Labs**, con la vista **Semplice** o **Completa** a un clic. Le preferenze dei temi ritirati, compreso **Comune di Bondeno** e la sua vecchia edizione, passano automaticamente a **Melanzana**, conservando qualità, vista e le altre impostazioni. **Android mantiene i suoi temi precedenti**: questa riduzione riguarda il desktop.
+In *Impostazioni › Aspetto* ci sono **Cedro Melanzana, Cedro Notte, Cedro Bosco, Cedro Carta e Cedro for Labs**, con la vista **Semplice** o **Completa** a un clic. Le preferenze dei temi ritirati passano automaticamente a **Melanzana**, conservando qualità, vista e le altre impostazioni.
 
 ## Scarica e installa
 
@@ -57,15 +81,13 @@ Sul **desktop Windows e Linux**, *Impostazioni › Aspetto* offre solo **Cedro M
 | --- | --- |
 | **Windows 10 e 11** | [`Cedro-Setup-….exe`](https://github.com/realfulvio/cedro/releases/latest) |
 | **Windows 10 e 11, portable** | [`Cedro-Portable-….-x64.zip`](https://github.com/realfulvio/cedro/releases/latest): estrai e apri `cedro.exe`, niente da installare; dati e impostazioni restano nella cartella `Dati` accanto all'exe (solo x64) |
-| **Windows on ARM** | in pausa: l'ultima versione è la 0.39.1, dalla 0.40 le release sono solo x64 |
 | **Linux** (Wayland con KDE Plasma o GNOME) | [`cedro-….-linux-x64.tar.gz`](https://github.com/realfulvio/cedro/releases/latest): estrai e lancia `./install.sh`, senza permessi di amministratore |
-| **Android** | sviluppo in pausa (ultima: 0.28.0): APK firmato dalle [release](https://github.com/realfulvio/cedro/releases?q=android-v) e repository F-Droid nostro `https://realfulvio.github.io/cedro/fdroid/repo`. Mai su Google Play |
 
 **Windows:** doppio clic sull'installatore (si installa solo per il tuo utente, senza diritti di amministratore). Alla prima esecuzione Windows può dire «Windows ha protetto il PC», perché l'installatore non è ancora firmato: *Ulteriori informazioni*, poi *Esegui comunque*. A fine installazione lascia spuntato **Avvia Cedro**: non si apre una finestra, compare l'icona vicino all'orologio.
 
 **Linux:** Cedro resta nell'area di notifica e scrive da solo i menu del file manager. Su GNOME serve l'estensione AppIndicator per vedere l'icona.
 
-Dopo la prima installazione si aggiorna da solo. Per toglierlo: *Impostazioni di Windows, App, Cedro* (Linux: `./install.sh --uninstall`).
+Le versioni attuali sono per **Windows x64 e Linux x64**. Dopo la prima installazione si aggiorna da solo. Per toglierlo: *Impostazioni di Windows, App, Cedro* (Linux: `./install.sh --uninstall`).
 
 **Controllo antivirus:** ogni file di ogni release viene analizzato in automatico su [VirusTotal](https://www.virustotal.com) con più di 70 antivirus; il risultato, con il link al rapporto di ciascun file, è in fondo alle note della [release](https://github.com/realfulvio/cedro/releases/latest). Nessuno può garantire «zero virus» per sempre, ma puoi verificarlo tu stesso: confronta anche lo SHA-256 del file scaricato con quello del rapporto.
 
@@ -112,17 +134,21 @@ Le fette cambiano con il tipo di file. Se non sai da dove partire, apri la **Gui
 
 **Conversioni.** Dal menu dell'icona apri il pannello: trascini file anche di tipi diversi, scegli formato, strumenti, qualità e cartella, e premi il pulsante in basso. Ogni categoria ha le sue opzioni: foto (dimensioni, raddrizza, sfondo bianco), documenti (formato pagina, caratteri incorporati, segnalibri, PDF/A-1b validato con veraPDF, password), PDF (OCR, tabelle, colonne, pagine come `1-3,5`, risoluzione), testo, audio (kbps, canali, volume, tagli, tag) e video (risoluzione, fps, senza audio, ottimizzato per il web). Se il nome esiste già: aggiungi `-2`, sostituisci, salta o chiedi ogni volta.
 
+**Editor PDF.** Dalla scheda PDF, «Modifica»: riscrivi e aggiungi testo, evidenzia, sottolinea, note, timbri, forme e immagini, compili e crei campi di modulo, **oscuri davvero** (il testo sparisce dal file). In più organizzi le pagine (inserisci, anche dallo scanner, estrai, dividi, unisci, ritaglia) e l'OCR segna le parole incerte da rivedere. Salva sempre una copia «…-modificato.pdf», mai sopra l'originale.
+
+**Video dal web.** Incolla il link: i siti passano da yt-dlp, mentre i link diretti a file audio o video, HLS (.m3u8) e DASH (.mpd) li scarica Cedro da solo, otto pezzi alla volta.
+
 ### Trascrizione e riassunto
 
 
-**Trascrizione.** Da audio e video a un documento Word, a un testo o ai sottotitoli, in italiano e in locale (whisper.cpp). Sceglie da solo la variante giusta per il tuo processore e usa la scheda video con Vulkan quando c'è. Tre livelli di precisione, e una barra di avanzamento con il tempo che resta.
+**Trascrizione.** Da audio e video a un documento Word, a un testo o ai sottotitoli, in italiano e in locale (whisper.cpp). Sceglie da solo la variante giusta per il tuo processore e usa la scheda video con Vulkan quando c'è. Tre livelli di precisione basati su large-v3 (Veloce, Buona, Massima), con rilevatore di parlato che evita frasi ripetute e parole inventate sui silenzi, correzione dei termini tecnici (circa 2000 voci di veterinaria e laboratorio) e una barra di avanzamento con il tempo che resta.
 
 **Chi parla.** Riconosce gli interlocutori e li colora; dai un nome a ogni voce nella scheda «Chi parla» e il nome vale in tutto il documento.
 
 **Riassunto AI.** Con un clic un piccolo modello in italiano (llama.cpp, Qwen3.5-4B) scrive il riassunto e «chi ha detto cosa». Si carica solo quando lo chiedi e poi si spegne. Cifre e voti dubbi sono segnati *da controllare*.
 
 
-Componenti esterni come yt-dlp, deno, ffmpeg e il motore di trascrizione si scaricano al primo uso e si **aggiornano da soli**; le licenze sono in *Informazioni*.
+Componenti esterni come yt-dlp, deno, ffmpeg e il motore di trascrizione si scaricano al primo uso (a blocchi, con otto connessioni e ripresa) e si **aggiornano da soli**; le licenze sono in *Informazioni*.
 
 ## Cedro 4 Labs (beta)
 
@@ -130,14 +156,14 @@ Componenti esterni come yt-dlp, deno, ffmpeg e il motore di trascrizione si scar
   <img src="docs/v4/labs.webp" width="900" alt="Cedro 4 Labs: la finestra a pagine con le attività di laboratorio">
 </p>
 
-**Cedro 4 Labs** è l'aspetto di Cedro pensato per laboratori biotech, veterinari e di ricerca, e per il loro ufficio: sei attività al posto dei tipi di file («Salva immagini e vetrini», «Togli i nomi», «Prepara una figura», «Converti dati e piastre», «Firma e manda referti», «Trascrivi e riassumi»), più le pagine di sempre. Si sceglie nell'installatore o in *Impostazioni › Aspetto*.
+**Cedro 4 Labs** è l'aspetto di Cedro pensato per laboratori biotech, veterinari e di ricerca, e per il loro ufficio: sei attività al posto dei tipi di file («Salva immagini e vetrini», «Togli i nomi», «Prepara una figura», «Converti dati e piastre», «Firma e manda referti», «Trascrivi e riassumi»), più le pagine di sempre. Dalla 0.61 la finestra è quella di sempre, più ordinata: campo «Campione» in alto, elenco dei file in coda con caselle, riga di stato in fondo. Si sceglie nell'installatore o in *Impostazioni › Aspetto*.
 
 > ⚠️ **È in fase beta: alcune funzionalità mancano ancora e altre vanno rifinite.** Se lo usi in laboratorio, controlla i risultati e segnalaci cosa non torna.
 
 | | Cosa c'è già | Cosa manca |
 | --- | --- | --- |
 | Immagini | Vetrini digitali Aperio `.svs`, Hamamatsu `.ndpi`, 3DHistech `.mrxs` e Olympus `.vsi` in immagine e in copia anonima, DICOM (anche anonimizzato, anche da CD o chiavetta con DICOMDIR), Zeiss CZI, ND2 e LIF, OME-TIFF, figura per articolo con barra di scala | Altri formati di vetrino (Leica, Philips) |
-| Dati | CSV/TSV ↔ Excel con la mappa delle piastre a colori, pacchetto dati con impronte SHA-256 (BagIt), registro dei lavori in Excel | — |
+| Dati | CSV/TSV ↔ Excel con la mappa delle piastre a colori, **export di 34 formati di strumenti** (lettori di piastre, qPCR e PCR digitale, spettrofotometri, contacellule, multiplex) con ruoli dei pozzetti e uscita Excel, CSV o Allotrope, pacchetto dati con impronte SHA-256 (BagIt), registro dei lavori in Excel | — |
 | Privacy | Toglie nomi, autori, GPS e dati nascosti da PDF, Office, foto e DICOM | Altri formati proprietari |
 | Voce | Trascrizione con glossario veterinario, riassunto, referti dettati già impaginati (logo, caso, specie, campione) che restano «bozza» finché numeri e parole decisive non sono confermati | — |
 
@@ -145,19 +171,26 @@ Tutto resta sul computer, come in Cedro standard. Un laboratorio che manca di un
 
 ## Tutti i rilasci
 
-Dal 21 ottobre 2026 sono uscite **92 versioni** per Windows e Linux. Le ultime:
+Dal 21 ottobre 2026 sono uscite **oltre 110 versioni** per Windows e Linux. Le ultime:
 
 | Versione | Data | Novità |
 | --- | --- | --- |
-| [0.45.0](https://github.com/realfulvio/cedro/releases/tag/v0.45.0) | 12/11 | Cedro 4 Labs legge i file Zeiss CZI |
-| [0.44.3](https://github.com/realfulvio/cedro/releases/tag/v0.44.3) | 12/11 | Componenti aggiornati per sicurezza e manutenzione |
-| [0.44.2](https://github.com/realfulvio/cedro/releases/tag/v0.44.2) | 12/11 | Correzioni di qualità per Cedro 4 Labs |
+| [0.63.0](https://github.com/realfulvio/cedro/releases/tag/v0.63.0) | 30/11 | Editor PDF con pagine, OCR e testo; logo nuovo |
+| [0.62.0](https://github.com/realfulvio/cedro/releases/tag/v0.62.0) | 30/11 | Download molto più veloci, HLS e DASH senza yt-dlp |
+| [0.61.0](https://github.com/realfulvio/cedro/releases/tag/v0.61.0) | 26/11 | Cedro 4 Labs più ordinata: campione, elenco file, riga di stato |
+| [0.60.1](https://github.com/realfulvio/cedro/releases/tag/v0.60.1) | 26/11 | Correzioni della lettura degli strumenti |
+| [0.60.0](https://github.com/realfulvio/cedro/releases/tag/v0.60.0) | 25/11 | Cedro 4 Labs legge 34 formati di strumenti di laboratorio |
+| [0.59.0](https://github.com/realfulvio/cedro/releases/tag/v0.59.0) | 24/11 | Modifica i PDF dentro Cedro |
+| [0.58.1](https://github.com/realfulvio/cedro/releases/tag/v0.58.1) | 23/11 | Parte anche su un Windows appena installato |
+| [0.58.0](https://github.com/realfulvio/cedro/releases/tag/v0.58.0) | 20/11 | Termini dei referti ancora più giusti |
+| [0.57.0](https://github.com/realfulvio/cedro/releases/tag/v0.57.0) | 20/11 | Termini tecnici dettati giusti molto più spesso |
+| [0.56.0](https://github.com/realfulvio/cedro/releases/tag/v0.56.0) | 20/11 | Trascrizione molto più precisa (large-v3, rilevatore di parlato) |
+| [0.55.0](https://github.com/realfulvio/cedro/releases/tag/v0.55.0) | 19/11 | Più veloce e più leggero |
+| [0.49.0](https://github.com/realfulvio/cedro/releases/tag/v0.49.0) | 13/11 | Word, Excel e HEIC senza Office |
+| [0.47.0](https://github.com/realfulvio/cedro/releases/tag/v0.47.0) | 12/11 | Sei lingue |
 | [0.44.0](https://github.com/realfulvio/cedro/releases/tag/v0.44.0) | 12/11 | Nuovo aspetto «Cedro» a pagine con quattro tinte |
 | [0.43.0](https://github.com/realfulvio/cedro/releases/tag/v0.43.0) | 12/11 | Cedro 4 Labs con la finestra a pagine |
-| [0.42.0](https://github.com/realfulvio/cedro/releases/tag/v0.42.0) | 12/11 | Funzioni per i laboratori (DICOM, ND2/LIF, figura, pacchetto dati) |
 | [0.41.0](https://github.com/realfulvio/cedro/releases/tag/v0.41.0) | 12/11 | Versione portable per Windows |
-| [0.40.0](https://github.com/realfulvio/cedro/releases/tag/v0.40.0) | 12/11 | Tema Cedro 4 Labs e scelta dell'aspetto nell'installatore |
-| [0.39.0](https://github.com/realfulvio/cedro/releases/tag/v0.39.0) | 11/11 | Vetrini digitali (.svs) |
 | [0.38.0](https://github.com/realfulvio/cedro/releases/tag/v0.38.0) | 10/11 | Firma con chiavetta USB o smart card |
 | [0.31.0](https://github.com/realfulvio/cedro/releases/tag/v0.31.0) | 03/11 | Riassunto AI delle riunioni |
 | [0.26.10](https://github.com/realfulvio/cedro/releases/tag/v0.26.10) | 29/10 | Unire e dividere i PDF |
@@ -172,7 +205,8 @@ Dal 21 ottobre 2026 sono uscite **92 versioni** per Windows e Linux. Le ultime:
 **Cambia il file originale?** No, crea sempre una copia accanto.
 **Serve internet?** Solo per gli aggiornamenti e per scaricare i componenti la prima volta (e, ovviamente, per YouTube e Video dal web).
 **Perché Windows mi avvisa?** L'installatore non ha ancora la firma digitale a pagamento. Il codice è aperto e lo puoi controllare qui.
-**E su Mac?** Per ora no: Windows e Linux (Wayland). Android è in pausa.
+**E su Mac?** Per ora no: Windows e Linux (Wayland).
+**Dov'è il sito?** [cedrolabs.app](https://cedrolabs.app): novità, guida ai formati e download.
 
 ---
 
@@ -220,7 +254,7 @@ Cedro è MIT. Alcune parti hanno la propria licenza: LAME (LGPL, MP3), modello O
 
 ## Crediti
 
-Cedro è un progetto di **realhcok**, scritto in Rust da zero: non usa codice, icone o testi di altri convertitori. Font [Figtree](https://github.com/erikdkennedy/figtree) e Titillium Web (SIL OFL), logo e kit grafico hcok. Un grazie al **Comune di Bondeno** per il tema dedicato. Le licenze delle componenti di terze parti sono in [`LICENZE-DI-TERZE-PARTI.txt`](LICENZE-DI-TERZE-PARTI.txt) e nella scheda *Informazioni* di Cedro.
+Cedro è un progetto di **realhcok**, scritto in Rust da zero: non usa codice, icone o testi di altri convertitori. Font [Figtree](https://github.com/erikdkennedy/figtree) e Titillium Web (SIL OFL), logo e kit grafico hcok. Le licenze delle componenti di terze parti sono in [`LICENZE-DI-TERZE-PARTI.txt`](LICENZE-DI-TERZE-PARTI.txt) e nella scheda *Informazioni* di Cedro.
 
 <p align="center">
   Powered by realhcok
