@@ -149,7 +149,8 @@ mod sane {
 mod wia {
     use super::Options;
     use image::DynamicImage;
-    use windows::core::{w, BSTR, GUID, PCWSTR, VARIANT};
+    use windows::core::{w, BSTR, GUID, PCWSTR};
+    use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::System::Com::{
         CLSIDFromProgID, CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, CLSCTX_LOCAL_SERVER, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, DISPATCH_METHOD,
         DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS,
@@ -170,7 +171,7 @@ mod wia {
         let mut rev: Vec<VARIANT> = args.iter().rev().cloned().collect();
         let params = DISPPARAMS { rgvarg: if rev.is_empty() { std::ptr::null_mut() } else { rev.as_mut_ptr() }, rgdispidNamedArgs: std::ptr::null_mut(), cArgs: rev.len() as u32, cNamedArgs: 0 };
         let mut out = VARIANT::default();
-        obj.Invoke(id, &GUID::zeroed(), 0x0400, flags, &params, Some(&mut out), None, None).map_err(|e| format!("WIA: {}", e.message()))?;
+        obj.Invoke(id, &GUID::zeroed(), 0x0400, flags, &params, Some(&mut out), None, None).map_err(|e| format!("WIA: {} ({:#010x})", e.message(), e.code().0))?;
         Ok(out)
     }
 
@@ -191,7 +192,7 @@ mod wia {
 
     unsafe fn run(opts: Options) -> Result<Vec<DynamicImage>, String> {
         let clsid = CLSIDFromProgID(w!("WIA.CommonDialog")).map_err(|_| "Windows non ha il servizio di scansione (WIA).".to_string())?;
-        let dlg: IDispatch = CoCreateInstance(&clsid, None, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER).map_err(|e| format!("WIA: {}", e.message()))?;
+        let dlg: IDispatch = CoCreateInstance(&clsid, None, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER).map_err(|e| format!("WIA: {} ({:#010x})", e.message(), e.code().0))?;
         let intent = if opts.color { COLOR_INTENT } else { GRAY_INTENT };
         if opts.feeder {
             return feeder(&dlg, opts, intent);
@@ -270,12 +271,11 @@ mod wia {
     unsafe fn safearray_bytes(v: &VARIANT) -> Option<Vec<u8>> {
         use windows::Win32::System::Ole::{SafeArrayAccessData, SafeArrayGetUBound, SafeArrayGetLBound, SafeArrayUnaccessData};
         use windows::Win32::System::Variant::{VT_ARRAY, VT_UI1};
-        let raw = v.as_raw();
-        let vt = raw.Anonymous.Anonymous.vt;
-        if vt != (VT_ARRAY.0 | VT_UI1.0) {
+        let vt = v.Anonymous.Anonymous.vt;
+        if vt.0 != (VT_ARRAY.0 | VT_UI1.0) {
             return None;
         }
-        let arr = raw.Anonymous.Anonymous.Anonymous.parray as *const windows::Win32::System::Com::SAFEARRAY;
+        let arr = v.Anonymous.Anonymous.Anonymous.parray as *const windows::Win32::System::Com::SAFEARRAY;
         if arr.is_null() {
             return None;
         }
