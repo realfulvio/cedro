@@ -9,12 +9,8 @@
     if (a) set(a.getAttribute('hreflang'));
   });
 
-  // Redirect automatico solo dalla home italiana e solo se non c'è già una scelta.
+  // Redirect SOLO se l'utente ha scelto EN col selettore (scelta salvata). Nessun redirect
+  // automatico dalla lingua del browser: i crawler (Googlebot e' en-US) devono vedere la pagina IT su /.
   if (document.documentElement.lang !== 'it' || location.pathname !== '/') return;
-  var want = get();
-  if (want !== 'it' && want !== 'en') {
-    var l = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-    want = l && !/^it(-|$)/i.test(l) ? 'en' : 'it';
-  }
-  if (want === 'en') location.replace('/en/' + location.hash);
+  if (get() === 'en') location.replace('/en/' + location.hash);
 })();
