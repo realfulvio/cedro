@@ -44,6 +44,8 @@ static RDOWN: AtomicBool = AtomicBool::new(false);
 static EAT_RIGHT: AtomicBool = AtomicBool::new(false);
 static RMODE: AtomicU32 = AtomicU32::new(1);
 static HMSG: AtomicIsize = AtomicIsize::new(0);
+/// `cedro impostazioni`: la finestra si apre sulla pagina delle Impostazioni.
+static OPEN_SETTINGS: AtomicBool = AtomicBool::new(false);
 static CUR_X: AtomicI32 = AtomicI32::new(0);
 static CUR_Y: AtomicI32 = AtomicI32::new(0);
 // Bit 0 Shift, bit 1 Ctrl, bit 2 Alt: i tasti che aprono la ruota.
@@ -120,6 +122,12 @@ thread_local! {
 }
 
 /// `open`: partito dal collegamento (`cedro.exe apri`), oltre all'icona vicino all'orologio si vede la finestra.
+/// Come `start(true)`, ma la finestra si apre sulle Impostazioni (`cedro impostazioni`).
+pub fn start_settings() -> std::result::Result<(), String> {
+    OPEN_SETTINGS.store(true, Ordering::Relaxed);
+    start(true)
+}
+
 pub fn start(open: bool) -> std::result::Result<(), String> {
     crate::winfont::load();
     unsafe {
@@ -192,7 +200,7 @@ pub fn start(open: bool) -> std::result::Result<(), String> {
             append_log(&format!("associazioni dei file firmati: {e}"));
         }
         if open {
-            let _ = PostMessageW(Some(hwnd), WM_APP_OPEN, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(Some(hwnd), WM_APP_OPEN, WPARAM(OPEN_SETTINGS.load(Ordering::Relaxed) as usize), LPARAM(0));
         }
         // Cedro resta aperto per giorni: ricontrolla ogni 24 ore se l'opzione è accesa.
         let _ = SetTimer(Some(hwnd), 10, 24 * 60 * 60 * 1000, None);
@@ -200,9 +208,6 @@ pub fn start(open: bool) -> std::result::Result<(), String> {
         let closed = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY, None, Some(window_closed), 0, GetCurrentThreadId(), WINEVENT_OUTOFCONTEXT);
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            if crate::settings_win::handle_message(&msg) {
-                continue;
-            }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -224,7 +229,7 @@ unsafe fn ask_running_to_open() {
         if pid != 0 {
             let _ = AllowSetForegroundWindow(pid);
         }
-        let _ = PostMessageW(Some(msg), WM_APP_OPEN, WPARAM(0), LPARAM(0));
+        let _ = PostMessageW(Some(msg), WM_APP_OPEN, WPARAM(OPEN_SETTINGS.load(Ordering::Relaxed) as usize), LPARAM(0));
     }
 }
 
@@ -364,7 +369,11 @@ unsafe extern "system" fn msg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             LRESULT(0)
         }
         WM_APP_OPEN => {
-            open_main_window();
+            if wparam.0 == 1 {
+                crate::ui_win::open_settings();
+            } else {
+                open_main_window();
+            }
             LRESULT(0)
         }
         WM_COMMAND => {
@@ -373,7 +382,7 @@ unsafe extern "system" fn msg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                     let _ = DestroyWindow(hwnd);
                 }
                 3 => check_updates(true),
-                5 => crate::settings_win::open(),
+                5 => crate::ui_win::open_settings(),
                 6 => crate::guida_win::open(),
                 7 => crate::ui_win::open(),
                 4 => {

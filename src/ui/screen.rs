@@ -156,6 +156,7 @@ impl Screen {
 
     /// Disegna il fotogramma in un'immagine di `w`×`h` pixel con `scale` pixel per unità.
     pub fn render(&mut self, w: u32, h: u32, scale: f32) -> Painter<'_> {
+        self.richiesta_impostazioni();
         self.app.simple_view = self.simple;
         if self.theme == ThemeId::CedroLabs {
             self.app.lab_sync();
@@ -350,7 +351,7 @@ impl Screen {
     /// Vero se al giro del timer va disegnato un fotogramma nuovo: subito per le animazioni vive, al passo
     /// `CALMO` per le rotelline e i lavori in corso.
     pub fn wants_frame(&self) -> bool {
-        self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
+        (self.surface == Surface::Main && super::impostazioni::richiesta()) || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
     }
 
     /// Vero mentre si muove un'animazione breve (mouse sopra, pressione, schede): va ridisegnata
@@ -612,6 +613,11 @@ impl Screen {
         if self.ui.menu.is_some() {
             return false;
         }
+        for (r, which, max) in self.scrolls.clone().into_iter().rev() {
+            if inside(r, x, y) && max > 0.0 && which == Scroll::Imp {
+                return self.imp_wheel(which, dy, max);
+            }
+        }
         for (r, which, max) in self.scrolls.iter().rev() {
             if inside(*r, x, y) && *max > 0.0 {
                 // Il registro conta dal fondo (0 = le righe più nuove): la rotella va al contrario.
@@ -715,6 +721,10 @@ impl Screen {
 
     /// Rilegge tema e modalità dal file delle impostazioni (le ha cambiate la pagina Aspetto).
     pub fn reload_appearance(&mut self) {
+        // Con le Impostazioni aperte il tema è quello che si sta provando: non tornare indietro.
+        if self.impostazioni_aperte() {
+            return;
+        }
         let s = crate::read_settings();
         let theme = ThemeId::from_key(&s.ui_theme);
         if theme != self.theme || s.simple != self.simple {
@@ -722,7 +732,11 @@ impl Screen {
         }
     }
 
-    fn set_appearance(&mut self, theme: ThemeId, simple: bool) {
+    pub(super) fn scrolls_of(&self, which: Scroll) -> Option<(R, Scroll, f32)> {
+        self.scrolls.iter().rev().find(|s| s.1 == which).copied()
+    }
+
+    pub(super) fn set_appearance(&mut self, theme: ThemeId, simple: bool) {
         let was_simple = self.simple;
         self.theme = theme;
         self.simple = simple;
@@ -767,6 +781,7 @@ impl Screen {
     fn slide(&mut self, act: &Act, r: R, x: f32) {
         let frac = ((x - r.0 - 10.0) / (r.2 - 20.0)).clamp(0.0, 1.0);
         match act {
+            Act::Imp(super::impostazioni::ImpAct::Quality) => self.imp_slide(frac),
             Act::Quality => self.app.quality = (40.0 + frac * 55.0).round() as u8,
             Act::MediaSeek => self.app.media_scrub = Some(frac),
             Act::ReviewSeek => self.app.review_scrub = Some(frac),
@@ -850,10 +865,17 @@ impl Screen {
             self.ed_start(plat);
             return;
         }
+        if let Act::Imp(a) = act {
+            self.imp_act(a, plat);
+            return;
+        }
+        if matches!(act, Act::Activity(_) | Act::Lab(_) | Act::LabGo(..)) && self.impostazioni_aperte() {
+            self.chiudi_impostazioni();
+        }
         let simple = self.simple;
         let app = &mut self.app;
         match act {
-            Act::Nothing | Act::MenuPick(_) => {}
+            Act::Nothing | Act::MenuPick(_) | Act::Imp(_) => {}
             Act::Activity(a) => {
                 app.activity = a;
                 if a == Activity::Transcribe || a == Activity::Convert {
@@ -1299,7 +1321,17 @@ impl Screen {
             }
             Act::ResetRecommended => app.reset_recommended(),
             Act::OpenGuide => plat.open_guide(),
-            Act::OpenSettings => plat.open_settings(),
+            Act::OpenSettings => {
+                if self.surface == Surface::Main {
+                    if self.impostazioni_aperte() {
+                        self.chiudi_impostazioni();
+                    } else {
+                        self.apri_impostazioni();
+                    }
+                } else {
+                    plat.open_settings();
+                }
+            }
             Act::OpenPath(p) => plat.open_path(&p),
             Act::Minimize => plat.minimize(),
             Act::Maximize => plat.toggle_maximize(),
@@ -2011,6 +2043,8 @@ impl Screen {
             Field::FilePages(i) => self.app.files.get(i).map(|f| f.pages.clone()).unwrap_or_default(),
             Field::Review(i) => self.app.review.as_ref().and_then(|r| r.rows.get(i)).map(|r| r.text.clone()).unwrap_or_default(),
             Field::VoiceName(v) => self.app.review.as_ref().and_then(|r| r.names.get(v as usize)).cloned().unwrap_or_default(),
+            Field::ImpCerca => self.ui.imp.as_ref().map(|i| i.query.clone()).unwrap_or_default(),
+            Field::ImpCrediti => self.ui.imp.as_ref().map(|i| i.credits_q.clone()).unwrap_or_default(),
             Field::CasoCodice => self.app.caso_bozza.0.clone(),
             Field::CasoNota => self.app.caso_bozza.1.clone(),
             Field::Ed(f) => self.app.ed.as_ref().map(|e| e.field_text(f)).unwrap_or_default(),
@@ -2036,6 +2070,16 @@ impl Screen {
 
     fn set_field_text(&mut self, field: Field, text: String) {
         match field {
+            Field::ImpCerca => {
+                if let Some(i) = self.ui.imp.as_mut() {
+                    i.query = text;
+                }
+            }
+            Field::ImpCrediti => {
+                if let Some(i) = self.ui.imp.as_mut() {
+                    i.credits_q = text;
+                }
+            }
             Field::Opt(opt) => {
                 if let Some(def) = self.app.option_defs().into_iter().find(|d| d.opt == opt) {
                     self.app.values.set_text(def, &text);
@@ -2283,6 +2327,9 @@ impl Screen {
                 self.set_field_text(field, chars.into_iter().collect());
                 return true;
             }
+        }
+        if key == Key::Escape && self.imp_escape() {
+            return true;
         }
         if self.lab_list_key(key) {
             return true;

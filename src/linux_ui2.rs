@@ -183,6 +183,7 @@ fn scale_of(host: &Host, area: &DrawingArea) -> f32 {
 }
 
 fn open_surface(app: &Application, surface: Surface) {
+    crate::linux_ui::imp_hooks();
     let title = title_for(surface);
     for window in app.windows() {
         if window.title().is_some_and(|t| t == title) {

@@ -181,7 +181,7 @@ impl Platform for Plat {
     }
 
     fn open_settings(&mut self) {
-        crate::settings_win::open();
+        open_settings();
     }
 
     fn minimize(&mut self) {
@@ -316,6 +316,31 @@ pub fn open() {
     open_surface(Surface::Main);
 }
 
+/// Apre la finestra principale sulla pagina delle Impostazioni (menu dell'icona, `cedro impostazioni`,
+/// la finestrella compatta e il visualizzatore).
+pub fn open_settings() {
+    cedro::ui::impostazioni::chiedi();
+    open_surface(Surface::Main);
+    let main = HWND(MAIN.load(Ordering::Relaxed) as *mut _);
+    if !main.0.is_null() {
+        redraw(main);
+    }
+}
+
+/// Le cose del sistema che servono alla pagina delle Impostazioni.
+fn imp_hooks() {
+    cedro::ui::impostazioni::set_hooks(cedro::ui::impostazioni::Hooks {
+        autostart: crate::win::autostart_enabled,
+        set_autostart: crate::win::set_autostart,
+        saved: crate::win::apply_settings,
+        check_updates: || crate::win::check_updates(true),
+        open: |what| unsafe {
+            let p = HSTRING::from(what);
+            ShellExecuteW(None, w!("open"), &p, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
+        },
+    });
+}
+
 /// Apre la finestra principale con questi file in coda e, se c'è, il formato già scelto (dalla ruota).
 pub fn open_with(paths: Vec<PathBuf>, action: Option<&'static str>) {
     DROPPED.lock().unwrap_or_else(|e| e.into_inner()).extend(paths);
@@ -357,6 +382,7 @@ fn open_surface(surface: Surface) {
 }
 
 unsafe fn create(surface: Surface) -> Result<()> {
+    imp_hooks();
     let instance: HINSTANCE = GetModuleHandleW(None)?.into();
     let class = w!("CedroUi");
     let icon = LoadIconW(Some(instance), PCWSTR(1usize as *const u16)).unwrap_or_default();

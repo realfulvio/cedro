@@ -72,6 +72,11 @@ impl Aspetto {
     }
 
     /// I colori della pagina (di norma quelli dell'edizione; le Impostazioni di Windows usano i propri).
+    /// La miniatura già pronta di un tema (None finché non è stata disegnata).
+    pub fn anteprima(&self, theme: ThemeId, simple: bool) -> Option<Image> {
+        self.thumbs.lock().unwrap().get(&(theme, simple)).cloned()
+    }
+
     pub fn set_tema(&mut self, tema: &'static Tema) {
         self.tema = tema;
     }

@@ -281,10 +281,13 @@ pub(super) fn frame(f: &mut Frame, app: &App) {
     for (k, (label, icon, act)) in [("Guida", ic::HELP, Act::OpenGuide), ("Impostazioni", ic::SETTINGS, Act::OpenSettings)].into_iter().enumerate() {
         let r = (12.0, f.h - PAD - 88.0 + k as f32 * 44.0, RAIL - 24.0, 40.0);
         let h = f.hover_t(&act, true);
-        if h > 0.01 {
+        let lit = k == 1 && f.ui.imp.as_ref().is_some_and(|i| i.open);
+        if lit {
+            f.p.rrect(r.0, r.1, r.2, r.3, 10.0, Some(mix(t.ink, t.frame, 0.86)), Some((mix(t.ink, t.frame, 0.7), 1.0)));
+        } else if h > 0.01 {
             f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, t.hover, 0.07 * h);
         }
-        let c = if h > 0.5 { t.ink } else { t.muted };
+        let c = if h > 0.5 || lit { t.ink } else { t.muted };
         f.icon(icon, r.0 + 14.0, r.1 + 10.0, 20.0, c);
         f.p.text(label, r.0 + 46.0, r.1, r.2 - 52.0, r.3, 15.0, SANS, c, Align::Left);
         f.focus_ring(r, 10.0, &act);
@@ -309,7 +312,7 @@ fn running_on(app: &App) -> Option<(Lab, f32)> {
 fn rail_item(f: &mut Frame, app: &App, t: &Tint, y: f32, lab: Lab) {
     let (deep, bright) = page_colors(lab);
     let act = Act::Lab(lab);
-    let on = app.lab == lab;
+    let on = app.lab == lab && !f.ui.imp.as_ref().is_some_and(|i| i.open);
     let r = (12.0, y, RAIL - 24.0, 50.0);
     if on {
         let k = if t.light { 0.80 } else { 0.68 };
