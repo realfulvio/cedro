@@ -3703,3 +3703,49 @@ PP-OCRv5 mobile · da scaricare	PP-OCRv5 mobile · to download
 file non più grandi di {#} MB	files no bigger than {} MB
 {#} immagine	{} image
 {#} immagine · {#}°	{} image · {}°
+Avvio, avvisi, registro e lingua dell'interfaccia	Startup, notifications, log and interface language
+La vista e il tema: anche questa pagina ne prende i colori	View and theme: this page takes their colours too
+La ruota che si apre sul file con tasto e clic destro	The wheel that opens on the file with a key and right-click
+Dove finiscono le copie. L'originale resta sempre dov'è	Where the copies go. The original always stays where it is
+Immagini, PDF in JPG e compressione	Images, PDF to JPG and compression
+Il riconoscimento del testo nelle immagini e nelle scansioni	Text recognition in images and scans
+La versione installata e i controlli automatici	The installed version and automatic checks
+Questo PC e le accelerazioni che Cedro può usare	This PC and the accelerations Cedro can use
+Chi siamo e il codice aperto che Cedro usa	Who we are and the open source code Cedro uses
+Cerca un'impostazione	Search a setting
+valgono per tutte le attività	they apply to every activity
+Accelerazioni	Accelerations
+Tasti	Keys
+Questo PC	This PC
+Codice aperto usato da Cedro	Open source code used by Cedro
+Le scelte più usate, grandi e chiare	The most used choices, big and clear
+Tutte le opzioni di ogni attività in vista	Every option of every activity in view
+Melanzana, la tinta di partenza	Aubergine, the original colour
+Lo stesso Cedro, cornice blu notte	The same Cedro, midnight blue frame
+Lo stesso Cedro, cornice verde bosco	The same Cedro, forest green frame
+Cornice chiara, zona del file scura	Light frame, dark file area
+Per i laboratori: casi, immagini, strumenti	For laboratories: cases, images, instruments
+Sempre in questa cartella	Always in this folder
+Tutte le copie nello stesso posto	All copies in the same place
+Le copie in Cedro\ dentro la cartella del file	Copies in Cedro\ inside the file's folder
+foto.heic → foto.jpg, una accanto all'altra	photo.heic → photo.jpg, side by side
+consigliato	recommended
+leggero	light
+normale	normal
+stampa	print
+Per una segnalazione	For a report
+1 modifica da salvare	1 change to save
+{#} modifiche da salvare	{} changes to save
+Niente da salvare	Nothing to save
+Impostazioni salvate	Settings saved
+Modifiche annullate	Changes discarded
+La riproporrò al prossimo controllo	I'll offer it again at the next check
+Controllo…	Checking…
+Non riesco a controllare adesso	Can't check right now
+C'è la versione {}	Version {} is available
+Copiate: incollale in una segnalazione.	Copied: paste them into a report.
+Nessun componente trovato	No component found
+Nessuna impostazione con	No setting with
+Accelerazione {}	{} acceleration
+Aggiorna	Update
+Il file log.txt e config.txt stanno in %APPDATA%\Cedro.	The log.txt and config.txt files are in %APPDATA%\Cedro.

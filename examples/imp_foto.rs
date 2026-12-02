@@ -46,16 +46,27 @@ fn settle(s: &mut Screen, size: (u32, u32)) {
 }
 
 fn main() {
+    if std::env::var("LANG_FOTO").is_ok_and(|v| v == "en") {
+        cedro::i18n::set(cedro::i18n::Lang::En);
+        cedro::i18n::record_misses(true);
+    } else {
+        cedro::i18n::set(cedro::i18n::Lang::It);
+        cedro::i18n::fix();
+    }
     let out = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "foto-imp".into()));
     std::fs::create_dir_all(&out).unwrap();
     let size = (1440u32, 920u32);
     let mut plat = Finta;
-    for theme in [ThemeId::Cedro, ThemeId::CedroNotte, ThemeId::WindowsEssenziale] {
+    for theme in [ThemeId::Cedro, ThemeId::CedroNotte, ThemeId::CedroCarta, ThemeId::CedroLabs] {
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
-        s.theme = theme;
         s.simple = false;
         s.render(size.0, size.1, 1.0);
         s.act(Act::OpenSettings, &mut plat);
+        // Il tema scelto nella pagina si vede subito su tutta la finestra.
+        s.act(Act::Imp(ImpAct::Theme(theme)), &mut plat);
+        if theme != ThemeId::Cedro {
+            s.act(Act::Imp(ImpAct::Nav(1)), &mut plat);
+        }
         // Le miniature dei temi si disegnano in un altro filo: si aspetta che ci siano.
         std::thread::sleep(Duration::from_millis(2500));
         settle(&mut s, size);
@@ -94,6 +105,9 @@ fn main() {
         assert!(!s.impostazioni_aperte(), "il pulsante della barra chiude la pagina");
         settle(&mut s, size);
         s.render(size.0, size.1, 1.0).save_png(&out.join(format!("{key}-chiusa.png"))).unwrap();
+    }
+    for m in cedro::i18n::misses() {
+        println!("SENZA TRADUZIONE: {m}");
     }
     println!("foto in {}", out.display());
 }

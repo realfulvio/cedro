@@ -907,7 +907,13 @@ fn head(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
 }
 
 fn nav(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
-    f.p.rrect_vgrad(r.0, r.1, r.2, 160.0f32.min(r.3), 0.0, mix(col.stage, WHITE, 0.05), mix(col.stage, WHITE, 0.0));
+    // Un velo chiaro in alto che svanisce in 160 px (trasparente: sotto resta il fondo della pagina).
+    for k in 0..16 {
+        let h = 10.0f32.min(r.3 - k as f32 * 10.0);
+        if h > 0.0 {
+            f.p.fill_a(r.0, r.1 + k as f32 * 10.0, r.2, h, WHITE, 0.05 * (1.0 - k as f32 / 16.0));
+        }
+    }
     f.p.fill_a(r.0 + r.2 - 1.0, r.1, 1.0, r.3, BLACK, 0.4);
     f.p.fill_a(r.0 + r.2 - 2.0, r.1, 1.0, r.3, WHITE, 0.04);
     let active = imp.active.get();
