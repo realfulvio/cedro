@@ -11,9 +11,8 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Editor PDF: pagine, OCR e testo come in un programma da ufficio. E un logo nuovo.**
+**Impostazioni rifatte e barra laterale che si riduce a sole icone.**
 
-- **Pagine.** Nella scheda PDF «Modifica» c'è la griglia delle miniature: trascini per riordinare, ruoti, duplichi, estrai o elimini le pagine (anche col tasto Canc) e aggiungi pagine vuote. Puoi inserire pagine da un altro PDF, immagini JPEG, PNG e HEIC o fogli dallo scanner (WIA su Windows, anche tutto il caricatore; SANE su Linux), estrarre intervalli come «1-2, 5», dividere ogni N pagine, alle pagine vuote, ai segnalibri o per peso, unire più file e ritagliare i margini, anche in automatico. Annulla e ripeti valgono anche qui, e commenti e campi restano sulla loro pagina.
-- **OCR.** «Riconosci testo» rende ricercabili o modificabili le scansioni, in italiano, inglese, tedesco, francese e spagnolo, accenti compresi, anche sulle pagine girate. Le parole incerte sono sottolineate in arancione: le correggi o le accetti una per una o tutte insieme. «Raddrizza» corregge le pagine storte e toglie bordi neri e macchie.
-- **Testo.** Selezioni il testo trascinando su più righe (doppio clic per la parola, triplo per il paragrafo) e lo copi, evidenzi, sottolinei, oscuri o modifichi dalla barra che compare. «Caratteri» elenca i caratteri del file e li sostituisce in tutto il documento.
-- **Logo e icone nuovi.** Il simbolo di Cedro ha le sfumature e il lucido nuovi, nitido a ogni misura; Cedro 4 Labs ha la sua icona. Su Windows l'icona resta nitida anche con lo schermo al 125% e al 250%.
+- **Impostazioni dentro Cedro.** Non sono più una finestra a parte: si aprono nella finestra di Cedro, dalla voce «Impostazioni» della barra o dal menu dell'icona, e con ✕ o Esc torni a quello che stavi facendo. Sono uguali su Windows e Linux, con la grafica «Scura in rilievo» e le icone incise colorate per ogni sezione.
+- **Tutto su una pagina.** Le sezioni stanno su un'unica pagina che scorre morbida, con la voce a sinistra che segue dove sei. In alto c'è la ricerca per trovare subito un'impostazione; accanto a Salva vedi quante modifiche hai fatto. Il tema si prova dal vivo. Tutte le voci di prima ci sono ancora.
+- **Barra laterale riducibile.** In fondo alla barra delle pagine c'è «Riduci barra»: la barra si stringe alle sole icone e lascia più spazio al lavoro. Passando col mouse su una voce compare il nome (e la percentuale, se lì c'è un lavoro in corso). «Allarga barra» la riporta com'era, e Cedro si ricorda la scelta. Vale in Cedro e in Cedro 4 Labs.
