@@ -612,14 +612,22 @@ impl Screen {
         if self.ui.menu.is_some() {
             return false;
         }
-        for (r, which, max) in self.scrolls.clone().into_iter().rev() {
-            if inside(r, x, y) && max > 0.0 {
-                // La pagina delle Impostazioni scorre morbida; l'elenco dei componenti, che ci sta
-                // dentro (registrato dopo), prende la rotella per primo.
+        // Nella pagina delle Impostazioni la zona che scorre più piccola sotto il puntatore vince: l'elenco
+        // dei componenti sta dentro la pagina (che si registra dopo, quando sa quanto è alta).
+        if self.impostazioni_aperte() {
+            let inner = self
+                .scrolls
+                .iter()
+                .filter(|(r, _, max)| inside(*r, x, y) && *max > 0.0)
+                .min_by(|a, b| (a.0 .2 * a.0 .3).total_cmp(&(b.0 .2 * b.0 .3)))
+                .copied();
+            if let Some((_, which, max)) = inner {
                 if which == Scroll::Imp {
                     return self.imp_wheel(which, dy, max);
                 }
-                break;
+                let v = (self.ui.scroll(which) + dy).clamp(0.0, max);
+                self.ui.scroll.insert(which, v);
+                return true;
             }
         }
         for (r, which, max) in self.scrolls.iter().rev() {
@@ -2327,6 +2335,13 @@ impl Screen {
                     return true;
                 }
                 Key::Escape | Key::Tab | Key::ShiftTab => {
+                    // Esc in una ricerca delle Impostazioni la svuota subito (e la pagina torna in cima).
+                    if key == Key::Escape && matches!(field, Field::ImpCerca | Field::ImpCrediti) && !self.field_text(field).is_empty() {
+                        self.set_field_text(field, String::new());
+                        self.ui.caret = 0;
+                        self.ui.sel_all = false;
+                        return true;
+                    }
                     self.ui.edit = None;
                     if key == Key::Escape {
                         return true;
@@ -2486,6 +2501,40 @@ mod tests {
 
     /// Cedro 4 Labs, l'elenco dei file sotto l'anteprima: Spazio spunta la riga in evidenza, Ctrl+A le
     /// sceglie tutte (senza mai toglierle), le frecce passano di riga; il pulsante dice il verbo del comando.
+    #[test]
+    fn impostazioni_rotella_ricerca_esc() {
+        use crate::ui::impostazioni::ImpAct;
+        let mut plat = Fake { clip: String::new() };
+        let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+        s.ui.calm = true;
+        let _ = s.render(1440, 920, 1.0);
+        s.act(Act::OpenSettings, &mut plat);
+        assert!(s.impostazioni_aperte());
+        let _ = s.render(1440, 920, 1.0);
+        s.act(Act::Imp(ImpAct::Nav(8)), &mut plat);
+        for _ in 0..3 {
+            let _ = s.render(1440, 920, 1.0);
+        }
+        // La rotella sopra l'elenco dei componenti scorre l'elenco, non la pagina.
+        let (r, _, max) = s.scrolls_of(Scroll::ImpCrediti).unwrap_or_else(|| panic!("elenco dei componenti: {:?} imp={}", s.scrolls, s.ui.scroll(Scroll::Imp)));
+        assert!(max > 0.0);
+        let page = s.ui.scroll(Scroll::Imp);
+        assert!(s.wheel(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0, 60.0));
+        assert_eq!(s.ui.scroll(Scroll::ImpCrediti), 60.0);
+        assert_eq!(s.ui.scroll(Scroll::Imp), page);
+        // La ricerca riporta la pagina in cima; Esc nel campo la svuota al primo colpo.
+        s.ui.edit = Some(Field::ImpCerca);
+        s.set_field_text(Field::ImpCerca, "tema".into());
+        assert_eq!(s.ui.scroll(Scroll::Imp), 0.0);
+        assert!(s.key(Key::Escape, &mut plat));
+        assert!(s.ui.imp.as_ref().unwrap().query.is_empty());
+        assert!(s.impostazioni_aperte());
+        // Senza modifiche, Esc fuori dai campi chiude la pagina.
+        s.ui.edit = None;
+        assert!(s.key(Key::Escape, &mut plat));
+        assert!(!s.impostazioni_aperte());
+    }
+
     #[test]
     fn labs_elenco_come_esplora_file() {
         let dir = crate::engine::private_temp_dir("cedro-prova-labs-elenco").unwrap();
