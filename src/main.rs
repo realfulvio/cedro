@@ -9,25 +9,17 @@ mod win;
 mod winfont;
 
 #[cfg(windows)]
-mod settings_win;
-#[cfg(windows)]
 mod guida_win;
 #[cfg(windows)]
 mod vista_win;
 #[cfg(windows)]
 mod progress_win;
 #[cfg(windows)]
-mod winlist;
-#[cfg(windows)]
 mod winmenu;
 #[cfg(windows)]
 mod wingfx;
 #[cfg(windows)]
-mod firma_win;
-#[cfg(windows)]
 mod ui_win;
-#[cfg(windows)]
-mod aspetto_win;
 
 #[cfg(target_os = "linux")]
 mod linux_firma;
@@ -71,7 +63,9 @@ fn main() {
             return;
         }
         if args.first().is_some_and(|a| a == "impostazioni" || a == "settings") {
-            settings_win::run_standalone();
+            if let Err(err) = win::start_settings() {
+                cedro::append_log(&err);
+            }
             return;
         }
         // Il collegamento sul desktop e nel menu Start: Cedro parte nella tray (o, se c'è già, la lascia lì)

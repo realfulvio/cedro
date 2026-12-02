@@ -10,6 +10,7 @@ pub mod firmare;
 pub mod assets;
 pub mod gfx;
 pub mod guida;
+pub mod impostazioni;
 pub mod svgpath;
 pub mod theme;
 pub mod media;

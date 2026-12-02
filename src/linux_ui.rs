@@ -235,8 +235,29 @@ fn open_panel(app: &Application) {
     crate::linux_ui2::open(app);
 }
 
+/// Le Impostazioni: una pagina della finestra principale.
 pub(crate) fn open_settings_window(app: &Application) {
-    linux_settings::open_settings(app, remember);
+    cedro::ui::impostazioni::chiedi();
+    crate::linux_ui2::open(app);
+}
+
+/// Le cose del sistema che servono alla pagina delle Impostazioni.
+pub(crate) fn imp_hooks() {
+    cedro::ui::impostazioni::set_hooks(cedro::ui::impostazioni::Hooks {
+        autostart: autostart_enabled,
+        set_autostart: |on| set_autostart(on).map_err(|e| e.to_string()),
+        saved: |s| {
+            if cfg().wheel != s.wheel {
+                refresh_file_menus(s.wheel);
+            }
+            remember(s);
+        },
+        check_updates: || check_updates(true),
+        open: |what| {
+            let uri = if what.contains("://") { what.to_string() } else { gtk4::gio::File::for_path(what).uri().to_string() };
+            let _ = gtk4::gio::AppInfo::launch_default_for_uri(&uri, gtk4::gio::AppLaunchContext::NONE);
+        },
+    });
 }
 
 fn parse_launch(args: &[std::ffi::OsString]) -> Launch {

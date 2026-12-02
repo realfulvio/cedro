@@ -350,7 +350,7 @@ impl Screen {
     /// Vero se al giro del timer va disegnato un fotogramma nuovo: subito per le animazioni vive, al passo
     /// `CALMO` per le rotelline e i lavori in corso.
     pub fn wants_frame(&self) -> bool {
-        self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
+        (self.surface == Surface::Main && super::impostazioni::richiesta()) || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
     }
 
     /// Vero mentre si muove un'animazione breve (mouse sopra, pressione, schede): va ridisegnata
@@ -612,6 +612,24 @@ impl Screen {
         if self.ui.menu.is_some() {
             return false;
         }
+        // Nella pagina delle Impostazioni la zona che scorre più piccola sotto il puntatore vince: l'elenco
+        // dei componenti sta dentro la pagina (che si registra dopo, quando sa quanto è alta).
+        if self.impostazioni_aperte() {
+            let inner = self
+                .scrolls
+                .iter()
+                .filter(|(r, _, max)| inside(*r, x, y) && *max > 0.0)
+                .min_by(|a, b| (a.0 .2 * a.0 .3).total_cmp(&(b.0 .2 * b.0 .3)))
+                .copied();
+            if let Some((_, which, max)) = inner {
+                if which == Scroll::Imp {
+                    return self.imp_wheel(which, dy, max);
+                }
+                let v = (self.ui.scroll(which) + dy).clamp(0.0, max);
+                self.ui.scroll.insert(which, v);
+                return true;
+            }
+        }
         for (r, which, max) in self.scrolls.iter().rev() {
             if inside(*r, x, y) && *max > 0.0 {
                 // Il registro conta dal fondo (0 = le righe più nuove): la rotella va al contrario.
@@ -715,6 +733,10 @@ impl Screen {
 
     /// Rilegge tema e modalità dal file delle impostazioni (le ha cambiate la pagina Aspetto).
     pub fn reload_appearance(&mut self) {
+        // Con le Impostazioni aperte il tema è quello che si sta provando: non tornare indietro.
+        if self.impostazioni_aperte() {
+            return;
+        }
         let s = crate::read_settings();
         let theme = ThemeId::from_key(&s.ui_theme);
         if theme != self.theme || s.simple != self.simple {
@@ -722,7 +744,11 @@ impl Screen {
         }
     }
 
-    fn set_appearance(&mut self, theme: ThemeId, simple: bool) {
+    pub(super) fn scrolls_of(&self, which: Scroll) -> Option<(R, Scroll, f32)> {
+        self.scrolls.iter().rev().find(|s| s.1 == which).copied()
+    }
+
+    pub(super) fn set_appearance(&mut self, theme: ThemeId, simple: bool) {
         let was_simple = self.simple;
         self.theme = theme;
         self.simple = simple;
@@ -767,6 +793,7 @@ impl Screen {
     fn slide(&mut self, act: &Act, r: R, x: f32) {
         let frac = ((x - r.0 - 10.0) / (r.2 - 20.0)).clamp(0.0, 1.0);
         match act {
+            Act::Imp(super::impostazioni::ImpAct::Quality) => self.imp_slide(frac),
             Act::Quality => self.app.quality = (40.0 + frac * 55.0).round() as u8,
             Act::MediaSeek => self.app.media_scrub = Some(frac),
             Act::ReviewSeek => self.app.review_scrub = Some(frac),
@@ -850,10 +877,17 @@ impl Screen {
             self.ed_start(plat);
             return;
         }
+        if let Act::Imp(a) = act {
+            self.imp_act(a, plat);
+            return;
+        }
+        if matches!(act, Act::Activity(_) | Act::Lab(_) | Act::LabGo(..)) && self.impostazioni_aperte() {
+            self.chiudi_impostazioni();
+        }
         let simple = self.simple;
         let app = &mut self.app;
         match act {
-            Act::Nothing | Act::MenuPick(_) => {}
+            Act::Nothing | Act::MenuPick(_) | Act::Imp(_) => {}
             Act::Activity(a) => {
                 app.activity = a;
                 if a == Activity::Transcribe || a == Activity::Convert {
@@ -1299,7 +1333,17 @@ impl Screen {
             }
             Act::ResetRecommended => app.reset_recommended(),
             Act::OpenGuide => plat.open_guide(),
-            Act::OpenSettings => plat.open_settings(),
+            Act::OpenSettings => {
+                if self.surface == Surface::Main {
+                    if self.impostazioni_aperte() {
+                        self.chiudi_impostazioni();
+                    } else {
+                        self.apri_impostazioni();
+                    }
+                } else {
+                    plat.open_settings();
+                }
+            }
             Act::OpenPath(p) => plat.open_path(&p),
             Act::Minimize => plat.minimize(),
             Act::Maximize => plat.toggle_maximize(),
@@ -2011,6 +2055,8 @@ impl Screen {
             Field::FilePages(i) => self.app.files.get(i).map(|f| f.pages.clone()).unwrap_or_default(),
             Field::Review(i) => self.app.review.as_ref().and_then(|r| r.rows.get(i)).map(|r| r.text.clone()).unwrap_or_default(),
             Field::VoiceName(v) => self.app.review.as_ref().and_then(|r| r.names.get(v as usize)).cloned().unwrap_or_default(),
+            Field::ImpCerca => self.ui.imp.as_ref().map(|i| i.query.clone()).unwrap_or_default(),
+            Field::ImpCrediti => self.ui.imp.as_ref().map(|i| i.credits_q.clone()).unwrap_or_default(),
             Field::CasoCodice => self.app.caso_bozza.0.clone(),
             Field::CasoNota => self.app.caso_bozza.1.clone(),
             Field::Ed(f) => self.app.ed.as_ref().map(|e| e.field_text(f)).unwrap_or_default(),
@@ -2036,6 +2082,23 @@ impl Screen {
 
     fn set_field_text(&mut self, field: Field, text: String) {
         match field {
+            Field::ImpCerca => {
+                // Cambia la ricerca: la pagina riparte dall'inizio (i risultati possono essere pochi).
+                if let Some(i) = self.ui.imp.as_mut() {
+                    if i.query != text {
+                        i.query = text;
+                        self.ui.scroll.insert(Scroll::Imp, 0.0);
+                    }
+                }
+            }
+            Field::ImpCrediti => {
+                if let Some(i) = self.ui.imp.as_mut() {
+                    if i.credits_q != text {
+                        i.credits_q = text;
+                        self.ui.scroll.insert(Scroll::ImpCrediti, 0.0);
+                    }
+                }
+            }
             Field::Opt(opt) => {
                 if let Some(def) = self.app.option_defs().into_iter().find(|d| d.opt == opt) {
                     self.app.values.set_text(def, &text);
@@ -2272,6 +2335,13 @@ impl Screen {
                     return true;
                 }
                 Key::Escape | Key::Tab | Key::ShiftTab => {
+                    // Esc in una ricerca delle Impostazioni la svuota subito (e la pagina torna in cima).
+                    if key == Key::Escape && matches!(field, Field::ImpCerca | Field::ImpCrediti) && !self.field_text(field).is_empty() {
+                        self.set_field_text(field, String::new());
+                        self.ui.caret = 0;
+                        self.ui.sel_all = false;
+                        return true;
+                    }
                     self.ui.edit = None;
                     if key == Key::Escape {
                         return true;
@@ -2283,6 +2353,9 @@ impl Screen {
                 self.set_field_text(field, chars.into_iter().collect());
                 return true;
             }
+        }
+        if key == Key::Escape && self.imp_escape() {
+            return true;
         }
         if self.lab_list_key(key) {
             return true;
@@ -2428,6 +2501,40 @@ mod tests {
 
     /// Cedro 4 Labs, l'elenco dei file sotto l'anteprima: Spazio spunta la riga in evidenza, Ctrl+A le
     /// sceglie tutte (senza mai toglierle), le frecce passano di riga; il pulsante dice il verbo del comando.
+    #[test]
+    fn impostazioni_rotella_ricerca_esc() {
+        use crate::ui::impostazioni::ImpAct;
+        let mut plat = Fake { clip: String::new() };
+        let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+        s.ui.calm = true;
+        let _ = s.render(1440, 920, 1.0);
+        s.act(Act::OpenSettings, &mut plat);
+        assert!(s.impostazioni_aperte());
+        let _ = s.render(1440, 920, 1.0);
+        s.act(Act::Imp(ImpAct::Nav(8)), &mut plat);
+        for _ in 0..3 {
+            let _ = s.render(1440, 920, 1.0);
+        }
+        // La rotella sopra l'elenco dei componenti scorre l'elenco, non la pagina.
+        let (r, _, max) = s.scrolls_of(Scroll::ImpCrediti).unwrap_or_else(|| panic!("elenco dei componenti: {:?} imp={}", s.scrolls, s.ui.scroll(Scroll::Imp)));
+        assert!(max > 0.0);
+        let page = s.ui.scroll(Scroll::Imp);
+        assert!(s.wheel(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0, 60.0));
+        assert_eq!(s.ui.scroll(Scroll::ImpCrediti), 60.0);
+        assert_eq!(s.ui.scroll(Scroll::Imp), page);
+        // La ricerca riporta la pagina in cima; Esc nel campo la svuota al primo colpo.
+        s.ui.edit = Some(Field::ImpCerca);
+        s.set_field_text(Field::ImpCerca, "tema".into());
+        assert_eq!(s.ui.scroll(Scroll::Imp), 0.0);
+        assert!(s.key(Key::Escape, &mut plat));
+        assert!(s.ui.imp.as_ref().unwrap().query.is_empty());
+        assert!(s.impostazioni_aperte());
+        // Senza modifiche, Esc fuori dai campi chiude la pagina.
+        s.ui.edit = None;
+        assert!(s.key(Key::Escape, &mut plat));
+        assert!(!s.impostazioni_aperte());
+    }
+
     #[test]
     fn labs_elenco_come_esplora_file() {
         let dir = crate::engine::private_temp_dir("cedro-prova-labs-elenco").unwrap();
