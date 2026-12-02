@@ -96,6 +96,34 @@ pub fn draw(f: &mut Frame, app: &App, surface: Surface) {
     }
 }
 
+/// Il pulsante in fondo alla barra delle pagine che la riduce a sole icone o la riallarga: nome e icona.
+pub(super) fn rail_toggle(small: bool) -> (&'static str, &'static str) {
+    if small {
+        ("Allarga barra", "M6 7l5 5-5 5M13 7l5 5-5 5")
+    } else {
+        ("Riduci barra", "M11 7l-5 5 5 5M18 7l-5 5 5 5")
+    }
+}
+
+/// Nella barra ridotta, il nome della voce sotto il mouse: si disegna dopo tutto il resto (vedi `overlays`).
+pub(super) fn rail_tip(f: &mut Frame, r: R, act: &Act, label: &str) {
+    if f.hovered(act) {
+        f.tip = Some((r, label.to_string()));
+    }
+}
+
+/// Il fumetto col nome accanto alla voce della barra ridotta.
+fn draw_tip(f: &mut Frame) {
+    let Some((r, label)) = f.tip.take() else { return };
+    let size = 14.5;
+    let w = f.measure(&label, size, SEMI) + 24.0;
+    let h = 32.0;
+    let (x, y) = (r.0 + r.2 + 10.0, (r.1 + (r.3 - h) / 2.0).clamp(0.0, (f.h - h).max(0.0)));
+    f.p.shadow(x, y, w, h, 8.0, 8.0, 0.35, 3.0);
+    f.p.rrect(x, y, w, h, 8.0, Some((0x24, 0x1E, 0x2E)), Some(((0x4A, 0x40, 0x58), 1.0)));
+    f.p.text(&label, x + 12.0, y, w - 18.0, h, size, SEMI, (0xF4, 0xEF, 0xFA), Align::Left);
+}
+
 /// La cornice dei temi Cedro (barra di sinistra, titolo), per le pagine che ci stanno dentro.
 pub fn cedro_frame(f: &mut Frame, app: &App) {
     cedro::frame(f, app);
@@ -103,11 +131,12 @@ pub fn cedro_frame(f: &mut Frame, app: &App) {
 
 /// Il posto delle pagine a destra della barra dei temi Cedro.
 pub fn cedro_area(f: &Frame) -> crate::ui::core::R {
-    (cedro::RAIL, cedro::TOP, f.w - cedro::RAIL - cedro::PAD, f.h - cedro::TOP - cedro::PAD)
+    (cedro::rail_w(f), cedro::TOP, f.w - cedro::rail_w(f) - cedro::PAD, f.h - cedro::TOP - cedro::PAD)
 }
 
 /// Quello che sta sopra a tutto: i file trascinati, la domanda sul file che esiste, l'avviso.
 pub fn overlays(f: &mut Frame, app: &App) {
+    draw_tip(f);
     let pal = f.pal;
     if f.ui.dropping {
         f.p.fill_a(0.0, 0.0, f.w, f.h, pal.primary, 0.10);

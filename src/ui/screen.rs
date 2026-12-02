@@ -119,7 +119,7 @@ impl Screen {
         }
         Screen {
             app,
-            ui: UiState { side_w: (s.side_w > 0).then_some(s.side_w as f32), ..UiState::default() },
+            ui: UiState { side_w: (s.side_w > 0).then_some(s.side_w as f32), rail_small: s.rail_small, ..UiState::default() },
             theme,
             simple: s.simple,
             surface,
@@ -200,6 +200,7 @@ impl Screen {
             ms,
             animating: false,
             gliding: false,
+            tip: None,
         };
         views::draw(&mut f, &self.app, self.surface);
         views::overlays(&mut f, &self.app);
@@ -1332,6 +1333,12 @@ impl Screen {
                 let _ = crate::write_settings(&s);
             }
             Act::ResetRecommended => app.reset_recommended(),
+            Act::RailToggle => {
+                self.ui.rail_small = !self.ui.rail_small;
+                let mut s = crate::read_settings();
+                s.rail_small = self.ui.rail_small;
+                let _ = crate::write_settings(&s);
+            }
             Act::OpenGuide => plat.open_guide(),
             Act::OpenSettings => {
                 if self.surface == Surface::Main {
