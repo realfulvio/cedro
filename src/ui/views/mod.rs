@@ -65,6 +65,13 @@ pub fn draw(f: &mut Frame, app: &App, surface: Surface) {
         draw_viewer(f, app);
         return;
     }
+    // Le Impostazioni stanno sopra a tutto il resto della finestra principale.
+    if surface == Surface::Main {
+        if let Some(imp) = f.ui.imp.as_deref().filter(|i| i.open) {
+            super::impostazioni::draw(f, app, imp);
+            return;
+        }
+    }
     // L'editor dei PDF prende tutta la finestra.
     if surface == Surface::Main && app.ed.is_some() {
         pdfeditor::draw(f, app);
@@ -115,6 +122,16 @@ fn draw_tip(f: &mut Frame) {
     f.p.shadow(x, y, w, h, 8.0, 8.0, 0.35, 3.0);
     f.p.rrect(x, y, w, h, 8.0, Some((0x24, 0x1E, 0x2E)), Some(((0x4A, 0x40, 0x58), 1.0)));
     f.p.text(&label, x + 12.0, y, w - 18.0, h, size, SEMI, (0xF4, 0xEF, 0xFA), Align::Left);
+}
+
+/// La cornice dei temi Cedro (barra di sinistra, titolo), per le pagine che ci stanno dentro.
+pub fn cedro_frame(f: &mut Frame, app: &App) {
+    cedro::frame(f, app);
+}
+
+/// Il posto delle pagine a destra della barra dei temi Cedro.
+pub fn cedro_area(f: &Frame) -> crate::ui::core::R {
+    (cedro::rail_w(f), cedro::TOP, f.w - cedro::rail_w(f) - cedro::PAD, f.h - cedro::TOP - cedro::PAD)
 }
 
 /// Quello che sta sopra a tutto: i file trascinati, la domanda sul file che esiste, l'avviso.

@@ -183,6 +183,7 @@ fn scale_of(host: &Host, area: &DrawingArea) -> f32 {
 }
 
 fn open_surface(app: &Application, surface: Surface) {
+    crate::linux_ui::imp_hooks();
     let title = title_for(surface);
     for window in app.windows() {
         if window.title().is_some_and(|t| t == title) {
@@ -260,6 +261,7 @@ fn open_surface(app: &Application, surface: Surface) {
             let fit = scale_of(&host, a);
             if let Ok(mut screen) = host.screen.try_borrow_mut() {
                 screen.ui.calm = calm();
+                screen.richiesta_impostazioni();
                 let painter = screen.render(pw as u32, ph as u32, fit);
                 let data = painter.bgra();
                 if let Ok(img) = gtk4::cairo::ImageSurface::create_for_data(data, gtk4::cairo::Format::ARgb32, pw, ph, pw * 4) {

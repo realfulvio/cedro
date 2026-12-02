@@ -62,6 +62,9 @@ pub enum Field {
     CasoNota,
     /// L'editor dei PDF: i campi in cui si scrive.
     Ed(super::pdfedact::EdField),
+    /// Impostazioni: la ricerca in alto e quella dei componenti.
+    ImpCerca,
+    ImpCrediti,
 }
 
 /// Le parti che si aprono e si chiudono («Altre opzioni»…).
@@ -108,12 +111,17 @@ pub enum Scroll {
     EdProps,
     /// Cedro 4 Labs, dati degli strumenti: l'elenco, i dati dello strumento e il file Allotrope.
     Strum,
+    /// Impostazioni: la pagina e l'elenco dei componenti.
+    Imp,
+    ImpCrediti,
 }
 
 /// Cosa fa un clic.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Act {
     Activity(Activity),
+    /// La pagina delle Impostazioni.
+    Imp(super::impostazioni::ImpAct),
     /// Cedro 4 Labs: una pagina della barra di sinistra; e una pagina con la voce già scelta.
     Lab(super::model::Lab),
     LabGo(super::model::Lab, &'static str),
@@ -459,6 +467,8 @@ pub struct UiState {
     pub anim: std::cell::RefCell<super::anim::Anims>,
     /// Effetti di animazione spenti nel sistema: niente movimenti, si salta subito alla fine.
     pub calm: bool,
+    /// La pagina delle Impostazioni (None = mai aperta o chiusa senza modifiche).
+    pub imp: Option<Box<super::impostazioni::Imp>>,
 }
 
 impl UiState {
