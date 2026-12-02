@@ -156,7 +156,6 @@ impl Screen {
 
     /// Disegna il fotogramma in un'immagine di `w`×`h` pixel con `scale` pixel per unità.
     pub fn render(&mut self, w: u32, h: u32, scale: f32) -> Painter<'_> {
-        self.richiesta_impostazioni();
         self.app.simple_view = self.simple;
         if self.theme == ThemeId::CedroLabs {
             self.app.lab_sync();
@@ -614,8 +613,13 @@ impl Screen {
             return false;
         }
         for (r, which, max) in self.scrolls.clone().into_iter().rev() {
-            if inside(r, x, y) && max > 0.0 && which == Scroll::Imp {
-                return self.imp_wheel(which, dy, max);
+            if inside(r, x, y) && max > 0.0 {
+                // La pagina delle Impostazioni scorre morbida; l'elenco dei componenti, che ci sta
+                // dentro (registrato dopo), prende la rotella per primo.
+                if which == Scroll::Imp {
+                    return self.imp_wheel(which, dy, max);
+                }
+                break;
             }
         }
         for (r, which, max) in self.scrolls.iter().rev() {
@@ -2071,13 +2075,20 @@ impl Screen {
     fn set_field_text(&mut self, field: Field, text: String) {
         match field {
             Field::ImpCerca => {
+                // Cambia la ricerca: la pagina riparte dall'inizio (i risultati possono essere pochi).
                 if let Some(i) = self.ui.imp.as_mut() {
-                    i.query = text;
+                    if i.query != text {
+                        i.query = text;
+                        self.ui.scroll.insert(Scroll::Imp, 0.0);
+                    }
                 }
             }
             Field::ImpCrediti => {
                 if let Some(i) = self.ui.imp.as_mut() {
-                    i.credits_q = text;
+                    if i.credits_q != text {
+                        i.credits_q = text;
+                        self.ui.scroll.insert(Scroll::ImpCrediti, 0.0);
+                    }
                 }
             }
             Field::Opt(opt) => {

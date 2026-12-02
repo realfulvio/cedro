@@ -71,7 +71,44 @@ impl Aspetto {
         Aspetto { theme, simple, hover: None, scroll: 0.0, content_h: 0.0, view_h: 0.0, zones: Vec::new(), thumbs, tema: crate::tema::attivo() }
     }
 
-    /// I colori della pagina (di norma quelli dell'edizione; le Impostazioni di Windows usano i propri).
+    /// Come `new`, ma le miniature si disegnano una volta sola per tutta la vita del programma: la
+    /// pagina delle Impostazioni si apre e si chiude spesso, e ogni volta un filo nuovo che rifà dieci
+    /// finestre di prova sarebbe lavoro (e memoria) buttato.
+    pub fn condiviso(theme: ThemeId, simple: bool, wake: Arc<dyn Fn() + Send + Sync>) -> Aspetto {
+        static SHARED: std::sync::OnceLock<Thumbs> = std::sync::OnceLock::new();
+        static WAKE: Mutex<Option<Arc<dyn Fn() + Send + Sync>>> = Mutex::new(None);
+        *WAKE.lock().unwrap_or_else(|e| e.into_inner()) = Some(wake);
+        let mut first = false;
+        let thumbs = SHARED
+            .get_or_init(|| {
+                first = true;
+                Arc::new(Mutex::new(HashMap::new()))
+            })
+            .clone();
+        if first {
+            let t = thumbs.clone();
+            let theme = ThemeId::from_key(theme.key());
+            std::thread::spawn(move || {
+                let mut order: Vec<(ThemeId, bool)> = Vec::new();
+                for mode in [simple, !simple] {
+                    order.push((theme, mode));
+                    order.extend(THEMES.into_iter().filter(|t| *t != theme).map(|t| (t, mode)));
+                }
+                let dir = std::env::temp_dir().join("cedro-aspetto");
+                let files = demo_files(&dir);
+                for key in order {
+                    if let Some(img) = render_thumb(key.0, key.1, &files) {
+                        t.lock().unwrap_or_else(|e| e.into_inner()).insert(key, img);
+                        if let Some(w) = WAKE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+                            w();
+                        }
+                    }
+                }
+            });
+        }
+        Aspetto { theme, simple, hover: None, scroll: 0.0, content_h: 0.0, view_h: 0.0, zones: Vec::new(), thumbs, tema: crate::tema::attivo() }
+    }
+
     /// La miniatura già pronta di un tema (None finché non è stata disegnata).
     pub fn anteprima(&self, theme: ThemeId, simple: bool) -> Option<Image> {
         self.thumbs.lock().unwrap().get(&(theme, simple)).cloned()

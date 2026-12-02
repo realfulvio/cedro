@@ -471,6 +471,7 @@ unsafe fn paint(hwnd: HWND, host: &Host) {
     let scale = scale_of(hwnd);
     if let Ok(mut screen) = host.screen.try_borrow_mut() {
         screen.ui.calm = calm();
+        screen.richiesta_impostazioni();
         let painter = screen.render(w as u32, h as u32, scale);
         let mut f = host.frame.borrow_mut();
         f.w = w;

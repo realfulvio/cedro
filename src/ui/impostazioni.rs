@@ -246,7 +246,7 @@ impl Imp {
         Imp {
             open: true,
             saved: s.clone(),
-            aspetto: Aspetto::new(theme, s.simple, app.wake.clone()),
+            aspetto: Aspetto::condiviso(theme, s.simple, app.wake.clone()),
             s,
             auto,
             auto0: auto,
@@ -575,6 +575,7 @@ impl Screen {
             }
             ImpAct::ClearQuery => {
                 self.ui.imp.as_mut().unwrap().query.clear();
+                self.ui.scroll.insert(Scroll::Imp, 0.0);
                 self.ui.edit = Some(Field::ImpCerca);
                 self.ui.caret = 0;
             }
@@ -677,6 +678,12 @@ impl Screen {
         }
         if !imp.query.is_empty() {
             imp.query.clear();
+            self.ui.scroll.insert(Scroll::Imp, 0.0);
+            return true;
+        }
+        if !imp.credits_q.is_empty() {
+            imp.credits_q.clear();
+            self.ui.scroll.insert(Scroll::ImpCrediti, 0.0);
             return true;
         }
         self.chiudi_impostazioni();
@@ -1602,7 +1609,7 @@ impl Pane<'_, '_, '_> {
         };
         let cards = [
             ("Nella stessa cartella del file", "foto.heic → foto.jpg, una accanto all'altra"),
-            ("In una sottocartella «Cedro»", "Le copie in Cedro\\ dentro la cartella del file"),
+            ("In una sottocartella «Cedro»", os("Le copie in Cedro\\ dentro la cartella del file", "Le copie in Cedro/ dentro la cartella del file")),
             ("Sempre in questa cartella", "Tutte le copie nello stesso posto"),
         ];
         for (i, (title, note)) in cards.iter().enumerate() {
