@@ -11,8 +11,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Impostazioni rifatte e barra laterale che si riduce a sole icone.**
+**Nell'editor PDF si modificano le immagini che sono già nel documento.**
 
-- **Impostazioni dentro Cedro.** Non sono più una finestra a parte: si aprono nella finestra di Cedro, dalla voce «Impostazioni» della barra o dal menu dell'icona, e con ✕ o Esc torni a quello che stavi facendo. Sono uguali su Windows e Linux, con la grafica «Scura in rilievo» e le icone incise colorate per ogni sezione.
-- **Tutto su una pagina.** Le sezioni stanno su un'unica pagina che scorre morbida, con la voce a sinistra che segue dove sei. In alto c'è la ricerca per trovare subito un'impostazione; accanto a Salva vedi quante modifiche hai fatto. Il tema si prova dal vivo. Tutte le voci di prima ci sono ancora.
-- **Barra laterale riducibile.** In fondo alla barra delle pagine c'è «Riduci barra»: la barra si stringe alle sole icone e lascia più spazio al lavoro. Passando col mouse su una voce compare il nome (e la percentuale, se lì c'è un lavoro in corso). «Allarga barra» la riporta com'era, e Cedro si ricorda la scelta. Vale in Cedro e in Cedro 4 Labs.
+- **Seleziona immagine.** In PDF → Modifica → Immagini e forme c'è il nuovo strumento «Seleziona immagine»: clic su una foto, un logo o un timbro già presente nel PDF e compare il riquadro con le maniglie. Si sposta trascinandola e si ridimensiona dagli angoli, con «Mantieni proporzioni» acceso o spento.
+- **Misure precise.** Il pannello a destra mostra posizione e dimensioni in millimetri: scrivi X, Y, larghezza o altezza e premi Invio.
+- **Sostituisci ed Elimina.** «Sostituisci…» mette al suo posto un PNG o un JPEG, adattato senza deformarlo e dritto anche sulle pagine ruotate. «Elimina» (o il tasto Canc) la toglie.
+- **Solo quella.** Se la stessa immagine compare su altre pagine, cambia soltanto quella che hai scelto. Tutto passa da Annulla/Ripeti, e il salvataggio fa come sempre una copia: il PDF di partenza resta intatto.

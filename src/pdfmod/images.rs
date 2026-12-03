@@ -16,7 +16,6 @@ pub struct Change {
 pub struct Target {
     pub index: usize,
     pub rect: Rect,
-    pub sideways: bool,
 }
 
 fn bounds(u: &ImageUse) -> Rect {
@@ -44,7 +43,6 @@ pub fn targets(tp: &TextPage) -> Vec<Target> {
     tp.images.iter().enumerate().filter(|(_, u)| supported(u)).map(|(index, u)| Target {
         index,
         rect: bounds(u),
-        sideways: (u.quad[1].1 - u.quad[0].1).abs() > (u.quad[1].0 - u.quad[0].0).abs(),
     }).collect()
 }
 
@@ -108,14 +106,22 @@ fn rewrite(doc: &mut Document, geom: &Geom, resources: &mut Dictionary, ops: &[O
                 draw.operands[0] = resource(doc, resources, id);
             }
             let orig = bounds(image);
-            if orig != change.rect {
+            // Una sostituta si disegna sempre dritta nel verso della pagina vista: non eredita la rotazione
+            // (o il ribaltamento) della vecchia, che sulle pagine ruotate la farebbe comparire girata.
+            let upright = change.data.is_some();
+            if upright || orig != change.rect {
                 let dest = change.rect;
                 if ![dest.x, dest.y, dest.w, dest.h].into_iter().all(f32::is_finite) || dest.w <= 0.1 || dest.h <= 0.1 {
                     return Err("Dimensioni dell'immagine non valide.".into());
                 }
-                let [bl, br, _, tl] = image.quad.map(|(x, y)| {
-                    geom.to_file(dest.x + (x - orig.x) / orig.w * dest.w, dest.y + (y - orig.y) / orig.h * dest.h)
-                });
+                let [bl, br, _, tl] = if upright {
+                    [(dest.x, dest.bottom()), (dest.right(), dest.bottom()), (dest.right(), dest.y), (dest.x, dest.y)]
+                        .map(|(x, y)| geom.to_file(x, y))
+                } else {
+                    image.quad.map(|(x, y)| {
+                        geom.to_file(dest.x + (x - orig.x) / orig.w * dest.w, dest.y + (y - orig.y) / orig.h * dest.h)
+                    })
+                };
                 let m = [br.0 - bl.0, br.1 - bl.1, tl.0 - bl.0, tl.1 - bl.1, bl.0, bl.1];
                 let relative = mul(&m, &invert(&image.ctm).ok_or("Trasformazione dell'immagine non valida.")?);
                 if !relative.into_iter().all(f32::is_finite) {
