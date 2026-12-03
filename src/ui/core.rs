@@ -65,6 +65,8 @@ pub enum Field {
     /// Impostazioni: la ricerca in alto e quella dei componenti.
     ImpCerca,
     ImpCrediti,
+    /// Video dal web, registrazioni GoToWebinar: 0 nome, 1 cognome, 2 email.
+    Webinar(u8),
 }
 
 /// Le parti che si aprono e si chiudono («Altre opzioni»…).
