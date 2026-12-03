@@ -27,12 +27,14 @@ pub struct Model {
     beam: u8,
 }
 
-/// Su Android small, medium e large-v3-turbo quantizzati (quelli del computer fino alla 0.55), misurati sul Mi 9T.
+/// Su Android, dalla 0.64, ogni livello sale di un gradino come sul computer nella 0.56 (la trascrizione deve essere buona
+/// anche a costo di tempo): «Veloce» medium, «Buona» large-v3-turbo, «Massima» large-v3 completo. Con il rilevatore di
+/// parlato (VAD) large-v3 non entra più nei giri che lo avevano fatto scartare nella 0.34.
 #[cfg(target_os = "android")]
 pub const MODELS: &[Model] = &[
-    Model { name: "Veloce", note: "Per appunti e messaggi vocali", file: "ggml-small-q8_0.bin", megabytes: 264, beam: 5 },
-    Model { name: "Buona", note: "Per riunioni e interviste", file: "ggml-medium-q5_0.bin", megabytes: 539, beam: 5 },
-    Model { name: "Massima", note: "Per audio difficili, la più precisa", file: "ggml-large-v3-turbo-q5_0.bin", megabytes: 574, beam: 5 },
+    Model { name: "Veloce", note: "Per appunti e messaggi vocali", file: "ggml-medium-q5_0.bin", megabytes: 539, beam: 5 },
+    Model { name: "Buona", note: "Per riunioni e interviste", file: "ggml-large-v3-turbo-q5_0.bin", megabytes: 574, beam: 5 },
+    Model { name: "Massima", note: "Per audio difficili, la più precisa", file: "ggml-large-v3-q5_0.bin", megabytes: 1081, beam: 5 },
 ];
 
 #[cfg(not(target_os = "android"))]
@@ -73,7 +75,7 @@ pub fn default_model() -> usize {
 
 /// I modelli delle versioni precedenti (non più usati): si tolgono dal PC appena arriva quello nuovo.
 #[cfg(target_os = "android")]
-const OLD_MODELS: &[&str] = &["ggml-base-q8_0.bin", "ggml-large-v3-turbo-q8_0.bin", "ggml-large-v3-q5_0.bin"];
+const OLD_MODELS: &[&str] = &["ggml-base-q8_0.bin", "ggml-small-q8_0.bin", "ggml-large-v3-turbo-q8_0.bin"];
 /// Sul computer, dalla 0.56, small e medium non si usano più: «Veloce» è il turbo, «Buona» e «Massima» large-v3.
 #[cfg(not(target_os = "android"))]
 const OLD_MODELS: &[&str] = &["ggml-base-q8_0.bin", "ggml-small-q8_0.bin", "ggml-medium-q5_0.bin", "ggml-large-v3-turbo-q8_0.bin"];
@@ -89,16 +91,12 @@ fn forget_old_models() {
 /// Il rilevatore di parlato (Silero v5.1.2 in formato ggml, 0,9 MB), da whisper.cpp: il motore lo usa per spezzare l'audio
 /// nei tratti dove si parla e trascriverli a pezzi, senza passare il testo da un pezzo all'altro. Il motore, senza, su un
 /// audio lungo e disturbato entra in un giro e ripete la stessa frase decine di volte. SHA-256 fissato qui.
-#[cfg(not(target_os = "android"))]
 const VAD_FILE: &str = "ggml-silero-v5.1.2.bin";
-#[cfg(not(target_os = "android"))]
 const VAD_URL: &str = "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin";
-#[cfg(not(target_os = "android"))]
 const VAD_SHA: &str = "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf";
 
 /// Il rilevatore di parlato pronto sul PC, scaricato la prima volta (meno di 1 MB). Se non si può avere (niente internet
 /// la prima volta) si trascrive lo stesso, tutto l'audio in una volta come prima: `Ok(None)`.
-#[cfg(not(target_os = "android"))]
 fn ensure_vad(sink: &dyn Fn(Event), cancel: &AtomicBool) -> Result<Option<PathBuf>, String> {
     let path = data_dir().join(VAD_FILE);
     let sidecar = data_dir().join(format!("{VAD_FILE}.sha256"));
@@ -981,8 +979,8 @@ impl Running {
 
     /// Android: whisper.cpp è dentro l'APK (src/whisper_android), niente eseguibile da scaricare.
     #[cfg(target_os = "android")]
-    fn embedded(model: &Path, gpu: bool, voices: Option<&VoicePaths>) -> Running {
-        let (requests, lines) = crate::whisper_android::spawn(model, engine_threads(), gpu, voices.cloned());
+    fn embedded(model: &Path, gpu: bool, voices: Option<&VoicePaths>, vad: Option<&Path>) -> Running {
+        let (requests, lines) = crate::whisper_android::spawn(model, engine_threads(), gpu, voices.cloned(), vad.map(Path::to_path_buf));
         Running { child: None, stdin: None, lines, requests: Some(requests) }
     }
 
@@ -1824,7 +1822,7 @@ type VoicePaths = (PathBuf, PathBuf);
 fn power_on(request: &Request, model: &Path, voices: Option<&VoicePaths>, vad: Option<&Path>, sink: &dyn Fn(Event), cancel: &AtomicBool) -> Result<Running, String> {
     #[cfg(target_os = "android")]
     {
-        let _ = (cancel, vad);
+        let _ = cancel;
         // whisper.cpp è compilato con le istruzioni dotprod+fp16 (ARMv8.2): tutti i telefoni dal 2018 le hanno, ma si controlla
         // a runtime (HWCAP) invece di lasciar partire un'istruzione illegale.
         const HWCAP_FPHP: u64 = 1 << 9;
@@ -1835,12 +1833,12 @@ fn power_on(request: &Request, model: &Path, voices: Option<&VoicePaths>, vad: O
         }
         log(sink, Tone::Step, "Motore", "carico il modello in memoria…");
         let gpu = request.gpu && vulkan_loader_present();
-        let mut running = Running::embedded(model, gpu, voices);
+        let mut running = Running::embedded(model, gpu, voices, vad);
         let mut ready = running.next();
         if gpu && !matches!(&ready, Some(v) if v["e"] == "ready" && v["gpu"].is_string()) {
             log(sink, Tone::Note, "Scheda video", "non disponibile: uso il processore");
             running.stop();
-            running = Running::embedded(model, false, voices);
+            running = Running::embedded(model, false, voices, vad);
             ready = running.next();
         }
         return match ready {
@@ -2007,7 +2005,6 @@ pub fn run_cancellable(files: &[PathBuf], request: &Request, dest: Option<&Path>
                     }
                 }
             }
-            #[cfg(not(target_os = "android"))]
             if vad.is_none() {
                 match ensure_vad(sink, cancel) {
                     Ok(v) => vad = v,

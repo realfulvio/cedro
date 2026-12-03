@@ -51,7 +51,7 @@ fn prepara(scena: &str, tema: ThemeId) -> App {
         "converti" | "pdf" | "trascrivi" | "video" => {
             let (k, nav) = match scena { "converti" => (Kind::Image, 1), "pdf" => (Kind::Pdf, 2), "trascrivi" => (Kind::Audio, 3), _ => (Kind::Video, 4) };
             app.aggiungi_coda(vec![(path.clone(), "Sopralluogo.heic".into(), k)]);
-            app.info_voce(&path, cedro::ui::media::thumb_of(&path, 300), Some((4032, 3024)));
+            app.info_voce(&path, cedro::ui::media::thumb_of(&path, 300), Some((4032, 3024)), None);
             app.vista_nav(nav);
         }
         "lavori" => {

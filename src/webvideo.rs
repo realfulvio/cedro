@@ -192,6 +192,8 @@ fn unsupported(url: &str) -> Option<&'static str> {
     let is = |d: &str| h == d || h.ends_with(&format!(".{d}"));
     if is("youtube.com") || is("youtu.be") || is("youtube-nocookie.com") {
         Some("YouTube non è ancora supportato su Android.")
+    } else if crate::youtube::is_stream_url(url) {
+        Some("È un flusso a pezzi (HLS o DASH): lo scarica la versione di Cedro con YouTube, dal sito cedrolabs.app.")
     } else if is("netflix.com") || is("primevideo.com") || is("disneyplus.com") || is("raiplay.it") {
         Some("Questo sito usa video protetti: Cedro non li scarica.")
     } else {
@@ -254,6 +256,30 @@ pub fn download(media: &Media, dir: &Path, progress: &dyn Fn(f32), cancel: &Atom
     let stem = if media.title.is_empty() { "video".to_string() } else { media.title.clone() };
     let dest = unique(dir, &stem, &media.ext);
     let part = dest.with_extension(format!("{}.part", media.ext));
+    // Prima a blocchi con più connessioni insieme (come sul computer dalla 0.62): i siti di video danno poca banda
+    // per connessione. Se il server non sa dare i pezzi o il file è piccolo, si scarica in fila come prima.
+    let blocchi = crate::scarico::a_blocchi(
+        &[media.url.clone()],
+        &part,
+        cancel,
+        &mut |fatti, totale| progress((fatti as f32 / totale.max(1) as f32).min(1.0)),
+        &mut |_| {},
+    );
+    match blocchi {
+        Ok(crate::scarico::Esito::Fatto { .. }) => {
+            std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
+            return Ok(dest);
+        }
+        Ok(crate::scarico::Esito::NonAdatto) => {}
+        Err(crate::scarico::Errore::Annullato) => {
+            crate::scarico::scarta(&part);
+            return Err("annullato".into());
+        }
+        Err(crate::scarico::Errore::Rete(e)) => {
+            crate::scarico::scarta(&part);
+            return Err(format!("scarico interrotto: {e}"));
+        }
+    }
     let resp = agent().get(&media.url).call().map_err(|e| format!("scarico non riuscito: {e}"))?;
     let total = resp.header("content-length").and_then(|v| v.parse::<u64>().ok()).or(media.size);
     let mut reader = resp.into_reader();

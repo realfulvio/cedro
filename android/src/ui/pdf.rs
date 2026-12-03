@@ -67,6 +67,10 @@ pub enum Campo {
     Frase(usize),
     CasoCodice,
     CasoNota,
+    /// Un campo dell'editor PDF (testo nella pagina, cerca, timbro…).
+    Editor(cedro::ui::pdfedact::EdField),
+    /// La ricerca delle Impostazioni.
+    CercaImp,
 }
 
 /// Quello che arriva dalla tastiera.
@@ -267,7 +271,7 @@ impl StatoPdf {
             Campo::ExcelPagine => &mut self.x_pagine,
             Campo::Filigrana => &mut self.testo_filigrana,
             Campo::PagineDi(i) => &mut self.unisci.get_mut(i)?.sel,
-            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota => return None,
+            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota | Campo::Editor(_) | Campo::CercaImp => return None,
         })
     }
 
@@ -412,6 +416,7 @@ impl App {
     pub fn tasto(&mut self, t: Tasto) -> Effetto {
         let Some(c) = self.campo else { return Effetto::Niente };
         match (c, t) {
+            (Campo::Editor(_), t) => return self.tasto_editor(t),
             (Campo::Voce(_) | Campo::Frase(_), Tasto::Invio) => {
                 self.campo = None;
                 if let Some(rv) = self.rivedi.as_ref() {
@@ -436,6 +441,17 @@ impl App {
             (Campo::CasoCodice | Campo::CasoNota, _) => {
                 let s=if c==Campo::CasoCodice {&mut self.labs.codice} else {&mut self.labs.nota};
                 match t {Tasto::Canc=>{s.pop();},Tasto::Car(ch) if !ch.is_control()=>s.push(ch),_=>{}}
+                return Effetto::Ridisegna;
+            }
+            (Campo::CercaImp, _) => {
+                match t {
+                    Tasto::Canc => {
+                        self.sett.cerca.pop();
+                    }
+                    Tasto::Car(ch) if !ch.is_control() && self.sett.cerca.chars().count() < 40 => self.sett.cerca.push(ch),
+                    _ => {}
+                }
+                self.scorri = 0.0;
                 return Effetto::Ridisegna;
             }
             (Campo::Link, _) => {

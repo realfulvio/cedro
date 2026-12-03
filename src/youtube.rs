@@ -114,6 +114,11 @@ pub fn is_gotowebinar(text: &str) -> bool {
     }
 }
 
+/// Un flusso a segmenti (HLS `.m3u8`, DASH `.mpd`) che Cedro scarica da sé, senza yt-dlp.
+pub fn is_stream_url(url: &str) -> bool {
+    matches!(nativo::tipo(url), Some(nativo::Tipo::Hls | nativo::Tipo::Dash))
+}
+
 pub fn is_youtube_url(text: &str) -> bool {
     let t = text.trim();
     let Some(rest) = t.strip_prefix("https://").or_else(|| t.strip_prefix("http://")) else {
@@ -1198,7 +1203,6 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
                 }
             }
         }
-        #[cfg(not(target_os = "android"))]
         if let Some(kind) = nativo::tipo(url) {
             match nativo::scarica(r, url, kind, nome, index, r.urls.len(), emit, cancel) {
                 Ok(mut got) => {

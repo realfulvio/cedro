@@ -31,6 +31,7 @@ pub enum EdField {
     ExtPages,
     /// La correzione di una parola incerta dell'OCR.
     Unsure(usize),
+    ImageMm(u8),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -79,6 +80,9 @@ pub enum EdAct {
     StampMenu,
     StampPick(usize),
     PickImage,
+    ReplaceImage,
+    DeleteImage,
+    ImageRatio,
     FindRun,
     FindNext(i32),
     Case,
@@ -196,6 +200,11 @@ impl PdfEd {
             EdField::FieldText => self.field.as_ref().map(|t| t.text.clone()).unwrap_or_default(),
             EdField::ExtPages => self.pr.ext_text.clone(),
             EdField::Unsure(i) => self.pr.unsure.get(i).map(|u| u.fix.clone()).unwrap_or_default(),
+            EdField::ImageMm(which) => self.image_value.as_ref().filter(|(i, _)| *i == which).map(|(_, v)| v.clone())
+                .or_else(|| self.image_selected().map(|(_, t)| {
+                    let r = t.rect;
+                    format!("{:.1}", [r.x, r.y, r.w, r.h][usize::from(which)] * 25.4 / 72.0).replace('.', ",")
+                })).unwrap_or_default(),
         }
     }
 
@@ -216,6 +225,7 @@ impl PdfEd {
             EdField::SelText => self.set_sel_text(text),
             EdField::StampText => self.stamp_text = text,
             EdField::ExtPages => self.pr.ext_text = text,
+            EdField::ImageMm(which) => self.image_value = Some((which, text)),
             EdField::Unsure(i) => {
                 if let Some(u) = self.pr.unsure.get_mut(i) {
                     u.fix = text;
@@ -246,6 +256,43 @@ impl Screen {
         let Some(ed) = self.app.ed.as_ref() else { return };
         if ed.field.is_some() && self.ui.edit != Some(Field::Ed(EdField::FieldText)) {
             self.ed_finish_field(true);
+        }
+        if let Some((which, _)) = self.app.ed.as_ref().and_then(|ed| ed.image_value.as_ref()) {
+            if self.ui.edit != Some(Field::Ed(EdField::ImageMm(*which))) {
+                self.ed_finish_image_value(true);
+            }
+        }
+    }
+
+    fn ed_finish_image_value(&mut self, apply: bool) {
+        let Some(ed) = self.app.ed.as_mut() else { return };
+        let Some((which, value)) = ed.image_value.take() else { return };
+        if !apply {
+            return;
+        }
+        let Some((page, target)) = ed.image_selected() else { return };
+        let value = value.trim().replace(',', ".").parse::<f32>().ok().map(|v| v * 72.0 / 25.4);
+        let Some(value) = value.filter(|v| v.is_finite() && v.abs() <= 100_000.0 && (which < 2 || *v > 0.1)) else {
+            self.ed_notice("Misura dell'immagine non valida.", true);
+            return;
+        };
+        let mut rect = target.rect;
+        match which {
+            0 => rect.x = value,
+            1 => rect.y = value,
+            2 => {
+                if ed.image_ratio { rect.h *= value / rect.w; }
+                rect.w = value;
+            }
+            3 => {
+                if ed.image_ratio { rect.w *= value / rect.h; }
+                rect.h = value;
+            }
+            _ => return,
+        }
+        if rect != target.rect {
+            let data = ed.image_replacement(page, target.index);
+            ed.change_image(page, target.index, Some(crate::pdfmod::images::Change { rect, data }));
         }
     }
 
@@ -401,6 +448,7 @@ impl Screen {
                 ed.tool = t.first_tool();
                 ed.sel = None;
                 ed.sel_file = None;
+                ed.selected_image = None;
             }
             EdAct::Tool(t) => {
                 let ed = self.app.ed.as_mut().expect("editor");
@@ -410,6 +458,7 @@ impl Screen {
                 ed.tool = t;
                 ed.sel = None;
                 ed.sel_file = None;
+                ed.selected_image = None;
                 ed.applied = None;
                 if t == Tool::Image {
                     self.ed_act(EdAct::PickImage, plat);
@@ -519,6 +568,34 @@ impl Screen {
                 if let Some(p) = files.into_iter().find(|p| p.is_file()) {
                     self.ed_load_image(&p);
                 }
+            }
+            EdAct::ReplaceImage => {
+                let Some(path) = plat.pick_files().into_iter().find(|p| p.is_file()) else { return };
+                let Some((data, w, h)) = std::fs::read(&path).ok().and_then(|b| image_ready(&path, b)) else {
+                    self.ed_notice("L'immagine non si apre: scegli un PNG o un JPEG.", true);
+                    return;
+                };
+                let ed = self.app.ed.as_mut().expect("editor");
+                if let Some((page, target)) = ed.image_selected() {
+                    let mut rect = target.rect;
+                    if ed.image_ratio {
+                        let ratio = if target.sideways { h as f32 / w as f32 } else { w as f32 / h as f32 };
+                        let (nw, nh) = if rect.w / rect.h > ratio { (rect.h * ratio, rect.h) } else { (rect.w, rect.w / ratio) };
+                        rect = Rect::new(rect.x + (rect.w - nw) / 2.0, rect.y + (rect.h - nh) / 2.0, nw, nh);
+                    }
+                    ed.change_image(page, target.index, Some(crate::pdfmod::images::Change { rect, data: Some(Arc::new(data)) }));
+                }
+            }
+            EdAct::DeleteImage => {
+                let ed = self.app.ed.as_mut().expect("editor");
+                if let Some((page, target)) = ed.image_selected() {
+                    ed.change_image(page, target.index, None);
+                    ed.selected_image = None;
+                }
+            }
+            EdAct::ImageRatio => {
+                let ed = self.app.ed.as_mut().expect("editor");
+                ed.image_ratio = !ed.image_ratio;
             }
             EdAct::FindRun => self.ed_find(),
             EdAct::FindNext(d) => {
@@ -888,6 +965,20 @@ impl Screen {
         }
         ed.applied = None;
         match ed.tool {
+            Tool::SelectImage => {
+                let tolerance = ed.lay.borrow().pages.iter().find(|(i, _)| *i == page)
+                    .map_or(5.0, |(_, r)| 7.0 * ed.size_of(page).0 / r.2.max(1.0));
+                let handle = ed.image_selected().filter(|(i, _)| *i == page).and_then(|(_, t)| {
+                    image_corners(t.rect).into_iter().find(|(_, x, y)| (p.0 - x).abs() <= tolerance && (p.1 - y).abs() <= tolerance)
+                        .map(|(corner, _, _)| (t, Some(corner)))
+                });
+                let hit = handle.or_else(|| ed.fresh_text(page)?.images.iter().rev().filter_map(|t| ed.image_on_page(page, *t))
+                    .find(|t| t.rect.contains(p.0, p.1)).map(|t| (t, None)));
+                ed.selected_image = hit.map(|(t, _)| (page, t.index));
+                if let Some((t, corner)) = hit {
+                    ed.drag = Some(Drag::Image { page, index: t.index, from: p, to: p, rect: t.rect, corner });
+                }
+            }
             Tool::Select => {
                 if let Some(i) = ed.edit_at(page, p.0, p.1) {
                     ed.sel = Some(i);
@@ -1064,6 +1155,8 @@ impl Screen {
     fn ed_move(&mut self, page: usize, p: (f32, f32)) {
         let Some(ed) = self.app.ed.as_mut() else { return };
         match ed.drag.as_mut() {
+            Some(Drag::Image { to, page: pg, .. }) if *pg == page => *to = p,
+            Some(Drag::Image { .. }) => {}
             Some(Drag::Words { to, .. }) | Some(Drag::Rubber { to, .. }) | Some(Drag::Line { to, .. }) => *to = p,
             Some(Drag::Pen { pts, page: pg }) => {
                 if *pg == page && pts.last().is_none_or(|l| (l.0 - p.0).hypot(l.1 - p.1) >= 1.0) {
@@ -1082,6 +1175,14 @@ impl Screen {
         let Some(ed) = self.app.ed.as_mut() else { return };
         let Some(drag) = ed.drag.take() else { return };
         match drag {
+            Drag::Image { page: pg, index, from, rect, corner, .. } if pg == page => {
+                if (p.0 - from.0).hypot(p.1 - from.1) >= 1.0 {
+                    let rect = image_drag_rect(rect, corner, from, p, ed.image_ratio);
+                    let data = ed.image_replacement(page, index);
+                    ed.change_image(page, index, Some(crate::pdfmod::images::Change { rect, data }));
+                }
+            }
+            Drag::Image { .. } => {}
             Drag::Move { index, from, orig, .. } => {
                 let (dx, dy) = (p.0 - from.0, p.1 - from.1);
                 if dx.abs() + dy.abs() >= 2.0 && index < ed.edits.len() {
@@ -1268,6 +1369,11 @@ impl Screen {
         }
         if let Some(Field::Ed(f)) = editing {
             match (f, key) {
+                (EdField::ImageMm(_), Key::Enter | Key::Escape) => {
+                    self.ui.edit = None;
+                    self.ed_finish_image_value(key == Key::Enter);
+                    return true;
+                }
                 (EdField::TopFind | EdField::Find, Key::Enter) => {
                     self.ui.edit = None;
                     self.ed_find();
@@ -1306,7 +1412,10 @@ impl Screen {
             }
             Key::Delete | Key::Backspace => {
                 let ed = self.app.ed.as_mut().expect("editor");
-                if ed.tool.organizer() && !ed.pr.psel.is_empty() {
+                if ed.tool == Tool::SelectImage && ed.image_selected().is_some() {
+                    self.ed_act(EdAct::DeleteImage, &mut NoPlatform);
+                    true
+                } else if ed.tool.organizer() && !ed.pr.psel.is_empty() {
                     let which = ed.pr.psel.clone();
                     if !ed.delete_pages(&which) {
                         self.ed_notice("Deve restare almeno una pagina.", true);
@@ -1327,6 +1436,7 @@ impl Screen {
                 if ed.leave.is_some() {
                     ed.leave = None;
                 } else if ed.drag.take().is_some() {
+                } else if ed.selected_image.take().is_some() {
                 } else if ed.sel.is_some() || ed.sel_file.is_some() {
                     ed.sel = None;
                     ed.sel_file = None;

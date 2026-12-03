@@ -2093,6 +2093,17 @@ Figura	Figure
 Figura per un articolo	Figure for a paper
 pannelli A B C, 300 dpi	panels A B C, 300 dpi
 Larghezza	Width
+Aggiungi immagine	Add image
+Seleziona immagine	Select image
+Clic su un'immagine del PDF per spostarla, ridimensionarla, sostituirla o eliminarla.	Click an image in the PDF to move, resize, replace or delete it.
+Immagine selezionata	Selected image
+Sostituisci…	Replace…
+Posizione (mm)	Position (mm)
+Dimensioni (mm)	Dimensions (mm)
+Mantieni proporzioni	Keep proportions
+Immagine modificata	Edited image
+Misura dell'immagine non valida.	Invalid image measurement.
+Altezza	Height
 Quella chiesta dalla rivista: una colonna o tutta la pagina	What the journal asks for: one column or the full page
 Colonna, 8,5 cm	Column, 8.5 cm
 Pagina, 17,5 cm	Full page, 17.5 cm
@@ -3752,3 +3763,4 @@ Accelerazione {}	{} acceleration
 Aggiorna	Update
 Il file log.txt e config.txt stanno in %APPDATA%\Cedro.	The log.txt and config.txt files are in %APPDATA%\Cedro.
 Le copie in Cedro/ dentro la cartella del file	Copies in Cedro/ inside the file's folder
+Ascolto il primo pezzo di audio…	Listening to the first part of the audio…

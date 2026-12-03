@@ -91,6 +91,7 @@ const MITOSI: Glyph = g("M3 6h18v12H3z M6.6 6v12 M10.2 6v12 M13.8 6v12 M17.4 6v1
 const RX: Glyph = g("M4 3h16v18H4z M8 7h8 M12 7v10 M9 10q3 1.5 6 0 M9 13q3 1.5 6 0 M10 17h4", "");
 const CONSULTO: Glyph = g("M4 8h16v12H4z M9 8V5h6v3 M8 13h8 M12 11v4", "");
 const ALTRO: Glyph = g("M6 3h8l4 4v14H6z M14 3v5h4", "");
+const MODIFICA: Glyph = g("M4 20l4-1 11-11-3-3L5 16l-1 4z M14 6l3 3", "");
 
 const fn v(label: &'static str, hint: &'static str, glyph: Glyph, color: Rgb) -> Voce {
     Voce { label, hint, glyph, color }
@@ -136,6 +137,7 @@ pub fn voce(kind: Kind, id: &str) -> Voce {
         (Kind::Pdf, "txt") => v("Solo testo", "senza impaginazione", TXT, COMP),
         (Kind::Pdf, "ocr") => v("Rendi il testo ricercabile (OCR)", "per le scansioni", OCR, VIOLA),
         (Kind::Pdf, "compress") => v("Comprimi", "PDF più leggero", COMPRIMI, BLU),
+        (Kind::Pdf, "edit") => v("Modifica", "testo, firme, commenti, pagine", MODIFICA, ROSSO),
         (Kind::Pdf, "merge") => v("Unisci", "un solo PDF", UNISCI, PETROLIO),
         (Kind::Pdf, "split") => v("Dividi", "una pagina per file", DIVIDI, ARANCIO),
         (Kind::Pdf, "strip") => v("Togli autore e dati nascosti", "autore, programma, commenti", PULISCI, ROSSO),
