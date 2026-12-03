@@ -941,7 +941,8 @@ impl App {
         }
         // La pillola dello zoom: − · pagina e percentuale · +.
         let Some(ed) = e.s.app.ed.as_ref() else { return };
-        if !org && ed.opened.is_some() {
+        // Mentre c'è un avviso («Salvato: …») la pillola non gli sta sopra: torna quando l'avviso si chiude.
+        if !org && ed.opened.is_some() && e.avviso.is_none() {
             let (cur, k) = {
                 let l = ed.lay.borrow();
                 (l.cur, l.k)

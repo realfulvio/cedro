@@ -52,6 +52,8 @@ pub struct StatoImp {
     pub copia: Option<Box<Copia>>,
     /// Il testo della ricerca.
     pub cerca: String,
+    /// Informazioni o Guida aperte dalle Impostazioni: Indietro ci torna.
+    pub da: bool,
 }
 
 struct Sez {
@@ -215,8 +217,11 @@ impl App {
 
     pub(super) fn azione_imp(&mut self, az: ImpAz) -> Effetto {
         match az {
-            ImpAz::Sezione(7) => return self.azione_casa(CasaAz::Informazioni),
-            ImpAz::Sezione(8) => return self.azione_casa(CasaAz::Guida),
+            ImpAz::Sezione(k @ (7 | 8)) => {
+                let e = self.azione_casa(if k == 7 { CasaAz::Informazioni } else { CasaAz::Guida });
+                self.sett.da = true;
+                return e;
+            }
             ImpAz::Sezione(k) => {
                 self.sett.sez = Some(k.min(SEZ.len() as u8 - 1));
                 self.sett.copia = Some(Box::new(self.copia_imp()));

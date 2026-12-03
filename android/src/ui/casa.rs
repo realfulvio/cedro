@@ -556,6 +556,7 @@ impl App {
                 self.scorri = 0.0;
             }
             CasaAz::Lavori => {
+                self.sett.da = false;
                 self.casa_aperta = true;
                 self.labs.caso_aperto=false;
                 self.labs.filtro=None;
@@ -565,6 +566,7 @@ impl App {
             }
             CasaAz::Guida => { self.casa.guida = true; self.sopra = None; },
             CasaAz::Nav(i) => {
+                self.sett.da = false;
                 self.casa_aperta = true;
                 self.labs.caso_aperto=false;
                 self.sopra = None;
@@ -644,7 +646,12 @@ impl App {
                 return Effetto::SalvaImpostazioni;
             }
             CasaAz::Indietro => {
-                if self.casa.guida {
+                if std::mem::take(&mut self.sett.da) {
+                    // Informazioni e Guida aperte dalle Impostazioni tornano all'elenco delle Impostazioni.
+                    self.casa.guida = false;
+                    self.casa_aperta = true;
+                    self.sopra = Some(Scheda::Aspetto);
+                } else if self.casa.guida {
                     self.casa.guida = false;
                 } else {
                     self.sopra = None;

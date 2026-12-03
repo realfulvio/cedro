@@ -11,7 +11,8 @@ Cedro per Android si allinea alla 0.64 del computer.
 
 ### Dati degli strumenti di laboratorio
 - I file di lettori di piastre, qPCR, spettrofotometri, contacellule e multiplex (34 profili, come Labs sul computer) si riconoscono dal contenuto, da «Condividi» o da «Scegli il file».
-- La piastra si vede con i valori a colori (anche con i colori per daltonici); i ruoli dei pozzetti (bianco, standard, positivo, negativo) si segnano col dito.
+- La piastra si vede con i valori a colori (anche con i colori per daltonici); i ruoli dei pozzetti (campione, bianco, standard, controllo, riferimento; nella qPCR campione, standard e controllo) si segnano col dito, e si può togliere il bianco dai valori.
+- Quando un pozzetto è letto con più fluorofori (per esempio FAM e VIC nella qPCR) si sceglie quale vedere sulla piastra.
 - Conversione in Excel, CSV e Allotrope con lo stesso motore del computer; nei Lavori l'impronta SHA-256 dell'originale, le note per chi converte e «Copia per il quaderno».
 
 ### Trascrizione

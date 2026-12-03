@@ -390,7 +390,7 @@ impl App {
                 }
             }
             if let Some(l) = v.strum.as_ref().filter(|_| !self.casa.laboratorio) {
-                let n = l.conta();
+                let n = if l.a_piastra() { super::super::strumenti::pozzetti_unici(l) } else { l.conta() };
                 let g = l.gruppi.len();
                 sotto = format!("{n} {} · {g} {}", cedro::i18n::tr(if l.a_piastra() { "pozzetti" } else { "misure" }), cedro::i18n::tr(if g == 1 { "lettura" } else { "letture" }));
             }
@@ -888,17 +888,6 @@ impl App {
         let hh = altezza_a(p, titolo, 14.0, Weight::Bold, r.2 - left - 12.0, 19.0, 0);
         testo_a(p, titolo, r.0 + left, r.1 + (r.3 - hh) / 2.0, r.2 - left - 12.0, 14.0, Weight::Bold, fg, 19.0, 0);
         self.colpo(r, az, vista);
-    }
-
-    /// Riga «etichetta / valore ▾» che apre un elenco; ritorna l'altezza occupata.
-    #[allow(clippy::too_many_arguments)]
-    pub(in crate::ui) fn opzione_a(&mut self, p: &mut Painter, x: f32, y: f32, w: f32, titolo: &str, valore: &str, az: Azione, vista: R) -> f32 {
-        let pal = self.pal();
-        let th = altezza_a(p, titolo, 13.0, Weight::Semibold, w - 16.0, 18.0, 0);
-        testo_a(p, titolo, x, y, w - 16.0, 13.0, Weight::Semibold, pal.muted, 18.0, 0);
-        let bh = altezza_a(p, valore, 14.0, Weight::Bold, w - 54.0, 19.0, 0).max(24.0) + 18.0;
-        self.bottone_a(p, (x, y + th + 6.0, w, bh), if valore.is_empty() { titolo } else { valore }, I_GIU, pal.alt, pal.text, az, vista);
-        th + bh + 16.0
     }
 }
 

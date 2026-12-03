@@ -57,6 +57,8 @@ pub enum StrAz {
     Fatto,
     /// Un'altra piastra della stessa lettura (−1 o +1).
     Gruppo(i8),
+    /// Il bersaglio (fluoroforo, analita) mostrato sulla piastra, quando un pozzetto ne ha più di uno.
+    Bersaglio(u8),
     /// «Copia per il quaderno» di un lavoro.
     Quaderno(u32),
     Niente,
@@ -95,6 +97,8 @@ pub struct Strum {
     pub scelte: Scelte,
     pub ruoli: HashMap<PathBuf, Vec<(String, char)>>,
     pub gruppo: HashMap<PathBuf, usize>,
+    /// Il bersaglio mostrato per file (indice in `bersagli`).
+    pub bersaglio: HashMap<PathBuf, usize>,
     pub pagina: Option<PaginaRuoli>,
     /// Il foglio «Altro» è aperto.
     pub altro: bool,
@@ -171,8 +175,42 @@ fn decimali(lo: f64, hi: f64) -> usize {
     (2 - m.log10().floor() as i32).clamp(0, 3) as usize
 }
 
-fn pozzetto_di(l: &Lettura, g: usize, r: usize, c: usize) -> Option<&strumenti::Misura> {
-    l.gruppi.get(g)?.misure.iter().find(|m| !m.e_spettro() && m.pozzetto.as_deref().and_then(strumenti::pozzetto_rc) == Some((r, c)))
+/// Il canale di una misura: il bersaglio scritto nel file o, se manca (CFX senza «Target»), il fluoroforo.
+fn canale(m: &strumenti::Misura) -> Option<&str> {
+    m.bersaglio.as_deref().or_else(|| {
+        m.valori.iter().find(|v| v.chiave == "reporter dye setting").and_then(|v| match &v.dato {
+            strumenti::Dato::Testo(t) if !t.trim().is_empty() => Some(t.trim()),
+            _ => None,
+        })
+    })
+}
+
+fn pozzetto_di<'a>(l: &'a Lettura, g: usize, r: usize, c: usize, b: Option<&str>) -> Option<&'a strumenti::Misura> {
+    l.gruppi.get(g)?.misure.iter().find(|m| !m.e_spettro() && b.is_none_or(|b| canale(m) == Some(b)) && m.pozzetto.as_deref().and_then(strumenti::pozzetto_rc) == Some((r, c)))
+}
+
+/// I bersagli diversi (fluorofori della qPCR, analiti) dei pozzetti di un gruppo, nell'ordine del file.
+fn bersagli(l: &Lettura, g: usize) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for m in l.gruppi.get(g).map(|g| g.misure.as_slice()).unwrap_or(&[]) {
+        if m.e_spettro() || m.pozzetto.is_none() {
+            continue;
+        }
+        if let Some(b) = canale(m) {
+            if !v.iter().any(|x| x == b) {
+                v.push(b.to_string());
+            }
+        }
+    }
+    v
+}
+
+/// I pozzetti veri di una lettura (un pozzetto letto con due fluorofori conta una volta).
+pub(crate) fn pozzetti_unici(l: &Lettura) -> usize {
+    let mut v: Vec<(Option<&str>, &str)> = l.misure().filter(|m| !m.e_spettro()).filter_map(|m| m.pozzetto.as_deref().map(|p| (m.piastra.as_deref(), p))).collect();
+    v.sort_unstable();
+    v.dedup();
+    v.len()
 }
 
 fn lit(s: &str) -> String {
@@ -207,11 +245,24 @@ impl App {
         self.strum.gruppo.get(path).copied().unwrap_or(0).min(l.gruppi.len().saturating_sub(1))
     }
 
+    /// Il bersaglio mostrato sulla piastra (None se i pozzetti ne hanno uno solo) e tutti quelli del gruppo.
+    fn strum_bersaglio(&self, path: &Path, l: &Lettura, g: usize) -> (Option<String>, Vec<String>) {
+        let tutti = bersagli(l, g);
+        if tutti.len() < 2 {
+            return (None, tutti);
+        }
+        let k = self.strum.bersaglio.get(path).copied().unwrap_or(0).min(tutti.len() - 1);
+        (Some(tutti[k].clone()), tutti)
+    }
+
     /// I pozzetti con un ruolo (dati a mano o scritti nel file).
     fn strum_segnati(&self, path: &Path, l: &Lettura) -> (usize, bool) {
         let s = self.strum_scelte_per(path);
         let ruoli = s.ruoli_veri();
-        let n = l.misure().filter(|m| m.pozzetto.is_some() && strumenti::ruolo_di(m, &ruoli) != Ruolo::Campione).count();
+        let mut v: Vec<(Option<&str>, &str)> = l.misure().filter(|m| strumenti::ruolo_di(m, &ruoli) != Ruolo::Campione).filter_map(|m| m.pozzetto.as_deref().map(|p| (m.piastra.as_deref(), p))).collect();
+        v.sort_unstable();
+        v.dedup();
+        let n = v.len();
         let dal_file = s.ruoli.is_empty() && l.misure().any(|m| m.ruolo_dal_file && m.ruolo != Ruolo::Campione);
         (n, dal_file)
     }
@@ -288,12 +339,9 @@ impl App {
             }
             StrAz::Ruolo(c) => {
                 if let Some(pg) = self.strum.pagina.as_mut() {
+                    // Si cambia solo il ruolo che dà il dito: i pozzetti già segnati restano com'erano.
                     pg.ruolo = c;
-                    // Toccare un ruolo con dei pozzetti appena toccati li cambia tutti.
-                    let ultimi = pg.ultimi.clone();
-                    if !ultimi.is_empty() {
-                        self.strum_segna(&ultimi, true);
-                    }
+                    pg.ultimi.clear();
                 }
             }
             StrAz::Riga(r) => {
@@ -335,6 +383,12 @@ impl App {
                     }
                 }
             }
+            StrAz::Bersaglio(k) => {
+                let path_l = self.strum.pagina.as_ref().map(|p| p.path.clone()).and_then(|p| self.casa.coda.iter().find(|v| v.path == p).and_then(|v| v.strum.clone()).map(|l| (p, l))).or_else(|| self.strum_mostrato());
+                if let Some((path, _)) = path_l {
+                    self.strum.bersaglio.insert(path, k as usize);
+                }
+            }
             StrAz::Quaderno(id) => {
                 if let Some(t) = self.strum_quaderno(id) {
                     return Effetto::Copia(t);
@@ -359,7 +413,7 @@ impl App {
         }
         for &(r, c) in v {
             // Solo i pozzetti che ci sono: i valori dello strumento non si toccano, si segna il ruolo.
-            if pozzetto_di(&l, g, r, c).is_none() {
+            if pozzetto_di(&l, g, r, c, None).is_none() {
                 continue;
             }
             let nome = strumenti::pozzetto_nome(r, c);
@@ -428,7 +482,8 @@ impl App {
         let (righe, colonne) = l.formato(g);
         let bianco = if sc.meno_bianco { excel::media_bianchi(l, g, &ruoli) } else { None };
         let valore = |m: &strumenti::Misura| l.valore(m).map(|v| v - bianco.unwrap_or(0.0));
-        let vals: Vec<f64> = gr.misure.iter().filter(|m| !m.e_spettro()).filter_map(valore).collect();
+        let (bers, tutti_b) = self.strum_bersaglio(path, l, g);
+        let vals: Vec<f64> = gr.misure.iter().filter(|m| !m.e_spettro() && bers.as_deref().is_none_or(|b| canale(m) == Some(b))).filter_map(valore).collect();
         let (lo, hi) = vals.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
         let (lo, hi) = if vals.is_empty() { (0.0, 1.0) } else { (lo, hi) };
         let dec = decimali(lo, hi);
@@ -462,9 +517,27 @@ impl App {
             p.text(&lab, bx + 22.0, y, 28.0, 22.0, 11.0, Weight::Bold, SC_MUT, Align::Center);
         }
         y += 26.0;
+        // Più bersagli negli stessi pozzetti (FAM e VIC della qPCR): uno alla volta, a gettoni.
+        if tutti_b.len() > 1 {
+            let mut bx = x;
+            for (k, b) in tutti_b.iter().enumerate() {
+                let t = lit(b);
+                let tw = p.measure(&t, 12.0, Weight::Bold) + 22.0;
+                if bx + tw > x + w {
+                    break;
+                }
+                let on = bers.as_deref() == Some(b.as_str());
+                let r = (bx, y, tw, 26.0);
+                p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(if on { BIANCO } else { (0x2E, 0x27, 0x38) }), Some(((0x4A, 0x42, 0x56), 1.0)));
+                p.text(&t, r.0, r.1, r.2, r.3, 12.0, Weight::Bold, if on { (0x1B, 0x13, 0x25) } else { SC_INK }, Align::Center);
+                self.colpo((r.0, r.1 - 8.0, r.2, r.3 + 16.0), Azione::Strum(StrAz::Bersaglio(k as u8)), vista);
+                bx += tw + 6.0;
+            }
+            y += 34.0;
+        }
         // La griglia: lettera della riga a sinistra, numero della colonna sopra.
         let (hw, hh) = (14.0f32, 13.0f32);
-        let legenda_h = 40.0;
+        let legenda_h = 50.0;
         let avail_w = w - hw;
         let avail_h = (rc.3 - (y - rc.1) - hh - legenda_h).max(40.0);
         let gap = if colonne > 24 { 1.0 } else { 2.0 };
@@ -499,7 +572,7 @@ impl App {
         for r in 0..righe {
             for c in 0..colonne {
                 let (wx, wy) = (gx + c as f32 * (lato + gap), gy + r as f32 * (alto + gap));
-                let Some(m) = pozzetto_di(l, g, r, c) else {
+                let Some(m) = pozzetto_di(l, g, r, c, bers.as_deref()) else {
                     p.rrect(wx, wy, lato, alto, 4.0, None, Some(((0x3A, 0x33, 0x44), 1.0)));
                     continue;
                 };
@@ -850,5 +923,26 @@ impl App {
                 let _ = self.finisce(c.id, super::Stato::Fatto { path: c.file.clone(), nome: format!("{nome}.xlsx"), msg: "Tecan Magellan · 96 misure → Excel + CSV + Allotrope".into() });
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    fn cfx() -> Lettura {
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/strumenti/cfx-maestro-esempio.csv");
+        strumenti::leggi_file(&p).expect("CFX letto")
+    }
+
+    #[test]
+    fn il_cfx_con_due_fluorofori_conta_i_pozzetti_una_volta_e_li_fa_scegliere() {
+        let l = cfx();
+        assert_eq!(pozzetti_unici(&l), 24);
+        assert_eq!(bersagli(&l, 0), vec!["FAM".to_string(), "VIC".to_string()]);
+        let fam = pozzetto_di(&l, 0, 0, 0, Some("FAM")).expect("A1 FAM");
+        let vic = pozzetto_di(&l, 0, 0, 0, Some("VIC")).expect("A1 VIC");
+        assert_eq!(canale(fam), Some("FAM"));
+        assert_eq!(canale(vic), Some("VIC"));
     }
 }

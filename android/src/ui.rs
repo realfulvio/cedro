@@ -2103,7 +2103,7 @@ impl App {
         let pct = format!("{perc}%");
         let pw = p.measure(&pct, 26.0, Weight::Semibold);
         p.text(&pct, x + w - pw - 2.0, r.1 + 8.0, pw + 4.0, 36.0, 26.0, Weight::Semibold, accento, Align::Left);
-        let cosa = if perc == 0 { "Si prepara" } else { "Trascrive" };
+        let cosa = if pronto && m > 0 { "Trascrive" } else { "Si prepara" };
         p.text(cosa, x, r.1 + 8.0, w - pw - 12.0, 22.0, 15.0, Weight::Semibold, pal.text, Align::Left);
         // La spia: su Android la trascrizione usa il processore (l'Adreno non ha il Vulkan che serve).
         let cy = r.1 + 41.0;
@@ -2315,7 +2315,9 @@ impl App {
         let vista = (0.0, BARRA, w, h - BARRA);
         p.push_clip(vista.0, vista.1, vista.2, vista.3);
         let mut y = BARRA + 4.0 - self.scorri;
-        let generali: Vec<_> = self.info.generali.iter().map(|(k, v)| (k.clone(), v.clone(), None)).collect();
+        // In cima la versione di Cedro (versionName e versionCode dell'APK; sul computer quella del motore).
+        let versione = if self.info.versione.is_empty() { cedro::update::CURRENT.to_string() } else { self.info.versione.clone() };
+        let generali: Vec<_> = std::iter::once(("Cedro".to_string(), versione, None)).chain(self.info.generali.iter().map(|(k, v)| (k.clone(), v.clone(), None))).collect();
         y += self.riquadro(p, (x, y, cw), &generali) + 8.0;
         p.text("Istruzioni del processore", x + 4.0, y, cw, 26.0, 13.0, Weight::Semibold, pal.muted, Align::Left);
         y += 28.0;

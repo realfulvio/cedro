@@ -217,6 +217,11 @@ fn transcribe(ctx: &WhisperContext, request: &Value, threads: usize, ev: &Sender
             }
         });
         state.full(params, &samples[c0..c1]).map_err(|e| Failure::Other(format!("trascrizione interrotta: {e}")))?;
+        // Un pezzo corto whisper lo fa in una finestra sola e dà solo lo 0 %: la barra avanza almeno a ogni pezzo finito.
+        let overall = ((ci + 1) * 100 / n) as i32;
+        if last_progress.fetch_max(overall, Ordering::Relaxed) < overall {
+            let _ = ev.send(json!({"e": "progress", "p": overall}));
+        }
     }
     let audio_end = (samples.len() as u64 * 100 / decode::RATE as u64) as i64;
     let ultima = pending.lock().unwrap_or_else(|e| e.into_inner()).take();
