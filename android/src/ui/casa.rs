@@ -549,13 +549,7 @@ impl App {
                 self.scorri = 0.0;
             }
             CasaAz::Vai => return self.vai_casa_lavori(),
-            CasaAz::Impostazioni => {
-                self.casa_aperta = true;
-                self.labs.caso_aperto=false;
-                self.casa.elenco = None;
-                self.sopra = Some(Scheda::Aspetto);
-                self.scorri = 0.0;
-            }
+            CasaAz::Impostazioni => return self.apri_impostazioni(None),
             CasaAz::Informazioni => {
                 self.casa_aperta = true;
                 self.sopra = Some(Scheda::Info);

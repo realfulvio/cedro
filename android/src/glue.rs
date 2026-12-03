@@ -1761,6 +1761,13 @@ fn android_main(app: AndroidApp) {
             _ => cedro::Exists::Number,
         };
         ui.modello_nome = righe.next().unwrap_or("").to_string();
+        // Dalla 0.64: il livello di partenza della trascrizione e i termini dei referti.
+        if let Some(m) = righe.next().and_then(|r| r.trim().parse::<usize>().ok()) {
+            ui.modello = m.min(cedro::trascrizione::MODELS.len() - 1);
+        }
+        if let Some(r) = righe.next() {
+            ui.referto = r.trim() == "referti";
+        }
     }
     ricorda_esiste(ui.esiste);
     ui.grandi = std::fs::read_to_string(&file_caratteri).is_ok_and(|t| t.trim() == "grandi");
@@ -1979,6 +1986,11 @@ fn android_main(app: AndroidApp) {
         }) {effetti.extend(ui.azioni_accessibili(&commands,scala));}
         // L'editor PDF: le pagine disegnate dal thread di fondo, i file salvati da consegnare, la chiusura.
         effetti.extend(ui.editor_poll());
+        // Annulla o Salva nelle Impostazioni: si ricorda tutto quello che una sezione può aver cambiato.
+        let effetti: Vec<Effetto> = effetti.into_iter().flat_map(|e| match e {
+            Effetto::SalvaTutto => vec![Effetto::SalvaTema(ui.tema), Effetto::SalvaLingua(ui.lingua), Effetto::SalvaCaratteri(ui.grandi), Effetto::SalvaImpostazioni, Effetto::SalvaRete],
+            e => vec![e],
+        }).collect();
         for eff in effetti {
             match eff {
                 Effetto::SalvaRete=>{
@@ -2083,6 +2095,7 @@ fn android_main(app: AndroidApp) {
                     let _ = std::fs::write(&file_caratteri, if g { "grandi" } else { "normali" });
                     sporco = true;
                 }
+                Effetto::SalvaTutto => {}
                 Effetto::SalvaCaso => {
                     let c=consegne.clone();let caso=ui.labs.caso.clone();
                     let generation=c.caso_versione.fetch_add(1,std::sync::atomic::Ordering::AcqRel)+1;
@@ -2105,7 +2118,7 @@ fn android_main(app: AndroidApp) {
                         cedro::Exists::Skip => "salta",
                         _ => "numera",
                     };
-                    let _ = std::fs::write(&file_impostazioni, format!("{esiste}\n{}", ui.modello_nome));
+                    let _ = std::fs::write(&file_impostazioni, format!("{esiste}\n{}\n{}\n{}", ui.modello_nome, ui.modello, if ui.referto { "referti" } else { "-" }));
                     ricorda_esiste(ui.esiste);
                     sporco = true;
                 }
