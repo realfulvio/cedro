@@ -327,8 +327,10 @@ impl App {
         for (i, k) in cat {
             let on = k.kind == self.casa.categoria;
             let n = self.casa.quanti(k.kind);
-            // Il file di uno strumento: la categoria si chiama come quello che è.
-            let nm = if on && strumento { "Strumento" } else { k.name };
+            // Il file di uno strumento: la categoria si chiama come quello che è (anche quando non è quella scelta,
+            // se i suoi file sono tutti dati di strumenti).
+            let tutti_strum = n > 0 && self.casa.coda.iter().filter(|v| v.kind == k.kind).all(|v| v.strum.is_some());
+            let nm = if (on && strumento) || (!on && tutti_strum) { "Strumento" } else { k.name };
             let tw = p.measure(nm, 12.5, Weight::Bold) + if n > 0 { p.measure(&n.to_string(), 12.5, Weight::Bold) + 6.0 } else { 0.0 } + 32.0;
             if cx + tw > x + w - 8.0 {
                 break;

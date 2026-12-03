@@ -2100,9 +2100,16 @@ impl App {
         p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(accento, pal.surface, if scuro { 0.86 } else { 0.93 })), Some((mix(accento, pal.surface, 0.72), 1.0)));
         let (x, w) = (r.0 + 14.0, r.2 - 28.0);
         let perc = if pronto { m / 10 } else { 0 };
-        let pct = format!("{perc}%");
-        let pw = p.measure(&pct, 26.0, Weight::Semibold);
-        p.text(&pct, x + w - pw - 2.0, r.1 + 8.0, pw + 4.0, 36.0, 26.0, Weight::Semibold, accento, Align::Left);
+        // Finché non c'è la prima percentuale vera la barra scorre e la cifra non si mostra: un pezzo corto
+        // whisper lo fa in una finestra sola e l'avanzamento arriva solo alla fine.
+        let pw = if perc > 0 {
+            let pct = format!("{perc}%");
+            let pw = p.measure(&pct, 26.0, Weight::Semibold);
+            p.text(&pct, x + w - pw - 2.0, r.1 + 8.0, pw + 4.0, 36.0, 26.0, Weight::Semibold, accento, Align::Left);
+            pw
+        } else {
+            0.0
+        };
         let cosa = if pronto && m > 0 { "Trascrive" } else { "Si prepara" };
         p.text(cosa, x, r.1 + 8.0, w - pw - 12.0, 22.0, 15.0, Weight::Semibold, pal.text, Align::Left);
         // La spia: su Android la trascrizione usa il processore (l'Adreno non ha il Vulkan che serve).
@@ -2128,7 +2135,9 @@ impl App {
             p.rrect(x - sw + (w + sw) * t, by, sw, bh, bh / 2.0, Some(accento), None);
             p.pop_clip();
         }
-        let resta = if perc == 0 {
+        let resta = if perc == 0 && pronto && m > 0 {
+            "Ascolto il primo pezzo di audio…".to_string()
+        } else if perc == 0 {
             self.passi.get(&l.id).cloned().unwrap_or_else(|| "Accendo il motore…".to_string())
         } else {
             self.partenze.get(&l.id).and_then(|&(t0, m0)| {
