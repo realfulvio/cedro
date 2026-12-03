@@ -579,7 +579,8 @@ impl Screen {
                 if let Some((page, target)) = ed.image_selected() {
                     let mut rect = target.rect;
                     if ed.image_ratio {
-                        let ratio = if target.sideways { h as f32 / w as f32 } else { w as f32 / h as f32 };
+                        // La sostituta va dritta nella pagina vista: conta solo il suo rapporto.
+                        let ratio = w as f32 / h as f32;
                         let (nw, nh) = if rect.w / rect.h > ratio { (rect.h * ratio, rect.h) } else { (rect.w, rect.w / ratio) };
                         rect = Rect::new(rect.x + (rect.w - nw) / 2.0, rect.y + (rect.h - nh) / 2.0, nw, nh);
                     }
@@ -972,7 +973,10 @@ impl Screen {
                     image_corners(t.rect).into_iter().find(|(_, x, y)| (p.0 - x).abs() <= tolerance && (p.1 - y).abs() <= tolerance)
                         .map(|(corner, _, _)| (t, Some(corner)))
                 });
-                let hit = handle.or_else(|| ed.fresh_text(page)?.images.iter().rev().filter_map(|t| ed.image_on_page(page, *t))
+                // Anche il testo della versione di prima va bene: le immagini sono quelle del PDF di partenza e
+                // image_on_page mette le misure dell'ultima modifica. Così il clic subito dopo una modifica (anche
+                // quella chiusa da questo stesso clic, uscendo da un campo in mm) seleziona senza aspettare.
+                let hit = handle.or_else(|| ed.text_of(page)?.images.iter().rev().filter_map(|t| ed.image_on_page(page, *t))
                     .find(|t| t.rect.contains(p.0, p.1)).map(|t| (t, None)));
                 ed.selected_image = hit.map(|(t, _)| (page, t.index));
                 if let Some((t, corner)) = hit {
