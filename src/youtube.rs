@@ -100,6 +100,20 @@ pub fn is_video_url(text: &str) -> bool {
     host.contains('.') && !host.starts_with('.') && !host.ends_with('.') && !t.contains(char::is_whitespace)
 }
 
+/// Una registrazione GoToWebinar: Cedro la apre da sé (yt-dlp non la conosce) e chiede nome,
+/// cognome ed email da dare all'organizzatore.
+pub fn is_gotowebinar(text: &str) -> bool {
+    #[cfg(not(target_os = "android"))]
+    {
+        gotowebinar::link(text).is_some()
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = text;
+        false
+    }
+}
+
 pub fn is_youtube_url(text: &str) -> bool {
     let t = text.trim();
     let Some(rest) = t.strip_prefix("https://").or_else(|| t.strip_prefix("http://")) else {
@@ -1159,9 +1173,34 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
         }
         emit(Event::Log(format!("Link {} di {}: {url}", index + 1, r.urls.len())));
         emit(Event::Progress { index, total: r.urls.len(), percent: 0.0, label: "Preparo il download".into() });
+        // Le registrazioni GoToWebinar: Cedro chiede a GoTo dov'è il video, poi lo scarica come un link diretto.
+        #[cfg_attr(target_os = "android", allow(unused_mut))]
+        let mut url: &str = url;
+        #[cfg_attr(target_os = "android", allow(unused_variables))]
+        let webinar;
+        #[cfg_attr(target_os = "android", allow(unused_mut))]
+        let mut nome: Option<(&str, &str)> = None;
+        #[cfg(not(target_os = "android"))]
+        if let Some(link) = gotowebinar::link(url) {
+            emit(Event::Log("Registrazione GoToWebinar: chiedo a GoTo dov'è il video".into()));
+            match gotowebinar::risolvi(&link, &gotowebinar::Identita::dalle_impostazioni()) {
+                Ok(v) => {
+                    webinar = v;
+                    emit(Event::Log(format!("«{}»: {}", webinar.titolo, webinar.url.split('?').next().unwrap_or(""))));
+                    url = &webinar.url;
+                    nome = Some((&webinar.titolo, "GoToWebinar"));
+                }
+                Err(e) => {
+                    emit(Event::Log(format!("Errore: {e}")));
+                    emit(Event::LinkDone { index, result: Err(e.clone()) });
+                    failures.push(e);
+                    continue;
+                }
+            }
+        }
         #[cfg(not(target_os = "android"))]
         if let Some(kind) = nativo::tipo(url) {
-            match nativo::scarica(r, url, kind, index, r.urls.len(), emit, cancel) {
+            match nativo::scarica(r, url, kind, nome, index, r.urls.len(), emit, cancel) {
                 Ok(mut got) => {
                     let _ = std::fs::remove_dir_all(temp_dir(&r.dest));
                     emit(Event::LinkDone { index, result: Ok(got.len()) });
@@ -1196,6 +1235,14 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
                     info.entries = None;
                 }
                 let mut args = build_args(r, Some(&ffmpeg), Some(&deno), info.entries.is_some());
+                if let Some((titolo, _)) = nome {
+                    // Il file dal CDN ha un nome qualunque: il titolo è quello della registrazione.
+                    let dato = format!("{}.%(ext)s", nativo::pulito(titolo).replace('%', "%%"));
+                    if let Some(o) = args.iter().position(|a| a == "-o") {
+                        args[o + 1] = dato;
+                    }
+                    info.title = titolo.to_string();
+                }
                 if single {
                     args.extend(["--playlist-items".to_string(), "1".to_string()]);
                 }
@@ -1384,6 +1431,9 @@ fn run_once(ytdlp: &Path, args: &[String], url: &str, dest: &Path, index: usize,
 mod range;
 
 mod nativo;
+
+#[cfg(not(target_os = "android"))]
+mod gotowebinar;
 
 /// Su Android i programmi non si possono eseguire dalla cartella dell'app: Python (che fa girare
 /// yt-dlp), QuickJS e ffmpeg partono dalla cartella delle librerie dell'APK, dove li mette

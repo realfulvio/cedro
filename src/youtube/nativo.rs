@@ -100,6 +100,11 @@ pub(super) fn titolo(url: &str) -> String {
             break;
         }
     }
+    pulito(&nome)
+}
+
+/// Un titolo usabile come nome di file (niente caratteri vietati, al più 150 byte).
+pub(super) fn pulito(nome: &str) -> String {
     let t: String = nome.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { ' ' } else { c }).collect();
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut t = t.trim_matches('.').to_string();
@@ -951,8 +956,10 @@ fn sposta(da: &Path, a: &Path) -> Result<PathBuf, Fallito> {
 }
 
 /// Scarica un link diretto. `Ok` con i file fatti; [`Fallito::Passa`] se deve pensarci yt-dlp.
-pub(super) fn scarica(r: &Request, url: &str, tipo: Tipo, index: usize, total: usize, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Result<Vec<PathBuf>, Fallito> {
-    let titolo = titolo(url);
+/// `nome`: titolo e sito già noti (per esempio da GoToWebinar), al posto di quelli presi dall'indirizzo.
+pub(super) fn scarica(r: &Request, url: &str, tipo: Tipo, nome: Option<(&str, &str)>, index: usize, total: usize, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Result<Vec<PathBuf>, Fallito> {
+    let titolo = nome.map(|n| pulito(n.0)).unwrap_or_else(|| titolo(url));
+    let sito = |url: &str| nome.map(|n| n.1.to_string()).unwrap_or_else(|| sito(url));
     let stem = titolo.clone();
     let tmp = temp_dir(&r.dest);
     std::fs::create_dir_all(&tmp).map_err(|e| Fallito::Passa(e.to_string()))?;
@@ -1266,7 +1273,7 @@ mod tests {
             Event::Progress { .. } => {}
             e => eprintln!("{e:?}"),
         };
-        let got = scarica(&r, &url, tipo(&url).unwrap(), 0, 1, &mut emit, &AtomicBool::new(false)).unwrap();
+        let got = scarica(&r, &url, tipo(&url).unwrap(), None, 0, 1, &mut emit, &AtomicBool::new(false)).unwrap();
         for f in &got {
             eprintln!("{} · {} MB in {:.1} s", f.display(), std::fs::metadata(f).unwrap().len() / 1_000_000, t.elapsed().as_secs_f64());
         }
