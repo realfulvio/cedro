@@ -67,6 +67,8 @@ pub enum Field {
     ImpCrediti,
     /// Cedro 4 Labs, «Inizio»: la ricerca dei formati e degli strumenti.
     LabsCerca,
+    /// Video dal web, registrazioni GoToWebinar: 0 nome, 1 cognome, 2 email.
+    Webinar(u8),
 }
 
 /// Le parti che si aprono e si chiudono («Altre opzioni»…).

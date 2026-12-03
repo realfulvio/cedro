@@ -183,6 +183,8 @@ pub struct Links {
     pub log: String,
     pub note: String,
     pub progress: f32,
+    /// Registrazioni GoToWebinar: nome, cognome ed email da dare all'organizzatore (dalle impostazioni).
+    pub webinar: [String; 3],
 }
 
 pub const VIDEO_QUALITY: &[(&str, u32)] = &[("Migliore", 0), ("Fino a 1080p · consigliato", 1080), ("720p · file leggero", 720), ("480p · file piccolo", 480)];
@@ -233,7 +235,25 @@ impl Links {
             log: String::new(),
             note: String::new(),
             progress: 0.0,
+            webinar: {
+                let s = crate::settings::read_settings();
+                [s.webinar_nome, s.webinar_cognome, s.webinar_email]
+            },
         }
+    }
+
+    /// In coda (o nel campo) c'è una registrazione GoToWebinar: servono nome, cognome ed email.
+    pub fn wants_webinar(&self) -> bool {
+        self.items.iter().any(|i| youtube::is_gotowebinar(&i.url)) || youtube::is_gotowebinar(&self.typed)
+    }
+
+    /// Scrive nome, cognome ed email nelle impostazioni.
+    pub fn save_webinar(&self) {
+        let mut s = crate::settings::read_settings();
+        s.webinar_nome = self.webinar[0].trim().to_string();
+        s.webinar_cognome = self.webinar[1].trim().to_string();
+        s.webinar_email = self.webinar[2].trim().to_string();
+        let _ = crate::settings::write_settings(&s);
     }
 
     pub fn qualities(&self) -> &'static [(&'static str, u32)] {

@@ -1484,6 +1484,10 @@ fn video_panel(f: &mut Frame, app: &App, r: R) {
         cy += label(f, "Cosa scarico", x, cy, w);
         segmented(f, (x, cy, w, 40.0), &[("Video", !l.audio, Act::LinkAudio(false, false)), ("Solo audio", l.audio, Act::LinkAudio(false, true))]);
         cy += 40.0 + 20.0;
+        // Anche nella vista Semplice: senza questi dati la registrazione non si apre.
+        if l.wants_webinar() {
+            cy += webinar_group(f, l, x, cy, w) + 18.0;
+        }
         if simple {
             cy += f.para(&link_summary(l), x, cy, w, 14.0, SANS, pal.muted, 1.4, 3) + 12.0;
             return cy - top + 18.0;
@@ -1613,6 +1617,35 @@ fn quality_tiles(f: &mut Frame, l: &crate::ui::model::Links, list: &[(&str, u32)
 }
 
 /// Un gruppo di interruttori con il suo titolo su una fascia e le righe dentro un riquadro.
+/// Registrazioni GoToWebinar: nome, cognome ed email che l'organizzatore chiede per aprirle.
+fn webinar_group(f: &mut Frame, l: &crate::ui::model::Links, x: f32, y: f32, w: f32) -> f32 {
+    let pal = f.pal;
+    let c = f.lift((37, 99, 235));
+    let head = 30.0;
+    let note = "L'organizzatore chiede chi sei per aprire la registrazione: questi dati li riceve lui. Cedro li ricorda.";
+    let lines = f.p.wrap_lines(&crate::i18n::tr(note), 13.0, SANS, w - 28.0, 4);
+    let note_h = lines.len() as f32 * 19.0;
+    let h = head + 10.0 + note_h + 10.0 + 40.0 + 8.0 + 40.0 + 14.0;
+    f.p.rrect(x, y, w, h, 14.0, Some(pal.surface), Some((pal.border, 1.5)));
+    f.p.push_clip(x, y, w, head);
+    f.p.rrect(x, y, w, h, 14.0, Some(pal.alt), Some((pal.border, 1.5)));
+    f.p.pop_clip();
+    f.p.circle(x + 16.0, y + head / 2.0, 4.0, Some(c), None);
+    f.p.text(&crate::i18n::tr("Registrazioni GoToWebinar").to_uppercase(), x + 28.0, y, w - 40.0, head, 12.5, BOLD, pal.muted, Align::Left);
+    f.hline(x, y + head, w);
+    let mut cy = y + head + 10.0;
+    for (k, line) in lines.iter().enumerate() {
+        f.p.text(line, x + 14.0, cy + k as f32 * 19.0, w - 28.0, 19.0, 13.0, SANS, pal.muted, Align::Left);
+    }
+    cy += note_h + 10.0;
+    let half = ((w - 28.0 - 8.0) / 2.0).floor();
+    f.field((x + 14.0, cy, half, 40.0), Field::Webinar(0), &l.webinar[0], "Nome", 14.5, false);
+    f.field((x + 14.0 + half + 8.0, cy, w - 28.0 - half - 8.0, 40.0), Field::Webinar(1), &l.webinar[1], "Cognome", 14.5, false);
+    cy += 48.0;
+    f.field((x + 14.0, cy, w - 28.0, 40.0), Field::Webinar(2), &l.webinar[2], "Email", 14.5, false);
+    h
+}
+
 fn switch_group(f: &mut Frame, x: f32, y: f32, w: f32, title: &str, color: Rgb, rows: &[(&str, &str, bool, LinkFlag)]) -> f32 {
     let pal = f.pal;
     let c = f.lift(color);
