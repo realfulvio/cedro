@@ -1144,7 +1144,8 @@ mod simple_tests {
 
     #[test]
     fn simple_formats_are_real_engine_formats() {
-        for cat in CATEGORIES {
+        // Citometria e Sequenze stanno solo in Cedro 4 Labs, che non ha la modalità Semplice.
+        for cat in &CATEGORIES[..CATEGORIE_CEDRO] {
             let simple = simple_formats(cat.kind);
             assert!(!simple.is_empty());
             for f in simple {
