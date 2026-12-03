@@ -339,6 +339,7 @@ pub fn tool_icon(t: Tool) -> &'static str {
         Tool::Pen => icons::PENCIL,
         Tool::Stamp => icons::STAMP,
         Tool::Image => ic::IMAGE,
+        Tool::SelectImage => icons::FILL,
         Tool::Rect => icons::RECT,
         Tool::Ellipse => icons::ELLIPSE,
         Tool::Line => icons::LINE,

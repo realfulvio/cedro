@@ -2,7 +2,7 @@
 //! nell'ordine, si finisce con le opzioni di salvataggio (appiattire, togliere i dati nascosti). Così
 //! annullare è togliere l'ultima voce e rifare, e il file originale non si tocca mai.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use lopdf::{Document, Object, ObjectId};
 
@@ -530,6 +530,17 @@ fn apply_inner(bytes: &[u8], edits: &[Edit], opts: &SaveOpts, finish: bool) -> R
     };
     let mut doc = load(bytes)?;
     let pages = pages_of(&doc);
+    // Gli indici delle immagini appartengono al PDF di partenza, dopo il riordino ma prima di cambiare i contenuti.
+    let mut by_page = BTreeMap::<usize, BTreeMap<_, _>>::new();
+    for edit in edits {
+        if let Edit::ExistingImage { page, index, change } = edit {
+            by_page.entry(*page).or_default().insert(*index, change);
+        }
+    }
+    for (page, changes) in by_page {
+        let id = *pages.get(page).ok_or("Pagina dell'immagine non trovata.")?;
+        super::images::apply(&mut doc, id, &changes)?;
+    }
     let geoms: Vec<Geom> = pages.iter().map(|p| Geom::of(&doc, *p)).collect();
     let mut cx = Ctx { bytes, bank: FontBank::new(), wrapped: HashSet::new(), counter: 0, report: Report::default() };
     let page_of = |e: &Edit| -> Result<Option<(usize, ObjectId)>, String> {
@@ -592,7 +603,7 @@ fn apply_inner(bytes: &[u8], edits: &[Edit], opts: &SaveOpts, finish: bool) -> R
                 form::forget(&mut doc, *annot_id);
                 annot::delete(&mut doc, id, *annot_id)?;
             }
-            Edit::FieldValue { .. } | Edit::Pages { .. } => {}
+            Edit::FieldValue { .. } | Edit::Pages { .. } | Edit::ExistingImage { .. } => {}
             Edit::OcrText { words, visible, .. } => {
                 ocr_text(&mut doc, &mut cx, id, geom, words, *visible)?;
             }

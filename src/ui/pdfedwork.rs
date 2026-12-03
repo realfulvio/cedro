@@ -50,6 +50,7 @@ pub struct PageText {
     pub h: f32,
     pub blocks: Vec<Blk>,
     pub words: Vec<Word>,
+    pub images: Vec<pdfmod::images::Target>,
     /// Una scansione con lo strato di testo dell'OCR: si cerca e si evidenzia, ma non si riscrive.
     pub scan: bool,
 }
@@ -208,7 +209,7 @@ pub fn page_text(tp: &pdfmod::TextPage) -> PageText {
         })
         .collect();
     let scan = blocks.iter().any(|b| b.why == Why::Scan);
-    PageText { w: tp.w, h: tp.h, blocks, words: tp.words.clone(), scan }
+    PageText { w: tp.w, h: tp.h, blocks, words: tp.words.clone(), scan, images: pdfmod::images::targets(tp) }
 }
 
 /// Disegna le pagine `pages` (da 0) di una copia del PDF: (pagina, lato lungo in pixel) → immagine. Con il piano
@@ -557,8 +558,25 @@ fn run(st: &mut State, job: Job, tx: &Sender<Event>, wake: &(dyn Fn() + Send + S
             // Il testo prima: serve a scegliere i paragrafi anche mentre le pagine si disegnano.
             if !text.is_empty() {
                 let tps = pdfmod::read_texts(&bytes, &text).unwrap_or_default();
-                for (page, tp) in text.iter().zip(tps) {
-                    out.push(Msg::Text { rev: snap.rev, page: *page, text: tp.map(|t| Arc::new(page_text(&t))) });
+                let base_images = if !snap.edits.iter().any(|e| matches!(e, Edit::Image { .. } | Edit::ExistingImage { .. } | Edit::PageImage { .. } | Edit::Redact { applied: true, .. })) {
+                    None
+                } else {
+                    let original = st.orig.as_deref().map(Vec::as_slice).unwrap_or_default();
+                    let base = match pdfmod::apply::plan_of(&snap.edits) {
+                        Some((files, plan)) => pdfmod::apply::apply_pages(original, files, plan).ok().map(std::borrow::Cow::Owned),
+                        None => Some(std::borrow::Cow::Borrowed(original)),
+                    };
+                    Some(base.and_then(|b| pdfmod::read_texts(&b, &text).ok()).unwrap_or_default())
+                };
+                for (i, (page, tp)) in text.iter().zip(tps).enumerate() {
+                    let text = tp.map(|t| {
+                        let mut t = page_text(&t);
+                        if let Some(base) = &base_images {
+                            t.images = base.get(i).and_then(Option::as_ref).map(pdfmod::images::targets).unwrap_or_default();
+                        }
+                        Arc::new(t)
+                    });
+                    out.push(Msg::Text { rev: snap.rev, page: *page, text });
                 }
             }
             let plan = pdfmod::apply::plan_of(&snap.edits).map(|(_, p)| p);

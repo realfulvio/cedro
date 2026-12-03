@@ -309,6 +309,7 @@ impl PdfEd {
             }
         }
         self.pr.unsure = unsure;
+        self.selected_image = None;
         self.commit(out);
         self.sync_plan();
     }
@@ -566,6 +567,7 @@ fn set_page(e: &mut Edit, to: usize) {
         | Edit::Stamp { page, .. }
         | Edit::Shape { page, .. }
         | Edit::Image { page, .. }
+        | Edit::ExistingImage { page, .. }
         | Edit::AddText { page, .. }
         | Edit::EditText { page, .. }
         | Edit::NewField { page, .. }

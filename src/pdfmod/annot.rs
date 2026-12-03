@@ -388,7 +388,7 @@ fn deflate(data: &[u8]) -> Vec<u8> {
 }
 
 /// Mette l'immagine nel file e la disegna nel rettangolo.
-pub fn image(doc: &mut Document, page: ObjectId, geom: &Geom, rect: Rect, data: &[u8], counter: usize, wrapped: &mut HashSet<ObjectId>) -> Result<(), String> {
+pub(super) fn image_object(doc: &mut Document, data: &[u8]) -> Result<ObjectId, String> {
     let p = prepare_image(data)?;
     let mut dict = lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => p.w as i64, "Height" => p.h as i64, "BitsPerComponent" => 8 };
     let stream = if let Some(j) = &p.jpeg {
@@ -405,7 +405,11 @@ pub fn image(doc: &mut Document, page: ObjectId, geom: &Geom, rect: Rect, data: 
         }
         Stream::new(dict, deflate(&p.rgb)).with_compression(false)
     };
-    let img_id = doc.add_object(Object::Stream(stream));
+    Ok(doc.add_object(Object::Stream(stream)))
+}
+
+pub fn image(doc: &mut Document, page: ObjectId, geom: &Geom, rect: Rect, data: &[u8], counter: usize, wrapped: &mut HashSet<ObjectId>) -> Result<(), String> {
+    let img_id = image_object(doc, data)?;
     let name = format!("CedroIm{counter}");
     super::newtext::add_resource(doc, page, "XObject", &name, Object::Reference(img_id))?;
     // L'immagine occupa il quadrato dell'unità: gli assi sono quelli della pagina vista.

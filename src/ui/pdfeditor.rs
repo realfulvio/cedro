@@ -52,7 +52,7 @@ impl EdTab {
         match self {
             EdTab::Text => &[("Modifica", &[Tool::EditText, Tool::AddText]), ("Cerca", &[Tool::Find]), ("Seleziona e caratteri", &[Tool::SelectText, Tool::Fonts])],
             EdTab::Comments => &[("Segna il testo", &[Tool::Highlight, Tool::Underline, Tool::Strike]), ("Annota", &[Tool::Note, Tool::Pen, Tool::Stamp])],
-            EdTab::Shapes => &[("Immagini", &[Tool::Image]), ("Forme", &[Tool::Rect, Tool::Ellipse, Tool::Line, Tool::Arrow])],
+            EdTab::Shapes => &[("Immagini", &[Tool::SelectImage, Tool::Image]), ("Forme", &[Tool::Rect, Tool::Ellipse, Tool::Line, Tool::Arrow])],
             EdTab::Forms => &[("Compila", &[Tool::Fill]), ("Campi", &[Tool::NewText, Tool::NewCheck, Tool::NewRadio, Tool::NewList, Tool::NewSign])],
             EdTab::Pages => &[("Ordine", &[Tool::PgOrganize, Tool::PgInsert, Tool::PgExtract]), ("Dividi e unisci", &[Tool::PgSplit, Tool::PgMerge]), ("Margini", &[Tool::PgCrop])],
             EdTab::Ocr => &[("Riconosci", &[Tool::OcrRun, Tool::OcrFix]), ("Scansione", &[Tool::Deskew])],
@@ -86,6 +86,7 @@ pub enum Tool {
     Pen,
     Stamp,
     Image,
+    SelectImage,
     Rect,
     Ellipse,
     Line,
@@ -115,7 +116,7 @@ impl Tool {
         match self {
             Tool::Select | Tool::EditText | Tool::AddText | Tool::Find | Tool::SelectText | Tool::Fonts => EdTab::Text,
             Tool::Highlight | Tool::Underline | Tool::Strike | Tool::Note | Tool::Pen | Tool::Stamp => EdTab::Comments,
-            Tool::Image | Tool::Rect | Tool::Ellipse | Tool::Line | Tool::Arrow => EdTab::Shapes,
+            Tool::Image | Tool::SelectImage | Tool::Rect | Tool::Ellipse | Tool::Line | Tool::Arrow => EdTab::Shapes,
             Tool::Fill | Tool::NewText | Tool::NewCheck | Tool::NewRadio | Tool::NewList | Tool::NewSign => EdTab::Forms,
             Tool::PgOrganize | Tool::PgInsert | Tool::PgExtract | Tool::PgSplit | Tool::PgMerge | Tool::PgCrop => EdTab::Pages,
             Tool::OcrRun | Tool::OcrFix | Tool::Deskew => EdTab::Ocr,
@@ -143,7 +144,8 @@ impl Tool {
             Tool::Note => "Nota",
             Tool::Pen => "Matita",
             Tool::Stamp => "Timbro",
-            Tool::Image => "Immagine",
+            Tool::Image => "Aggiungi immagine",
+            Tool::SelectImage => "Seleziona immagine",
             Tool::Rect => "Rettangolo",
             Tool::Ellipse => "Ellisse",
             Tool::Line => "Linea",
@@ -185,6 +187,7 @@ impl Tool {
             Tool::Pen => "Disegna a mano libera sulla pagina.",
             Tool::Stamp => "Scegli il timbro e mettilo sulla pagina.",
             Tool::Image => "Scegli un'immagine e mettila sulla pagina.",
+            Tool::SelectImage => "Clic su un'immagine del PDF per spostarla, ridimensionarla, sostituirla o eliminarla.",
             Tool::Rect | Tool::Ellipse => "Trascina sulla pagina per disegnare la forma.",
             Tool::Line | Tool::Arrow => "Trascina da un punto all'altro.",
             Tool::Fill => "Clic su un campo del modulo per compilarlo.",
@@ -250,6 +253,30 @@ pub enum Drag {
     Line { page: usize, from: (f32, f32), to: (f32, f32) },
     Pen { page: usize, pts: Vec<(f32, f32)> },
     Move { index: usize, page: usize, from: (f32, f32), orig: Edit },
+    Image { page: usize, index: usize, from: (f32, f32), to: (f32, f32), rect: Rect, corner: Option<(bool, bool)> },
+}
+
+pub fn image_corners(r: Rect) -> [((bool, bool), f32, f32); 4] {
+    [
+        ((false, false), r.x, r.y),
+        ((true, false), r.right(), r.y),
+        ((false, true), r.x, r.bottom()),
+        ((true, true), r.right(), r.bottom()),
+    ]
+}
+
+pub fn image_drag_rect(r: Rect, corner: Option<(bool, bool)>, from: (f32, f32), to: (f32, f32), ratio: bool) -> Rect {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let Some((right, bottom)) = corner else {
+        return Rect::new(r.x + dx, r.y + dy, r.w, r.h);
+    };
+    let min = r.w.min(r.h).min(2.0);
+    let (mut w, mut h) = ((r.w + if right { dx } else { -dx }).max(min), (r.h + if bottom { dy } else { -dy }).max(min));
+    if ratio {
+        let scale = ((w * r.w + h * r.h) / (r.w * r.w + r.h * r.h)).max(min / r.w.min(r.h));
+        (w, h) = (r.w * scale, r.h * scale);
+    }
+    Rect::new(if right { r.x } else { r.right() - w }, if bottom { r.y } else { r.bottom() - h }, w, h)
 }
 
 /// Quello che sta scrivendo dentro la pagina il testo in modifica.
@@ -408,6 +435,9 @@ pub struct PdfEd {
     pub stamp: usize,
     pub stamp_text: String,
     pub image: Option<(Arc<Vec<u8>>, u32, u32)>,
+    pub selected_image: Option<(usize, usize)>,
+    pub image_ratio: bool,
+    pub image_value: Option<(u8, String)>,
     // Il mouse sulla pagina.
     pub drag: Option<Drag>,
     pub sel: Option<usize>,
@@ -501,6 +531,9 @@ impl PdfEd {
             stamp: 0,
             stamp_text: String::new(),
             image: None,
+            selected_image: None,
+            image_ratio: true,
+            image_value: None,
             drag: None,
             sel: None,
             sel_file: None,
@@ -622,6 +655,7 @@ impl PdfEd {
             let now = std::mem::replace(&mut self.edits, prev);
             self.redo.push(now);
             self.sel = None;
+            self.selected_image = None;
             self.bump();
         }
     }
@@ -631,6 +665,7 @@ impl PdfEd {
             let now = std::mem::replace(&mut self.edits, next);
             self.undo.push(now);
             self.sel = None;
+            self.selected_image = None;
             self.bump();
         }
     }
@@ -650,6 +685,39 @@ impl PdfEd {
 
     pub fn text_of(&self, page: usize) -> Option<&Arc<PageText>> {
         self.texts.get(&page).map(|t| &t.1)
+    }
+
+    pub fn image_on_page(&self, page: usize, target: crate::pdfmod::images::Target) -> Option<crate::pdfmod::images::Target> {
+        let mut target = target;
+        if self.edits.iter().any(|e| matches!(e, Edit::PageImage { page: p, .. } if *p == page)) {
+            return None;
+        }
+        if let Some(Edit::ExistingImage { change, .. }) = self.edits.iter().rev().find(|e| {
+            matches!(e, Edit::ExistingImage { page: p, index, .. } if *p == page && *index == target.index)
+        }) {
+            target.rect = change.as_ref()?.rect;
+        }
+        if self.edits.iter().any(|e| matches!(e, Edit::Redact { page: p, rect, applied: true } if *p == page && rect.intersects(&target.rect))) {
+            return None;
+        }
+        Some(target)
+    }
+
+    pub fn image_selected(&self) -> Option<(usize, crate::pdfmod::images::Target)> {
+        let (page, index) = self.selected_image?;
+        let target = *self.text_of(page)?.images.iter().find(|t| t.index == index)?;
+        Some((page, self.image_on_page(page, target)?))
+    }
+
+    pub fn change_image(&mut self, page: usize, index: usize, change: Option<crate::pdfmod::images::Change>) {
+        self.push(Edit::ExistingImage { page, index, change });
+    }
+
+    pub fn image_replacement(&self, page: usize, index: usize) -> Option<Arc<Vec<u8>>> {
+        self.edits.iter().rev().find_map(|e| match e {
+            Edit::ExistingImage { page: p, index: i, change } if *p == page && *i == index => Some(change.as_ref().and_then(|c| c.data.clone())),
+            _ => None,
+        }).flatten()
     }
 
     /// Il testo di una pagina, solo se è quello della versione di adesso.
