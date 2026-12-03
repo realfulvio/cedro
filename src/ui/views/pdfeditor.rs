@@ -275,7 +275,7 @@ pub(super) fn input(f: &mut Frame, e: E, r: R, field: EdField, text: &str, place
 }
 
 /// Le icone a linea (24×24) delle schede e degli strumenti.
-pub(super) mod icons {
+pub mod icons {
     pub const BACK: &str = "M6 3h8l4 4v14H6zM14 3v4h4";
     pub const UNDO: &str = "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11";
     pub const REDO: &str = "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13";
@@ -326,7 +326,7 @@ pub(super) mod icons {
     pub const CUT: &str = "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12";
 }
 
-pub(super) fn tool_icon(t: Tool) -> &'static str {
+pub fn tool_icon(t: Tool) -> &'static str {
     match t {
         Tool::Select => icons::FILL,
         Tool::EditText => icons::EDIT_TEXT,
@@ -367,7 +367,7 @@ pub(super) fn tool_icon(t: Tool) -> &'static str {
 }
 
 /// L'icona di un commento secondo il suo nome nell'elenco («Evidenzia», «Nota»…).
-pub(super) fn comment_icon(kind: &str) -> &'static str {
+pub fn comment_icon(kind: &str) -> &'static str {
     match kind {
         "Evidenzia" | "Evidenziatore" | "Highlight" => icons::HIGHLIGHT,
         "Sottolinea" | "Underline" => icons::UNDERLINE,

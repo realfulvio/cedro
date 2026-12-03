@@ -34,6 +34,8 @@ pub fn attivita_n() -> usize {
 }
 mod opzioni;
 mod pdf;
+mod editor;
+mod strumenti;
 mod rivedi;
 pub use pdf::{Campo, Pagina, StatoPdf, Tasto};
 pub use rivedi::{da_controllare, FoglioRiv};
@@ -146,6 +148,10 @@ pub enum Sorgente {
     Firmati,
     /// Il file originale di una firma staccata (.p7s) o di una marca a parte (.tsr).
     Originale,
+    /// Immagini per l'editor PDF (Immagine, Inserisci pagine da immagini).
+    EdImmagini,
+    /// PDF per l'editor PDF (Unisci, Inserisci pagine da PDF).
+    EdPdf,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -203,6 +209,10 @@ pub enum Azione {
     /// Laboratorio: anteprima e caso, senza I/O nel loop UI.
     Labs(labs::LabAz),
     Pacchetto,
+    /// L'editor PDF («Modifica»).
+    Ed(editor::EdAz),
+    /// I dati degli strumenti di laboratorio.
+    Strum(strumenti::StrAz),
     /// Ferma il tocco senza compiere azioni.
     Niente,
 }
@@ -267,6 +277,8 @@ pub enum Effetto {
     Condividi(PathBuf),
     /// Come `Scrivi`, poi apre (1) o condivide (2) il file scritto.
     ScriviPoi { id: u32, nome: String, dati: Vec<u8>, poi: u8 },
+    /// L'editor PDF ha scritto dei file: vanno consegnati come risultato del lavoro `id`.
+    Pubblica { id: u32, files: Vec<PathBuf> },
 }
 
 #[derive(Clone, Copy)]
@@ -618,6 +630,10 @@ pub struct App {
     pub sopra: Option<Scheda>,
     /// Le pagine dei PDF in coda.
     pub pdf_pagine: std::collections::HashMap<PathBuf, u32>,
+    /// L'editor PDF aperto («Modifica» della scheda PDF).
+    pub editor: Option<Box<editor::Editor>>,
+    /// I dati degli strumenti di laboratorio: uscite, ruoli dei pozzetti, esiti.
+    pub strum: strumenti::Strum,
 }
 
 /// Le lingue tra cui scegliere: chiave nel file, nome (quelli delle lingue non si traducono).
@@ -695,6 +711,8 @@ impl App {
             pannello: None,
             sopra: None,
             pdf_pagine: std::collections::HashMap::new(),
+            editor: None,
+            strum: strumenti::Strum::default(),
         }
     }
 
@@ -781,7 +799,7 @@ impl App {
         if std::mem::take(&mut self.pdf.ridisegna) {
             return true;
         }
-        false
+        self.editor_anima()
     }
 
     /// Lavori in corso e avanzamento medio in percentuale (None se ancora ignoto), per la notifica.
@@ -947,6 +965,13 @@ impl App {
 
     pub fn tocca_giu(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if self.editor.is_some() {
+            return self.editor_giu(x, y);
+        }
+        if self.strum.pagina.is_some() && self.trova(x, y) == Some(Azione::Strum(strumenti::StrAz::Piastra)) && self.strum_giu(x, y) {
+            self.premuto = None;
+            return Effetto::Ridisegna;
+        }
         self.premuto = self.trova(x, y);
         if matches!(self.premuto,Some(Azione::Riv(rivedi::RivAz::Onda(_)))) {self.inizia_onda(x);}
         if self.rivedi.is_some() {
@@ -976,6 +1001,12 @@ impl App {
 
     pub fn tocca_muovi(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if self.editor.is_some() {
+            return self.editor_muovi(x, y);
+        }
+        if self.strum_muovi(x, y) {
+            return Effetto::Ridisegna;
+        }
         if self.muovi_onda(x) {return Effetto::Ridisegna;}
         if self.premuto == Some(Azione::Cursore) {
             self.imposta_cursore(x);
@@ -1031,6 +1062,13 @@ impl App {
 
     pub fn tocca_su(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if self.editor.is_some() {
+            return self.editor_su(x, y);
+        }
+        if self.strum_su() {
+            self.premuto = None;
+            return Effetto::Ridisegna;
+        }
         if let Some(e)=self.fine_onda(x){self.premuto=None;self.trascina=None;self.trascina_x=None;return e;}
         let giu = self.premuto.take();
         if let Some((f, x0, _, s0, true)) = self.trascina_x {
@@ -1050,6 +1088,10 @@ impl App {
     }
 
     pub fn tocca_annulla(&mut self) {
+        if self.editor.is_some() {
+            self.editor_annulla();
+            return;
+        }
         self.annulla_onda();
         self.premuto = None;
         self.trascina = None;
@@ -1069,6 +1111,17 @@ impl App {
 
     /// Il tasto «indietro» del telefono. Vero se l'abbiamo usato; falso = chiudi l'attività.
     pub fn indietro(&mut self) -> bool {
+        if self.editor.is_some() {
+            return self.indietro_editor();
+        }
+        if self.strum.altro {
+            self.strum.altro = false;
+            return true;
+        }
+        if self.strum.pagina.take().is_some() {
+            self.scorri = 0.0;
+            return true;
+        }
         if self.scelta_file {
             self.scelta_file = false;
             return true;
@@ -1171,7 +1224,21 @@ impl App {
         if !matches!(a, Azione::Campo(_) | Azione::Pdf(pdf::PdfAz::MostraPw)) {
             self.campo = None;
         }
+        if self.editor.is_some() {
+            match a {
+                Azione::Campo(Campo::Editor(f)) => {
+                    self.campo_editor(f);
+                    self.campo = Some(Campo::Editor(f));
+                    self.mostra_tastiera = true;
+                    return Effetto::Ridisegna;
+                }
+                Azione::Ed(_) => {}
+                _ => self.lascia_campo_editor(),
+            }
+        }
         match a {
+            Azione::Ed(az) => self.azione_editor(az),
+            Azione::Strum(az) => self.azione_strum(az),
             Azione::Pdf(az) => self.azione_pdf(az),
             Azione::Riv(az) => self.azione_rivedi(az),
             Azione::Opz(az) => self.azione_opzioni(az),
@@ -1371,7 +1438,11 @@ impl App {
         p.dx = ml;
         p.dy = mt;
         let (w, h) = (w - ml - mr, h - mt - mb);
-        if self.labs.caso_aperto {
+        if self.editor.is_some() {
+            self.pagina_editor(p, w, h);
+        } else if self.strum.pagina.is_some() {
+            self.pagina_ruoli(p, w, h);
+        } else if self.labs.caso_aperto {
             self.pagina_caso(p,w,h);
         } else if self.scelta_file {
             self.pagina_scelta(p, w, h);
@@ -1416,6 +1487,9 @@ impl App {
         }
         if self.pdf.protetto && self.file.is_some() && !self.scelta_file {
             self.foglio_password(p, w, h);
+        }
+        if self.strum.altro && self.editor.is_none() {
+            self.foglio_altro(p, w, h);
         }
         self.anim.fine();
     }
@@ -2080,6 +2154,9 @@ impl App {
         } + note_h + caso_h + if matches!(&l.stato,Stato::Fatto{path,..} if !path.as_os_str().is_empty()){56.0}else{0.0};
         let outputs=self.uscite.get(&l.id).cloned().unwrap_or_default();
         let extra=if outputs.len()>1 || outputs.iter().any(|o|o.2.is_some()) {outputs.len() as f32*82.0} else {0.0};
+        // I dati di uno strumento: l'originale letto con l'impronta, le note, «Copia per il quaderno».
+        let strum_h=if matches!(&l.stato,Stato::Fatto{path,..} if !path.as_os_str().is_empty()) {self.blocco_strum(p,l.id,x,0.0,w,None)} else {0.0};
+        let extra=extra+strum_h;
         sollevato(p, pal, self.scuro(), x, y, w, alt+extra, 16.0);
         let titolo = if l.conv { format!("{} · {}", l.origine, l.etichetta) } else { format!("{}: {}", l.etichetta, l.origine) };
         let (stato_txt, stato_col) = match &l.stato {
@@ -2174,7 +2251,11 @@ impl App {
             p.text(if self.annullamenti.contains(&l.id) {"Annullamento…"} else {"Annulla"},rc.0,rc.1,rc.2,rc.3,16.0,Weight::Semibold,pal.primary,Align::Center);
             if let Some(r)=intersezione(rc,vista) { self.colpi.push((Forma::R(r),Azione::Annulla(l.id))); }
         }
-        if extra>0.0 {
+        if strum_h>0.0 {
+            let yy=y+alt+extra-strum_h;
+            self.blocco_strum(p,l.id,x,yy,w,Some(vista));
+        }
+        if extra-strum_h>0.0 {
             for (i,(_,nome,errore)) in outputs.iter().enumerate() {
                 let yy=y+alt+i as f32*82.0;
                 let label=if errore.is_some() {format!("{} · {}",nome,cedro::i18n::tr("Copia in Cedro"))} else {nome.clone()};

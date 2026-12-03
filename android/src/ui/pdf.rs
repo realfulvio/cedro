@@ -67,6 +67,8 @@ pub enum Campo {
     Frase(usize),
     CasoCodice,
     CasoNota,
+    /// Un campo dell'editor PDF (testo nella pagina, cerca, timbro…).
+    Editor(cedro::ui::pdfedact::EdField),
 }
 
 /// Quello che arriva dalla tastiera.
@@ -267,7 +269,7 @@ impl StatoPdf {
             Campo::ExcelPagine => &mut self.x_pagine,
             Campo::Filigrana => &mut self.testo_filigrana,
             Campo::PagineDi(i) => &mut self.unisci.get_mut(i)?.sel,
-            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota => return None,
+            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota | Campo::Editor(_) => return None,
         })
     }
 
@@ -412,6 +414,7 @@ impl App {
     pub fn tasto(&mut self, t: Tasto) -> Effetto {
         let Some(c) = self.campo else { return Effetto::Niente };
         match (c, t) {
+            (Campo::Editor(_), t) => return self.tasto_editor(t),
             (Campo::Voce(_) | Campo::Frase(_), Tasto::Invio) => {
                 self.campo = None;
                 if let Some(rv) = self.rivedi.as_ref() {

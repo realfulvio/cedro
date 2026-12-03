@@ -323,10 +323,12 @@ impl App {
         let mut cx = x + 8.0;
         let cy = rc.1 + 8.0;
         let cat: Vec<(usize, &conversioni::Category)> = Casa::categorie().iter().enumerate().filter(|(_, k)| k.kind == self.casa.categoria || self.casa.quanti(k.kind) > 0).collect();
+        let strumento = self.strum_mostrato().is_some();
         for (i, k) in cat {
             let on = k.kind == self.casa.categoria;
             let n = self.casa.quanti(k.kind);
-            let nm = k.name;
+            // Il file di uno strumento: la categoria si chiama come quello che è.
+            let nm = if on && strumento { "Strumento" } else { k.name };
             let tw = p.measure(nm, 12.5, Weight::Bold) + if n > 0 { p.measure(&n.to_string(), 12.5, Weight::Bold) + 6.0 } else { 0.0 } + 32.0;
             if cx + tw > x + w - 8.0 {
                 break;
@@ -350,7 +352,16 @@ impl App {
         } else {
             let k = self.casa.mostrato.min(vis.len() - 1);
             let v = self.casa.coda[vis[k]].clone();
-            if pdf {
+            if let (Some(l), false) = (v.strum.clone(), self.casa.laboratorio) {
+                // I dati di uno strumento: al posto della miniatura, la piastra con i valori veri.
+                if l.a_piastra() {
+                    self.disegna_piastra(p, (area.0, area.1 - 2.0, area.2, area.3 + 8.0), &v.path, &l, &[], None, vista);
+                } else {
+                    let righe = [cedro::strumenti::scelte::nome_strumento(&l), cedro::strumenti::scelte::riga_lettura_ui(&l)];
+                    p.icon("M9 3h6M10 3v7L4 20h16l-6-10V3M8 15h8", area.0 + area.2 / 2.0 - 22.0, area.1 + area.3 / 2.0 - 60.0, 44.0, cb);
+                    p.text_wrap(&cedro::i18n::lit(&righe.join("\n")), area.0 + 10.0, area.1 + area.3 / 2.0, area.2 - 20.0, 14.0, Weight::Semibold, SC_INK, 20.0, 4);
+                }
+            } else if pdf {
                 self.tavola_pagine(p, &v, area, cb);
             } else {
                 // Il file in grande, 4:3 al massimo, con l'ombra.
@@ -377,6 +388,11 @@ impl App {
                 if let Some(n) = self.pdf_pagine.get(&v.path) {
                     sotto = format!("{n} pagine · {sotto}");
                 }
+            }
+            if let Some(l) = v.strum.as_ref().filter(|_| !self.casa.laboratorio) {
+                let n = l.conta();
+                let g = l.gruppi.len();
+                sotto = format!("{n} {} · {g} {}", cedro::i18n::tr(if l.a_piastra() { "pozzetti" } else { "misure" }), cedro::i18n::tr(if g == 1 { "lettura" } else { "letture" }));
             }
             let nome = p.ellipsize(&v.nome, 12.5, Weight::Bold, w - 30.0);
             let nw = p.measure(&nome, 12.5, Weight::Bold);
@@ -585,6 +601,7 @@ impl App {
         match c.att {
             Att::Tras => testa + RIGA + GAP + RIGA + if completa { GAP + RIGA } else { 0.0 } + GAP + CTA_H + PP,
             Att::Yt | Att::Web => testa + 44.0 + GAP + FMT_H + if completa && c.web == 3 { GAP + RIGA } else { 0.0 } + GAP + CTA_H + PP,
+            _ if self.strum_mostrato().is_some() => testa + self.altezza_strum(FMT_H, RIGA, GAP) + RIGA + GAP + CTA_H + PP,
             _ => {
                 let (v, _) = self.formati_visibili();
                 let rows = if v.len() > 4 || (!self.casa.laboratorio && self.operazioni().len() > 8) { 2.0 } else { 1.0 };
@@ -607,6 +624,7 @@ impl App {
             Att::Tras => "Trascrivi",
             Att::Yt | Att::Web => "Scarica dal web",
             _ if self.casa.laboratorio => "Laboratorio",
+            _ if self.strum_mostrato().is_some() => "Dati dello strumento",
             _ if self.casa.categoria == Kind::Pdf => "Cosa fare del PDF",
             _ => "Converti in",
         };
@@ -660,6 +678,16 @@ impl App {
                     cy += RIGA + GAP;
                 }
             }
+            _ if self.strum_mostrato().is_some() => {
+                cy = self.pannello_strum(p, ix, cy, iw, c, vista, FMT_H, RIGA, GAP);
+                let e = match self.esiste {
+                    cedro::Exists::Replace => "Sostituisci il file",
+                    cedro::Exists::Skip => "Salta il file",
+                    _ => "Aggiungi -2",
+                };
+                self.riga_scelta(p, ix, cy, iw, "Se esiste già", &cedro::i18n::tr_string(e), Azione::Casa(CasaAz::Apri(Elenco::Esiste)), vista);
+                cy += RIGA + GAP;
+            }
             _ => {
                 let tutte = self.operazioni();
                 let (idx, altri) = self.formati_visibili();
@@ -679,6 +707,10 @@ impl App {
                             let v = voci::voce(self.casa.categoria, id);
                             self.tessera_formato(p, rc, v.glyph.stroke, v.glyph.fill, v.color, mix(v.color, BIANCO, 0.35), nome, id == scelta, c, cb);
                             self.colpo(rc, Azione::Casa(CasaAz::Formato(*k)), vista);
+                            if id == "edit" {
+                                // «Nuovo»: l'editor PDF arriva con questa versione.
+                                p.circle(rc.0 + rc.2 - 9.0, rc.1 + 9.0, 4.0, Some((0xE0, 0xA8, 0x2E)), None);
+                            }
                         }
                         None => {
                             self.tessera_formato(p, rc, "M4 12h.01M12 12h.01M20 12h.01", "", mix(q.mut_, (0, 0, 0), 0.1), mix(q.mut_, BIANCO, 0.3), "Altri", false, c, cb);
@@ -786,7 +818,7 @@ impl App {
 
     /// Una riga «etichetta ... valore ▾» che apre un elenco.
     #[allow(clippy::too_many_arguments)]
-    fn riga_scelta(&mut self, p: &mut Painter, x: f32, y: f32, w: f32, etichetta: &str, valore: &str, az: Azione, vista: R) {
+    pub(in crate::ui) fn riga_scelta(&mut self, p: &mut Painter, x: f32, y: f32, w: f32, etichetta: &str, valore: &str, az: Azione, vista: R) {
         let q = tinte::pannello(self.tema);
         let ew = p.measure(etichetta, 13.5, Weight::Semibold) + 6.0;
         p.text(etichetta, x, y, ew, RIGA, 13.5, Weight::Semibold, q.mut_, Align::Left);

@@ -31,7 +31,7 @@ fn coda(a: &mut App, n: usize, kind: cedro::Kind, nome: &str) {
     let v: Vec<_> = (0..n).map(|i| (img.clone(), format!("{nome} {}", i + 1), kind)).collect();
     a.aggiungi_coda(v);
     let m = cedro::ui::media::thumb_of(&img, 600);
-    a.info_voce(&img, m, Some((4032, 3024)));
+    a.info_voce(&img, m, Some((4032, 3024)), None);
 }
 
 fn main() {
