@@ -77,6 +77,8 @@ pub struct ImageUse {
     pub id: Option<ObjectId>,
     /// Angoli dell'immagine: in basso a sinistra, in basso a destra, in alto a destra, in alto a sinistra.
     pub quad: [(f32, f32); 4],
+    pub(super) parents: Vec<usize>,
+    pub(super) ctm: Mat,
 }
 
 #[derive(Clone, Debug)]
@@ -248,7 +250,7 @@ impl Reader<'_> {
         Some(self.page.fonts.len() - 1)
     }
 
-    fn walk(&mut self, cont: Cont, ops: &[Operation], res: &Dictionary, ctm0: Mat, depth: usize) {
+    fn walk(&mut self, cont: Cont, ops: &[Operation], res: &Dictionary, ctm0: Mat, parents: &mut Vec<usize>) {
         let mut st = St { ctm: ctm0, ..St::default() };
         let mut stack: Vec<St> = Vec::new();
         for (idx, op) in ops.iter().enumerate() {
@@ -355,9 +357,9 @@ impl Reader<'_> {
                                 let (fx, fy) = pt(&st.ctm, x, y);
                                 self.geom.to_view(fx, fy)
                             });
-                            self.page.images.push(ImageUse { cont, op: idx, id, quad: corners });
+                            self.page.images.push(ImageUse { cont, op: idx, id, quad: corners, parents: parents.clone(), ctm: st.ctm });
                         }
-                        Some("Form") if depth < 6 => {
+                        Some("Form") if parents.len() < 6 => {
                             let Some(fid) = id else { continue };
                             let m: Mat = s.dict.get(b"Matrix").ok().and_then(|o| o.as_array().ok()).map(|v| nums(v)).filter(|v| v.len() == 6).map(|v| [v[0], v[1], v[2], v[3], v[4], v[5]]).unwrap_or(IDENT);
                             let fres = s.dict.get(b"Resources").ok().and_then(|o| dict_of(self.doc, o)).cloned().unwrap_or_else(|| res.clone());
@@ -370,7 +372,9 @@ impl Reader<'_> {
                             if first_time {
                                 self.page.ops.insert(fc, sub.clone());
                             }
-                            self.walk(fc, &sub, &fres, mul(&m, &st.ctm), depth + 1);
+                            parents.push(idx);
+                            self.walk(fc, &sub, &fres, mul(&m, &st.ctm), parents);
+                            parents.pop();
                         }
                         _ => {}
                     }
@@ -381,7 +385,7 @@ impl Reader<'_> {
                         let (fx, fy) = pt(&st.ctm, x, y);
                         self.geom.to_view(fx, fy)
                     });
-                    self.page.images.push(ImageUse { cont, op: idx, id: None, quad: corners });
+                    self.page.images.push(ImageUse { cont, op: idx, id: None, quad: corners, parents: parents.clone(), ctm: st.ctm });
                 }
                 _ => {}
             }
@@ -469,7 +473,7 @@ impl TextPage {
             Some(ops) => {
                 tp.ops.insert(Cont::Page, ops.clone());
                 let mut r = Reader { doc, geom, page: &mut tp, by_id: HashMap::new(), by_name: HashMap::new(), budget: 400_000 };
-                r.walk(Cont::Page, &ops, &res, IDENT, 0);
+                r.walk(Cont::Page, &ops, &res, IDENT, &mut Vec::new());
             }
             None => {
                 tp.ops.insert(Cont::Page, Vec::new());

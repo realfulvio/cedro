@@ -16,6 +16,7 @@ pub mod find;
 pub mod fonts;
 pub mod form;
 pub mod geom;
+pub mod images;
 pub mod newtext;
 pub mod pages;
 pub mod redact;
@@ -129,6 +130,8 @@ pub enum Edit {
     Shape { page: usize, kind: ShapeKind, a: (f32, f32), b: (f32, f32), color: Color, fill: Option<Color>, width: f32 },
     /// Un'immagine (il file PNG o JPEG com'è) dentro il rettangolo.
     Image { page: usize, rect: Rect, data: Arc<Vec<u8>> },
+    /// Una sola occorrenza di un'immagine del PDF di partenza.
+    ExistingImage { page: usize, index: usize, change: Option<images::Change> },
     /// Testo nuovo: l'angolo in alto a sinistra, la larghezza a cui andare a capo (0 = su una riga).
     AddText { page: usize, x: f32, y: f32, w: f32, text: String, size: f32, color: Color, bold: bool, italic: bool, font: FontChoice, align: Align },
     /// Il paragrafo che stava in `rect` diventa `text` (a capo con '\n' tra i capoversi).
@@ -162,6 +165,7 @@ impl Edit {
             | Edit::Stamp { page, .. }
             | Edit::Shape { page, .. }
             | Edit::Image { page, .. }
+            | Edit::ExistingImage { page, .. }
             | Edit::AddText { page, .. }
             | Edit::EditText { page, .. }
             | Edit::NewField { page, .. }

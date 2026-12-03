@@ -134,7 +134,7 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
                 ed.lay.borrow_mut().wants.push((pg, side));
             }
         }
-        if matches!(ed.tool, Tool::EditText | Tool::Highlight | Tool::Underline | Tool::Strike | Tool::Find | Tool::SelectText) {
+        if matches!(ed.tool, Tool::EditText | Tool::Highlight | Tool::Underline | Tool::Strike | Tool::Find | Tool::SelectText | Tool::SelectImage) {
             ed.lay.borrow_mut().texts.push(pg);
         }
         // Prima il clic sulla pagina, poi i disegni sopra: i loro pulsanti (la barra del testo scelto) vincono.
@@ -226,6 +226,28 @@ fn overlays(f: &mut Frame, ed: &PdfEd, e: E, pg: usize, pr: R, k: f32) {
         let p = ed.to_view(pg, p);
         (pr.0 + p.0 * k, pr.1 + p.1 * k)
     };
+    if ed.tool == Tool::SelectImage {
+        if let Some((_, target)) = ed.image_selected().filter(|(p, _)| *p == pg) {
+            let rect = match ed.drag.as_ref() {
+                Some(Drag::Image { page, rect, corner, from, to, .. }) if *page == pg => {
+                    crate::ui::pdfeditor::image_drag_rect(*rect, *corner, *from, *to, ed.image_ratio)
+                }
+                _ => target.rect,
+            };
+            let (x, y, w, h) = rc(&rect);
+            for (a, b) in [
+                ((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)),
+                ((x + w, y + h), (x, y + h)), ((x, y + h), (x, y)),
+            ] {
+                f.p.line(a.0, a.1, b.0, b.1, e.acc, 1.5);
+            }
+            for (_, x, y) in crate::ui::pdfeditor::image_corners(rect) {
+                let (x, y) = pt((x, y));
+                f.p.fill(x - 4.0, y - 4.0, 8.0, 8.0, e.acc);
+                f.p.fill(x - 2.5, y - 2.5, 5.0, 5.0, (255, 255, 255));
+            }
+        }
+    }
     // Le parole dell'OCR da controllare: sottolineate in arancione.
     for (_, u) in ed.unsure_live().filter(|(_, u)| u.page == pg && !u.ok) {
         let b = rc(&u.rect);
