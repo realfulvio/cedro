@@ -3764,3 +3764,152 @@ Aggiorna	Update
 Il file log.txt e config.txt stanno in %APPDATA%\Cedro.	The log.txt and config.txt files are in %APPDATA%\Cedro.
 Le copie in Cedro/ dentro la cartella del file	Copies in Cedro/ inside the file's folder
 Ascolto il primo pezzo di audio…	Listening to the first part of the audio…
+# Cedro 4 Labs: citometria, sequenze, Inizio con la ricerca
+Analizza citometria	Analyse cytometry
+Leggi sequenze	Read sequences
+Citometria	Cytometry
+Sequenze	Sequences
+Sequenza	Sequence
+FCS 2.0, 3.0, 3.1, LMD	FCS 2.0, 3.0, 3.1, LMD
+AB1, SCF	AB1, SCF
+Statistiche, eventi e grafici dei citometri a flusso.	Statistics, events and plots from flow cytometers.
+Sequenze Sanger: FASTA, FASTQ e cromatogramma.	Sanger sequences: FASTA, FASTQ and chromatogram.
+Statistiche, eventi e grafici	Statistics, events and plots
+Statistiche, gate e grafici	Statistics, gates and plots
+Sequenza e cromatogramma	Sequence and chromatogram
+FASTA, FASTQ e cromatogramma	FASTA, FASTQ and chromatogram
+File FCS 2.0, 3.0 e 3.1 e LMD dei citometri a flusso (BD, Beckman Coulter, Cytek, Sony…)	FCS 2.0, 3.0 and 3.1 and LMD files from flow cytometers (BD, Beckman Coulter, Cytek, Sony…)
+Corse Sanger AB1 e SCF (Applied Biosystems 3130, 3500, 3730, SeqStudio)	Sanger runs, AB1 and SCF (Applied Biosystems 3130, 3500, 3730, SeqStudio)
+Dot plot	Dot plot
+Istogramma	Histogram
+Cromatogramma	Chromatogram
+Logaritmica	Logarithmic
+Biesponenziale	Biexponential
+Parametro	Parameter
+Parametri	Parameters
+Marcatore	Marker
+Mediana	Median
+Popolazione	Population
+Popolazioni	Populations
+Eventi	Events
+% del padre	% of parent
+% del totale	% of total
+Tutti gli eventi	All events
+Solo il gate che guardi	Only the gate you are viewing
+Scegli qui sotto il gate da guardare: escono i suoi eventi.	Choose the gate to view below: its events are exported.
+Compensa con la matrice del file	Compensate with the file's matrix
+$SPILLOVER, come l'ha salvata il citometro	$SPILLOVER, as saved by the cytometer
+statistiche, gate, eventi e strumento	statistics, gates, events and instrument
+un evento per riga	one event per row
+Grafico (PNG)	Plot (PNG)
+il dot plot con i gate, come lo vedi	the dot plot with the gates, as you see it
+Copia anonima (FCS)	Anonymous copy (FCS)
+senza nome del paziente, date e operatore	without patient name, dates and operator
+Trascina sul grafico per disegnare un gate.	Drag on the plot to draw a gate.
+Trascina sul grafico per un altro gate; nel pannello scegli quale guardare.	Drag on the plot for another gate; choose which one to view in the panel.
+Questo file non ha i parametri di qualche gate: per lui quei gate non contano.	This file lacks the parameters of some gates: those gates do not apply to it.
+I gate si disegnano trascinando sul dot plot e valgono per tutti i file in coda.	Gates are drawn by dragging on the dot plot and apply to every file in the queue.
+matrice di compensazione nel file	compensation matrix in the file
+senza matrice di compensazione	no compensation matrix
+più insiemi di dati: si legge il primo	several data sets: the first is read
+eventi	events
+evento	event
+parametri	parameters
+mediana	median
+Tolte dalla copia:	Removed from the copy:
+Excel tiene al più	Excel holds at most
+eventi: gli altri sono nel CSV.	events: the rest are in the CSV.
+{#} eventi · {#} parametri → {}	{} events · {} parameters → {}
+1 evento · {#} parametri → {}	1 event · {} parameters → {}
+{#} basi → {}	{} bases → {}
+~grafico	plot
+~copia anonima	anonymous copy
+~testo	text
+FASTQ non scritto	FASTQ not written
+basi	bases
+Tratto buono	Good stretch
+tratto buono	good stretch
+in grigio le estremità tagliate sotto Q20	trimmed ends below Q20 in grey
+Nessun tratto sopra Q20: si terrebbe una sequenza vuota.	No stretch above Q20: the sequence would be empty.
+Il file non ha basi lette.	The file has no base calls.
+Il file non ha i valori di qualità delle basi.	The file has no base quality values.
+Q media	mean Q
+senza qualità	no quality
+la sequenza, 60 basi per riga	the sequence, 60 bases per line
+con la qualità di ogni base (Phred+33)	with the quality of each base (Phred+33)
+il file non ha la qualità: non si può fare	the file has no quality: not possible
+Cromatogramma (PDF)	Chromatogram (PDF)
+le tracce con basi e qualità, su A4	the traces with bases and quality, on A4
+a blocchi di 10 con i numeri	in blocks of 10 with numbers
+una riga per base, con qualità e picco	one row per base, with quality and peak
+il file non ha la qualità: si tiene tutto	the file has no quality: everything is kept
+si tengono le basi	keeps bases
+di	of
+nessun tratto sopra Q20	no stretch above Q20
+Taglia le estremità sotto Q20	Trim the ends below Q20
+Complemento inverso	Reverse complement
+per leggere il filamento opposto	to read the opposite strand
+Oppure	Or
+nome del paziente e dati nascosti	patient name and hidden data
+più immagini in una tavola	several images on one plate
+Trascinalo qui dentro: Cedro apre la pagina giusta. Oppure cerca il formato, o scegli il tipo di dato.	Drag it in here: Cedro opens the right page. Or search for the format, or pick the data type.
+Cerca un formato o uno strumento: FCS, AB1, CZI, NanoZoomer, Tecan…	Search for a format or an instrument: FCS, AB1, CZI, NanoZoomer, Tecan…
+Nessun formato per	No format for
+Trascina comunque il file: se Cedro lo sa leggere, apre la pagina giusta.	Drag the file in anyway: if Cedro can read it, it opens the right page.
+altri: scrivi qualcosa di più preciso	more: type something more specific
+Piastre e strumenti	Plates and instruments
+CSV, Excel, qPCR	CSV, Excel, qPCR
+PDF, Word	PDF, Word
+SVS · NDPI · MRXS	SVS · NDPI · MRXS
+FCS · LMD	FCS · LMD
+AB1 · SCF	AB1 · SCF
+Vetrino digitale	Digital slide
+Radiografia, TAC, ecografia	X-ray, CT, ultrasound
+Immagine a 16 bit, OME-TIFF	16-bit image, OME-TIFF
+Citometria a flusso 2.0, 3.0, 3.1	Flow cytometry 2.0, 3.0, 3.1
+Citometria a flusso	Flow cytometry
+Sequenziamento Sanger	Sanger sequencing
+Referto, documento	Report, document
+Referto Word	Word report
+FASTA	FASTA
+FASTQ	FASTQ
+Valore medio	Mean
+Basi sotto Q20	Bases below Q20
+Basi	Bases
+Chiave	Key
+Valore	Value
+Voce	Item
+Versione	Version
+Compensazione	Compensation
+applicata	applied
+nel file, non applicata	in the file, not applied
+nessuna matrice nel file	no matrix in the file
+Corsa	Run
+Dentro a	Inside
+Impronta SHA-256	SHA-256 fingerprint
+Insieme	Set
+Lunghezza	Length
+Minimo	Minimum
+Nel tratto buono	In the good stretch
+Parametro X	X parameter
+Parametro Y	Y parameter
+X da	X from
+X a	X to
+Y da	Y from
+Y a	Y to
+Picco (punto della traccia)	Peak (trace point)
+Qualità media	Average quality
+qualità media	average quality
+Qualità media del tratto buono	Average quality of the good stretch
+Segnale A	Signal A
+Segnale C	Signal C
+Segnale G	Signal G
+Segnale T	Signal T
+Statistiche	Statistics
+Tratto buono (Q20)	Good stretch (Q20)
+tratto buono (Q20)	good stretch (Q20)
+complemento inverso	reverse complement
+in grigio le estremità sotto Q20	ends below Q20 in grey
+tagliata a	trimmed to
+nessuno: la corsa è tutta sotto Q20	none: the whole run is below Q20
+il file non la scrive	the file does not record it

@@ -38,7 +38,7 @@ pub fn excel(f: &Fcs, s: &Scelte, out: &Path, nome_file: &str, sha: &str) -> Res
     {
         let ws = wb.add_worksheet();
         ws.set_name(tr("Statistiche")).map_err(|x| x.to_string())?;
-        let teste = ["Insieme", "Parametro", "Marcatore", "Eventi", "% del totale", "% del genitore", "Media", "Mediana", "CV %", "Minimo", "Massimo"];
+        let teste = ["Insieme", "Parametro", "Marcatore", "Eventi", "% del totale", "% del padre", "Valore medio", "Mediana", "CV %", "Minimo", "Massimo"];
         for (c, t) in teste.iter().enumerate() {
             x(ws.write_with_format(0, c as u16, tr(t), &titolo))?;
         }
@@ -119,7 +119,7 @@ pub fn excel(f: &Fcs, s: &Scelte, out: &Path, nome_file: &str, sha: &str) -> Res
             r += 1;
             Ok(())
         };
-        riga(&tr("File"), nome_file)?;
+        riga(&tr("Nome del file"), nome_file)?;
         riga(&tr("Impronta SHA-256"), sha)?;
         riga(&tr("Versione"), &f.versione)?;
         riga(&tr("Eventi"), &f.eventi.to_string())?;
@@ -219,7 +219,7 @@ mod prove {
         let dir = std::env::temp_dir().join(format!("cedro-fcs-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = Scelte::default();
-        s.gate.push(Gate { nome: "Alti".into(), px: 0, py: 1, x0: 150.0, x1: 500.0, y0: 0.0, y1: 100.0, dentro: None });
+        s.gate.push(Gate { nome: "Alti".into(), px: 0, py: 1, nx: String::new(), ny: String::new(), x0: 150.0, x1: 500.0, y0: 0.0, y1: 100.0, dentro: None });
         let note = excel(&f, &s, &dir.join("a.xlsx"), "a.fcs", "00").unwrap();
         assert!(note.is_empty());
         assert!(std::fs::metadata(dir.join("a.xlsx")).unwrap().len() > 3000);

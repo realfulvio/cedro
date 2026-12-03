@@ -52,6 +52,11 @@ pub(super) fn registra_esito(out: &Output, pending: &[(PathBuf, PathBuf)]) {
     v.push((out.path.clone(), e));
 }
 
+/// L'esito di un lavoro di Cedro 4 Labs che non è uno strumento (citometria, sequenze): stessa strada.
+pub(super) fn metti_esito(e: Esito) {
+    ULTIMO.with(|x| *x.borrow_mut() = Some(e));
+}
+
 /// Si butta l'esito rimasto (lavoro fallito).
 pub(super) fn scarta_esito() {
     ULTIMO.with(|u| u.borrow_mut().take());

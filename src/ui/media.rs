@@ -30,6 +30,12 @@ pub struct Loaded {
     pub about: Option<super::preview::About>,
     /// L'export di uno strumento di laboratorio (lettore di piastre, qPCR, spettrofotometro…), già letto.
     pub strumento: Option<Arc<crate::strumenti::Lettura>>,
+    /// I dati di un citometro (FCS), già compensati se il file ha la matrice.
+    pub citometria: Option<Arc<crate::citometria::Fcs>>,
+    /// Una corsa Sanger (AB1, SCF).
+    pub sequenza: Option<Arc<crate::sequenze::Sanger>>,
+    /// Perché un file di citometria o di sequenze non si è potuto leggere.
+    pub errore_lab: Option<String>,
 }
 
 /// Quello che il pannello mostra di un vetrino: la riga della coda e le misure dei livelli.
@@ -250,6 +256,14 @@ fn info(path: &Path) -> Loaded {
             out.thumb = about.frames.first().cloned();
             out.about = Some(about);
         }
+        Kind::Citometria => match crate::citometria::apri(path) {
+            Ok(f) => out.citometria = Some(Arc::new(f)),
+            Err(e) => out.errore_lab = Some(e),
+        },
+        Kind::Sequenza => match crate::sequenze::leggi(path) {
+            Ok(s) => out.sequenza = Some(Arc::new(s)),
+            Err(e) => out.errore_lab = Some(e),
+        },
         Kind::Other | Kind::Archive => {
             out.about = Some(super::preview::about_other(path));
             // Lo ZIP di un export (QuantStudio Absolute Q) è un file di strumento.

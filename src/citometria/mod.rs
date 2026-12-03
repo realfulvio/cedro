@@ -10,6 +10,7 @@ pub use fcs::{Fcs, Parametro};
 
 /// Come si disegna un asse.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Default)]
+#[cfg_attr(feature = "android-worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum Scala {
     /// Lineare per FSC, SSC e tempo; logaritmica per le fluorescenze.
     #[default]
@@ -153,10 +154,14 @@ pub fn potenza(e: i32) -> String {
 
 /// Un gate rettangolare su due parametri, in valori veri (non in posizioni dello schermo).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "android-worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Gate {
     pub nome: String,
     pub px: usize,
     pub py: usize,
+    /// I nomi dei due parametri: con loro il gate si ritrova negli altri file della serie.
+    pub nx: String,
+    pub ny: String,
     pub x0: f64,
     pub x1: f64,
     pub y0: f64,
@@ -212,6 +217,7 @@ pub fn statistica(f: &Fcs, p: usize, scelti: Option<&[bool]>) -> Statistica {
 
 /// Le scelte di chi converte un FCS.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "android-worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Scelte {
     pub excel: bool,
     pub csv: bool,
@@ -223,14 +229,50 @@ pub struct Scelte {
     pub compensa: bool,
     pub scala: Scala,
     pub gate: Vec<Gate>,
-    /// Il grafico: i due parametri.
+    /// Il grafico: i due parametri, e i loro nomi per ritrovarli negli altri file.
     pub px: usize,
     pub py: usize,
+    pub nx: String,
+    pub ny: String,
+}
+
+// Le `Options` del motore si confrontano con `Eq`: i limiti dei gate sono numeri veri, mai NaN.
+impl Eq for Scelte {}
+
+impl Scelte {
+    /// Le scelte per un file della serie: assi e gate, fatti guardando un altro file, si ritrovano per
+    /// nome del parametro. Un gate su parametri che il file non ha si lascia fuori (con quelli dentro di lui).
+    pub fn per_file(&self, f: &Fcs) -> Scelte {
+        let trova = |nome: &str, prima: usize| -> Option<usize> {
+            if nome.is_empty() {
+                return (prima < f.np()).then_some(prima);
+            }
+            f.parametri.iter().position(|p| p.nome == nome)
+        };
+        let mut s = self.clone();
+        let (ix, iy) = assi_iniziali(f);
+        s.px = trova(&self.nx, self.px).unwrap_or(ix);
+        s.py = trova(&self.ny, self.py).unwrap_or(iy);
+        let mut nuovi: Vec<Option<usize>> = Vec::with_capacity(self.gate.len());
+        s.gate.clear();
+        for g in &self.gate {
+            let padre = g.dentro.map(|p| nuovi.get(p).copied().flatten());
+            match (trova(&g.nx, g.px), trova(&g.ny, g.py), padre) {
+                (Some(px), Some(py), None | Some(Some(_))) => {
+                    nuovi.push(Some(s.gate.len()));
+                    s.gate.push(Gate { px, py, dentro: padre.flatten(), ..g.clone() });
+                }
+                _ => nuovi.push(None),
+            }
+        }
+        s.gate_eventi = self.gate_eventi.and_then(|i| nuovi.get(i).copied().flatten());
+        s
+    }
 }
 
 impl Default for Scelte {
     fn default() -> Scelte {
-        Scelte { excel: true, csv: false, grafico: false, anonimo: false, solo_gate: false, gate_eventi: None, compensa: true, scala: Scala::Logaritmica, gate: Vec::new(), px: 0, py: 1 }
+        Scelte { excel: true, csv: false, grafico: false, anonimo: false, solo_gate: false, gate_eventi: None, compensa: true, scala: Scala::Logaritmica, gate: Vec::new(), px: 0, py: 1, nx: String::new(), ny: String::new() }
     }
 }
 

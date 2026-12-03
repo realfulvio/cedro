@@ -174,7 +174,8 @@ impl Sanger {
 }
 
 /// Le scelte di chi converte una corsa.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "android-worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Scelte {
     pub fasta: bool,
     pub fastq: bool,

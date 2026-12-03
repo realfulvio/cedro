@@ -58,9 +58,11 @@ pub fn fastq(s: &Sanger, sc: &Scelte, nome_file: &str) -> Result<String, String>
 
 /// Le righe del riassunto: servono al testo, al PDF e all'Excel.
 pub fn riassunto(s: &Sanger, nome_file: &str) -> Vec<(String, String)> {
-    let mut v = vec![(tr("File"), nome_file.to_string()), (tr("Formato"), s.formato.clone())];
+    let mut v = vec![(tr("Nome del file"), nome_file.to_string()), (tr("Formato"), s.formato.clone())];
     for (k, x) in &s.chiavi {
-        v.push((tr(k), x.clone()));
+        // Le sigle dei commenti SCF (NAME, MACH…) sono del file: restano come sono.
+        let voce = if k.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) { k.clone() } else { tr(k) };
+        v.push((voce, x.clone()));
     }
     v.push((tr("Lunghezza"), format!("{} {}", s.len(), tr("basi"))));
     if s.ha_qualita {

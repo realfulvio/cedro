@@ -23,6 +23,16 @@ pub fn sniff(head: &[u8]) -> Option<&'static str> {
     if starts(b"\x89PNG\r\n\x1a\n") {
         return Some("png");
     }
+    // I file dei citometri (FCS) e dei sequenziatori Sanger (ABIF, SCF).
+    if starts(b"FCS2.0") || starts(b"FCS3.0") || starts(b"FCS3.1") || starts(b"FCS3.2") {
+        return Some("fcs");
+    }
+    if starts(b"ABIF") {
+        return Some("ab1");
+    }
+    if starts(b".scf") {
+        return Some("scf");
+    }
     if starts(&[0xFF, 0xD8, 0xFF]) {
         return Some("jpg");
     }

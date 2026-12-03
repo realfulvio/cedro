@@ -92,7 +92,7 @@ fn standard(f: &mut Frame, app: &App) {
     // vecchia alla nuova prendendone il colore), poi icone e nomi sopra.
     let mut tabs: Vec<(R, f32, Option<String>, f32)> = Vec::new();
     let mut tx = 296.0;
-    for (i, cat) in conversioni::CATEGORIES.iter().enumerate() {
+    for (i, cat) in conversioni::CATEGORIES.iter().take(conversioni::CATEGORIE_CEDRO).enumerate() {
         let on = i == app.category;
         // Nel tema base la scheda scelta è in semigrassetto: la misura deve già tenerne conto.
         let tw = f.measure(cat.name, 18.0, SEMI);
@@ -103,7 +103,7 @@ fn standard(f: &mut Frame, app: &App) {
         tabs.push((r, tw, badge, bw));
         tx += r.2 + 6.0;
     }
-    let cats = conversioni::CATEGORIES;
+    let cats = &conversioni::CATEGORIES[..conversioni::CATEGORIE_CEDRO];
     let last = (tabs.len() - 1) as f32;
     let at = f.glide(&Act::Category(usize::MAX), app.category as f32).clamp(0.0, last);
     let (i0, i1) = (at.floor() as usize, at.ceil() as usize);

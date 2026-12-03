@@ -3752,3 +3752,152 @@ Aggiorna	Atualizar
 Il file log.txt e config.txt stanno in %APPDATA%\Cedro.	Os ficheiros log.txt e config.txt estão em %APPDATA%\Cedro.
 Le copie in Cedro/ dentro la cartella del file	As cópias em Cedro/ dentro da pasta do ficheiro
 Ascolto il primo pezzo di audio…	A ouvir a primeira parte do áudio…
+# Cedro 4 Labs: citometria, sequenze, Inizio con la ricerca
+Analizza citometria	Analisar citometria
+Leggi sequenze	Ler sequências
+Citometria	Citometria
+Sequenze	Sequências
+Sequenza	Sequência
+FCS 2.0, 3.0, 3.1, LMD	FCS 2.0, 3.0, 3.1, LMD
+AB1, SCF	AB1, SCF
+Statistiche, eventi e grafici dei citometri a flusso.	Estatísticas, eventos e gráficos dos citômetros de fluxo.
+Sequenze Sanger: FASTA, FASTQ e cromatogramma.	Sequências Sanger: FASTA, FASTQ e cromatograma.
+Statistiche, eventi e grafici	Estatísticas, eventos e gráficos
+Statistiche, gate e grafici	Estatísticas, gates e gráficos
+Sequenza e cromatogramma	Sequência e cromatograma
+FASTA, FASTQ e cromatogramma	FASTA, FASTQ e cromatograma
+File FCS 2.0, 3.0 e 3.1 e LMD dei citometri a flusso (BD, Beckman Coulter, Cytek, Sony…)	Arquivos FCS 2.0, 3.0 e 3.1 e LMD dos citômetros de fluxo (BD, Beckman Coulter, Cytek, Sony…)
+Corse Sanger AB1 e SCF (Applied Biosystems 3130, 3500, 3730, SeqStudio)	Corridas Sanger AB1 e SCF (Applied Biosystems 3130, 3500, 3730, SeqStudio)
+Dot plot	Dot plot
+Istogramma	Histograma
+Cromatogramma	Cromatograma
+Logaritmica	Logarítmica
+Biesponenziale	Biexponencial
+Parametro	Parâmetro
+Parametri	Parâmetros
+Marcatore	Marcador
+Mediana	Mediana
+Popolazione	População
+Popolazioni	Populações
+Eventi	Eventos
+% del padre	% do pai
+% del totale	% do total
+Tutti gli eventi	Todos os eventos
+Solo il gate che guardi	Só o gate que você está vendo
+Scegli qui sotto il gate da guardare: escono i suoi eventi.	Escolha abaixo o gate a ver: saem os seus eventos.
+Compensa con la matrice del file	Compensar com a matriz do arquivo
+$SPILLOVER, come l'ha salvata il citometro	$SPILLOVER, como o citômetro a guardou
+statistiche, gate, eventi e strumento	estatísticas, gates, eventos e instrumento
+un evento per riga	um evento por linha
+Grafico (PNG)	Gráfico (PNG)
+il dot plot con i gate, come lo vedi	o dot plot com os gates, como você o vê
+Copia anonima (FCS)	Cópia anônima (FCS)
+senza nome del paziente, date e operatore	sem nome do paciente, datas e operador
+Trascina sul grafico per disegnare un gate.	Arraste no gráfico para desenhar um gate.
+Trascina sul grafico per un altro gate; nel pannello scegli quale guardare.	Arraste no gráfico para outro gate; no painel escolha qual ver.
+Questo file non ha i parametri di qualche gate: per lui quei gate non contano.	Este arquivo não tem os parâmetros de alguns gates: para ele esses gates não contam.
+I gate si disegnano trascinando sul dot plot e valgono per tutti i file in coda.	Os gates desenham-se arrastando no dot plot e valem para todos os arquivos da fila.
+matrice di compensazione nel file	matriz de compensação no arquivo
+senza matrice di compensazione	sem matriz de compensação
+più insiemi di dati: si legge il primo	vários conjuntos de dados: lê-se o primeiro
+eventi	eventos
+evento	evento
+parametri	parâmetros
+mediana	mediana
+Tolte dalla copia:	Retirados da cópia:
+Excel tiene al più	O Excel guarda no máximo
+eventi: gli altri sono nel CSV.	eventos: os outros estão no CSV.
+{#} eventi · {#} parametri → {}	{} eventos · {} parâmetros → {}
+1 evento · {#} parametri → {}	1 evento · {} parâmetros → {}
+{#} basi → {}	{} bases → {}
+~grafico	gráfico
+~copia anonima	cópia anônima
+~testo	texto
+FASTQ non scritto	FASTQ não escrito
+basi	bases
+Tratto buono	Trecho bom
+tratto buono	trecho bom
+in grigio le estremità tagliate sotto Q20	a cinzento as pontas cortadas abaixo de Q20
+Nessun tratto sopra Q20: si terrebbe una sequenza vuota.	Nenhum trecho acima de Q20: a sequência ficaria vazia.
+Il file non ha basi lette.	O arquivo não tem bases lidas.
+Il file non ha i valori di qualità delle basi.	O arquivo não tem os valores de qualidade das bases.
+Q media	Q média
+senza qualità	sem qualidade
+la sequenza, 60 basi per riga	a sequência, 60 bases por linha
+con la qualità di ogni base (Phred+33)	com a qualidade de cada base (Phred+33)
+il file non ha la qualità: non si può fare	o arquivo não tem qualidade: não é possível
+Cromatogramma (PDF)	Cromatograma (PDF)
+le tracce con basi e qualità, su A4	os traços com bases e qualidade, em A4
+a blocchi di 10 con i numeri	em blocos de 10 com os números
+una riga per base, con qualità e picco	uma linha por base, com qualidade e pico
+il file non ha la qualità: si tiene tutto	o arquivo não tem qualidade: mantém-se tudo
+si tengono le basi	mantêm-se as bases
+di	de
+nessun tratto sopra Q20	nenhum trecho acima de Q20
+Taglia le estremità sotto Q20	Cortar as pontas abaixo de Q20
+Complemento inverso	Complemento inverso
+per leggere il filamento opposto	para ler a cadeia oposta
+Oppure	Ou
+nome del paziente e dati nascosti	nome do paciente e dados ocultos
+più immagini in una tavola	várias imagens numa prancha
+Trascinalo qui dentro: Cedro apre la pagina giusta. Oppure cerca il formato, o scegli il tipo di dato.	Arraste-o para aqui: o Cedro abre a página certa. Ou procure o formato, ou escolha o tipo de dado.
+Cerca un formato o uno strumento: FCS, AB1, CZI, NanoZoomer, Tecan…	Procure um formato ou um instrumento: FCS, AB1, CZI, NanoZoomer, Tecan…
+Nessun formato per	Nenhum formato para
+Trascina comunque il file: se Cedro lo sa leggere, apre la pagina giusta.	Arraste o arquivo mesmo assim: se o Cedro o souber ler, abre a página certa.
+altri: scrivi qualcosa di più preciso	outros: escreva algo mais preciso
+Piastre e strumenti	Placas e instrumentos
+CSV, Excel, qPCR	CSV, Excel, qPCR
+PDF, Word	PDF, Word
+SVS · NDPI · MRXS	SVS · NDPI · MRXS
+FCS · LMD	FCS · LMD
+AB1 · SCF	AB1 · SCF
+Vetrino digitale	Lâmina digital
+Radiografia, TAC, ecografia	Radiografia, TAC, ecografia
+Immagine a 16 bit, OME-TIFF	Imagem de 16 bits, OME-TIFF
+Citometria a flusso 2.0, 3.0, 3.1	Citometria de fluxo 2.0, 3.0, 3.1
+Citometria a flusso	Citometria de fluxo
+Sequenziamento Sanger	Sequenciação Sanger
+Referto, documento	Laudo, documento
+Referto Word	Laudo Word
+FASTA	FASTA
+FASTQ	FASTQ
+Valore medio	Média
+Basi sotto Q20	Bases abaixo de Q20
+Basi	Bases
+Chiave	Chave
+Valore	Valor
+Voce	Item
+Versione	Versão
+Compensazione	Compensação
+applicata	aplicada
+nel file, non applicata	no arquivo, não aplicada
+nessuna matrice nel file	nenhuma matriz no arquivo
+Corsa	Corrida
+Dentro a	Dentro de
+Impronta SHA-256	Impressão SHA-256
+Insieme	Conjunto
+Lunghezza	Comprimento
+Minimo	Mínimo
+Nel tratto buono	No trecho bom
+Parametro X	Parâmetro X
+Parametro Y	Parâmetro Y
+X da	X de
+X a	X até
+Y da	Y de
+Y a	Y até
+Picco (punto della traccia)	Pico (ponto do traço)
+Qualità media	Qualidade média
+qualità media	qualidade média
+Qualità media del tratto buono	Qualidade média do trecho bom
+Segnale A	Sinal A
+Segnale C	Sinal C
+Segnale G	Sinal G
+Segnale T	Sinal T
+Statistiche	Estatísticas
+Tratto buono (Q20)	Trecho bom (Q20)
+tratto buono (Q20)	trecho bom (Q20)
+complemento inverso	complemento reverso
+in grigio le estremità sotto Q20	em cinza as pontas abaixo de Q20
+tagliata a	cortada em
+nessuno: la corsa è tutta sotto Q20	nenhum: a corrida toda está abaixo de Q20
+il file non la scrive	o arquivo não a registra

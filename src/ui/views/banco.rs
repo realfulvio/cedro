@@ -62,7 +62,7 @@ fn categories(f: &mut Frame, app: &App, bottom: f32) {
     f.vline(NAV_W - 1.0, BAR, bottom - BAR);
     // Il riquadro della categoria scelta scivola dalla vecchia alla nuova prendendone il colore.
     if app.activity == Activity::Convert {
-        let cats = conversioni::CATEGORIES;
+        let cats = &conversioni::CATEGORIES[..conversioni::CATEGORIE_CEDRO];
         let at = f.glide(&Act::Category(usize::MAX), app.category as f32).clamp(0.0, (cats.len() - 1) as f32);
         let (i0, i1) = (at.floor() as usize, at.ceil() as usize);
         let k = at - i0 as f32;
@@ -71,7 +71,7 @@ fn categories(f: &mut Frame, app: &App, bottom: f32) {
         f.p.rrect(-8.0, y, NAV_W - 6.0 + 8.0, 56.0, 8.0, Some(mix(kc, pal.bg, 0.8)), None);
         f.p.rrect(0.0, y + 12.0, 5.0, 32.0, 2.5, Some(kc), None);
     }
-    for (i, cat) in conversioni::CATEGORIES.iter().enumerate() {
+    for (i, cat) in conversioni::CATEGORIES.iter().take(conversioni::CATEGORIE_CEDRO).enumerate() {
         let y = BAR + 20.0 + i as f32 * 62.0;
         let on = i == app.category && app.activity == Activity::Convert;
         let act = Act::Category(i);

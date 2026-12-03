@@ -468,6 +468,8 @@ pub fn kind_bright(kind: crate::engine::Kind) -> Rgb {
         Kind::Text => hex(0x35C6D2),
         Kind::Audio => hex(0xFF8A3D),
         Kind::Video => hex(0xA982EE),
+        Kind::Citometria => hex(0x8C96F0),
+        Kind::Sequenza => hex(0xA6D93B),
         Kind::Archive | Kind::Other => hex(0xF2B631),
     }
 }
@@ -497,6 +499,8 @@ pub fn lab_colors(lab: super::model::Lab) -> (Rgb, Rgb) {
         Lab::Pdf => (hex(0xC8323C), hex(0xFF6B78)),
         Lab::Video => (hex(0x1E8A55), hex(0x3DCB8A)),
         Lab::Firma => (hex(0x5B4BD1), hex(0x9A8CF8)),
+        Lab::Citometria => (hex(0x4350C8), hex(0x8C96F0)),
+        Lab::Sequenze => (hex(0x4F7D00), hex(0xA6D93B)),
     }
 }
 
@@ -582,6 +586,8 @@ pub fn kind_color(kind: crate::engine::Kind) -> Rgb {
         Kind::Text => hex(0x0D7C8F),
         Kind::Audio => hex(0xD4570E),
         Kind::Video => hex(0x7A3FC8),
+        Kind::Citometria => hex(0x4350C8),
+        Kind::Sequenza => hex(0x4F7D00),
         Kind::Archive | Kind::Other => hex(0xA2760A),
     }
 }
