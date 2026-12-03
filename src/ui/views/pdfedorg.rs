@@ -58,10 +58,13 @@ pub(super) fn organizer(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
     f.p.fill(bar.0, bar.1 + BAR - 1.0, bar.2, 1.0, mix(e.e2, WHITE, 0.10));
     let title = if ns == 0 { "Clic per scegliere una o più pagine".to_string() } else if ns == 1 { "1 pagina scelta".to_string() } else { format!("{ns} pagine scelte") };
     let by = r.1 + 10.0;
-    f.p.text(&title, r.0 + 18.0, r.1, 260.0, BAR, 13.5, BOLD, WHITE, TA::Left);
-    let mut x = r.0 + 18.0 + f.measure(&title, 13.5, BOLD) + 24.0;
-    let one = ns > 0;
     let all = if ns == n { "Nessuna" } else { "Tutte" };
+    // In una zona molto stretta (il telefono) anche il titolo lascia posto ai pulsanti: resta il numero delle scelte.
+    let icone = 5.0 * 38.0 + 4.0 * 8.0 + 16.0 + f.measure(all, 12.5, BOLD) + 44.0;
+    let title = if 18.0 + f.measure(&title, 13.5, BOLD) + 24.0 + icone > r.2 - 12.0 { if ns == 0 { String::new() } else { ns.to_string() } } else { title };
+    f.p.text(&title, r.0 + 18.0, r.1, 260.0, BAR, 13.5, BOLD, WHITE, TA::Left);
+    let mut x = r.0 + 18.0 + if title.is_empty() { -6.0 } else { f.measure(&title, 13.5, BOLD) + 24.0 };
+    let one = ns > 0;
     let labels = ["Ruota a sinistra", "Ruota a destra", "Duplica", "Estrai", "Elimina", all];
     let full: f32 = labels.iter().map(|l| f.measure(l, 12.5, BOLD) + 44.0).sum::<f32>() + 5.0 * 8.0 + 8.0;
     // Se la zona è stretta restano le icone (la scritta compare nel pannello a destra).

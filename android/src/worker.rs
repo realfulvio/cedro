@@ -214,7 +214,8 @@ fn esegui(mut r: Richiesta) -> Result<(PathBuf, String), String> {
         cedro::trascrizione::run_cancellable(&[r.file.clone()], &req, Some(&r.out), &r.opts, &CANCEL, &|e| match e {
             Event::Audio { secs } => {duration.set(secs);emetti(Evento::Audio(r.file.clone(),secs));},
             Event::Segment(s) => emetti(Evento::Frase(r.file.clone(),s)),
-            Event::Percent { percent, .. } => emetti(Evento::Progresso(percent as u32 * 10)),
+            // Almeno 1 (0,1 %): da qui il motore trascrive, anche se whisper non ha ancora dato una percentuale.
+            Event::Percent { percent, .. } => emetti(Evento::Progresso((percent as u32 * 10).max(1))),
             Event::Log(l) => emetti(Evento::Passo(l.key, l.text)),
             Event::Finished { result: r, .. } => *result.lock().unwrap_or_else(|e| e.into_inner()) = Some(r),
         });

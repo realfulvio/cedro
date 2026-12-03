@@ -50,8 +50,8 @@ pub fn formati(kind: Kind) -> Vec<Slice> {
 }
 
 pub const MODELLI: [&str; 5] = ["%nome%", "%data%", "%ora%", "%ext%", "%caso%"];
-const DPI: [u32; 4] = [100, 144, 200, 300];
-const LINGUE_OCR: [(&str, &str); 3] = [("auto", "Automatica"), ("it", "Italiano"), ("en", "English")];
+pub(super) const DPI: [u32; 4] = [100, 144, 200, 300];
+pub(super) const LINGUE_OCR: [(&str, &str); 3] = [("auto", "Automatica"), ("it", "Italiano"), ("en", "English")];
 
 impl App {
     /// Apre «Altre opzioni» sul formato `id` (o il primo).
@@ -109,9 +109,7 @@ impl App {
     pub(super) fn azione_opzioni(&mut self, az: OpzAz) -> Effetto {
         match az {
             OpzAz::Indietro => {
-                if self.impostazioni {
-                    self.impostazioni = false;
-                } else if let Some(o) = self.opzioni.take() {
+                if let Some(o) = self.opzioni.take() {
                     match o.da_casa {
                         Some(k) => self.da_opzioni(k, o.formato, o.valori),
                         None => {
@@ -175,11 +173,7 @@ impl App {
                     }
                 }
             }
-            OpzAz::ApriImpostazioni => {
-                self.impostazioni = true;
-                self.scorri = 0.0;
-                return Effetto::Ridisegna;
-            }
+            OpzAz::ApriImpostazioni => return self.apri_impostazioni(Some(2)),
             OpzAz::Gettone(k) => {
                 let t = MODELLI[k as usize % MODELLI.len()];
                 if !self.modello_nome.is_empty() && !self.modello_nome.ends_with(['_', '-', ' ']) {
@@ -400,59 +394,6 @@ impl App {
         if let Some(a) = az {
             self.colpi.push((super::Forma::R(bt), a));
         }
-    }
-
-    pub(super) fn pagina_impostazioni(&mut self, p: &mut Painter, w: f32, h: f32) {
-        let pal = self.pal();
-        self.barra_con(p, w, "Impostazioni", "");
-        let vista = (0.0, BARRA, w, h - BARRA);
-        let ampio = w > 700.0;
-        let cw = if ampio { 560.0 } else { w - 32.0 };
-        let x = if ampio { (w - cw) / 2.0 } else { 16.0 };
-        p.push_clip(vista.0, vista.1, vista.2, vista.3);
-        self.pdf.campo_vis = None;
-        let mut y = BARRA + 4.0 - self.scorri;
-        y += self.etichetta_opz(p, x, y, cw, "Nome del file nuovo");
-        let m = self.modello_nome.clone();
-        self.campo_testo(p, (x, y, cw, 52.0), Campo::Modello, &m, "Come l'originale", "", false, vista);
-        y += 60.0;
-        let voci: Vec<(String, bool)> = MODELLI.iter().map(|t| (t.to_string(), false)).collect();
-        y += self.gettoni(p, x, y, cw, &voci, None, |i| Azione::Opz(OpzAz::Gettone(i as u8)), vista) + 6.0;
-        let esempio = cedro::name_example(&m, "verbale", "pdf").map(|n| format!("{n}.pdf")).unwrap_or_else(|| "verbale.pdf".into());
-        let ew = p.measure("Esempio: ", 14.0, Weight::Regular);
-        p.text("Esempio: ", x + 2.0, y, ew, 24.0, 14.0, Weight::Regular, pal.muted, Align::Left);
-        p.text(&esempio, x + 2.0 + ew, y, cw - ew, 24.0, 14.0, Weight::Semibold, pal.text, Align::Left);
-        y += 34.0;
-        y += self.etichetta_opz(p, x, y, cw, "Se il file esiste già");
-        let k = match self.esiste {
-            Exists::Replace => 1,
-            Exists::Skip => 2,
-            _ => 0,
-        };
-        self.pillole_in(p, (x, y, cw, TOCCO), &["Numera -2, -3", "Sostituisci", "Salta"], k, |i| Azione::Opz(OpzAz::Esiste(i as u8)), vista);
-        y += TOCCO + 12.0;
-        let q = self.qualita.to_string();
-        y += self.passi(p, x, y, cw, "Qualità predefinita", "JPEG, WebP, MP3, video", &q, Azione::Opz(OpzAz::Qualita(-1)), Azione::Opz(OpzAz::Qualita(1)), vista) + 8.0;
-        y += self.etichetta_opz(p, x, y, cw, "Risoluzione delle pagine PDF");
-        let voci: Vec<(String, bool)> = DPI.iter().map(|d| (format!("{d} dpi"), false)).collect();
-        let pos = DPI.iter().position(|d| *d == self.imp.pdf_dpi);
-        y += self.gettoni(p, x, y, cw, &voci, pos, |i| Azione::Opz(OpzAz::Dpi(DPI[i])), vista);
-        y += p.text_wrap("PDF in JPG e PNG", x + 2.0, y + 4.0, cw, 13.0, Weight::Regular, pal.muted, 18.0, 1) + 14.0;
-        y += self.etichetta_opz(p, x, y, cw, "Lingua dell'OCR");
-        let lk = LINGUE_OCR.iter().position(|(c, _)| *c == self.imp.ocr_lang).unwrap_or(0);
-        let nomi: Vec<&str> = LINGUE_OCR.iter().map(|(_, n)| *n).collect();
-        self.pillole_in(p, (x, y, cw, TOCCO), &nomi, lk, |i| Azione::Opz(OpzAz::LinguaOcr(i as u8)), vista);
-        y += TOCCO + 12.0;
-        let n = if self.imp.ocr_max == 0 { "Tutte".to_string() } else { self.imp.ocr_max.to_string() };
-        y += self.passi(p, x, y, cw, "Pagine massime per l'OCR", "Oltre, dice quali ha lasciato fuori", &n, Azione::Opz(OpzAz::PagineOcr(-10)), Azione::Opz(OpzAz::PagineOcr(10)), vista) + 8.0;
-        super::sollevato(p, pal, self.scuro(), x, y, cw, 64.0, 16.0);
-        p.text("Dove salvare", x + 14.0, y + 8.0, cw - 28.0, 26.0, 16.0, Weight::Semibold, pal.text, Align::Left);
-        p.text("Documenti/Cedro, sul telefono", x + 14.0, y + 34.0, cw - 28.0, 20.0, 13.0, Weight::Regular, pal.muted, Align::Left);
-        y += 72.0;
-        p.pop_clip();
-        self.scorri_max = (y + 16.0 + self.scorri - h).max(0.0);
-        self.scorri = self.scorri.min(self.scorri_max);
-        self.tieni_campo(vista);
     }
 }
 
