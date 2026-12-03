@@ -3899,3 +3899,22 @@ in grigio le estremità sotto Q20	en gris los extremos por debajo de Q20
 tagliata a	recortada a
 nessuno: la corsa è tutta sotto Q20	ninguno: toda la carrera está por debajo de Q20
 il file non la scrive	el archivo no la guarda
+il file non ha basi lette	el archivo no tiene bases leídas
+la corsa è tutta sotto Q20: togli «Taglia le estremità» per avere la sequenza intera	toda la carrera está por debajo de Q20: desactiva «Recortar los extremos» para obtener la secuencia completa
+Scala lineare: dimensione e granularità	Escala lineal: tamaño y granularidad
+Gli indirizzi dei dati del file FCS sono sbagliati.	Las direcciones de los datos del archivo FCS son incorrectas.
+Il file FCS ha i dati come istogrammi (modo C o U): Cedro legge solo i file a eventi (modo L).	El archivo FCS guarda histogramas (modo C o U): Cedro solo lee archivos de eventos (modo L).
+Il file FCS ha un numero di parametri impossibile.	El archivo FCS tiene un número de parámetros imposible.
+Il file FCS non dice quanti parametri ha ($PAR).	El archivo FCS no indica cuántos parámetros tiene ($PAR).
+Il file FCS usa numeri interi con un numero di bit che non è un multiplo di 8: non è ancora letto.	El archivo FCS usa enteros con un número de bits que no es múltiplo de 8: todavía no se lee.
+Il file FCS usa un tipo di dati sconosciuto	El archivo FCS usa un tipo de datos desconocido
+Il segmento TEXT del file FCS è vuoto.	El segmento TEXT del archivo FCS está vacío.
+L'intestazione del file FCS è rovinata.	La cabecera del archivo FCS está dañada.
+La matrice di compensazione del file non si può invertire.	La matriz de compensación del archivo no se puede invertir.
+Non riesco a leggere il file	No puedo leer el archivo
+Non è un file FCS.	No es un archivo FCS.
+Nessun gate disegnato: le statistiche sono su tutti gli eventi.	Ningún gate dibujado: las estadísticas son sobre todos los eventos.
+Il file non ha la qualità delle basi: il FASTQ non si può fare.	El archivo no tiene la calidad de las bases: no se puede hacer el FASTQ.
+Il file AB1 è rovinato.	El archivo AB1 está dañado.
+Il file SCF è rovinato.	El archivo SCF está dañado.
+Non è un file di sequenziamento AB1 o SCF.	No es un archivo de secuenciación AB1 o SCF.

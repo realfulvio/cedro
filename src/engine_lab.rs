@@ -91,6 +91,12 @@ pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
     if s.is_empty() {
         return Err(err("il file non ha basi lette"));
     }
+    if sc.taglia && (sc.fasta || sc.fastq) {
+        let (a, b) = s.taglio(crate::sequenze::SOGLIA_Q20);
+        if b <= a {
+            return Err(err("la corsa è tutta sotto Q20: togli «Taglia le estremità» per avere la sequenza intera"));
+        }
+    }
     let base = stem(path);
     let fa = if sc.fasta { Some(reserve(dir, &base, "fasta")?) } else { None };
     let fq = if sc.fastq { Some(reserve(dir, &base, "fastq")?) } else { None };

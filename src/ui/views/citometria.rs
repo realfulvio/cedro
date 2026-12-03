@@ -234,6 +234,11 @@ fn comandi(f: &mut Frame, fcs: &Fcs, s: &Scelte, assi: &[(u8, &str, usize)], sca
             x += 46.0;
         }
     }
+    // FSC, SSC e tempo stanno sempre in scala lineare: con soli assi così la scelta non cambierebbe niente.
+    if assi.iter().all(|(_, _, i)| fcs.parametri.get(*i).is_none_or(|p| p.lineare())) {
+        f.p.text("Scala lineare: dimensione e granularità", r.0 + r.2 - seg_w, r.1, seg_w, r.3, 14.0, SANS, pal.muted, Align::Right);
+        return;
+    }
     let voci: Vec<(&str, bool, Act)> = scale().iter().map(|(sc, t)| (*t, s.scala == *sc, a(CitoAct::Scala(*sc)))).collect();
     segmento(f, (r.0 + r.2 - seg_w, r.1, seg_w, r.3), &voci);
 }

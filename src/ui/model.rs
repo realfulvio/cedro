@@ -2400,6 +2400,8 @@ impl App {
             (crate::engine::Kind::Image, "rot90") => ("nomefile-ruotato", "png"),
             (crate::engine::Kind::Image, "ocr") => ("nomefile", "txt"),
             (crate::engine::Kind::Image, "jpeg") => ("nomefile", "jpg"),
+            (crate::engine::Kind::Citometria, _) => ("nomefile", "xlsx"),
+            (crate::engine::Kind::Sequenza, _) => ("nomefile", "fasta"),
             (_, e) => ("nomefile", e),
         };
         (name, ext)

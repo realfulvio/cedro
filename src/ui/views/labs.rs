@@ -203,7 +203,7 @@ fn frame(f: &mut Frame, app: &App) {
     }
     // Il bordo della barra si trascina: da sole icone fino a larga.
     let rw = rail_w(f);
-    grip(f, (rw - 7.0, TOP + 4.0, 10.0, f.h - TOP - STATUS - 8.0), Act::LabRailGrip);
+    grip(f, (rw - 7.0, TOP + 4.0, 14.0, f.h - TOP - STATUS - 8.0), Act::LabRailGrip);
     let small = rail_icons(f);
     let (toggle_label, toggle_icon) = rail_toggle(small);
     let items = [(toggle_label, toggle_icon, Act::RailToggle), ("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)];
@@ -505,7 +505,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     }
     // Il bordo del pannello, tra il file e i comandi: si trascina per dare più spazio all'uno o agli altri.
     if !(app.lab == Lab::Home && app.files.is_empty()) && !matches!(app.lab, Lab::Referti | Lab::Trascrivi) {
-        grip(f, (stage.0 + stage.2, area.1 + 8.0, PAD, area.3 - 16.0), Act::LabSideGrip);
+        grip(f, (stage.0 + stage.2 - 2.0, area.1 + 8.0, PAD + 4.0, area.3 - 16.0), Act::LabSideGrip);
     }
 }
 

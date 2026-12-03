@@ -65,7 +65,7 @@ fn corsa(app: &App, s: &Arc<Sanger>) -> Rc<Corsa> {
 /// Le basi che si vedono sul cromatogramma, da `a` a `b` escluso.
 fn finestra(app: &App, n: usize, w: f32) -> (usize, usize) {
     let quante = basi_per_vista(w).min(n.max(1));
-    let centro = app.seq.centro * n as f32;
+    let centro = app.seq_centro() * n as f32;
     let a = (centro - quante as f32 / 2.0).round().clamp(0.0, n.saturating_sub(quante) as f32) as usize;
     (a, (a + quante).min(n))
 }
@@ -141,7 +141,8 @@ fn cromatogramma(f: &mut Frame, app: &App, c: &Corsa, r: R) {
     let (ba, bb) = finestra(app, n, cr.2);
     let s0 = grafico::bordo(s, ba);
     let s1 = grafico::bordo(s, bb).max(s0 + 1.0);
-    let xc = |cmp: f64| cr.0 + ((cmp - s0) / (s1 - s0)) as f32 * cr.2;
+    // Un margine ai lati: la prima e l'ultima lettera (e i numeri) non finiscono tagliate a metà.
+    let xc = |cmp: f64| cr.0 + 8.0 + ((cmp - s0) / (s1 - s0)) as f32 * (cr.2 - 16.0);
     let hq = if s.ha_qualita { 30.0 } else { 0.0 };
     let (hn, hb) = (18.0, 24.0);
     let tt = cr.1 + hq + hn + hb + 6.0;
@@ -166,14 +167,19 @@ fn cromatogramma(f: &mut Frame, app: &App, c: &Corsa, r: R) {
             f.p.fill(xa + 0.6, cr.1 + hq - hh, (xb - xa - 1.2).max(0.5), hh, if q >= 20.0 { Q_BUONA } else { Q_BASSA });
         }
         let y20 = cr.1 + hq - hq * 20.0 / 60.0;
-        f.p.rrect_line(cr.0, y20, cr.2, 0.01, 0.0, (0x43, 0x50, 0xC8), 0.8, 0.9, Some((4.0, 3.0)));
+        let mut x = cr.0;
+        while x < cr.0 + cr.2 {
+            f.p.fill(x, y20 - 0.5, 4.0f32.min(cr.0 + cr.2 - x), 1.0, (0x1E, 0x22, 0x5C));
+            x += 7.0;
+        }
     }
     // I numeri ogni 10 basi e le basi.
     for i in ba..bb {
         let Some(&p) = s.picchi.get(i) else { break };
         let xp = xc(p as f64);
         if (i + 1) % 10 == 0 {
-            f.text_c(&d(&(i + 1).to_string()), (xp - 30.0, cr.1 + hq, 60.0, hn), 12.5, SANS, pal.muted);
+            let xn = xp.clamp(cr.0 + 14.0, cr.0 + cr.2 - 14.0);
+            f.text_c(&d(&(i + 1).to_string()), (xn - 30.0, cr.1 + hq, 60.0, hn), 12.5, SANS, pal.muted);
         }
         let b = s.basi[i];
         let col = if i < ta || i >= tb { mix(rgb(grafico::colore_base(b)), WHITE, 0.45) } else { rgb(grafico::colore_base(b)) };

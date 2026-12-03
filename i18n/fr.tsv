@@ -3901,3 +3901,22 @@ in grigio le estremità sotto Q20	en gris les extrémités sous Q20
 tagliata a	coupée à
 nessuno: la corsa è tutta sotto Q20	aucune : tout le run est sous Q20
 il file non la scrive	le fichier ne l'enregistre pas
+il file non ha basi lette	le fichier ne contient aucune base lue
+la corsa è tutta sotto Q20: togli «Taglia le estremità» per avere la sequenza intera	tout le run est sous Q20 : désactivez « Couper les extrémités » pour obtenir la séquence entière
+Scala lineare: dimensione e granularità	Échelle linéaire : taille et granularité
+Gli indirizzi dei dati del file FCS sono sbagliati.	Les adresses des données du fichier FCS sont erronées.
+Il file FCS ha i dati come istogrammi (modo C o U): Cedro legge solo i file a eventi (modo L).	Le fichier FCS contient des histogrammes (mode C ou U) : Cedro ne lit que les fichiers en mode liste (mode L).
+Il file FCS ha un numero di parametri impossibile.	Le fichier FCS a un nombre de paramètres impossible.
+Il file FCS non dice quanti parametri ha ($PAR).	Le fichier FCS n'indique pas combien de paramètres il contient ($PAR).
+Il file FCS usa numeri interi con un numero di bit che non è un multiplo di 8: non è ancora letto.	Le fichier FCS utilise des entiers dont le nombre de bits n'est pas un multiple de 8 : il n'est pas encore lu.
+Il file FCS usa un tipo di dati sconosciuto	Le fichier FCS utilise un type de données inconnu
+Il segmento TEXT del file FCS è vuoto.	Le segment TEXT du fichier FCS est vide.
+L'intestazione del file FCS è rovinata.	L'en-tête du fichier FCS est endommagé.
+La matrice di compensazione del file non si può invertire.	La matrice de compensation du fichier n'est pas inversible.
+Non riesco a leggere il file	Impossible de lire le fichier
+Non è un file FCS.	Ce n'est pas un fichier FCS.
+Nessun gate disegnato: le statistiche sono su tutti gli eventi.	Aucun gate tracé : les statistiques portent sur tous les événements.
+Il file non ha la qualità delle basi: il FASTQ non si può fare.	Le fichier n'a pas la qualité des bases : impossible de faire le FASTQ.
+Il file AB1 è rovinato.	Le fichier AB1 est endommagé.
+Il file SCF è rovinato.	Le fichier SCF est endommagé.
+Non è un file di sequenziamento AB1 o SCF.	Ce n'est pas un fichier de séquençage AB1 ou SCF.

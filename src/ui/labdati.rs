@@ -128,11 +128,13 @@ pub struct Seq {
     pub vista: VistaSeq,
     /// Dove sta il centro della finestra sul cromatogramma, da 0 (inizio della corsa) a 1 (fine).
     pub centro: f32,
+    /// Il file a cui si riferisce `centro`: un'altra corsa riparte dall'inizio.
+    pub file: Option<std::path::PathBuf>,
 }
 
 impl Default for Seq {
     fn default() -> Seq {
-        Seq { scelte: sequenze::Scelte::default(), vista: VistaSeq::Cromatogramma, centro: 0.0 }
+        Seq { scelte: sequenze::Scelte::default(), vista: VistaSeq::Cromatogramma, centro: 0.0, file: None }
     }
 }
 
@@ -338,10 +340,11 @@ impl App {
             SeqAct::Inverso => self.seq.scelte.inverso = !self.seq.scelte.inverso,
             SeqAct::Panoramica => {}
             SeqAct::Passo(d) => {
-                let Some((_, s)) = self.seq_corrente() else { return };
+                let Some((i, s)) = self.seq_corrente() else { return };
                 let n = s.len().max(1) as f32;
                 // Una schermata è circa 90 basi: si va avanti di poco meno, così si ritrova dove si era.
-                self.seq.centro = (self.seq.centro + d as f32 * 80.0 / n).clamp(0.0, 1.0);
+                self.seq.centro = (self.seq_centro() + d as f32 * 80.0 / n).clamp(0.0, 1.0);
+                self.seq.file = Some(self.files[i].path.clone());
             }
         }
     }
@@ -349,6 +352,15 @@ impl App {
     /// La striscia di tutta la corsa: dove si preme (o si trascina) va il centro della finestra.
     pub fn seq_panoramica(&mut self, frac: f32) {
         self.seq.centro = frac.clamp(0.0, 1.0);
+        self.seq.file = self.seq_corrente().map(|(i, _)| self.files[i].path.clone());
+    }
+
+    /// Dove sta la finestra sul cromatogramma della corsa che si guarda (all'inizio se è un'altra corsa).
+    pub fn seq_centro(&self) -> f32 {
+        match self.seq_corrente() {
+            Some((i, _)) if self.seq.file.as_ref() == Some(&self.files[i].path) => self.seq.centro,
+            _ => 0.0,
+        }
     }
 
     /// Una chiave che cambia quando cambia quello che esce dai file di questa pagina.

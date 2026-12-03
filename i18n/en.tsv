@@ -3913,3 +3913,22 @@ in grigio le estremità sotto Q20	ends below Q20 in grey
 tagliata a	trimmed to
 nessuno: la corsa è tutta sotto Q20	none: the whole run is below Q20
 il file non la scrive	the file does not record it
+il file non ha basi lette	the file has no called bases
+la corsa è tutta sotto Q20: togli «Taglia le estremità» per avere la sequenza intera	the whole run is below Q20: turn off “Trim the ends” to get the full sequence
+Scala lineare: dimensione e granularità	Linear scale: size and granularity
+Gli indirizzi dei dati del file FCS sono sbagliati.	The data offsets in the FCS file are wrong.
+Il file FCS ha i dati come istogrammi (modo C o U): Cedro legge solo i file a eventi (modo L).	The FCS file stores histograms (mode C or U): Cedro only reads list-mode files (mode L).
+Il file FCS ha un numero di parametri impossibile.	The FCS file has an impossible number of parameters.
+Il file FCS non dice quanti parametri ha ($PAR).	The FCS file does not say how many parameters it has ($PAR).
+Il file FCS usa numeri interi con un numero di bit che non è un multiplo di 8: non è ancora letto.	The FCS file uses integers whose bit width is not a multiple of 8: it cannot be read yet.
+Il file FCS usa un tipo di dati sconosciuto	The FCS file uses an unknown data type
+Il segmento TEXT del file FCS è vuoto.	The TEXT segment of the FCS file is empty.
+L'intestazione del file FCS è rovinata.	The FCS file header is damaged.
+La matrice di compensazione del file non si può invertire.	The compensation matrix in the file cannot be inverted.
+Non riesco a leggere il file	Cannot read the file
+Non è un file FCS.	This is not an FCS file.
+Nessun gate disegnato: le statistiche sono su tutti gli eventi.	No gate drawn: statistics cover all events.
+Il file non ha la qualità delle basi: il FASTQ non si può fare.	The file has no base qualities: the FASTQ cannot be made.
+Il file AB1 è rovinato.	The AB1 file is damaged.
+Il file SCF è rovinato.	The SCF file is damaged.
+Non è un file di sequenziamento AB1 o SCF.	This is not an AB1 or SCF sequencing file.

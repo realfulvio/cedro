@@ -253,6 +253,10 @@ impl Scelte {
         let (ix, iy) = assi_iniziali(f);
         s.px = trova(&self.nx, self.px).unwrap_or(ix);
         s.py = trova(&self.ny, self.py).unwrap_or(iy);
+        // Un canale che manca in questo file non deve dare X uguale a Y (una diagonale che non dice niente).
+        if s.px == s.py && f.np() > 1 {
+            (s.px, s.py) = if ix != iy { (ix, iy) } else { (s.px, (s.px + 1) % f.np()) };
+        }
         let mut nuovi: Vec<Option<usize>> = Vec::with_capacity(self.gate.len());
         s.gate.clear();
         for g in &self.gate {

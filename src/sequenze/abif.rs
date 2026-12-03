@@ -115,7 +115,11 @@ pub fn leggi(b: &[u8]) -> Result<Sanger, String> {
     // Le basi riviste (2) se ci sono, altrimenti quelle originali (1).
     let basi = ix.byte_grezzi(b"PBAS", 2).or_else(|| ix.byte_grezzi(b"PBAS", 1)).unwrap_or_default();
     let (qualita, ha_qualita) = match ix.byte_grezzi(b"PCON", 2).or_else(|| ix.byte_grezzi(b"PCON", 1)) {
-        Some(q) => (q, true),
+        // I basecaller vecchi scrivono PCON tutto a zero: non è qualità bassa, è qualità che manca.
+        Some(q) => {
+            let vera = q.iter().any(|&v| v > 0);
+            (q, vera)
+        }
         None => (vec![0; basi.len()], false),
     };
     let picchi: Vec<u32> = ix.corti(b"PLOC", 2).or_else(|| ix.corti(b"PLOC", 1)).unwrap_or_default().into_iter().map(|p| p.max(0) as u32).collect();

@@ -23,6 +23,17 @@ pub fn eventi_scelti(f: &Fcs, s: &Scelte, dentro: &[Vec<bool>]) -> Vec<usize> {
     }
 }
 
+/// Una cella di Excel tiene al più 32.767 caratteri: le chiavi lunghissime di alcuni citometri (Miltenyi) si accorciano.
+pub(crate) fn cella(v: &str) -> String {
+    const MAX: usize = 32_000;
+    if v.chars().count() <= MAX {
+        return v.to_string();
+    }
+    let mut t: String = v.chars().take(MAX).collect();
+    t.push('…');
+    t
+}
+
 /// L'Excel. Ritorna le note da mostrare (eventi tagliati…).
 pub fn excel(f: &Fcs, s: &Scelte, out: &Path, nome_file: &str, sha: &str) -> Result<Vec<String>, String> {
     let dentro = appartenenza(f, &s.gate);
@@ -114,8 +125,8 @@ pub fn excel(f: &Fcs, s: &Scelte, out: &Path, nome_file: &str, sha: &str) -> Res
         x(ws.write_with_format(0, 1, tr("Valore"), &titolo))?;
         let mut r = 1u32;
         let mut riga = |k: &str, v: &str| -> Result<(), String> {
-            x(ws.write(r, 0, k))?;
-            x(ws.write(r, 1, v))?;
+            x(ws.write(r, 0, cella(k)))?;
+            x(ws.write(r, 1, cella(v)))?;
             r += 1;
             Ok(())
         };
@@ -211,6 +222,15 @@ mod prove {
 
     fn finto() -> Fcs {
         fcs::leggi_byte(&fcs::prove_finte::finto()).unwrap()
+    }
+
+    #[test]
+    fn cella_taglia_i_testi_oltre_il_limite_di_excel() {
+        assert_eq!(cella("breve"), "breve");
+        let lungo = "è".repeat(40_000);
+        let t = cella(&lungo);
+        assert_eq!(t.chars().count(), 32_001);
+        assert!(t.ends_with('…'));
     }
 
     #[test]

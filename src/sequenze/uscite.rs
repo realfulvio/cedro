@@ -167,8 +167,8 @@ pub fn excel(s: &Sanger, sc: &Scelte, out: &Path, nome_file: &str, sha: &str) ->
             righe.push((tr("Sequenza"), tr("complemento inverso")));
         }
         for (k, v) in righe {
-            x(ws.write(r, 0, k))?;
-            x(ws.write(r, 1, v))?;
+            x(ws.write(r, 0, crate::citometria::uscite::cella(&k)))?;
+            x(ws.write(r, 1, crate::citometria::uscite::cella(&v)))?;
             r += 1;
         }
         x(ws.set_column_width(0, 30))?;

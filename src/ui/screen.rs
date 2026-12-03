@@ -521,6 +521,10 @@ impl Screen {
                 self.box_drag(r, x, y);
             } else if act == Act::LogScroll {
                 self.log_drag(r, y);
+            } else if matches!(act, Act::LabRailGrip | Act::LabSideGrip) {
+                // Il bordo segue il mouse da dove lo si è preso: premere non lo sposta, e il doppio clic resta sul bordo.
+                let bordo = if act == Act::LabRailGrip { r.0 + 7.0 } else { r.0 + 2.0 + views::labs::PAD };
+                self.ui.drag_x = (x, bordo);
             } else if let Act::Ed(a) = &act {
                 self.ed_drag(a, r, x, y, super::pdfedact::Phase::Down);
             } else if act == Act::Strum(super::strumenti::StrumAct::Piastra) {
@@ -728,6 +732,11 @@ impl Screen {
             self.app.lab = super::model::Lab::Converti;
             self.app.cedro_sync();
         }
+        // Cedro 4 Labs fa lo stesso: un FCS va in «Analizza citometria», un AB1 in «Leggi sequenze» e così via.
+        if added > 0 && self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Home {
+            self.app.lab = if self.app.kind() == crate::engine::Kind::Text { super::model::Lab::Dati } else { super::model::Lab::Immagini };
+            self.app.lab_sync();
+        }
     }
 
     /// Applica gli eventi dei lavori; vero se c'è da ridisegnare.
@@ -844,10 +853,14 @@ impl Screen {
             Act::MediaVolume => self.app.set_play_volume(frac),
             Act::SideGrip => self.ui.side_w = Some((self.ui.frame_w - views::SIDE_RIGHT - x).max(0.0)),
             Act::LabRailGrip => {
+                let bordo = self.ui.drag_x.1 + x - self.ui.drag_x.0;
                 self.ui.rail_small = false;
-                self.ui.lab_rail_w = Some(x.clamp(views::labs::RAIL_MIN, views::labs::RAIL_MAX));
+                self.ui.lab_rail_w = Some(bordo.clamp(views::labs::RAIL_MIN, views::labs::RAIL_MAX));
             }
-            Act::LabSideGrip => self.ui.lab_side_w = Some((self.ui.frame_w - views::labs::PAD - x).clamp(views::labs::SIDE_MIN, views::labs::SIDE_MAX)),
+            Act::LabSideGrip => {
+                let bordo = self.ui.drag_x.1 + x - self.ui.drag_x.0;
+                self.ui.lab_side_w = Some((self.ui.frame_w - views::labs::PAD - bordo).clamp(views::labs::SIDE_MIN, views::labs::SIDE_MAX));
+            }
             Act::Seq(super::labdati::SeqAct::Panoramica) if r.2 > 0.0 => self.app.seq_panoramica((x - r.0) / r.2),
             Act::OptSlider(opt) => {
                 if let Some(def) = self.app.option_defs().into_iter().find(|d| d.opt == *opt) {
