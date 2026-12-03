@@ -47,6 +47,8 @@ pub struct Voce {
     pub scelto: bool,
     /// Il lavoro partito per questo file (per lo stato nel Banco di lavoro).
     pub lavoro: Option<u32>,
+    /// I dati di uno strumento di laboratorio, se il file lo è (letti dal thread dei file).
+    pub strum: Option<std::sync::Arc<cedro::strumenti::Lettura>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -287,7 +289,7 @@ impl Casa {
     }
 
     /// I file della coda per l'attività di ora.
-    fn visibili(&self) -> Vec<usize> {
+    pub(in crate::ui) fn visibili(&self) -> Vec<usize> {
         (0..self.coda.len())
             .filter(|i| {
                 let k = self.coda[*i].kind;
@@ -300,7 +302,7 @@ impl Casa {
             .collect()
     }
 
-    fn scelti(&self) -> Vec<usize> {
+    pub(in crate::ui) fn scelti(&self) -> Vec<usize> {
         self.visibili().into_iter().filter(|i| self.coda[*i].scelto && (self.att != Att::Conv || self.coda[*i].kind == self.categoria)).collect()
     }
 
@@ -370,7 +372,7 @@ impl App {
             }
             let dim = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
             primo.get_or_insert(kind);
-            c.coda.push(Voce { path, nome, dim, kind, thumb: None, misure: None, scelto: true, lavoro: None });
+            c.coda.push(Voce { path, nome, dim, kind, thumb: None, misure: None, scelto: true, lavoro: None, strum: None });
         }
         // La categoria segue i file appena aggiunti, se quella di ora è vuota.
         if let Some(k) = primo {
@@ -395,10 +397,11 @@ impl App {
     }
 
     /// La miniatura e le misure di un file in coda.
-    pub fn info_voce(&mut self, path: &std::path::Path, thumb: Option<Image>, misure: Option<(u32, u32)>) {
+    pub fn info_voce(&mut self, path: &std::path::Path, thumb: Option<Image>, misure: Option<(u32, u32)>, strum: Option<std::sync::Arc<cedro::strumenti::Lettura>>) {
         for v in self.casa.coda.iter_mut().filter(|v| v.path == path) {
             v.thumb = thumb.clone();
             v.misure = misure;
+            v.strum = strum.clone();
         }
     }
 
@@ -546,19 +549,14 @@ impl App {
                 self.scorri = 0.0;
             }
             CasaAz::Vai => return self.vai_casa_lavori(),
-            CasaAz::Impostazioni => {
-                self.casa_aperta = true;
-                self.labs.caso_aperto=false;
-                self.casa.elenco = None;
-                self.sopra = Some(Scheda::Aspetto);
-                self.scorri = 0.0;
-            }
+            CasaAz::Impostazioni => return self.apri_impostazioni(None),
             CasaAz::Informazioni => {
                 self.casa_aperta = true;
                 self.sopra = Some(Scheda::Info);
                 self.scorri = 0.0;
             }
             CasaAz::Lavori => {
+                self.sett.da = false;
                 self.casa_aperta = true;
                 self.labs.caso_aperto=false;
                 self.labs.filtro=None;
@@ -568,6 +566,7 @@ impl App {
             }
             CasaAz::Guida => { self.casa.guida = true; self.sopra = None; },
             CasaAz::Nav(i) => {
+                self.sett.da = false;
                 self.casa_aperta = true;
                 self.labs.caso_aperto=false;
                 self.sopra = None;
@@ -647,7 +646,12 @@ impl App {
                 return Effetto::SalvaImpostazioni;
             }
             CasaAz::Indietro => {
-                if self.casa.guida {
+                if std::mem::take(&mut self.sett.da) {
+                    // Informazioni e Guida aperte dalle Impostazioni tornano all'elenco delle Impostazioni.
+                    self.casa.guida = false;
+                    self.casa_aperta = true;
+                    self.sopra = Some(Scheda::Aspetto);
+                } else if self.casa.guida {
                     self.casa.guida = false;
                 } else {
                     self.sopra = None;
@@ -666,6 +670,8 @@ impl App {
             for (id, nome) in [("merge", "Unisci"), ("split", "Dividi"), ("pages", "Pagine"), ("compress", "Comprimi")] {
                 if !v.iter().any(|s| s.0 == id) { v.push((id, nome)); }
             }
+            // «Modifica»: l'editor PDF, come la scheda PDF del computer.
+            v.insert(0, ("edit", "Modifica"));
         }
         v
     }
@@ -696,6 +702,15 @@ impl App {
             return Effetto::Niente;
         }
         let (id, etichetta, conv): (&'static str, &str, bool) = if att == Att::Tras { ("trascrivi", "Testo", false) } else { (self.casa.operazione(), self.casa.etichetta(), conversioni::formats(self.casa.categoria).iter().any(|s| s.id == self.casa.operazione())) };
+        // I dati di uno strumento di laboratorio: Excel, CSV, Allotrope col motore, come sul computer.
+        if att == Att::Conv && self.strum_mostrato().is_some() {
+            return self.avvia_strumenti();
+        }
+        // «Modifica»: l'editor PDF sul primo file scelto.
+        if att == Att::Conv && self.casa.categoria == Kind::Pdf && id == "edit" {
+            let path = self.casa.coda[scelti[0]].path.clone();
+            return self.apri_editor(&path);
+        }
         // Le operazioni dei PDF con la loro schermata (Unisci, Dividi, Pagine, Comprimi) la aprono, con il primo file.
         if att == Att::Conv && self.casa.categoria == Kind::Pdf && super::pdf::schermata(id).is_some() {
             let v = self.casa.coda[scelti[0]].clone();
@@ -1061,9 +1076,16 @@ impl App {
                 let n = self.casa.scelti().len();
                 (if n == 1 { "Trascrivi 1 file".into() } else { format!("Trascrivi {n} file") }, ic::TRANSCRIBE)
             }
+            Att::Conv if self.strum_mostrato().is_some() => {
+                let n = self.strum_scelti().len();
+                (if n == 1 { "Converti 1 file".into() } else { format!("Converti {n} file") }, ic::CONVERT)
+            }
             Att::Conv => {
                 let n = self.casa.scelti().len();
                 let op = self.casa.operazione();
+                if self.casa.categoria == Kind::Pdf && op == "edit" {
+                    return ("Modifica il PDF".into(), ic::PEN);
+                }
                 if self.casa.categoria == Kind::Pdf && super::pdf::schermata(op).is_some() {
                     return (self.casa.etichetta().to_string(), ic::CONVERT);
                 }
@@ -1076,6 +1098,7 @@ impl App {
         match self.casa.att {
             Att::Yt | Att::Web => cedro::webvideo::find_url(&self.casa.link).is_some(),
             Att::Firma => true,
+            Att::Conv if self.strum_mostrato().is_some() => !self.strum_scelti().is_empty(),
             Att::Conv if self.casa.categoria == Kind::Pdf && self.casa.operazione() == "merge" => self.casa.scelti().len() >= 2 || !self.casa.scelti().is_empty(),
             _ => !self.casa.scelti().is_empty(),
         }

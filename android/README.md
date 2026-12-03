@@ -12,6 +12,13 @@ Le quattro tinte Cedro tornano all'aspetto della 0.45: **barra in basso con sei 
 
 Il renderer usa i margini delle barre di sistema, la scala caratteri del telefono e «Rimuovi animazioni». Il normale avanzamento e l'onda non richiedono un loop continuo a 60 Hz. Gli esempi `vista_a` producono PNG dal renderer reale con fixture separate dall'app.
 
+## Allineamento alla 0.64 del computer
+
+- **Editor PDF** (`ui/editor.rs`, `ui/editor/props.rs`): l'operazione «Modifica» dell'attività PDF apre l'editor del computer (stesse pagine `cedro::ui::views::editor_pages`, stesse azioni `pdfedact`) con barra in alto, foglio degli strumenti in basso e pizzico per ingrandire; i file salvati diventano un lavoro in Documenti/Cedro. Esempio `vista_editor`.
+- **Dati degli strumenti** (`ui/strumenti.rs`): `cedro::ui::strumenti::leggi` riconosce i 34 profili di Labs; piastra a colori, ruoli dei pozzetti col dito, Excel/CSV/Allotrope dal motore, impronta e note nei Lavori, «Copia per il quaderno». Esempio `vista_strumenti`.
+- **Impostazioni** (`ui/impostazioni.rs`): elenco con ricerca e nove sezioni «Scura in rilievo» con Annulla e Salva; il livello della trascrizione e i termini dei referti si salvano in `impostazioni.txt` (righe 3 e 4). Esempio `vista_impostazioni`.
+- **Trascrizione**: VAD Silero e livelli medium / large-v3-turbo / large-v3 (`trascrizione::MODELS` di Android). **Download** a blocchi paralleli e HLS/DASH nativi dal motore comune.
+
 ## Prestazioni e stabilità (0.55)
 
 - Ogni chiamata JNI dal thread principale (attaccato alla JVM per tutta la vita dell'app) sta in un frame locale (`con_attivita`): prima i riferimenti locali si accumulavano e dopo circa quattro giorni in background Android chiudeva l'app per tabella piena.

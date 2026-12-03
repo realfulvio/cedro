@@ -90,7 +90,8 @@ impl App {
             let code=self.labs.casi.get(&l.id).cloned().unwrap_or_default();
             if caso.is_some_and(|c|c!=code) {return None;}
             let outputs=self.uscite.get(&l.id).map(|v|v.iter().map(|o|Path::new(&o.1).file_name().map(|n|n.to_string_lossy().into_owned()).unwrap_or_else(||o.1.clone())).collect()).unwrap_or_else(||vec![nome.clone()]);
-            Some(cedro::caso::Lavoro{when:l.quando,what:l.etichetta.clone(),caso:code,outputs})
+            let es=self.strum.esiti.get(&l.id);
+            Some(cedro::caso::Lavoro{when:l.quando,what:l.etichetta.clone(),caso:code,outputs,strumento:es.map(|e|e.strumento.clone()).unwrap_or_default(),origini:es.map(|e|vec![e.origine.clone()]).unwrap_or_default()})
         }).collect();
         let mut lavori=lavori; lavori.reverse();
         cedro::caso::di_oggi(&lavori).into_iter().map(|l|l.per_quaderno()).collect::<Vec<_>>().join("\n\n")
