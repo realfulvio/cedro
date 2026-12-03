@@ -11,8 +11,11 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Impostazioni rifatte e barra laterale che si riduce a sole icone.**
+**Nell'editor PDF si modificano anche le immagini che il file ha già.**
 
-- **Impostazioni dentro Cedro.** Non sono più una finestra a parte: si aprono nella finestra di Cedro, dalla voce «Impostazioni» della barra o dal menu dell'icona, e con ✕ o Esc torni a quello che stavi facendo. Sono uguali su Windows e Linux, con la grafica «Scura in rilievo» e le icone incise colorate per ogni sezione.
-- **Tutto su una pagina.** Le sezioni stanno su un'unica pagina che scorre morbida, con la voce a sinistra che segue dove sei. In alto c'è la ricerca per trovare subito un'impostazione; accanto a Salva vedi quante modifiche hai fatto. Il tema si prova dal vivo. Tutte le voci di prima ci sono ancora.
-- **Barra laterale riducibile.** In fondo alla barra delle pagine c'è «Riduci barra»: la barra si stringe alle sole icone e lascia più spazio al lavoro. Passando col mouse su una voce compare il nome (e la percentuale, se lì c'è un lavoro in corso). «Allarga barra» la riporta com'era, e Cedro si ricorda la scelta. Vale in Cedro e in Cedro 4 Labs.
+- **Seleziona immagine.** Nella scheda «Immagini e forme» dell'editor PDF (PDF → Modifica) c'è il nuovo strumento «Seleziona immagine»: fai clic su una foto, un logo o un disegno del PDF e compare il riquadro con le maniglie agli angoli.
+- **Sposta e ridimensiona.** Trascini l'immagine per spostarla, oppure tiri un angolo per ingrandirla o rimpicciolirla. Con «Mantieni proporzioni» acceso non si deforma; spento, larghezza e altezza cambiano libere.
+- **Misure esatte in millimetri.** Nel pannello a destra ci sono posizione (X, Y) e dimensioni (larghezza, altezza) in mm: scrivi il numero, anche con la virgola, e premi Invio.
+- **Sostituisci ed elimina.** «Sostituisci…» mette al suo posto un PNG o un JPEG scelto da te, dritto e con le sue proporzioni, anche sulle pagine ruotate. «Elimina» o il tasto Canc la tolgono. Annulla e Ripeti funzionano come per tutto il resto.
+- **Tocchi solo quella.** Se la stessa immagine compare su più pagine (un logo nell'intestazione, per esempio), cambia solo quella su cui hai fatto clic: le altre restano com'erano.
+- Come sempre si salva una copia «…-modificato.pdf» e l'originale non si tocca. Il file salvato si apre normalmente anche negli altri programmi (provato con Foxit).

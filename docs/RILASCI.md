@@ -4,7 +4,14 @@
 
 Ogni versione pubblicata finora, dalla più recente alla prima. Le note complete di ciascuna, con i file da scaricare e il controllo antivirus, sono nella pagina [Releases](https://github.com/realfulvio/cedro/releases).
 
-> Dal 21 ottobre al 30 novembre 2026: **oltre 110 versioni** per Windows e Linux.
+> Dal 21 ottobre al 3 dicembre 2026: **oltre 110 versioni** per Windows e Linux.
+
+## Dicembre 2026
+
+| Versione | Data | Cosa porta |
+| --- | --- | --- |
+| [0.65.0](https://github.com/realfulvio/cedro/releases/tag/v0.65.0) | 03/12 | **Editor PDF: modifica le immagini che il file ha già**: «Seleziona immagine» per spostarle, ridimensionarle dagli angoli (con o senza proporzioni), metterle a misura in millimetri, sostituirle con un PNG o JPEG ed eliminarle; cambia solo l'immagine cliccata anche quando la stessa compare su più pagine |
+| [0.64.0](https://github.com/realfulvio/cedro/releases/tag/v0.64.0) | 02/12 | **Impostazioni rifatte** dentro la finestra di Cedro, su un'unica pagina con la ricerca, e **barra laterale riducibile** a sole icone |
 
 ## Novembre 2026: Cedro 4 Labs e il nuovo aspetto
 
