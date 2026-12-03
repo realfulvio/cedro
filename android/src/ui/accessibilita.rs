@@ -49,6 +49,9 @@ impl App {
                 Azione::Casa(casa::CasaAz::Impostazioni)=>"Impostazioni",
                 Azione::Casa(casa::CasaAz::Guida)=>"Guida",
                 Azione::Casa(casa::CasaAz::Informazioni)=>"Informazioni",
+                Azione::Imp(super::impostazioni::ImpAz::Elenco)=>"Indietro",
+                Azione::Imp(super::impostazioni::ImpAz::Annulla)=>"Annulla",
+                Azione::Imp(super::impostazioni::ImpAz::Salva)=>"Salva",
                 Azione::Casa(casa::CasaAz::Aggiungi)|Azione::ApriScelta=>"Aggiungi file",
                 Azione::Recente(_)|Azione::Casa(casa::CasaAz::RecenteVai(_))=>"Apri",
                 Azione::CopiaErrore(_)=>"Copia errore",
@@ -62,10 +65,11 @@ impl App {
                 Azione::Caratteri(v)=>self.grandi==*v,
                 Azione::Lingua(i)=>LINGUE.get(*i).is_some_and(|v|v.0==self.lingua),
                 Azione::Casa(casa::CasaAz::Referto)=>self.referto,
+                Azione::Imp(super::impostazioni::ImpAz::Referto)=>self.referto,
                 Azione::Casa(casa::CasaAz::Vista(v))=>!self.imp.simple==*v,
                 _=>false,
             };
-            let checkable=matches!(action,Azione::Casa(casa::CasaAz::Referto));
+            let checkable=matches!(action,Azione::Casa(casa::CasaAz::Referto)|Azione::Imp(super::impostazioni::ImpAz::Referto));
             let mut hash=std::collections::hash_map::DefaultHasher::new();key.hash(&mut hash);region.hash(&mut hash);
             let mut id=(hash.finish()&0x1fffffff) as u32+1;
             while !identifiers.insert(id){id=if id==0x3fffffff{1}else{id+1};}

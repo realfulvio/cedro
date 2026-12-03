@@ -34,6 +34,9 @@ pub fn attivita_n() -> usize {
 }
 mod opzioni;
 mod pdf;
+mod editor;
+mod strumenti;
+mod impostazioni;
 mod rivedi;
 pub use pdf::{Campo, Pagina, StatoPdf, Tasto};
 pub use rivedi::{da_controllare, FoglioRiv};
@@ -146,11 +149,17 @@ pub enum Sorgente {
     Firmati,
     /// Il file originale di una firma staccata (.p7s) o di una marca a parte (.tsr).
     Originale,
+    /// Immagini per l'editor PDF (Immagine, Inserisci pagine da immagini).
+    EdImmagini,
+    /// PDF per l'editor PDF (Unisci, Inserisci pagine da PDF).
+    EdPdf,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Azione {
     Web(web::WebAz),
+    /// Le Impostazioni (elenco e sezioni).
+    Imp(impostazioni::ImpAz),
     Scheda(Scheda),
     Tessera(usize),
     /// «Altro»: la ruota con tutti i formati.
@@ -203,6 +212,10 @@ pub enum Azione {
     /// Laboratorio: anteprima e caso, senza I/O nel loop UI.
     Labs(labs::LabAz),
     Pacchetto,
+    /// L'editor PDF («Modifica»).
+    Ed(editor::EdAz),
+    /// I dati degli strumenti di laboratorio.
+    Strum(strumenti::StrAz),
     /// Ferma il tocco senza compiere azioni.
     Niente,
 }
@@ -242,6 +255,8 @@ pub enum Effetto {
     OndaRevisione(PathBuf, f64),
     /// Le impostazioni sono cambiate: vanno ricordate (`imp` nel motore, modello e «se esiste già» qui).
     SalvaImpostazioni,
+    /// Annulla o Salva nelle Impostazioni: si ricorda tutto (tema, lingua, caratteri, impostazioni, rete).
+    SalvaTutto,
     SalvaCaso,
     /// Scrive un file nuovo (la revisione salvata) e lo consegna come il risultato del lavoro `id`.
     Scrivi { id: u32, nome: String, dati: Vec<u8> },
@@ -267,6 +282,8 @@ pub enum Effetto {
     Condividi(PathBuf),
     /// Come `Scrivi`, poi apre (1) o condivide (2) il file scritto.
     ScriviPoi { id: u32, nome: String, dati: Vec<u8>, poi: u8 },
+    /// L'editor PDF ha scritto dei file: vanno consegnati come risultato del lavoro `id`.
+    Pubblica { id: u32, files: Vec<PathBuf> },
 }
 
 #[derive(Clone, Copy)]
@@ -597,7 +614,8 @@ pub struct App {
     pub opzioni: Option<opzioni::Opzioni>,
     opzioni_salvate: Option<cedro::conversioni::Values>,
     /// «Impostazioni» aperte.
-    pub impostazioni: bool,
+    /// Le Impostazioni: la sezione aperta, la copia per «Annulla» e la ricerca.
+    pub sett: impostazioni::StatoImp,
     /// Le impostazioni del motore (qualità, DPI, OCR), il nome a modello e cosa fare se il file esiste già.
     pub imp: cedro::Settings,
     pub modello_nome: String,
@@ -618,6 +636,10 @@ pub struct App {
     pub sopra: Option<Scheda>,
     /// Le pagine dei PDF in coda.
     pub pdf_pagine: std::collections::HashMap<PathBuf, u32>,
+    /// L'editor PDF aperto («Modifica» della scheda PDF).
+    pub editor: Option<Box<editor::Editor>>,
+    /// I dati degli strumenti di laboratorio: uscite, ruoli dei pozzetti, esiti.
+    pub strum: strumenti::Strum,
 }
 
 /// Le lingue tra cui scegliere: chiave nel file, nome (quelli delle lingue non si traducono).
@@ -682,7 +704,7 @@ impl App {
             anteprima_tras: None,
             opzioni: None,
             opzioni_salvate: None,
-            impostazioni: false,
+            sett: Default::default(),
             labs: labs::Laboratorio::default(),
             imp: cedro::Settings::default(),
             modello_nome: String::new(),
@@ -695,6 +717,8 @@ impl App {
             pannello: None,
             sopra: None,
             pdf_pagine: std::collections::HashMap::new(),
+            editor: None,
+            strum: strumenti::Strum::default(),
         }
     }
 
@@ -781,7 +805,7 @@ impl App {
         if std::mem::take(&mut self.pdf.ridisegna) {
             return true;
         }
-        false
+        self.editor_anima()
     }
 
     /// Lavori in corso e avanzamento medio in percentuale (None se ancora ignoto), per la notifica.
@@ -947,6 +971,13 @@ impl App {
 
     pub fn tocca_giu(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if self.editor.is_some() {
+            return self.editor_giu(x, y);
+        }
+        if self.strum.pagina.is_some() && self.trova(x, y) == Some(Azione::Strum(strumenti::StrAz::Piastra)) && self.strum_giu(x, y) {
+            self.premuto = None;
+            return Effetto::Ridisegna;
+        }
         self.premuto = self.trova(x, y);
         if matches!(self.premuto,Some(Azione::Riv(rivedi::RivAz::Onda(_)))) {self.inizia_onda(x);}
         if self.rivedi.is_some() {
@@ -976,6 +1007,12 @@ impl App {
 
     pub fn tocca_muovi(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if self.editor.is_some() {
+            return self.editor_muovi(x, y);
+        }
+        if self.strum_muovi(x, y) {
+            return Effetto::Ridisegna;
+        }
         if self.muovi_onda(x) {return Effetto::Ridisegna;}
         if self.premuto == Some(Azione::Cursore) {
             self.imposta_cursore(x);
@@ -1018,7 +1055,7 @@ impl App {
             return Effetto::Niente;
         }
         if let Some((y0, s0, mosso)) = self.trascina {
-            let pagina = (self.firma.viewer.is_some() || self.pdf.pagina.is_some() && !self.pdf.protetto || self.opzioni.is_some() || self.impostazioni || self.casa_aperta && self.casa.elenco.is_none()) && !self.scelta_file;
+            let pagina = (self.firma.viewer.is_some() || self.pdf.pagina.is_some() && !self.pdf.protetto || self.opzioni.is_some() || self.casa_aperta && self.casa.elenco.is_none()) && !self.scelta_file;
             if (mosso || (y - y0).abs() > 10.0) && (pagina || matches!(self.scheda, Scheda::Lavori | Scheda::Info | Scheda::Aspetto) && !self.foglio && !self.scelta_file) {
                 self.scorri = (s0 - (y - y0)).clamp(0.0, self.scorri_max);
                 self.trascina = Some((y0, s0, true));
@@ -1031,6 +1068,13 @@ impl App {
 
     pub fn tocca_su(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if self.editor.is_some() {
+            return self.editor_su(x, y);
+        }
+        if self.strum_su() {
+            self.premuto = None;
+            return Effetto::Ridisegna;
+        }
         if let Some(e)=self.fine_onda(x){self.premuto=None;self.trascina=None;self.trascina_x=None;return e;}
         let giu = self.premuto.take();
         if let Some((f, x0, _, s0, true)) = self.trascina_x {
@@ -1050,6 +1094,10 @@ impl App {
     }
 
     pub fn tocca_annulla(&mut self) {
+        if self.editor.is_some() {
+            self.editor_annulla();
+            return;
+        }
         self.annulla_onda();
         self.premuto = None;
         self.trascina = None;
@@ -1069,6 +1117,17 @@ impl App {
 
     /// Il tasto «indietro» del telefono. Vero se l'abbiamo usato; falso = chiudi l'attività.
     pub fn indietro(&mut self) -> bool {
+        if self.editor.is_some() {
+            return self.indietro_editor();
+        }
+        if self.strum.altro {
+            self.strum.altro = false;
+            return true;
+        }
+        if self.strum.pagina.take().is_some() {
+            self.scorri = 0.0;
+            return true;
+        }
         if self.scelta_file {
             self.scelta_file = false;
             return true;
@@ -1085,7 +1144,10 @@ impl App {
             self.azione_rivedi(rivedi::RivAz::Chiudi);
             return true;
         }
-        if self.impostazioni || self.opzioni.is_some() {
+        if self.indietro_imp() {
+            return true;
+        }
+        if self.opzioni.is_some() {
             self.azione_opzioni(opzioni::OpzAz::Indietro);
             return true;
         }
@@ -1171,7 +1233,22 @@ impl App {
         if !matches!(a, Azione::Campo(_) | Azione::Pdf(pdf::PdfAz::MostraPw)) {
             self.campo = None;
         }
+        if self.editor.is_some() {
+            match a {
+                Azione::Campo(Campo::Editor(f)) => {
+                    self.campo_editor(f);
+                    self.campo = Some(Campo::Editor(f));
+                    self.mostra_tastiera = true;
+                    return Effetto::Ridisegna;
+                }
+                Azione::Ed(_) => {}
+                _ => self.lascia_campo_editor(),
+            }
+        }
         match a {
+            Azione::Ed(az) => self.azione_editor(az),
+            Azione::Strum(az) => self.azione_strum(az),
+            Azione::Imp(az) => self.azione_imp(az),
             Azione::Pdf(az) => self.azione_pdf(az),
             Azione::Riv(az) => self.azione_rivedi(az),
             Azione::Opz(az) => self.azione_opzioni(az),
@@ -1371,7 +1448,11 @@ impl App {
         p.dx = ml;
         p.dy = mt;
         let (w, h) = (w - ml - mr, h - mt - mb);
-        if self.labs.caso_aperto {
+        if self.editor.is_some() {
+            self.pagina_editor(p, w, h);
+        } else if self.strum.pagina.is_some() {
+            self.pagina_ruoli(p, w, h);
+        } else if self.labs.caso_aperto {
             self.pagina_caso(p,w,h);
         } else if self.scelta_file {
             self.pagina_scelta(p, w, h);
@@ -1379,8 +1460,6 @@ impl App {
             self.pagina_firma(p, w, h);
         } else if self.rivedi.is_some() {
             self.pagina_rivedi(p, w, h);
-        } else if self.impostazioni {
-            self.pagina_impostazioni(p, w, h);
         } else if self.opzioni.is_some() && (self.file.is_some() || self.opzioni.as_ref().is_some_and(|o| o.da_casa.is_some())) {
             self.pagina_opzioni(p, w, h);
         } else if let (Some(pg), true) = (self.pdf.pagina, self.file.is_some()) {
@@ -1416,6 +1495,9 @@ impl App {
         }
         if self.pdf.protetto && self.file.is_some() && !self.scelta_file {
             self.foglio_password(p, w, h);
+        }
+        if self.strum.altro && self.editor.is_none() {
+            self.foglio_altro(p, w, h);
         }
         self.anim.fine();
     }
@@ -2018,10 +2100,17 @@ impl App {
         p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(accento, pal.surface, if scuro { 0.86 } else { 0.93 })), Some((mix(accento, pal.surface, 0.72), 1.0)));
         let (x, w) = (r.0 + 14.0, r.2 - 28.0);
         let perc = if pronto { m / 10 } else { 0 };
-        let pct = format!("{perc}%");
-        let pw = p.measure(&pct, 26.0, Weight::Semibold);
-        p.text(&pct, x + w - pw - 2.0, r.1 + 8.0, pw + 4.0, 36.0, 26.0, Weight::Semibold, accento, Align::Left);
-        let cosa = if perc == 0 { "Si prepara" } else { "Trascrive" };
+        // Finché non c'è la prima percentuale vera la barra scorre e la cifra non si mostra: un pezzo corto
+        // whisper lo fa in una finestra sola e l'avanzamento arriva solo alla fine.
+        let pw = if perc > 0 {
+            let pct = format!("{perc}%");
+            let pw = p.measure(&pct, 26.0, Weight::Semibold);
+            p.text(&pct, x + w - pw - 2.0, r.1 + 8.0, pw + 4.0, 36.0, 26.0, Weight::Semibold, accento, Align::Left);
+            pw
+        } else {
+            0.0
+        };
+        let cosa = if pronto && m > 0 { "Trascrive" } else { "Si prepara" };
         p.text(cosa, x, r.1 + 8.0, w - pw - 12.0, 22.0, 15.0, Weight::Semibold, pal.text, Align::Left);
         // La spia: su Android la trascrizione usa il processore (l'Adreno non ha il Vulkan che serve).
         let cy = r.1 + 41.0;
@@ -2046,7 +2135,9 @@ impl App {
             p.rrect(x - sw + (w + sw) * t, by, sw, bh, bh / 2.0, Some(accento), None);
             p.pop_clip();
         }
-        let resta = if perc == 0 {
+        let resta = if perc == 0 && pronto && m > 0 {
+            "Ascolto il primo pezzo di audio…".to_string()
+        } else if perc == 0 {
             self.passi.get(&l.id).cloned().unwrap_or_else(|| "Accendo il motore…".to_string())
         } else {
             self.partenze.get(&l.id).and_then(|&(t0, m0)| {
@@ -2080,6 +2171,9 @@ impl App {
         } + note_h + caso_h + if matches!(&l.stato,Stato::Fatto{path,..} if !path.as_os_str().is_empty()){56.0}else{0.0};
         let outputs=self.uscite.get(&l.id).cloned().unwrap_or_default();
         let extra=if outputs.len()>1 || outputs.iter().any(|o|o.2.is_some()) {outputs.len() as f32*82.0} else {0.0};
+        // I dati di uno strumento: l'originale letto con l'impronta, le note, «Copia per il quaderno».
+        let strum_h=if matches!(&l.stato,Stato::Fatto{path,..} if !path.as_os_str().is_empty()) {self.blocco_strum(p,l.id,x,0.0,w,None)} else {0.0};
+        let extra=extra+strum_h;
         sollevato(p, pal, self.scuro(), x, y, w, alt+extra, 16.0);
         let titolo = if l.conv { format!("{} · {}", l.origine, l.etichetta) } else { format!("{}: {}", l.etichetta, l.origine) };
         let (stato_txt, stato_col) = match &l.stato {
@@ -2174,7 +2268,11 @@ impl App {
             p.text(if self.annullamenti.contains(&l.id) {"Annullamento…"} else {"Annulla"},rc.0,rc.1,rc.2,rc.3,16.0,Weight::Semibold,pal.primary,Align::Center);
             if let Some(r)=intersezione(rc,vista) { self.colpi.push((Forma::R(r),Azione::Annulla(l.id))); }
         }
-        if extra>0.0 {
+        if strum_h>0.0 {
+            let yy=y+alt+extra-strum_h;
+            self.blocco_strum(p,l.id,x,yy,w,Some(vista));
+        }
+        if extra-strum_h>0.0 {
             for (i,(_,nome,errore)) in outputs.iter().enumerate() {
                 let yy=y+alt+i as f32*82.0;
                 let label=if errore.is_some() {format!("{} · {}",nome,cedro::i18n::tr("Copia in Cedro"))} else {nome.clone()};
@@ -2226,7 +2324,9 @@ impl App {
         let vista = (0.0, BARRA, w, h - BARRA);
         p.push_clip(vista.0, vista.1, vista.2, vista.3);
         let mut y = BARRA + 4.0 - self.scorri;
-        let generali: Vec<_> = self.info.generali.iter().map(|(k, v)| (k.clone(), v.clone(), None)).collect();
+        // In cima la versione di Cedro (versionName e versionCode dell'APK; sul computer quella del motore).
+        let versione = if self.info.versione.is_empty() { cedro::update::CURRENT.to_string() } else { self.info.versione.clone() };
+        let generali: Vec<_> = std::iter::once(("Cedro".to_string(), versione, None)).chain(self.info.generali.iter().map(|(k, v)| (k.clone(), v.clone(), None))).collect();
         y += self.riquadro(p, (x, y, cw), &generali) + 8.0;
         p.text("Istruzioni del processore", x + 4.0, y, cw, 26.0, 13.0, Weight::Semibold, pal.muted, Align::Left);
         y += 28.0;
@@ -2249,102 +2349,9 @@ impl App {
 
     // ----- Aspetto -----
 
+    /// La scheda Aspetto è ora la pagina delle Impostazioni (elenco con la ricerca e sezioni).
     fn pagina_aspetto(&mut self, p: &mut Painter, w: f32, h: f32) {
-        let pal = self.pal();
-        self.titolo_barra(p, 16.0, w - 32.0, "Aspetto");
-        let rh = if h < 420.0 { 60.0 } else { 80.0 };
-        let ampio = w > 700.0;
-        let cw = if ampio { 520.0 } else { w - 24.0 };
-        let x = if ampio { (w - cw) / 2.0 } else { 12.0 };
-        let prima=self.colpi.len();
-        p.push_clip(0.0, BARRA, w, h - BARRA);
-        let mut y = BARRA - self.scorri;
-        // Le quattro tinte di Cedro: un quadrato per ciascuna, con i colori della sua cornice.
-        p.text("Tinta di Cedro", x + 4.0, y, cw - 8.0, 30.0, 15.0, Weight::Semibold, pal.muted, Align::Left);
-        y += 32.0;
-        let tw = (cw - 3.0 * 10.0) / 4.0;
-        for (i, tema) in TEMI.into_iter().take(TINTE).enumerate() {
-            let tx = x + i as f32 * (tw + 10.0);
-            let t = tema.tint();
-            let attivo = tema == self.tema;
-            p.rrect_vgrad(tx, y, tw, tw, 14.0, t.frame_hi, t.frame);
-            p.rrect(tx + tw * 0.14, y + tw * 0.56, tw * 0.72, tw * 0.3, 6.0, Some((255, 255, 255)), Some((t.line, 1.0)));
-            p.rrect_vgrad(tx + tw * 0.14, y + tw * 0.16, tw * 0.72, tw * 0.3, 6.0, (0xFF, 0x8F, 0x52), (0xB2, 0x3F, 0x73));
-            p.rrect(tx, y, tw, tw, 14.0, None, Some((if attivo { pal.primary } else { pal.border }, if attivo { 3.0 } else { 1.0 })));
-            p.text(tinte::nome(tema), tx - 4.0, y + tw + 2.0, tw + 8.0, 22.0, 13.0, if attivo { Weight::Bold } else { Weight::Semibold }, if attivo { pal.text } else { pal.muted }, Align::Center);
-            self.colpi.push((Forma::R((tx, y, tw, tw + 26.0)), Azione::Tema(i)));
-        }
-        y += tw + 34.0;
-        p.text("Vista di partenza", x + 4.0, y, cw - 8.0, 30.0, 15.0, Weight::Semibold, pal.muted, Align::Left);
-        y += 32.0;
-        self.pillole(p, (x, y, cw, TOCCO), &["Semplice", "Completa"], usize::from(!self.imp.simple), |i| Azione::Casa(casa::CasaAz::Vista(i == 1)));
-        y += TOCCO + 6.0;
-        y += p.text_wrap("Semplice mostra il formato e il pulsante; Completa anche qualità, dimensioni e le altre opzioni.", x + 4.0, y, cw - 8.0, 13.0, Weight::Regular, pal.muted, 19.0, 3) + 12.0;
-        p.text("Temi di prima", x + 4.0, y, cw - 8.0, 30.0, 15.0, Weight::Semibold, pal.muted, Align::Left);
-        y += 32.0;
-        for (i, tema) in TEMI.into_iter().enumerate().skip(TINTE) {
-            let rc = (x, y + (i - TINTE) as f32 * rh, cw, rh - 8.0);
-            let attivo = tema == self.tema;
-            let prem = self.premuto == Some(Azione::Tema(i));
-            let pa = tema.palette();
-            p.rrect(rc.0, rc.1, rc.2, rc.3, 18.0, Some(if prem { mix(pal.alt, pal.primary, 0.2) } else { pal.surface }), Some((if attivo { pal.primary } else { pal.border }, if attivo { 2.0 } else { 1.0 })));
-            let cy = rc.1 + rc.3 / 2.0;
-            p.circle(rc.0 + 32.0, cy, 18.0, Some(pa.bg), Some((pa.border, 1.5)));
-            p.disc_a(rc.0 + 32.0, cy, 10.0, pa.primary, 1.0);
-            // Nome, carattere e «Àa» nel carattere di quel tema.
-            let prima = p.swap_fonts(cedro::ui::gfx::Fonts::for_theme(tema));
-            let aw = p.measure("Àa", 24.0, Weight::Bold) + 8.0;
-            p.text(tema.name(), rc.0 + 62.0, cy - 24.0, rc.2 - 80.0 - aw, 26.0, 17.0, Weight::Semibold, pal.text, Align::Left);
-            p.text(nome_carattere(tema), rc.0 + 62.0, cy + 1.0, rc.2 - 80.0 - aw, 22.0, 13.0, Weight::Regular, pal.muted, Align::Left);
-            p.text("Àa", rc.0 + rc.2 - 14.0 - aw, rc.1, aw, rc.3, 24.0, Weight::Bold, pal.text, Align::Right);
-            p.swap_fonts(prima);
-            self.colpi.push((Forma::R((rc.0, rc.1 - 2.0, rc.2, rc.3 + 4.0)), Azione::Tema(i)));
-        }
-        y += (TEMI.len() - TINTE) as f32 * rh + 4.0;
-        p.text("Caratteri", x + 4.0, y, cw - 8.0, 30.0, 15.0, Weight::Semibold, pal.muted, Align::Left);
-        y += 32.0;
-        self.pillole(p, (x, y, cw, TOCCO), &["Normali", "Grandi"], usize::from(self.grandi), |i| Azione::Caratteri(i == 1));
-        y += TOCCO + 6.0;
-        y += p.text_wrap("Ogni tema ha il suo carattere, come sul computer. «Grandi» ingrandisce tutto il testo di Cedro.", x + 4.0, y, cw - 8.0, 13.0, Weight::Regular, pal.muted, 19.0, 3) + 10.0;
-        p.text("Lingua", x + 4.0, y, cw - 8.0, 30.0, 15.0, Weight::Semibold, pal.muted, Align::Left);
-        for (i, (chiave, nome)) in LINGUE.iter().enumerate() {
-            let rc = (x, y + 32.0 + i as f32 * 56.0, cw, 48.0);
-            let attivo = self.lingua == *chiave;
-            let prem = self.premuto == Some(Azione::Lingua(i));
-            p.rrect(rc.0, rc.1, rc.2, rc.3, 14.0, Some(if prem { mix(pal.alt, pal.primary, 0.2) } else { pal.surface }), Some((if attivo { pal.primary } else { pal.border }, if attivo { 2.0 } else { 1.0 })));
-            p.text(&if i == 0 { nome.to_string() } else { cedro::i18n::lit(nome) }, rc.0 + 18.0, rc.1, rc.2 - 70.0, rc.3, 17.0, Weight::Semibold, pal.text, Align::Left);
-            if attivo {
-                p.icon(ic::CHECK, rc.0 + rc.2 - 40.0, rc.1 + (rc.3 - 22.0) / 2.0, 22.0, pal.primary);
-            }
-            self.colpi.push((Forma::R((rc.0, rc.1 - 2.0, rc.2, rc.3 + 4.0)), Azione::Lingua(i)));
-        }
-        let mut y = y + 32.0 + LINGUE.len() as f32 * 56.0 + 6.0;
-        let rc = (x, y, cw, 64.0);
-        let az = Azione::Opz(opzioni::OpzAz::ApriImpostazioni);
-        p.rrect(rc.0, rc.1, rc.2, rc.3, 16.0, Some(if self.premuto == Some(az) { mix(pal.alt, pal.primary, 0.2) } else { pal.surface }), Some((pal.border, 1.0)));
-        p.text("Impostazioni", rc.0 + 18.0, rc.1 + 8.0, rc.2 - 70.0, 26.0, 17.0, Weight::Semibold, pal.text, Align::Left);
-        p.text("Nome dei file, qualità, OCR", rc.0 + 18.0, rc.1 + 34.0, rc.2 - 70.0, 20.0, 13.0, Weight::Regular, pal.muted, Align::Left);
-        p.icon("M9 6l6 6-6 6", rc.0 + rc.2 - 40.0, rc.1 + 20.0, 24.0, pal.muted);
-        self.colpi.push((Forma::R(rc), az));
-        y += 76.0;
-        // Download dei componenti: rete a consumo.
-        y += 8.0;
-        y += self.impostazioni_rete(p, x, y, cw, (0.0, BARRA, w, h - BARRA)) + 8.0;
-        for (nome, sotto, az) in [("Informazioni", "Telefono, versione, accelerazioni", Azione::Casa(casa::CasaAz::Informazioni)), ("Guida", "Come si usa Cedro", Azione::Casa(casa::CasaAz::Guida))] {
-            let rc = (x, y, cw, 64.0);
-            p.rrect(rc.0, rc.1, rc.2, rc.3, 16.0, Some(if self.premuto == Some(az) { mix(pal.alt, pal.primary, 0.2) } else { pal.surface }), Some((pal.border, 1.0)));
-            p.text(nome, rc.0 + 18.0, rc.1 + 8.0, rc.2 - 70.0, 26.0, 17.0, Weight::Semibold, pal.text, Align::Left);
-            p.text(sotto, rc.0 + 18.0, rc.1 + 34.0, rc.2 - 70.0, 20.0, 13.0, Weight::Regular, pal.muted, Align::Left);
-            p.icon("M9 6l6 6-6 6", rc.0 + rc.2 - 40.0, rc.1 + 20.0, 24.0, pal.muted);
-            self.colpi.push((Forma::R(rc), az));
-            y += 76.0;
-        }
-        let fine = y + p.text_wrap("Le copie vanno nella cartella Documenti. Il tema scelto resta tra un avvio e l'altro.", x + 4.0, y, cw - 8.0, 13.0, Weight::Regular, pal.muted, 19.0, 3);
-        p.pop_clip();
-        let hits:Vec<_>=self.colpi.drain(prima..).filter_map(|(f,a)|match f{Forma::R(r)=>intersezione(r,(0.0,BARRA,w,h-BARRA)).map(|r|(Forma::R(r),a)),_=>Some((f,a))}).collect();
-        self.colpi.extend(hits);
-        self.scorri_max = (fine + 16.0 + self.scorri - h).max(0.0);
-        self.scorri = self.scorri.min(self.scorri_max);
+        self.pagina_impostazioni(p, w, h);
     }
 
     /// Una scelta a pillole («Normali | Grandi»): la voce `scelta` è piena.

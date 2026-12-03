@@ -352,7 +352,8 @@ fn scegli(app: &AndroidApp, sorgente: Sorgente) -> Result<(), String> {
             Sorgente::Foto => ("image/*", &[]),
             Sorgente::Audio => ("audio/*", &[]),
             Sorgente::Altri | Sorgente::Link => ("*/*", &[]),
-            Sorgente::PdfAltri => ("application/pdf", &[]),
+            Sorgente::PdfAltri | Sorgente::EdPdf => ("application/pdf", &[]),
+            Sorgente::EdImmagini => ("image/*", &[]),
             Sorgente::Coda | Sorgente::Cartella | Sorgente::Firmati | Sorgente::Originale => ("*/*", &[]),
             Sorgente::Documenti => (
                 "*/*",
@@ -383,7 +384,7 @@ fn scegli(app: &AndroidApp, sorgente: Sorgente) -> Result<(), String> {
             let chiave = env.new_string("android.intent.extra.MIME_TYPES").map_err(|e| e.to_string())?;
             env.call_method(&intento, "putExtra", "(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&chiave), JValue::Object(&arr)]).map_err(|e| jerr(env, e))?;
         }
-        if matches!(sorgente, Sorgente::PdfAltri | Sorgente::Coda) {
+        if matches!(sorgente, Sorgente::PdfAltri | Sorgente::Coda | Sorgente::EdImmagini | Sorgente::EdPdf) {
             let k = env.new_string("android.intent.extra.ALLOW_MULTIPLE").map_err(|e| e.to_string())?;
             env.call_method(&intento, "putExtra", "(Ljava/lang/String;Z)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Bool(1)]).map_err(|e| jerr(env, e))?;
         }
@@ -792,7 +793,7 @@ struct Consegne {
     passo_riassunto: Arc<Mutex<Vec<(u32, String)>>>,
     riassunti: Arc<Mutex<Vec<(u32, PathBuf, cedro::riassunto::Stored)>>>,
     /// Miniatura, misure e pagine dei file in coda nella finestra principale.
-    voci: Arc<Mutex<Vec<(PathBuf, Option<Image>, Option<(u32, u32)>, Option<u32>)>>>,
+    voci: Arc<Mutex<Vec<(PathBuf, Option<Image>, Option<(u32, u32)>, Option<u32>, Option<Arc<cedro::strumenti::Lettura>>)>>>,
     /// Le pagine del documento firmato mostrato (`None`: finite).
     firma_pagine: Arc<Mutex<Vec<(PathBuf, Option<Image>)>>>,
 }
@@ -1003,6 +1004,32 @@ fn scrivi(app:&AndroidApp,c:&Consegne,id:u32,nome:String,dati:Vec<u8>,poi:u8) {
         let result=pubblica_lavoro(app,c,id,&dir,file,cedro::size_words(dati.len() as u64));
         if poi>0 {if let Stato::Fatto{path,..}=&result.stato{if let Err(e)=apri_o_condividi(app,path,poi==2){log::warn!("condivisione: {e}");}}}
         Ok(result)
+    })();
+    c.esiti.lock().unwrap_or_else(|e|e.into_inner()).push(result.unwrap_or_else(|e|Completamento::semplice(id,Stato::Errore(e))));
+}
+
+/// I PDF scritti dall'editor («Salva», Estrai, Dividi): passano a Documenti/Cedro come un lavoro.
+fn pubblica_editor(app:&AndroidApp,c:&Consegne,id:u32,files:Vec<PathBuf>) {
+    c.azioni.lock().unwrap_or_else(|e|e.into_inner()).insert(id,"modifica-pdf".into());
+    log::info!("lavoro avvio id={id} azione=modifica-pdf");
+    let result=(||->Result<Completamento,String>{
+        let base=uscite(app).ok_or("Cartella assente")?;
+        let dir=crate::storage::nuova_cartella(&base).map_err(|e|e.to_string())?;
+        let _scarto=Scarto(dir.clone());
+        let mut principale=None;
+        let mut peso=0u64;
+        for f in &files {
+            let nome=f.file_name().map(|n|n.to_string_lossy().into_owned()).unwrap_or_else(||"modificato.pdf".into());
+            let dst=dir.join(crate::storage::nome_sicuro(&nome));
+            if std::fs::rename(f,&dst).is_err() {
+                std::fs::copy(f,&dst).map_err(|e|e.to_string())?;
+                let _=std::fs::remove_file(f);
+            }
+            peso+=std::fs::metadata(&dst).map(|m|m.len()).unwrap_or(0);
+            principale.get_or_insert(dst);
+        }
+        let principale=principale.ok_or("Nessun file da salvare")?;
+        Ok(pubblica_lavoro(app,c,id,&dir,principale,cedro::size_words(peso)))
     })();
     c.esiti.lock().unwrap_or_else(|e|e.into_inner()).push(result.unwrap_or_else(|e|Completamento::semplice(id,Stato::Errore(e))));
 }
@@ -1251,8 +1278,10 @@ fn apri_link(app: &AndroidApp, url: &str) -> Result<(), String> {
 /// «Testo» scarica l'audio e lo trascrive. YouTube passa da yt-dlp, se l'APK lo contiene.
 #[allow(clippy::too_many_arguments)]
 fn web(app: &AndroidApp, c: &Consegne, id: u32, link: &Path, out: &Path, azione: &str, prog: &Arc<std::sync::atomic::AtomicU32>, scelte: crate::web::Scelte, opts: cedro::Options) {
+    // YouTube e i flussi a pezzi (HLS, DASH) passano dal motore del computer: yt-dlp per YouTube, i flussi Cedro li
+    // scarica da sé a segmenti in parallelo e li unisce con ffmpeg (0.62 sul computer).
     #[cfg(feature = "youtube")]
-    if cedro::youtube::is_youtube_url(&link.to_string_lossy()) {
+    if cedro::youtube::is_youtube_url(&link.to_string_lossy()) || cedro::youtube::is_stream_url(&link.to_string_lossy()) {
         return youtube(app,c,id,&link.to_string_lossy(),out,azione,prog,scelte,opts);
     }
     let result=processo(app,c,id,link,azione,scelte.media_quality,scelte.voce,out,opts,Vec::new(),prog,Some(scelte));
@@ -1544,7 +1573,9 @@ fn leggi_voci(c: &Consegne, files: Vec<PathBuf>) {
                 _ => (cedro::ui::media::thumb_of(&path, 360), None),
             }};
             let pagine = (kind == cedro::Kind::Pdf).then(|| cedro::pdf_info(&path, None).ok().map(|(n, _)| n)).flatten();
-            slot.lock().unwrap_or_else(|e| e.into_inner()).push((path, thumb, misure, pagine));
+            // L'export di uno strumento di laboratorio si riconosce dal contenuto, come sul computer.
+            let strum = std::fs::metadata(&path).ok().and_then(|m| cedro::ui::strumenti::leggi(&path, m.len()));
+            slot.lock().unwrap_or_else(|e| e.into_inner()).push((path, thumb, misure, pagine, strum));
         }
     });
 }
@@ -1730,6 +1761,13 @@ fn android_main(app: AndroidApp) {
             _ => cedro::Exists::Number,
         };
         ui.modello_nome = righe.next().unwrap_or("").to_string();
+        // Dalla 0.64: il livello di partenza della trascrizione e i termini dei referti.
+        if let Some(m) = righe.next().and_then(|r| r.trim().parse::<usize>().ok()) {
+            ui.modello = m.min(cedro::trascrizione::MODELS.len() - 1);
+        }
+        if let Some(r) = righe.next() {
+            ui.referto = r.trim() == "referti";
+        }
     }
     ricorda_esiste(ui.esiste);
     ui.grandi = std::fs::read_to_string(&file_caratteri).is_ok_and(|t| t.trim() == "grandi");
@@ -1874,7 +1912,14 @@ fn android_main(app: AndroidApp) {
                         InputEvent::MotionEvent(m) => {
                             let ptr = m.pointer_at_index(0);
                             let (x, y) = (ptr.x() / scala, ptr.y() / scala);
-                            match m.action() {
+                            // Nell'editor PDF due dita ingrandiscono e spostano la pagina.
+                            let due = ui.editor_aperto() && m.pointer_count() >= 2;
+                            if due && matches!(m.action(), MotionAction::Move | MotionAction::PointerDown) {
+                                let b = m.pointer_at_index(1);
+                                eff = ui.editor_pizzico((x, y), (b.x() / scala, b.y() / scala), false);
+                            } else if ui.editor_aperto() && matches!(m.action(), MotionAction::PointerUp) {
+                                eff = ui.editor_pizzico((x, y), (x, y), true);
+                            } else { match m.action() {
                                 MotionAction::Down => eff = ui.tocca_giu(x, y),
                                 MotionAction::Move => eff = ui.tocca_muovi(x, y),
                                 MotionAction::Up => eff = ui.tocca_su(x, y),
@@ -1883,7 +1928,7 @@ fn android_main(app: AndroidApp) {
                                     eff = Effetto::Ridisegna;
                                 }
                                 _ => stato=InputStatus::Unhandled,
-                            }
+                            } }
                         }
                         InputEvent::KeyEvent(k) if ui.campo.is_some() && k.key_code() != Keycode::Back => {
                             // La tastiera scrive nel campo attivo.
@@ -1939,6 +1984,13 @@ fn android_main(app: AndroidApp) {
             let value=env.call_method(att,"takeAccessibilityActions","()Ljava/lang/String;",&[]).and_then(|v|v.l()).map_err(|e|jerr(env,e))?;
             Ok(stringa(env,value).unwrap_or_default())
         }) {effetti.extend(ui.azioni_accessibili(&commands,scala));}
+        // L'editor PDF: le pagine disegnate dal thread di fondo, i file salvati da consegnare, la chiusura.
+        effetti.extend(ui.editor_poll());
+        // Annulla o Salva nelle Impostazioni: si ricorda tutto quello che una sezione può aver cambiato.
+        let effetti: Vec<Effetto> = effetti.into_iter().flat_map(|e| match e {
+            Effetto::SalvaTutto => vec![Effetto::SalvaTema(ui.tema), Effetto::SalvaLingua(ui.lingua), Effetto::SalvaCaratteri(ui.grandi), Effetto::SalvaImpostazioni, Effetto::SalvaRete],
+            e => vec![e],
+        }).collect();
         for eff in effetti {
             match eff {
                 Effetto::SalvaRete=>{
@@ -1999,6 +2051,14 @@ fn android_main(app: AndroidApp) {
                     std::thread::spawn(move ||protetto(&c,id,||scrivi(&a,&c,id,nome,dati,poi)));
                     sporco=true;
                 }
+                Effetto::Pubblica { id, files } => {
+                    registra(&consegne,&mut ui);
+                    persisti(&consegne,&file_lavori,ui.serializza());
+                    let (a,c)=(app.clone(),consegne.clone());
+                    token(&c,id);
+                    std::thread::spawn(move ||protetto(&c,id,||pubblica_editor(&a,&c,id,files)));
+                    sporco=true;
+                }
                 Effetto::Scrivi { id, nome, dati } => {
                     let nome=ui.nome_esportato(id,nome);
                     registra(&consegne,&mut ui);
@@ -2035,6 +2095,7 @@ fn android_main(app: AndroidApp) {
                     let _ = std::fs::write(&file_caratteri, if g { "grandi" } else { "normali" });
                     sporco = true;
                 }
+                Effetto::SalvaTutto => {}
                 Effetto::SalvaCaso => {
                     let c=consegne.clone();let caso=ui.labs.caso.clone();
                     let generation=c.caso_versione.fetch_add(1,std::sync::atomic::Ordering::AcqRel)+1;
@@ -2057,7 +2118,7 @@ fn android_main(app: AndroidApp) {
                         cedro::Exists::Skip => "salta",
                         _ => "numera",
                     };
-                    let _ = std::fs::write(&file_impostazioni, format!("{esiste}\n{}", ui.modello_nome));
+                    let _ = std::fs::write(&file_impostazioni, format!("{esiste}\n{}\n{}\n{}", ui.modello_nome, ui.modello, if ui.referto { "referti" } else { "-" }));
                     ricorda_esiste(ui.esiste);
                     sporco = true;
                 }
@@ -2165,7 +2226,7 @@ fn android_main(app: AndroidApp) {
             registra(&consegne,&mut ui);
             persisti(&consegne,&file_lavori,ui.serializza());
             if result.is_err(){ui.scheda=crate::ui::Scheda::Lavori;ui.sopra=Some(crate::ui::Scheda::Lavori);}
-            if id!=consegne.ultimo_import.load(std::sync::atomic::Ordering::Acquire)&&!matches!(sorgente,Some(Sorgente::Coda|Sorgente::Cartella|Sorgente::PdfAltri)){sporco=true;continue;}
+            if id!=consegne.ultimo_import.load(std::sync::atomic::Ordering::Acquire)&&!matches!(sorgente,Some(Sorgente::Coda|Sorgente::Cartella|Sorgente::PdfAltri|Sorgente::EdImmagini|Sorgente::EdPdf)){sporco=true;continue;}
             let Some(sorgente)=sorgente else {
                 match result {
                     Ok(v) if !v.is_empty()=>ricevuti(&mut ui,&consegne,&cartella,v),
@@ -2179,6 +2240,11 @@ fn android_main(app: AndroidApp) {
                 Some(Ok(v)) if matches!(sorgente, Sorgente::Coda | Sorgente::Cartella) => {
                     leggi_voci(&consegne, v.iter().map(|c| c.path.clone()).collect());
                     ui.aggiungi_coda(v.into_iter().map(|c| { let k = tipo_di(&c.path); (c.path, c.nome, k) }).collect());
+                    sporco = true;
+                }
+                Some(Ok(v)) if matches!(sorgente, Sorgente::EdImmagini | Sorgente::EdPdf) => {
+                    // L'editor PDF aspettava questi file (Immagine, Unisci, Inserisci).
+                    let _ = ui.editor_scelti(v.into_iter().map(|c| c.path).collect());
                     sporco = true;
                 }
                 Some(Ok(v)) if sorgente == Sorgente::Firmati => {
@@ -2264,11 +2330,11 @@ fn android_main(app: AndroidApp) {
             ui.info_unito(&p, n, img);
             sporco = true;
         }
-        for (p, img, misure, pagine) in std::mem::take(&mut *consegne.voci.lock().unwrap_or_else(|e| e.into_inner())) {
+        for (p, img, misure, pagine, strum) in std::mem::take(&mut *consegne.voci.lock().unwrap_or_else(|e| e.into_inner())) {
             if let Some(n) = pagine {
                 ui.pdf_pagine.insert(p.clone(), n);
             }
-            ui.info_voce(&p, img, misure);
+            ui.info_voce(&p, img, misure, strum);
             sporco = true;
         }
         for (p, n, img) in std::mem::take(&mut *consegne.pagine.lock().unwrap_or_else(|e| e.into_inner())) {

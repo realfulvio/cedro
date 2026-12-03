@@ -24,7 +24,7 @@ fn disegna(out: &Path, nome: &str, w: f32, h: f32, tema: ThemeId, lang: Lang, sc
         1..=3|5..=6 => {
             let k = [Kind::Image, Kind::Pdf, Kind::Audio, Kind::Video, Kind::Other, Kind::Image][scene - 1];
             app.aggiungi_coda(vec![(path.clone(), if k == Kind::Image { "Sopralluogo.heic" } else { "Relazione.pdf" }.into(), k)]);
-            app.info_voce(&path, cedro::ui::media::thumb_of(&path, 300), Some((4032, 3024)));
+            app.info_voce(&path, cedro::ui::media::thumb_of(&path, 300), Some((4032, 3024)), None);
             app.vista_nav(scene);
             if scene == 1 { app.casa.operazione.insert(0, "pdf"); }
 

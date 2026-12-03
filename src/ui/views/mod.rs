@@ -26,6 +26,7 @@ mod strumenti;
 pub use activity::{links_page, transcribe_page};
 pub use firma::{draw_viewer, firma_page, viewer_size};
 pub use strumenti::strumenti_profili;
+pub use pdfeditor::{comment_icon as editor_comment_icon, icons as editor_icons, tool_icon as editor_tool_icon};
 pub use pagine::{merged_pages, page_drop, split_file, BOARD_MAX, MERGE as ICON_MERGE, MERGED_MAX, SPLIT as ICON_SPLIT, SHRINK as ICON_SHRINK, STRIP_MAX};
 
 /// Margine a destra della finestra, fino al pannello (serve a trascinarne il bordo).
@@ -57,6 +58,14 @@ pub fn min_size(theme: ThemeId, surface: Surface) -> (f32, f32) {
         (_, Surface::Viewer) => (960.0, 640.0),
         (_, Surface::Compact) | (ThemeId::CedroCompatto, Surface::Main) => (480.0, 560.0),
         _ => (1400.0, 920.0),
+    }
+}
+
+/// La zona delle pagine dell'editor dei PDF, con le pagine vere, quel che c'è sopra e l'organizzatore delle
+/// pagine. Cedro Android la disegna nel suo riquadro e mette attorno i suoi comandi, a misura di dito.
+pub fn editor_pages(f: &mut Frame, app: &App, r: R) {
+    if let Some(ed) = app.ed.as_deref() {
+        pdfedpage::canvas(f, app, ed, pdfeditor::colors(f.theme), r);
     }
 }
 

@@ -66,7 +66,7 @@ fn casa(nome: &str, tema: ThemeId, w: f32, h: f32, out: &PathBuf, f: impl FnOnce
     app.aggiungi_coda(vec![(img.clone(), "Verbale_giunta.png".into(), cedro::Kind::Image), (img.clone(), "Foto sopralluogo.png".into(), cedro::Kind::Image)]);
     let t = cedro::ui::media::thumb_of(&img, 140);
     let m = cedro::ui::media::thumb_of(&img, 600);
-    app.info_voce(&img, m.or(t), Some((1600, 1200)));
+    app.info_voce(&img, m.or(t), Some((1600, 1200)), None);
     recenti(&mut app);
     f(&mut app);
     let scala = 2.75;
