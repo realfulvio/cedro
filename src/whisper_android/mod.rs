@@ -1,9 +1,11 @@
 //! whisper.cpp dentro l'APK (libreria, non un programma a parte): stessa conversazione a eventi del motore esterno
 //! `cedro-trascrivi`, ma su un thread del processo. Su Android non si scarica né si avvia nessun eseguibile: l'APK
-//! porta il codice, il primo uso scarica solo il modello (tiny o base, in `trascrizione::MODELS`).
+//! porta il codice, il primo uso scarica solo il modello (`trascrizione::MODELS`) e il rilevatore di parlato (0,9 MB).
 
 use std::path::Path;
+use std::sync::atomic::{AtomicI32, AtomicI64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde_json::{json, Value};
@@ -13,9 +15,12 @@ mod decode;
 #[path = "../../trascrivi/src/parlato.rs"]
 #[allow(dead_code)]
 mod parlato;
-// Prompt italiano e frase fantasma finale: le stesse regole del motore del computer (v0.34).
+// Prompt italiano, giri di frasi e frase fantasma finale: le stesse regole del motore del computer.
 #[path = "../../trascrivi/src/rifinitura.rs"]
 mod rifinitura;
+// I termini tecnici dei referti detti male tornano come nel dizionario (0.57-0.58 sul computer).
+#[path = "../../trascrivi/src/termini.rs"]
+mod termini;
 // Chi parla: lo stesso codice del motore del computer (pyannote 3.0 + CAM++ in Rust con rten).
 #[path = "../../trascrivi/src/voci.rs"]
 #[allow(dead_code)]
@@ -28,7 +33,8 @@ pub(crate) enum Failure {
 
 /// Accende il motore su un thread: dal `Sender` arrivano le richieste (`{"file": ..}`), dal `Receiver` gli eventi.
 /// Chiuso il `Sender` il thread finisce e il modello torna libero.
-pub(crate) fn spawn(model: &Path, threads: usize, gpu: bool, voices: Option<(std::path::PathBuf, std::path::PathBuf)>) -> (Sender<Value>, Receiver<Value>) {
+/// Con `vad` (il rilevatore di parlato Silero) l'audio si trascrive a pezzi, come sul computer dalla 0.56.
+pub(crate) fn spawn(model: &Path, threads: usize, gpu: bool, voices: Option<(std::path::PathBuf, std::path::PathBuf)>, vad: Option<std::path::PathBuf>) -> (Sender<Value>, Receiver<Value>) {
     let (req_tx, req_rx) = channel::<Value>();
     let (ev_tx, ev_rx) = channel::<Value>();
     let model = model.to_path_buf();
@@ -49,7 +55,7 @@ pub(crate) fn spawn(model: &Path, threads: usize, gpu: bool, voices: Option<(std
             let _ = ev_tx.send(json!({"e": "ready", "ms": start.elapsed().as_millis() as u64, "threads": threads, "gpu": if gpu { video_card() } else { None }}));
             let mut voci = Voci { paths: voices, loaded: None };
             while let Ok(request) = req_rx.recv() {
-                let ev = match transcribe(&ctx, &request, threads, &ev_tx, &mut voci) {
+                let ev = match transcribe(&ctx, &request, threads, &ev_tx, &mut voci, vad.as_deref()) {
                     Ok(lang) => json!({"e": "end", "lang": lang}),
                     Err(Failure::Unsupported(msg)) => json!({"e": "error", "msg": msg, "unsupported": true}),
                     Err(Failure::Other(msg)) => json!({"e": "error", "msg": msg}),
@@ -117,9 +123,13 @@ fn diarize(samples: &[f32], wanted: voci::Speakers, threads: usize, ev: &Sender<
     };
 }
 
-fn transcribe(ctx: &WhisperContext, request: &Value, threads: usize, ev: &Sender<Value>, voices: &mut Voci) -> Result<String, Failure> {
+fn transcribe(ctx: &WhisperContext, request: &Value, threads: usize, ev: &Sender<Value>, voices: &mut Voci, vad: Option<&Path>) -> Result<String, Failure> {
     let file = request["file"].as_str().ok_or_else(|| Failure::Other("manca il file".into()))?;
     let wanted = request["lang"].as_str().unwrap_or("auto");
+    // whisper-rs fa una CString della lingua: un byte nullo la farebbe cadere.
+    if wanted.contains('\0') {
+        return Err(Failure::Other("lingua non valida: contiene un byte nullo".into()));
+    }
     let begin = Instant::now();
     let samples = decode::to_16k_mono(Path::new(file))?;
     if samples.len() < decode::RATE as usize / 10 {
@@ -145,46 +155,69 @@ fn transcribe(ctx: &WhisperContext, request: &Value, threads: usize, ev: &Sender
     };
     let _ = ev.send(json!({"e": "lang", "code": lang}));
 
-    // Come sul computer (v0.34): ricerca a fascio con 5 ipotesi, che toglie parole storpiate per circa il 15 % di tempo in più.
-    let mut params = FullParams::new(SamplingStrategy::BeamSearch { beam_size: 5, patience: -1.0 });
-    params.set_n_threads(threads as i32);
-    params.set_language(Some(&lang));
-    params.set_print_special(false);
-    params.set_print_progress(false);
-    params.set_print_realtime(false);
-    params.set_print_timestamps(false);
-    // Niente «[Musica]», «(applausi)» e simili al posto del parlato.
-    params.set_suppress_nst(true);
     // Un esempio con la punteggiatura: senza, il parlato informale esce minuscolo e senza punti.
     let prompt = rifinitura::prompt(&lang, request["glossario"].as_str());
-    if let Some(prompt) = prompt.as_deref() {
-        params.set_initial_prompt(prompt);
-    }
+    // Con un glossario i termini detti male tornano giusti («mastocitooma» → «mastocitoma»): il dizionario è italiano.
+    let termini = std::sync::Arc::new(if lang == "it" { termini::Termini::per_glossario(request["glossario"].as_str()) } else { None });
+    // Quante ipotesi tiene la ricerca a fascio (5 di solito, come sul computer).
+    let beam = request["beam"].as_u64().map_or(5, |b| b.clamp(1, 16) as i32);
     // Ogni frase parte quando arriva la successiva: l'ultima si guarda a parte, perché a fine audio whisper a volte
     // inventa un «Grazie.» che nessuno ha detto.
-    let pending: std::sync::Arc<std::sync::Mutex<Option<(i64, i64, String)>>> = Default::default();
-    params.set_segment_callback_safe_lossy({
-        let ev = ev.clone();
-        let held = pending.clone();
-        move |seg: whisper_rs::SegmentCallbackData| {
-            let text = seg.text.trim();
-            if !text.is_empty() {
-                let prima = held.lock().unwrap_or_else(|e| e.into_inner()).replace((seg.start_timestamp, seg.end_timestamp, text.to_string()));
+    let pending: Arc<Mutex<Option<(i64, i64, String)>>> = Default::default();
+    // La stessa frase data di fila come tante frasi (un giro tra segmenti) si ferma alla seconda volta.
+    let echo: Arc<Mutex<rifinitura::Echo>> = Default::default();
+    // Dove comincia il pezzo in corso, in centesimi di secondo: whisper conta i tempi dall'inizio del pezzo.
+    let offset = Arc::new(AtomicI64::new(0));
+    // Quanto del lavoro è fatto prima di questo pezzo e quanto pesa il pezzo, per la barra.
+    let share: Arc<Mutex<(f64, f64)>> = Arc::new(Mutex::new((0.0, 1.0)));
+    let last_progress = Arc::new(AtomicI32::new(-1));
+
+    // I pezzi: i tratti di parlato trovati dal VAD; senza VAD (non scaricato) tutto l'audio in una volta, come prima.
+    let total = samples.len();
+    let chunks = vad.and_then(|v| speech_chunks(v, &samples, threads, chunk_secs(ctx.model_n_text_layer()))).unwrap_or_else(|| vec![(0, total)]);
+    let n = chunks.len();
+    for (ci, (c0, c1)) in chunks.iter().copied().enumerate() {
+        offset.store((c0 as u64 * 100 / decode::RATE as u64) as i64, Ordering::Relaxed);
+        *share.lock().unwrap_or_else(|e| e.into_inner()) = (ci as f64 / n as f64, 1.0 / n as f64);
+        let mut params = FullParams::new(SamplingStrategy::BeamSearch { beam_size: beam, patience: -1.0 });
+        params.set_n_threads(threads as i32);
+        params.set_language(Some(&lang));
+        params.set_print_special(false);
+        params.set_print_progress(false);
+        params.set_print_realtime(false);
+        params.set_print_timestamps(false);
+        // Niente «[Musica]», «(applausi)» e simili al posto del parlato.
+        params.set_suppress_nst(true);
+        if let Some(prompt) = prompt.as_deref() {
+            params.set_initial_prompt(prompt);
+        }
+        let (ev_s, held, off, echo, termini) = (ev.clone(), pending.clone(), offset.clone(), echo.clone(), termini.clone());
+        params.set_segment_callback_safe_lossy(move |seg: whisper_rs::SegmentCallbackData| {
+            // Un giro di frasi uguali dentro un pezzo si riduce a una frase sola.
+            let text = rifinitura::collapse_loops(seg.text.trim());
+            let text = match termini.as_ref() {
+                Some(t) => t.correggi(&text),
+                None => text,
+            };
+            if !text.is_empty() && !echo.lock().unwrap_or_else(|e| e.into_inner()).is_loop(&text) {
+                let o = off.load(Ordering::Relaxed);
+                let (t0, t1) = (seg.start_timestamp + o, seg.end_timestamp + o);
+                let prima = held.lock().unwrap_or_else(|e| e.into_inner()).replace((t0, t1, text));
                 if let Some((t0, t1, text)) = prima {
-                    let _ = ev.send(json!({"e": "seg", "t0": t0, "t1": t1, "text": text}));
+                    let _ = ev_s.send(json!({"e": "seg", "t0": t0, "t1": t1, "text": text}));
                 }
             }
-        }
-    });
-    let mut last = -1;
-    let ev_p = ev.clone();
-    params.set_progress_callback_safe(move |p: i32| {
-        if p != last {
-            last = p;
-            let _ = ev_p.send(json!({"e": "progress", "p": p}));
-        }
-    });
-    state.full(params, &samples).map_err(|e| Failure::Other(format!("trascrizione interrotta: {e}")))?;
+        });
+        let (ev_p, share, last) = (ev.clone(), share.clone(), last_progress.clone());
+        params.set_progress_callback_safe(move |p: i32| {
+            let (base, span) = *share.lock().unwrap_or_else(|e| e.into_inner());
+            let overall = ((base + span * p as f64 / 100.0) * 100.0) as i32;
+            if last.swap(overall, Ordering::Relaxed) != overall {
+                let _ = ev_p.send(json!({"e": "progress", "p": overall}));
+            }
+        });
+        state.full(params, &samples[c0..c1]).map_err(|e| Failure::Other(format!("trascrizione interrotta: {e}")))?;
+    }
     let audio_end = (samples.len() as u64 * 100 / decode::RATE as u64) as i64;
     let ultima = pending.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some((t0, t1, text)) = ultima {
@@ -193,6 +226,48 @@ fn transcribe(ctx: &WhisperContext, request: &Value, threads: usize, ev: &Sender
         }
     }
     Ok(lang)
+}
+
+/// Il parlato più lungo che whisper riceve in un pezzo: 29 s per medium e turbo, 20 s per il decoder completo di large-v3
+/// (32 strati), che con pezzi più lunghi a volte salta una frase intera. Le stesse misure del motore del computer.
+fn chunk_secs(text_layers: i32) -> f32 {
+    if text_layers >= 32 { 20.0 } else { 29.0 }
+}
+
+/// I tratti di parlato dell'audio, in campioni, uniti in pezzi lunghi al massimo `max_secs` (Silero: soglia 0,5,
+/// parlato di almeno 0,25 s, pausa di almeno 0,5 s, tratti al massimo di 25 s con 0,2 s di margine). `None` se il
+/// rilevatore non parte o non trova parlato: si trascrive tutto.
+fn speech_chunks(vad: &Path, samples: &[f32], threads: usize, max_secs: f32) -> Option<Vec<(usize, usize)>> {
+    let mut context = whisper_rs::WhisperVadContextParams::new();
+    context.set_n_threads(threads as i32);
+    context.set_use_gpu(false);
+    let mut vad = whisper_rs::WhisperVadContext::new(vad.to_str()?, context).ok()?;
+    let mut params = whisper_rs::WhisperVadParams::new();
+    params.set_threshold(0.5);
+    params.set_min_speech_duration(250);
+    params.set_min_silence_duration(500);
+    params.set_max_speech_duration(25.0);
+    params.set_speech_pad(200);
+    let found: Vec<(f32, f32)> = vad.segments_from_samples(params, samples).ok()?.map(|s| (s.start, s.end)).collect();
+    let chunks = merge_speech(&found, samples.len(), max_secs);
+    (!chunks.is_empty()).then_some(chunks)
+}
+
+/// Unisce i tratti di parlato (centesimi di secondo) in pezzi di al massimo `max_secs`; i silenzi tra i pezzi restano fuori.
+fn merge_speech(found: &[(f32, f32)], total: usize, max_secs: f32) -> Vec<(usize, usize)> {
+    let per_cs = decode::RATE as f32 / 100.0;
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for &(from, to) in found {
+        let (from, to) = (((from * per_cs) as usize).min(total), ((to * per_cs) as usize).min(total));
+        if to <= from {
+            continue;
+        }
+        match merged.last_mut() {
+            Some(last) if (to - last.0) as f32 / decode::RATE as f32 <= max_secs => last.1 = to,
+            _ => merged.push((from, to)),
+        }
+    }
+    merged
 }
 
 

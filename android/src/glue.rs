@@ -1251,8 +1251,10 @@ fn apri_link(app: &AndroidApp, url: &str) -> Result<(), String> {
 /// «Testo» scarica l'audio e lo trascrive. YouTube passa da yt-dlp, se l'APK lo contiene.
 #[allow(clippy::too_many_arguments)]
 fn web(app: &AndroidApp, c: &Consegne, id: u32, link: &Path, out: &Path, azione: &str, prog: &Arc<std::sync::atomic::AtomicU32>, scelte: crate::web::Scelte, opts: cedro::Options) {
+    // YouTube e i flussi a pezzi (HLS, DASH) passano dal motore del computer: yt-dlp per YouTube, i flussi Cedro li
+    // scarica da sé a segmenti in parallelo e li unisce con ffmpeg (0.62 sul computer).
     #[cfg(feature = "youtube")]
-    if cedro::youtube::is_youtube_url(&link.to_string_lossy()) {
+    if cedro::youtube::is_youtube_url(&link.to_string_lossy()) || cedro::youtube::is_stream_url(&link.to_string_lossy()) {
         return youtube(app,c,id,&link.to_string_lossy(),out,azione,prog,scelte,opts);
     }
     let result=processo(app,c,id,link,azione,scelte.media_quality,scelte.voce,out,opts,Vec::new(),prog,Some(scelte));
