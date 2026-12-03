@@ -170,6 +170,29 @@ fn assets(webinar: &str, iscritto: &str, ricorrenza: Option<&str>, tipo: &str) -
     json(agent().get(&url).set("Accept", "application/json").call(), "la richiesta del video")
 }
 
+/// Il video con il titolo della registrazione (il nome del file che l'organizzatore ha caricato),
+/// letto da un'altra API: se non risponde resta il titolo di ripiego.
+fn con_titolo(a: serde_json::Value, webinar: &str, iscritto: &str, ripiego: &str) -> Result<Video, String> {
+    let mut v = video_da(&a, ripiego)?;
+    if v.titolo == ripiego {
+        let reg = testo(&a, &["recordingKey"]).and_then(|k| chiave(&k)).unwrap_or_else(|| webinar.to_string());
+        let url = format!("{BROKER}/V2/webinars/{webinar}/registrants/{iscritto}/recordings/{reg}");
+        if let Some(t) = json(agent().get(&url).set("Accept", "application/json").call(), "il titolo").ok().and_then(|j| testo(&j, &["title", "name"])) {
+            v.titolo = titolo_pulito(&t);
+        }
+    }
+    Ok(v)
+}
+
+/// «Corso GDPR.mp4» → «Corso GDPR».
+fn titolo_pulito(t: &str) -> String {
+    let t = t.trim();
+    match t.rsplit_once('.') {
+        Some((nome, ext)) if !nome.trim().is_empty() && matches!(ext.to_ascii_lowercase().as_str(), "mp4" | "m4v" | "mov" | "wmv" | "webm" | "mkv" | "avi") => nome.trim().to_string(),
+        _ => t.to_string(),
+    }
+}
+
 fn email_in_url(email: &str) -> String {
     email.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
@@ -190,14 +213,14 @@ pub(super) fn risolvi(l: &Link, chi: &Identita) -> Result<Video, String> {
             let corpo = serde_json::json!({ "firstName": chi.nome.trim(), "lastName": chi.cognome.trim(), "email": chi.email.trim() }).to_string();
             let iscr = json(agent().post(&format!("{BROKER}/recordings/{webinar}/registrants")).set("Content-Type", "application/json").set("Accept", "application/json").send_string(&corpo), "la registrazione")?;
             let iscritto = testo(&iscr, &["registrantKey"]).ok_or("GoToWebinar non ha accettato la registrazione")?;
-            video_da(&assets(&webinar, &iscritto, None, "OFFLINEWEBINAR")?, &format!("Webinar {k}"))
+            con_titolo(assets(&webinar, &iscritto, None, "OFFLINEWEBINAR")?, &webinar, &iscritto, &format!("Webinar {k}"))
         }
         Link::PerEmail { webinar, email, ricorrenza } => {
             let iscr = json(agent().get(&format!("{BROKER}/V2/webinars/{webinar}/registrants?email={}", email_in_url(email))).set("Accept", "application/json").call(), "il link")?;
             let iscritto = testo(&iscr, &["registrantKey"]).ok_or("GoToWebinar non trova l'iscrizione di questo link")?;
-            video_da(&assets(webinar, &iscritto, ricorrenza.as_deref(), "REGISTRATION")?, &format!("Webinar {webinar}"))
+            con_titolo(assets(webinar, &iscritto, ricorrenza.as_deref(), "REGISTRATION")?, webinar, &iscritto, &format!("Webinar {webinar}"))
         }
-        Link::Iscritto { webinar, iscritto, ricorrenza } => video_da(&assets(webinar, iscritto, ricorrenza.as_deref(), "REGISTRATION")?, &format!("Webinar {webinar}")),
+        Link::Iscritto { webinar, iscritto, ricorrenza } => con_titolo(assets(webinar, iscritto, ricorrenza.as_deref(), "REGISTRATION")?, webinar, iscritto, &format!("Webinar {webinar}")),
     }
 }
 
@@ -230,6 +253,12 @@ mod tests {
     }
 
     #[test]
+    fn titolo_senza_estensione() {
+        assert_eq!(titolo_pulito("Videocorso GDPR 679/2016 - La Necessità.mp4"), "Videocorso GDPR 679/2016 - La Necessità");
+        assert_eq!(titolo_pulito("Corso v2.0"), "Corso v2.0");
+    }
+
+    #[test]
     fn dati_completi() {
         let mut chi = Identita { nome: "Mario".into(), cognome: "Rossi".into(), email: "mario@esempio.it".into() };
         assert!(chi.completa());
@@ -257,5 +286,29 @@ mod tests {
         // Solo la lettura dello stato della registrazione; il modulo non parte.
         let err = risolvi(&Link::Registrazione("4084886197783011336".into()), &Identita::default()).unwrap_err();
         assert!(err == SERVONO_DATI || err.contains("raggiungere"), "{err}");
+    }
+}
+
+#[cfg(test)]
+mod prova_vera {
+    use super::*;
+
+    /// Prova a mano: `CEDRO_GTW_URL=… CEDRO_GTW_NOME=… CEDRO_GTW_COGNOME=… CEDRO_GTW_EMAIL=… cargo test --lib gotowebinar_vero -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn gotowebinar_vero() {
+        let v = |k: &str| std::env::var(k).unwrap_or_default();
+        let l = link(&v("CEDRO_GTW_URL")).expect("link GoToWebinar");
+        let chi = Identita { nome: v("CEDRO_GTW_NOME"), cognome: v("CEDRO_GTW_COGNOME"), email: v("CEDRO_GTW_EMAIL") };
+        let video = risolvi(&l, &chi).unwrap();
+        println!("TITOLO {}\nURL {}", video.titolo, video.url);
+        // Poi lo scarica davvero, come fa il pannello, nella cartella CEDRO_GTW_DEST (se c'è).
+        let Ok(dest) = std::env::var("CEDRO_GTW_DEST") else { return };
+        let r = super::super::Request::new(vec![video.url.clone()], false, std::path::PathBuf::from(dest));
+        let kind = super::super::nativo::tipo(&video.url).expect("link diretto");
+        let files = super::super::nativo::scarica(&r, &video.url, kind, Some((&video.titolo, "GoToWebinar")), 0, 1, &mut |e| println!("{e:?}"), &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        for f in files {
+            println!("FILE {} ({} byte)", f.display(), std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0));
+        }
     }
 }
