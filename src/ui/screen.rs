@@ -2064,6 +2064,7 @@ impl Screen {
             Field::VoiceName(v) => self.app.review.as_ref().and_then(|r| r.names.get(v as usize)).cloned().unwrap_or_default(),
             Field::ImpCerca => self.ui.imp.as_ref().map(|i| i.query.clone()).unwrap_or_default(),
             Field::ImpCrediti => self.ui.imp.as_ref().map(|i| i.credits_q.clone()).unwrap_or_default(),
+            Field::Webinar(k) => self.app.youtube.webinar.get(k as usize).cloned().unwrap_or_default(),
             Field::CasoCodice => self.app.caso_bozza.0.clone(),
             Field::CasoNota => self.app.caso_bozza.1.clone(),
             Field::Ed(f) => self.app.ed.as_ref().map(|e| e.field_text(f)).unwrap_or_default(),
@@ -2115,6 +2116,15 @@ impl Screen {
                 }
             }
             Field::Link(web) => self.app.links_mut(web).typed = text,
+            Field::Webinar(k) => {
+                let l = &mut self.app.youtube;
+                if let Some(v) = l.webinar.get_mut(k as usize) {
+                    if *v != text {
+                        *v = text;
+                        l.save_webinar();
+                    }
+                }
+            }
             Field::FilePages(i) => {
                 if let Some(f) = self.app.files.get_mut(i) {
                     f.pages = text;
@@ -2830,6 +2840,27 @@ mod tests {
         s.app.add_typed_links(false);
         assert!(s.app.youtube.items.is_empty());
         assert!(s.app.notice.as_ref().is_some_and(|n| n.error));
+    }
+
+    /// Un link GoToWebinar fa comparire nel pannello i campi nome, cognome ed email (anche in Semplice).
+    #[test]
+    fn un_link_gotowebinar_chiede_nome_ed_email() {
+        for simple in [false, true] {
+            let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+            s.app.activity = Activity::YouTube;
+            s.simple = simple;
+            s.app.youtube.typed = "https://register.gotowebinar.com/recording/4084886197783011336".into();
+            s.app.add_typed_links(false);
+            assert_eq!(s.app.youtube.items.len(), 1);
+            assert!(s.app.youtube.wants_webinar());
+            {
+                let p = s.render(1440, 940, 1.0);
+                if let Some(d) = std::env::var_os("CEDRO_UI_SHOTS") {
+                    p.save_png(&PathBuf::from(d).join(format!("gotowebinar-{}.png", if simple { "semplice" } else { "completa" }))).unwrap();
+                }
+            }
+            assert!(s.hits.iter().any(|h| h.act == Act::Edit(Field::Webinar(2))), "manca il campo dell'email");
+        }
     }
 
     /// Prova a mano: `CEDRO_UI_FILES=a.docx:b.xlsx CEDRO_UI_SHOTS=cartella cargo test --lib foto_ufficio -- --ignored`

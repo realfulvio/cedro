@@ -106,14 +106,15 @@ fn rewrite(doc: &mut Document, geom: &Geom, resources: &mut Dictionary, ops: &[O
                 draw.operands[0] = resource(doc, resources, id);
             }
             let orig = bounds(image);
-            if orig != change.rect || change.data.is_some() {
+            // Una sostituta si disegna sempre dritta nel verso della pagina vista: non eredita la rotazione
+            // (o il ribaltamento) della vecchia, che sulle pagine ruotate la farebbe comparire girata.
+            let upright = change.data.is_some();
+            if upright || orig != change.rect {
                 let dest = change.rect;
                 if ![dest.x, dest.y, dest.w, dest.h].into_iter().all(f32::is_finite) || dest.w <= 0.1 || dest.h <= 0.1 {
                     return Err("Dimensioni dell'immagine non valide.".into());
                 }
-                let [bl, br, _, tl] = if change.data.is_some() {
-                    // La sostituta sta dritta nella pagina vista, come «Aggiungi immagine», anche se la vecchia era
-                    // girata (pagina con /Rotate, immagine ruotata o specchiata dal PDF).
+                let [bl, br, _, tl] = if upright {
                     [(dest.x, dest.bottom()), (dest.right(), dest.bottom()), (dest.right(), dest.y), (dest.x, dest.y)]
                         .map(|(x, y)| geom.to_file(x, y))
                 } else {

@@ -95,6 +95,11 @@ pub struct Settings {
     pub firma_keep_pin: bool,
     /// Avvisare 3 mesi, 1 mese e 1 settimana prima che scada il certificato.
     pub firma_remind: bool,
+    /// Video dal web, registrazioni GoToWebinar: nome, cognome ed email che l'organizzatore chiede
+    /// per aprire la registrazione. Li scrive l'utente; vuoti finché non li scrive.
+    pub webinar_nome: String,
+    pub webinar_cognome: String,
+    pub webinar_email: String,
 }
 
 impl Default for Settings {
@@ -143,6 +148,9 @@ impl Default for Settings {
             firma_corner: 0,
             firma_reason: String::new(),
             firma_location: String::new(),
+            webinar_nome: String::new(),
+            webinar_cognome: String::new(),
+            webinar_email: String::new(),
             firma_keep_pin: true,
             firma_remind: true,
         }
@@ -256,6 +264,9 @@ impl Settings {
                 "firma_corner" => s.firma_corner = value.parse::<u8>().unwrap_or(0).min(2),
                 "firma_reason" => s.firma_reason = value.to_string(),
                 "firma_location" => s.firma_location = value.to_string(),
+                "webinar_nome" => s.webinar_nome = value.trim().to_string(),
+                "webinar_cognome" => s.webinar_cognome = value.trim().to_string(),
+                "webinar_email" => s.webinar_email = value.trim().to_string(),
                 "firma_keep_pin" => s.firma_keep_pin = flag(value).unwrap_or(s.firma_keep_pin),
                 "firma_remind" => s.firma_remind = flag(value).unwrap_or(s.firma_remind),
                 "ui_theme" => s.ui_theme = value.to_string(),
@@ -325,6 +336,9 @@ impl Settings {
             ("firma_corner", self.firma_corner.to_string()),
             ("firma_reason", self.firma_reason.clone()),
             ("firma_location", self.firma_location.clone()),
+            ("webinar_nome", self.webinar_nome.clone()),
+            ("webinar_cognome", self.webinar_cognome.clone()),
+            ("webinar_email", self.webinar_email.clone()),
             ("firma_keep_pin", b(self.firma_keep_pin).into()),
             ("firma_remind", b(self.firma_remind).into()),
             ("ui_schema", UI_SCHEMA.to_string()),

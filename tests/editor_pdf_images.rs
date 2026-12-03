@@ -179,19 +179,19 @@ fn edits_only_the_selected_occurrence_of_a_shared_image() {
 }
 
 #[test]
-fn replacement_stands_upright_on_a_rotated_page() {
-    // Pagina con /Rotate 90: l'immagine del file appare girata; la sostituta deve stare dritta come la si vede.
+fn a_replacement_on_a_rotated_page_stays_upright() {
+    // Pagina con /Rotate 90 e un'immagine disegnata dritta nel file: a schermo compare girata.
     let mut doc = Document::with_version("1.7");
     let pages = doc.new_object_id();
     let picture = doc.add_object(Stream::new(dictionary! {
         "Type" => "XObject", "Subtype" => "Image", "Width" => 1,
         "Height" => 1, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8,
-    }, vec![0, 200, 0]));
-    let content = doc.add_object(Stream::new(dictionary! {}, b"q 60 0 0 40 50 100 cm /Photo Do Q\n".to_vec()));
+    }, vec![255, 0, 0]));
+    let content = doc.add_object(Stream::new(dictionary! {}, b"q 80 0 0 40 50 100 cm /Photo Do Q\n".to_vec()));
     let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "Contents" => content, "Rotate" => 90 });
     doc.objects.insert(pages, dictionary! {
         "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1,
-        "MediaBox" => vec![0.into(), 0.into(), 400.into(), 300.into()],
+        "MediaBox" => vec![0.into(), 0.into(), 300.into(), 400.into()],
         "Resources" => dictionary! { "XObject" => dictionary! { "Photo" => picture } },
     }.into());
     let root = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
@@ -200,19 +200,19 @@ fn replacement_stands_upright_on_a_rotated_page() {
     doc.save_to(&mut original).unwrap();
 
     let before = pdfmod::read_text(&original, 0).unwrap();
-    let old = before.images[0].quad;
-    assert!((old[1].1 - old[0].1).abs() > (old[1].0 - old[0].0).abs(), "nella vista l'originale è girato");
-    let wide = image::RgbImage::from_pixel(4, 3, image::Rgb([0, 0, 255]));
-    let mut png = std::io::Cursor::new(Vec::new());
-    wide.write_to(&mut png, image::ImageFormat::Png).unwrap();
-    let rect = Rect::new(80.0, 60.0, 40.0, 30.0);
-    let edit = Edit::ExistingImage { page: 0, index: 0, change: Some(images::Change { rect, data: Some(Arc::new(png.into_inner())) }) };
+    let q = before.images[0].quad;
+    assert!((q[1].1 - q[0].1).abs() > (q[1].0 - q[0].0).abs(), "l'immagine di partenza deve comparire girata");
+    let target = images::targets(&before)[0];
+    let png = image::RgbImage::from_pixel(4, 3, image::Rgb([0, 0, 255]));
+    let mut data = std::io::Cursor::new(Vec::new());
+    png.write_to(&mut data, image::ImageFormat::Png).unwrap();
+    let rect = Rect::new(target.rect.x, target.rect.y, 60.0, 45.0);
+    let edit = Edit::ExistingImage { page: 0, index: target.index, change: Some(images::Change { rect, data: Some(Arc::new(data.into_inner())) }) };
     let saved = pdfmod::apply(&original, &[edit], &SaveOpts::default()).unwrap();
-    let q = pdfmod::read_text(&saved, 0).unwrap().images[0].quad;
-    // In basso a sinistra, in basso a destra, in alto a destra, in alto a sinistra: dritta nella pagina vista.
-    let want = [(rect.x, rect.bottom()), (rect.right(), rect.bottom()), (rect.right(), rect.y), (rect.x, rect.y)];
-    for (got, want) in q.iter().zip(want) {
-        assert!((got.0 - want.0).abs() < 0.05 && (got.1 - want.1).abs() < 0.05, "{q:?} invece di {want:?}");
-    }
-    assert_eq!(images::targets(&pdfmod::read_text(&saved, 0).unwrap())[0].rect, rect);
+    let after = pdfmod::read_text(&saved, 0).unwrap();
+    let [bl, br, _, tl] = after.images[0].quad;
+    // Dritta nella pagina vista: il lato in basso va verso destra, l'alto sta sopra (y verso il basso).
+    assert!(br.0 - bl.0 > 59.0 && (br.1 - bl.1).abs() < 0.05, "{:?}", after.images[0].quad);
+    assert!(bl.1 - tl.1 > 44.0 && (tl.0 - bl.0).abs() < 0.05, "{:?}", after.images[0].quad);
+    assert_eq!(images::targets(&after)[0].rect, rect);
 }

@@ -579,7 +579,7 @@ impl Screen {
                 if let Some((page, target)) = ed.image_selected() {
                     let mut rect = target.rect;
                     if ed.image_ratio {
-                        // La sostituta va dritta nella pagina vista: conta solo il suo rapporto.
+                        // La sostituta si disegna dritta nella pagina vista, anche se la vecchia era girata.
                         let ratio = w as f32 / h as f32;
                         let (nw, nh) = if rect.w / rect.h > ratio { (rect.h * ratio, rect.h) } else { (rect.w, rect.w / ratio) };
                         rect = Rect::new(rect.x + (rect.w - nw) / 2.0, rect.y + (rect.h - nh) / 2.0, nw, nh);
