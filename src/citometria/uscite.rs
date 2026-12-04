@@ -225,6 +225,14 @@ mod prove {
     }
 
     #[test]
+    fn assi_mai_scelti_partono_da_fsc_e_ssc() {
+        let f = finto();
+        let s = Scelte::default().per_file(&f);
+        assert_eq!((s.px, s.py), crate::citometria::assi_iniziali(&f));
+        assert_ne!(s.px, s.py);
+    }
+
+    #[test]
     fn cella_taglia_i_testi_oltre_il_limite_di_excel() {
         assert_eq!(cella("breve"), "breve");
         let lungo = "è".repeat(40_000);
