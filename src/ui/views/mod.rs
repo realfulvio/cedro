@@ -320,9 +320,11 @@ pub struct OptStyle {
     pub visible: usize,
     pub switch_w: f32,
     pub switch_h: f32,
+    /// Opzioni a righe (Cedro 4 Labs): la levetta a sinistra del nome, il menu accanto al nome se c'è posto.
+    pub riga: bool,
 }
 
-pub const OPT_STD: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 42.0, gap: 24.0, visible: 2, switch_w: 52.0, switch_h: 28.0 };
+pub const OPT_STD: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 42.0, gap: 24.0, visible: 2, switch_w: 52.0, switch_h: 28.0, riga: false };
 
 /// Vero se il motore usa la qualità per la voce scelta (JPEG, WebP, AVIF, compressione, PDF di immagini, video).
 pub fn uses_quality(kind: Kind, action: &str) -> bool {
@@ -423,6 +425,43 @@ fn option_body(f: &mut Frame, app: &App, def: &'static OptionDef, x: f32, y: f32
         }
     };
     match &def.control {
+        Control::Switch if st.riga => {
+            // La levetta a sinistra, il nome e la nota accanto: tutta la riga si clicca.
+            let on = app.values.get(def) != 0;
+            let act = Act::OptSwitch(def.opt);
+            let tx = x + st.switch_w + 12.0;
+            let tw = w - st.switch_w - 12.0;
+            let nh = if def.note.is_empty() { 0.0 } else { f.para(def.note, tx, y + 24.0, tw, st.note - 0.5, SANS, pal.muted, 1.35, 3) };
+            f.text(def.title, tx, y - 1.0, tw, 24.0, st.label, SEMI, pal.text);
+            let h = 24.0 + nh;
+            f.hit((x - 4.0, y - 4.0, w + 8.0, h + 6.0), act.clone());
+            f.switch(x, y, st.switch_w, st.switch_h, on, act, Some(pal.primary));
+            h + 2.0
+        }
+        Control::Choice(choices) if st.riga && w >= 300.0 => {
+            // Il nome a sinistra, il menu a destra; la nota sotto, su tutta la larghezza.
+            let v = app.values.get(def);
+            let label = choices.iter().find(|c| c.value == v).map(|c| c.label).unwrap_or("");
+            let col = (w * 0.4).round();
+            f.text(def.title, x, y, col - 8.0, st.control_h, st.label, SEMI, pal.text);
+            match crate::ui::voci::opzione(def.opt) {
+                Some(vc) => f.select_voce((x + col, y, w - col, st.control_h), label, vc, 15.0, Act::OptMenu(def.opt)),
+                None => f.select((x + col, y, w - col, st.control_h), label, None, 15.0, Act::OptMenu(def.opt)),
+            }
+            st.control_h + 6.0 + note_lines(f, def.note, y + st.control_h + 6.0, w)
+        }
+        Control::Segments(choices) if st.riga && choices.len() == 2 && {
+            let col = (w * 0.4).round();
+            choices.iter().all(|c| f.measure(c.label, st.note + 1.0, SEMI) + 20.0 <= (w - col) / 2.0)
+        } => {
+            // Due scelte corte: il nome a sinistra, le due scelte accanto.
+            let v = app.values.get(def);
+            let col = (w * 0.4).round();
+            f.text(def.title, x, y, col - 8.0, st.control_h - 4.0, st.label, SEMI, pal.text);
+            let voci: Vec<(&str, bool, Act)> = choices.iter().map(|c| (c.label, c.value == v, Act::OptPick(def.opt, c.value))).collect();
+            strumenti::segmento(f, (x + col, y, w - col, st.control_h - 4.0), &voci);
+            st.control_h + 2.0 + note_lines(f, def.note, y + st.control_h + 2.0, w)
+        }
         Control::Switch => {
             let on = app.values.get(def) != 0;
             f.text(def.title, x, y, w - st.switch_w - 16.0, 26.0, st.label, SEMI, pal.text);

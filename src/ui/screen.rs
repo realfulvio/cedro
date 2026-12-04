@@ -2659,7 +2659,7 @@ mod tests {
         s.text_input(" ");
         assert!(s.app.files[vis[1]].checked);
         s.text_input(" ");
-        assert_eq!(crate::ui::views::labs::go_label_labs(&s.app), "Salva 2 file");
+        assert!(crate::ui::views::labs::go_label_labs(&s.app).contains("Salva 2 file in"));
         // Ctrl+A le sceglie tutte, anche se sono già tutte scelte.
         assert!(s.key(Key::SelectAll, &mut plat));
         assert!(s.key(Key::SelectAll, &mut plat));

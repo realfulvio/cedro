@@ -258,7 +258,7 @@ fn convert_body(f: &mut Frame, app: &App, x: f32, y0: f32, w: f32, simple: bool)
     let title = super::action_title(app, false);
     f.select_voce((x + half + 56.0, y + 30.0, half, 42.0), &title, app.action_voce(), 15.5, Act::FormatMenu);
     y += 72.0 + 18.0;
-    let st = OptStyle { label: 15.5, note: 13.5, control_h: 40.0, gap: 20.0, visible: 0, switch_w: 48.0, switch_h: 26.0 };
+    let st = OptStyle { label: 15.5, note: 13.5, control_h: 40.0, gap: 20.0, visible: 0, switch_w: 48.0, switch_h: 26.0, riga: false };
     if super::uses_quality(app.kind(), &app.action) {
         y += super::quality(f, app, x, y, w, st, false) + 14.0;
     }

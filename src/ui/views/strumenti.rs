@@ -8,6 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::*;
+use super::labs::{self, Segno};
 use crate::strumenti::{self, asm, excel, scelte, Dato, Lettura, Ruolo, Scelte};
 use crate::ui::core::{HitKind, Scroll};
 use crate::ui::gfx::{Rgb, Weight};
@@ -823,22 +824,6 @@ pub(super) fn esito(f: &mut Frame, app: &App, i: usize, x: f32, y: f32, w: f32) 
     cy - y
 }
 
-pub(super) fn riga_spunta(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, hint: &str, on: bool, act: Act) -> f32 {
-    let pal = f.pal;
-    // Il commento può andare a capo (al massimo due righe) invece di tagliarsi.
-    let righe = if hint.is_empty() { 0 } else { f.p.wrap_lines(hint, 14.0, SANS, w - 34.0, 2).len().max(1) };
-    let h = if righe == 0 { 30.0 } else { 30.0 + 20.0 * righe as f32 };
-    f.checkbox(x, y + 3.0, 22.0, on, None);
-    f.text(label, x + 34.0, y, w - 34.0, 28.0, 15.5, SEMI, pal.text);
-    if righe > 0 {
-        f.para(hint, x + 34.0, y + 27.0, w - 34.0, 14.0, SANS, pal.muted, 1.4, 2);
-    }
-    let r = (x - 4.0, y - 2.0, w + 8.0, h + 2.0);
-    f.focus_ring(r, 8.0, &act);
-    f.hit(r, act);
-    h + 6.0
-}
-
 /// Due o tre scelte esclusive in fila (come «Semplice | Completa»).
 pub(super) fn segmento(f: &mut Frame, r: R, voci: &[(&str, bool, Act)]) {
     let pal = f.pal;
@@ -892,56 +877,43 @@ pub fn side_body(f: &mut Frame, app: &App, i: usize, l: &Lettura, body: R, x: f3
             }
             cy += f.para("Le copie stanno accanto agli originali, con le impostazioni consigliate.", x, cy + 4.0, w, 14.5, SANS, pal.muted, 1.4, 3) + 12.0;
         } else {
-            f.text("Esce in", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-            cy += 30.0;
+            cy += 6.0;
+            let n = [sc.excel, sc.csv, sc.asm, sc.asm && sc.piatto].iter().filter(|b| **b).count();
+            cy += labs::sezione(f, 1, "Trasforma in", &labs::scelti(n), x, cy, w, deep);
             let excel_hint = if l.a_piastra() { "Mappa, Pozzetti, Strumento" } else { "elenco e foglio Strumento" };
             let csv_hint = if l.a_piastra() { "una riga per pozzetto" } else { "la tabella dei campioni" };
-            cy += riga_spunta(f, x, cy, w, "Excel", excel_hint, sc.excel, a(StrumAct::Esce(Uscita::Excel)));
-            cy += riga_spunta(f, x, cy, w, "CSV", csv_hint, sc.csv, a(StrumAct::Esce(Uscita::Csv)));
-            cy += riga_spunta(f, x, cy, w, "Allotrope (.asm.json)", "per LIMS e archivi dati", sc.asm, a(StrumAct::Esce(Uscita::Allotrope)));
+            let grigio = (0x5F, 0x6B, 0x7A);
+            cy += labs::uscita(f, x, cy, w, Segno::Sigla("XLSX", (0x1D, 0x7A, 0x45)), "Excel", excel_hint, sc.excel, true, a(StrumAct::Esce(Uscita::Excel)), deep);
+            cy += labs::uscita(f, x, cy, w, Segno::Sigla("CSV", grigio), "CSV", csv_hint, sc.csv, true, a(StrumAct::Esce(Uscita::Csv)), deep);
+            cy += labs::uscita(f, x, cy, w, Segno::Sigla("ASM", (0x79, 0x3F, 0xCB)), "Allotrope", ".asm.json, per LIMS e archivi dati", sc.asm, true, a(StrumAct::Esce(Uscita::Allotrope)), deep);
             if sc.asm {
-                cy += riga_spunta(f, x, cy, w, "CSV piatto", "una riga per misura", sc.piatto, a(StrumAct::Esce(Uscita::Piatto)));
+                cy += labs::uscita(f, x, cy, w, Segno::Sigla("CSV", grigio), "CSV piatto", "una riga per misura", sc.piatto, true, a(StrumAct::Esce(Uscita::Piatto)), deep);
             }
-            f.hline(x, cy + 4.0, w);
             cy += 18.0;
+            cy += labs::sezione(f, 2, "Regola", &labs::nota_regola(app), x, cy, w, deep);
             if l.a_piastra() {
-                f.text("Piastra", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-                cy += 30.0;
-                f.text("Scala colori", x, cy, col, 38.0, 15.0, SEMI, pal.text);
-                segmento(f, (x + col, cy, w - col, 38.0), &[("Blu → rosso", !sc.daltonici, a(StrumAct::Daltonici(false))), ("Daltonici", sc.daltonici, a(StrumAct::Daltonici(true)))]);
-                cy += 48.0;
+                cy += labs::gruppo(f, "Piastra", x, cy, w, deep);
+                cy += labs::riga_scelte(f, x, cy, w, "Scala colori", &[("Blu → rosso", !sc.daltonici, a(StrumAct::Daltonici(false))), ("Daltonici", sc.daltonici, a(StrumAct::Daltonici(true)))]);
                 let ci_sono_bianchi = l.gruppi.iter().enumerate().any(|(g, _)| excel::media_bianchi(l, g, &sc.ruoli_veri()).is_some());
                 if ci_sono_bianchi {
-                    f.text("Valori", x, cy, col, 38.0, 15.0, SEMI, pal.text);
-                    segmento(f, (x + col, cy, w - col, 38.0), &[("Grezzi", !sc.meno_bianco, a(StrumAct::MenoBianco(false))), ("Meno il bianco", sc.meno_bianco, a(StrumAct::MenoBianco(true)))]);
-                    cy += 48.0;
+                    cy += labs::riga_scelte(f, x, cy, w, "Valori", &[("Grezzi", !sc.meno_bianco, a(StrumAct::MenoBianco(false))), ("Meno il bianco", sc.meno_bianco, a(StrumAct::MenoBianco(true)))]);
                 }
-                cy += riassunto_ruoli(f, l, &sc, x, cy, w) + 10.0;
+                cy += riassunto_ruoli(f, l, &sc, x, cy, w) + 14.0;
             }
             if sc.asm {
-                f.text("Allotrope", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-                cy += 30.0;
+                cy += labs::gruppo(f, "Allotrope", x, cy, w, deep);
                 f.text("Schema", x, cy, col, 30.0, 15.0, SEMI, pal.text);
                 f.text(&d(&asm::schema_breve(l.tecnica)), x + col, cy, w - col, 30.0, 14.5, SANS, pal.muted);
                 cy += 38.0;
-                f.text("Percorso", x, cy, col, 38.0, 15.0, SEMI, pal.text);
-                segmento(f, (x + col, cy, w - col, 38.0), &[("Solo il nome", !sc.asm_percorso, a(StrumAct::Percorso(false))), ("Completo", sc.asm_percorso, a(StrumAct::Percorso(true)))]);
-                cy += 48.0;
-                cy += riga_spunta(f, x, cy, w, "Aggiungi i calcoli di Cedro", "separati dai dati grezzi", sc.asm_calcoli, a(StrumAct::Calcoli));
-                cy += riga_spunta(f, x, cy, w, "Controlla il file prima di salvarlo", "", sc.asm_controlla, a(StrumAct::Controlla));
-                f.hline(x, cy + 2.0, w);
-                cy += 16.0;
+                cy += labs::riga_scelte(f, x, cy, w, "Percorso", &[("Solo il nome", !sc.asm_percorso, a(StrumAct::Percorso(false))), ("Completo", sc.asm_percorso, a(StrumAct::Percorso(true)))]);
+                cy += labs::interruttore(f, x, cy, w, "Aggiungi i calcoli di Cedro", "separati dai dati grezzi", sc.asm_calcoli, a(StrumAct::Calcoli), deep);
+                cy += labs::interruttore(f, x, cy, w, "Controlla il file prima di salvarlo", "contro lo schema Allotrope", sc.asm_controlla, a(StrumAct::Controlla), deep);
+            } else {
+                // Le regolazioni di Allotrope ci sono, ma servono solo se esce Allotrope: lo si dice.
+                f.text("Allotrope", x, cy, w, 22.0, 14.0, BOLD, pal.muted);
+                cy += 22.0;
+                cy += f.para("si apre se spunti «Allotrope»", x, cy, w, 13.5, SANS, pal.muted, 1.3, 2) + 10.0;
             }
-            f.text("Salvataggio", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-            cy += 32.0;
-            f.text("Cartella", x, cy, 110.0, 42.0, 15.0, SEMI, pal.text);
-            super::dest_select(f, app, (x + 116.0, cy, w - 116.0, 42.0), 15.0);
-            cy += 48.0;
-            cy += f.para(&super::dest_note(app), x, cy, w, 14.0, SANS, pal.muted, 1.4, 3) + 14.0;
-            f.text("Se esiste già", x, cy, 110.0, 42.0, 15.0, SEMI, pal.text);
-            super::exists_select(f, app, (x + 116.0, cy, w - 116.0, 42.0), 15.0);
-            cy += 48.0;
-            cy += f.para(&app.exists_example(), x, cy, w, 14.0, SANS, pal.muted, 1.4, 2);
         }
         cy - body.1 + 18.0
     });

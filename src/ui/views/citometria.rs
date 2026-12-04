@@ -6,7 +6,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::strumenti::{esito, num, riga_spunta, segmento};
+use super::labs::{gruppo, interruttore, nota_regola, riga_scelte, sezione, uscita, Segno};
+use super::strumenti::{esito, num, segmento};
 use super::*;
 use crate::citometria::{self, grafico, Asse, Fcs, Scelte, Statistica};
 use crate::ui::core::{HitKind, Scroll};
@@ -490,9 +491,8 @@ fn tabella(f: &mut Frame, app: &App, fcs: &Arc<Fcs>, s: &Scelte, r: R) {
 
 // ───────────────────────── il pannello ─────────────────────────
 
-/// Il riquadro «riconosciuto»: che file è, quanti eventi e parametri, se ha la compensazione.
-fn riconosciuto(f: &mut Frame, fcs: &Fcs, x: f32, y: f32, w: f32) -> f32 {
-    let pal = f.pal;
+/// Che file è, per la testa del pannello: versione e citometro; sotto eventi, parametri, compensazione.
+pub(super) fn riconosciuto_testo(fcs: &Fcs) -> (String, String) {
     let cit = fcs.citometro();
     let titolo = d(&if cit.is_empty() { fcs.versione.clone() } else { format!("{} · {cit}", fcs.versione) });
     let mut pezzi = vec![
@@ -503,32 +503,7 @@ fn riconosciuto(f: &mut Frame, fcs: &Fcs, x: f32, y: f32, w: f32) -> f32 {
     if fcs.insiemi > 1 {
         pezzi.push(tradotto("più insiemi di dati: si legge il primo"));
     }
-    let riga = d(&pezzi.join(" · "));
-    let lines = f.p.wrap_lines(&riga, 14.0, SANS, w - 28.0, 4).len().max(1);
-    let h = 12.0 + 28.0 + lines as f32 * 19.0 + 12.0;
-    f.p.rrect(x, y, w, h, 12.0, Some(mix(pal.ok, pal.surface, 0.9)), Some((mix(pal.ok, pal.surface, 0.5), 1.5)));
-    f.p.disc_a(x + 24.0, y + 25.0, 11.0, pal.ok, 0.18);
-    f.icon(ic::CHECK, x + 15.0, y + 16.0, 18.0, pal.ok);
-    f.text(&titolo, x + 44.0, y + 12.0, w - 56.0, 26.0, 16.5, BOLD, pal.text);
-    f.para(&riga, x + 14.0, y + 42.0, w - 28.0, 14.0, SANS, pal.muted, 1.35, 4);
-    h
-}
-
-/// «Salvataggio»: dove vanno i file e cosa fare se esistono già (come nelle altre pagine).
-pub(super) fn salvataggio(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
-    let pal = f.pal;
-    let mut cy = y;
-    f.text("Salvataggio", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-    cy += 32.0;
-    f.text("Cartella", x, cy, 110.0, 42.0, 15.0, SEMI, pal.text);
-    super::dest_select(f, app, (x + 116.0, cy, w - 116.0, 42.0), 15.0);
-    cy += 48.0;
-    cy += f.para(&super::dest_note(app), x, cy, w, 14.0, SANS, pal.muted, 1.4, 3) + 14.0;
-    f.text("Se esiste già", x, cy, 110.0, 42.0, 15.0, SEMI, pal.text);
-    super::exists_select(f, app, (x + 116.0, cy, w - 116.0, 42.0), 15.0);
-    cy += 48.0;
-    cy += f.para(&app.exists_example(), x, cy, w, 14.0, SANS, pal.muted, 1.4, 2);
-    cy - y
+    (titolo, d(&pezzi.join(" · ")))
 }
 
 /// Il corpo del pannello di destra con un FCS: il file, le note, cosa esce, i gate, dove si salva.
@@ -536,38 +511,39 @@ pub fn side_body(f: &mut Frame, app: &App, i: usize, fcs: &Arc<Fcs>, body: R, x:
     let pal = f.pal;
     let s = app.cito_scelte_per(fcs);
     let sc = &app.cito.scelte;
+    let deep = super::labs::colors(app).0;
     super::scrolled(f, body, Scroll::Inspector, |f| {
-        let mut cy = body.1 + 2.0;
-        cy += riconosciuto(f, fcs, x, cy, w) + 12.0;
+        let mut cy = body.1 + 16.0;
         let nota = esito(f, app, i, x, cy, w);
         if nota > 0.0 {
-            cy += nota + 4.0;
+            cy += nota + 6.0;
         }
-        f.text("Esce in", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-        cy += 30.0;
-        cy += riga_spunta(f, x, cy, w, "Excel", "statistiche, gate, eventi e strumento", sc.excel, a(CitoAct::Esce(EsceCito::Excel)));
-        cy += riga_spunta(f, x, cy, w, "CSV", "un evento per riga", sc.csv, a(CitoAct::Esce(EsceCito::Csv)));
-        cy += riga_spunta(f, x, cy, w, "Grafico (PNG)", "il dot plot con i gate, come lo vedi", sc.grafico, a(CitoAct::Esce(EsceCito::Grafico)));
-        cy += riga_spunta(f, x, cy, w, "Copia anonima (FCS)", "senza nome del paziente, date e operatore", sc.anonimo, a(CitoAct::Esce(EsceCito::Anonimo)));
-        f.hline(x, cy + 4.0, w);
+        let n = [sc.excel, sc.csv, sc.grafico, sc.anonimo].iter().filter(|b| **b).count();
+        cy += sezione(f, 1, "Trasforma in", &super::labs::scelti(n), x, cy, w, deep);
+        let righe: [(&str, Rgb, &str, &str, bool, EsceCito); 4] = [
+            ("XLSX", (0x1D, 0x7A, 0x45), "Excel", "statistiche, gate, eventi e strumento", sc.excel, EsceCito::Excel),
+            ("CSV", (0x5F, 0x6B, 0x7A), "CSV", "un evento per riga", sc.csv, EsceCito::Csv),
+            ("PNG", (0x00, 0x72, 0xB2), "Grafico", "il dot plot con i gate, come lo vedi", sc.grafico, EsceCito::Grafico),
+            ("FCS", (0x43, 0x50, 0xC8), "Copia anonima", "senza nome del paziente, date e operatore", sc.anonimo, EsceCito::Anonimo),
+        ];
+        for (sg, c, label, hint, on, e) in righe {
+            cy += uscita(f, x, cy, w, Segno::Sigla(sg, c), label, hint, on, true, a(CitoAct::Esce(e)), deep);
+        }
         cy += 18.0;
-        f.text("Eventi", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-        cy += 30.0;
+        cy += sezione(f, 2, "Regola", &nota_regola(app), x, cy, w, deep);
+        cy += gruppo(f, "Eventi", x, cy, w, deep);
         let ce_gate = app.cito.mostra.is_some();
         let solo = sc.solo_gate && ce_gate;
-        segmento(f, (x, cy, w, 38.0), &[("Tutti", !solo, a(CitoAct::SoloGate(false))), ("Solo il gate che guardi", solo, a(CitoAct::SoloGate(true)))]);
-        cy += 44.0;
+        cy += riga_scelte(f, x, cy, w, "Esporta", &[("Tutti", !solo, a(CitoAct::SoloGate(false))), ("Solo il gate che guardi", solo, a(CitoAct::SoloGate(true)))]);
         if sc.solo_gate && !ce_gate {
-            cy += f.para("Scegli qui sotto il gate da guardare: escono i suoi eventi.", x, cy, w, 14.0, SANS, pal.muted, 1.4, 2) + 6.0;
+            cy += f.para("Scegli qui sotto il gate da guardare: escono i suoi eventi.", x, cy, w, 14.0, SANS, pal.muted, 1.4, 2) + 8.0;
         }
         if fcs.compensazione.is_some() {
-            cy += riga_spunta(f, x, cy + 4.0, w, "Compensa con la matrice del file", "$SPILLOVER, come l'ha salvata il citometro", sc.compensa, a(CitoAct::Compensa)) + 4.0;
+            cy += interruttore(f, x, cy + 2.0, w, "Compensa con la matrice del file", "$SPILLOVER, come l'ha salvata il citometro", sc.compensa, a(CitoAct::Compensa), deep) + 2.0;
         }
-        f.hline(x, cy + 4.0, w);
-        cy += 18.0;
+        cy += 6.0;
         // I gate: chi si guarda, chi si toglie.
-        f.text("Gate", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-        cy += 30.0;
+        cy += gruppo(f, "Gate", x, cy, w, deep);
         let dn = dentro(fcs, &s);
         let mut voci: Vec<(Option<usize>, String, String, usize)> = vec![(None, tradotto("Tutti gli eventi"), d(&intero(fcs.eventi)), 0)];
         fn figli(s: &Scelte, padre: Option<usize>, liv: usize, out: &mut Vec<(usize, usize)>) {
@@ -623,9 +599,6 @@ pub fn side_body(f: &mut Frame, app: &App, i: usize, fcs: &Arc<Fcs>, body: R, x:
             cy += f.para("Questo file non ha i parametri di qualche gate: per lui quei gate non contano.", x, cy + 2.0, w, 14.0, SANS, pal.muted, 1.4, 3) + 8.0;
         }
         cy += f.para("I gate si disegnano trascinando sul dot plot e valgono per tutti i file in coda.", x, cy + 2.0, w, 14.0, SANS, pal.muted, 1.4, 3) + 12.0;
-        f.hline(x, cy, w);
-        cy += 16.0;
-        cy += salvataggio(f, app, x, cy, w);
         cy - body.1 + 18.0
     });
 }

@@ -3918,3 +3918,25 @@ Il file non ha la qualità delle basi: il FASTQ non si può fare.	El archivo no 
 Il file AB1 è rovinato.	El archivo AB1 está dañado.
 Il file SCF è rovinato.	El archivo SCF está dañado.
 Non è un file di sequenziamento AB1 o SCF.	No es un archivo de secuenciación AB1 o SCF.
+# Pannello destro di Labs riordinato (0.67.0)
+Trasforma in	Convertir a
+Regola	Ajustar
+Altre azioni	Otras acciones
+Oppure, per il vetrino	O, para el portaobjetos
+Se c'è già	Si ya existe
+1 scelto	1 elegido
+{#} scelti	{} elegidos
+vale per tutti i {#} file	se aplica a los {} archivos
+{#} formati	{} formatos
+Esporta 1 file in	Exportar 1 archivo a
+Esporta {#} file in	Exportar {} archivos a
+Salva 1 file in	Guardar 1 archivo en
+Salva {#} file in	Guardar {} archivos en
+Converti 1 file in	Convertir 1 archivo a
+Converti {#} file in	Convertir {} archivos a
+Grafico	Gráfico
+Allotrope	Allotrope
+Esporta	Exportar
+.asm.json, per LIMS e archivi dati	.asm.json, para LIMS y archivos de datos
+contro lo schema Allotrope	contra el esquema Allotrope
+si apre se spunti «Allotrope»	se abre si marcas «Allotrope»

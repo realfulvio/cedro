@@ -66,7 +66,7 @@ pub const LIST_ROW: f32 = 34.0;
 const LIST_ROWS: usize = 5;
 const WHITE: Rgb = (255, 255, 255);
 
-const OPT_LABS: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 42.0, gap: 20.0, visible: 0, switch_w: 52.0, switch_h: 28.0 };
+const OPT_LABS: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 40.0, gap: 16.0, visible: 0, switch_w: 40.0, switch_h: 24.0, riga: true };
 
 // Le icone della barra: disegni grandi e letterali (il microscopio, la piastra con i pozzetti, il dot plot,
 // la doppia elica…), su una griglia di 24.
@@ -1318,33 +1318,46 @@ pub(super) fn file_head(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32
     }
 }
 
-/// In cima al pannello dei comandi: il nome del comando (lo stesso della barra a sinistra) e quanti file
-/// prende; sotto, se il file in evidenza è fatto o non è riuscito, che cosa è successo. Restituisce l'altezza.
-/// Il riquadro «riconosciuto» di un file qualsiasi: che tipo è, il formato, le misure.
-fn riconosciuto_file(f: &mut Frame, app: &App, i: usize, x: f32, y: f32, w: f32) -> f32 {
-    let pal = f.pal;
+/// Che cosa Cedro ha riconosciuto nel file in evidenza: titolo e riga dei dettagli, per la testa del pannello.
+/// Gli strumenti hanno il loro riquadro (con «Cambia strumento»), dentro il pannello.
+fn riconosciuto_testo(app: &App) -> Option<(String, String)> {
+    if app.strum_corrente().is_some() {
+        return None;
+    }
+    if let Some((_, fcs)) = app.cito_corrente() {
+        return Some(super::citometria::riconosciuto_testo(&fcs));
+    }
+    if let Some((_, s)) = app.seq_corrente() {
+        return Some(super::sequenze::riconosciuto_testo(&s));
+    }
+    let vis = app.visible();
+    let i = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
     let file = &app.files[i];
     let ext = file.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_uppercase();
     let tipo = crate::i18n::tr_string(kind_label(app, i));
-    let titolo = crate::i18n::lit(&if ext.is_empty() { tipo } else { format!("{tipo} · {ext}") });
+    let titolo = crate::i18n::lit(&if ext.is_empty() || tipo.eq_ignore_ascii_case(&ext) { tipo } else { format!("{tipo} · {ext}") });
     let (size, extra) = super::file_meta(app, i);
     let riga = crate::i18n::lit(&[size, crate::i18n::tr_string(&extra)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "));
-    let (_, light) = colors(app);
-    let deep = colors(app).0;
-    let h = if riga.is_empty() { 50.0 } else { 72.0 };
-    f.p.rrect(x, y, w, h, 12.0, Some(mix(light, pal.surface, 0.86)), Some((mix(deep, pal.surface, 0.55), 1.5)));
-    f.p.disc_a(x + 24.0, y + 25.0, 11.0, deep, 0.9);
-    f.icon(ic::CHECK, x + 15.0, y + 16.0, 18.0, (255, 255, 255));
-    f.text(&titolo, x + 44.0, y + 12.0, w - 56.0, 26.0, 16.5, BOLD, pal.text);
-    if !riga.is_empty() {
-        f.text(&riga, x + 14.0, y + 42.0, w - 28.0, 20.0, 14.0, SANS, pal.muted);
-    }
-    h
+    Some((titolo, riga))
 }
 
+/// La testa del pannello: l'icona e il nome della pagina, che cosa è il file, quanti file prende il pulsante.
 fn panel_head(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
     let pal = f.pal;
-    f.text(app.lab.name(), x, y, w, 28.0, 20.0, BOLD, pal.text);
+    let (deep, bright) = colors(app);
+    f.p.rrect_vgrad(x, y, 32.0, 32.0, 9.0, bright, deep);
+    f.icon(lab_icon(app.lab), x + 6.0, y + 6.0, 20.0, WHITE);
+    f.text(app.lab.name(), x + 44.0, y, w - 44.0, 32.0, 20.0, BOLD, pal.text);
+    let mut h = 40.0;
+    if let Some((titolo, riga)) = riconosciuto_testo(app) {
+        f.p.disc_a(x + 10.0, y + h + 11.0, 9.0, deep, 1.0);
+        f.icon(ic::CHECK, x + 3.5, y + h + 4.5, 13.0, WHITE);
+        f.text(&titolo, x + 26.0, y + h, w - 26.0, 22.0, 15.0, BOLD, pal.text);
+        h += 23.0;
+        if !riga.is_empty() {
+            h += f.para(&riga, x + 26.0, y + h, w - 26.0, 13.5, SANS, pal.muted, 1.3, 2) + 2.0;
+        }
+    }
     let vis = app.visible();
     let targets = app.targets();
     let bytes: u64 = targets.iter().filter_map(|&i| app.media_of(&app.files[i].path).map(|m| m.bytes)).sum();
@@ -1355,27 +1368,177 @@ fn panel_head(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
         1 => crate::i18n::lit(&format!("{} · {size}", crate::i18n::tr_string("1 file scelto"))),
         n => crate::i18n::lit(&format!("{} · {size}", crate::i18n::tr_string(&format!("{n} file scelti")))),
     };
-    f.text(&sub, x, y + 30.0, w, 22.0, 14.5, SANS, pal.muted);
-    let mut h = 56.0;
-    if let Some(i) = app.selected.filter(|i| vis.contains(i)) {
-        let file = &app.files[i];
-        // Fatto con scelte diverse da quelle di adesso: nell'elenco è di nuovo «Da fare», qui non si dice altro.
-        let fresco = app.is_fresh_done(i);
-        let (line, c) = match file.state {
-            FileState::Failed => (file.message.clone(), pal.bad),
-            FileState::Done if fresco => (file.message.clone(), pal.ok),
-            _ => (String::new(), pal.muted),
-        };
-        if !line.is_empty() {
-            let name = file.name();
-            let line = crate::i18n::lit(&format!("{}: {}", name, crate::i18n::tr_string(&line)));
-            h += f.para(&line, x, y + h, w, 14.0, SANS, c, 1.35, 3) + 4.0;
-        }
-    }
-    h + 4.0
+    f.text(&sub, x, y + h + 2.0, w, 22.0, 14.0, SANS, pal.muted);
+    h + 28.0
 }
 
-/// Il testo del pulsante grande con il verbo del comando: «Salva 3 file», «Togli i nomi da 1 file»…
+/// Il titolo di un blocco del pannello: il numero nel cerchio del colore della pagina, il nome, a destra una nota.
+pub(super) fn sezione(f: &mut Frame, n: u32, titolo: &str, nota: &str, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
+    let pal = f.pal;
+    f.p.disc_a(x + 12.0, y + 14.0, 12.0, deep, 1.0);
+    f.p.text(&crate::i18n::lit(&n.to_string()), x, y + 2.0, 24.0, 24.0, 13.5, BOLD, WHITE, Align::Center);
+    let nw = if nota.is_empty() { 0.0 } else { f.measure(nota, 13.5, SEMI) + 12.0 };
+    f.text(titolo, x + 34.0, y, w - 34.0 - nw, 28.0, 17.0, BOLD, pal.text);
+    if !nota.is_empty() {
+        f.text_r(nota, (x, y, w, 28.0), 13.5, SEMI, pal.muted);
+    }
+    40.0
+}
+
+/// Il nome di un gruppo di regolazioni, nel colore della pagina.
+pub(super) fn gruppo(f: &mut Frame, titolo: &str, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
+    f.text(titolo, x, y, w, 22.0, 14.0, BOLD, mix(deep, (0, 0, 0), 0.2));
+    28.0
+}
+
+/// Il segno a sinistra di una riga «Trasforma in»: la sigla del formato su un tassello colorato,
+/// oppure l'iconcina della voce per le operazioni che non sono un formato.
+pub(super) enum Segno<'a> {
+    Sigla(&'a str, Rgb),
+    Voce(&'a voci::Voce),
+}
+
+/// Una riga di «Trasforma in»: il segno, il nome, una riga che spiega, e a destra la casella (più uscite)
+/// o il pallino (una sola). Restituisce l'altezza usata, spazio sotto compreso.
+pub(super) fn uscita(f: &mut Frame, x: f32, y: f32, w: f32, segno: Segno, label: &str, hint: &str, on: bool, multi: bool, act: Act, deep: Rgb) -> f32 {
+    let pal = f.pal;
+    let (tx, tw) = (x + 74.0, w - 74.0 - 40.0);
+    // Le altezze vere dei testi (anche con i caratteri grandi): la scheda cresce quanto serve.
+    let lab_h = f.p.wrap_height(label, 15.5, SEMI, tw, 15.5 * 1.25, 2);
+    let lr = f.p.wrap_lines(label, 15.5, SEMI, tw, 2).len().max(1);
+    let hint_h = if hint.is_empty() { 0.0 } else { f.p.wrap_height(hint, 13.5, SANS, tw, 13.5 * 1.3, 2) };
+    let h = (10.0 + lab_h + if hint.is_empty() { 0.0 } else { 2.0 + hint_h } + 10.0).max(48.0);
+    let t = f.hover_t(&act, !on);
+    if on {
+        f.p.rrect(x, y, w, h, 11.0, Some(mix(deep, pal.surface, 0.9)), Some((deep, 1.5)));
+    } else {
+        f.p.rrect(x, y, w, h, 11.0, Some(pal.surface), Some((mix(pal.border, deep, 0.5 * t), 1.5)));
+    }
+    match segno {
+        Segno::Sigla(s, c) => {
+            let s = crate::i18n::lit(s);
+            f.p.rrect(x + 10.0, y + (h - 24.0) / 2.0, 54.0, 24.0, 6.0, Some(c), None);
+            let size = if s.chars().count() > 4 { 10.5 } else { 11.5 };
+            f.p.text(&s, x + 10.0, y + (h - 24.0) / 2.0, 54.0, 24.0, size, BOLD, WHITE, Align::Center);
+        }
+        Segno::Voce(v) => f.voce_tile(x + 22.0, y + (h - 30.0) / 2.0, 30.0, v),
+    }
+    if hint.is_empty() && lr == 1 {
+        f.text(label, tx, y, tw, h, 15.5, SEMI, pal.text);
+    } else {
+        let ty = y + (h - lab_h - if hint.is_empty() { 0.0 } else { 2.0 + hint_h }) / 2.0;
+        f.para(label, tx, ty, tw, 15.5, SEMI, pal.text, 1.25, 2);
+        if !hint.is_empty() {
+            f.para(hint, tx, ty + lab_h + 2.0, tw, 13.5, SANS, pal.muted, 1.3, 2);
+        }
+    }
+    let (mx, my) = (x + w - 32.0, y + (h - 20.0) / 2.0);
+    if multi {
+        if on {
+            f.p.rrect(mx, my, 20.0, 20.0, 5.0, Some(deep), None);
+            f.icon(ic::CHECK, mx + 2.0, my + 2.0, 16.0, WHITE);
+        } else {
+            f.p.rrect(mx, my, 20.0, 20.0, 5.0, Some(pal.surface), Some((mix(pal.border, pal.muted, 0.5), 2.0)));
+        }
+    } else if on {
+        f.p.circle(mx + 10.0, my + 10.0, 10.0, Some(deep), None);
+        f.p.circle(mx + 10.0, my + 10.0, 4.0, Some(WHITE), None);
+    } else {
+        f.p.circle(mx + 10.0, my + 10.0, 9.0, Some(pal.surface), Some((mix(pal.border, pal.muted, 0.5), 2.0)));
+    }
+    f.focus_ring((x, y, w, h), 11.0, &act);
+    f.hit((x, y, w, h), act);
+    h + 6.0
+}
+
+/// Una regolazione sì/no: la levetta a sinistra, il nome e la nota accanto. Tutta la riga si clicca.
+pub(super) fn interruttore(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, hint: &str, on: bool, act: Act, deep: Rgb) -> f32 {
+    let pal = f.pal;
+    let (tx, tw) = (x + 52.0, w - 52.0);
+    let nh = if hint.is_empty() { 0.0 } else { f.para(hint, tx, y + 24.0, tw, 13.5, SANS, pal.muted, 1.35, 3) };
+    f.text(label, tx, y - 1.0, tw, 24.0, 15.0, SEMI, pal.text);
+    let h = 24.0 + nh;
+    f.hit((x - 4.0, y - 4.0, w + 8.0, h + 6.0), act.clone());
+    f.switch(x, y, 40.0, 24.0, on, act, Some(deep));
+    h + 12.0
+}
+
+/// Una regolazione a scelte: il nome a sinistra e le scelte accanto, o sotto se non ci stanno.
+pub(super) fn riga_scelte(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, voci: &[(&str, bool, Act)]) -> f32 {
+    let pal = f.pal;
+    let col = (w * 0.4).round();
+    let entra = voci.iter().all(|(l, _, _)| f.measure(l, 14.5, SEMI) + 18.0 <= (w - col) / voci.len() as f32);
+    if entra {
+        f.text(label, x, y, col - 8.0, 38.0, 15.0, SEMI, pal.text);
+        super::strumenti::segmento(f, (x + col, y, w - col, 38.0), voci);
+        48.0
+    } else {
+        f.text(label, x, y, w, 24.0, 15.0, SEMI, pal.text);
+        super::strumenti::segmento(f, (x, y + 28.0, w, 38.0), voci);
+        76.0
+    }
+}
+
+/// La sigla e il colore di un formato d'uscita, per il tassello di «Trasforma in».
+pub(super) fn sigla(id: &str) -> Option<(&'static str, Rgb)> {
+    Some(match id {
+        "xlsx" | "excel" => ("XLSX", (0x1D, 0x7A, 0x45)),
+        "csv" => ("CSV", (0x5F, 0x6B, 0x7A)),
+        "json" => ("JSON", (0x79, 0x3F, 0xCB)),
+        "pdf" => ("PDF", (0xC8, 0x32, 0x3C)),
+        "jpeg" | "jpg" => ("JPEG", (0xC7, 0x77, 0x00)),
+        "png" => ("PNG", (0x0E, 0x7C, 0x86)),
+        "tiff" | "tif" => ("TIFF", (0x00, 0x72, 0xB2)),
+        "webp" => ("WEBP", (0x2E, 0x7D, 0x6B)),
+        "avif" => ("AVIF", (0x4F, 0x7D, 0x00)),
+        "heic" => ("HEIC", (0x8A, 0x55, 0x2E)),
+        "jxl" => ("JXL", (0x4F, 0x5B, 0x9A)),
+        "gif" => ("GIF", (0xB4, 0x44, 0x7F)),
+        "bmp" => ("BMP", (0x6A, 0x5A, 0x7E)),
+        "docx" => ("DOCX", (0x2B, 0x57, 0x9A)),
+        "odt" => ("ODT", (0x2B, 0x57, 0x9A)),
+        "ods" => ("ODS", (0x1D, 0x7A, 0x45)),
+        "txt" => ("TXT", (0x5F, 0x6B, 0x7A)),
+        "md" => ("MD", (0x5F, 0x6B, 0x7A)),
+        "html" => ("HTML", (0xC2, 0x4F, 0x00)),
+        "mp3" => ("MP3", (0x7B, 0x4F, 0xC9)),
+        "wav" => ("WAV", (0x7B, 0x4F, 0xC9)),
+        "flac" => ("FLAC", (0x7B, 0x4F, 0xC9)),
+        "opus" => ("OPUS", (0x7B, 0x4F, 0xC9)),
+        "mp4" => ("MP4", (0xB4, 0x44, 0x7F)),
+        _ => return None,
+    })
+}
+
+/// La parola del formato sul pulsante: «Salva 3 file in PNG».
+fn nome_formato(app: &App, id: &str) -> Option<&'static str> {
+    sigla(id)?;
+    // La stessa parola della riga scelta («WebP», «JPG», «Excel»), se è corta; se no la sigla.
+    let v = app.voce(id);
+    Some(if v.label.chars().count() <= 8 { v.label } else { sigla(id)?.0 })
+}
+
+/// Le parole delle uscite spuntate, per il pulsante: «Excel + Grafico».
+fn uscite_scelte(app: &App) -> Option<(&'static str, Vec<&'static str>)> {
+    if let Some((i, _)) = app.strum_corrente() {
+        let s = app.strum_scelte_per(&app.files[i].path);
+        let v: Vec<&str> = [(s.excel, "Excel"), (s.csv, "CSV"), (s.asm, "Allotrope"), (s.piatto && s.asm, "CSV piatto")].into_iter().filter(|p| p.0).map(|p| p.1).collect();
+        return Some(("Converti {} file in", v));
+    }
+    if app.cito_corrente().is_some() {
+        let s = &app.cito.scelte;
+        let v: Vec<&str> = [(s.excel, "Excel"), (s.csv, "CSV"), (s.grafico, "Grafico"), (s.anonimo, "Copia anonima")].into_iter().filter(|p| p.0).map(|p| p.1).collect();
+        return Some(("Esporta {} file in", v));
+    }
+    if app.seq_corrente().is_some() {
+        let s = &app.seq.scelte;
+        let v: Vec<&str> = [(s.fasta, "FASTA"), (s.fastq, "FASTQ"), (s.pdf, "Cromatogramma"), (s.testo, "Testo"), (s.excel, "Excel")].into_iter().filter(|p| p.0).map(|p| p.1).collect();
+        return Some(("Salva {} file in", v));
+    }
+    None
+}
+
+/// Il testo del pulsante grande con il verbo del comando: «Salva 3 file in PNG», «Esporta 1 file in Excel + Grafico»…
 pub(crate) fn go_label_labs(app: &App) -> String {
     let base = super::go_label(app);
     let comprimi = app.lab == Lab::Pdf && app.pdf_mode() == crate::ui::model::PdfMode::Compress;
@@ -1383,20 +1546,102 @@ pub(crate) fn go_label_labs(app: &App) -> String {
         return base;
     }
     let n = app.todo().len();
+    if let Some((verbo, parti)) = uscite_scelte(app) {
+        if n == 0 || parti.is_empty() {
+            return base;
+        }
+        let testa = crate::i18n::tr_string(&verbo.replace("{}", &n.to_string()));
+        // Tre o più uscite non stanno sul pulsante: si dice quante sono (sono tutte spuntate qui sopra).
+        let coda = if parti.len() > 2 {
+            crate::i18n::tr_string(&format!("{} formati", parti.len()))
+        } else {
+            parti.iter().map(|p| crate::i18n::tr_string(p)).collect::<Vec<_>>().join(" + ")
+        };
+        return crate::i18n::lit(&format!("{testa} {coda}"));
+    }
+    let formato = nome_formato(app, &app.action).filter(|_| !matches!(app.lab, Lab::Anonimizza | Lab::Figura));
+    let con_formato = |s: String| match formato {
+        Some(fm) if n > 0 => crate::i18n::lit(&format!("{} {fm}", crate::i18n::tr_string(&format!("{s} in")))),
+        _ => s,
+    };
     match (app.lab, n) {
         (Lab::Pdf, 0) if app.pdf_mode() == crate::ui::model::PdfMode::Compress => "Comprimi".into(),
         (Lab::Pdf, n) if app.pdf_mode() == crate::ui::model::PdfMode::Compress => format!("Comprimi {n} PDF"),
         (Lab::Immagini, 0) => "Salva".into(),
-        (Lab::Immagini, 1) => "Salva 1 file".into(),
-        (Lab::Immagini, n) => format!("Salva {n} file"),
+        (Lab::Immagini, 1) => con_formato("Salva 1 file".into()),
+        (Lab::Immagini, n) => con_formato(format!("Salva {n} file")),
         (Lab::Anonimizza, 0) => "Togli i nomi".into(),
         (Lab::Anonimizza, 1) => "Togli i nomi da 1 file".into(),
         (Lab::Anonimizza, n) => format!("Togli i nomi da {n} file"),
         (Lab::Figura, 0) => "Prepara la figura".into(),
         (Lab::Figura, 1) => "Prepara la figura con 1 file".into(),
         (Lab::Figura, n) => format!("Prepara la figura con {n} file"),
+        (Lab::Dati | Lab::Converti | Lab::Pdf, n) if n > 0 && formato.is_some() => con_formato(if n == 1 { "Converti 1 file".into() } else { format!("Converti {n} file") }),
         _ => base,
     }
+}
+
+/// Sotto il pulsante, quando non c'è altro da dire: come si chiama quello che esce (o l'esito del file in evidenza).
+fn salva_come(app: &App) -> Option<(String, bool, bool)> {
+    let vis = app.visible();
+    let i = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
+    let file = &app.files[i];
+    match file.state {
+        FileState::Failed => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), true, false)),
+        FileState::Done if app.is_fresh_done(i) => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), false, true)),
+        _ => {}
+    }
+    let base = file.path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+    let nomi: Vec<String> = if app.strum_corrente().is_some() {
+        let s = app.strum_scelte_per(&file.path);
+        let ext0 = file.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        let per = |ext: &str, suf: &str| format!("{base}{}.{ext}", if suf.is_empty() && ext == ext0 { "-pulito" } else { suf });
+        let piastra = app.strum_corrente().is_some_and(|(_, l)| l.a_piastra());
+        [(s.excel, per("xlsx", "")), (s.csv, per("csv", if piastra { "_pozzetti" } else { "" })), (s.asm, format!("{base}{}.asm.json", if ext0 == "json" { "-pulito" } else { "" })), (s.asm && s.piatto, per("csv", "_piatto"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()
+    } else if app.cito_corrente().is_some() {
+        let s = &app.cito.scelte;
+        [(s.excel, format!("{base}.xlsx")), (s.csv, format!("{base}_eventi.csv")), (s.grafico, format!("{base}_grafico.png")), (s.anonimo, format!("{base}_anonimo.fcs"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()
+    } else if app.seq_corrente().is_some() {
+        let s = &app.seq.scelte;
+        [(s.fasta, format!("{base}.fasta")), (s.fastq, format!("{base}.fastq")), (s.pdf, format!("{base}_cromatogramma.pdf")), (s.testo, format!("{base}_sequenza.txt")), (s.excel, format!("{base}.xlsx"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()
+    } else if app.activity == Activity::Convert && app.values.text_of(conversioni::Opt::NameTemplate).is_empty() && !conversioni::is_page_action(app.kind(), &app.action) {
+        let (name, ext) = app.example_name();
+        let name = crate::i18n::tr_string(name).replacen("nomefile", &base, 1);
+        vec![if ext.is_empty() { name } else { format!("{name}.{ext}") }]
+    } else {
+        Vec::new()
+    };
+    if nomi.is_empty() {
+        return None;
+    }
+    // Con «Aggiungi -2» un nome già preso diventa «-2», «-3»…: lo si dice prima, come farà il motore.
+    let dir = app.dest.clone().or_else(|| file.path.parent().map(|p| p.to_path_buf()));
+    let nomi: Vec<String> = match (&dir, app.values.exists) {
+        (Some(dir), crate::engine::Exists::Number) => nomi.into_iter().map(|n| libero(dir, n)).collect(),
+        _ => nomi,
+    };
+    Some((crate::i18n::lit(&format!("{} {}", crate::i18n::tr_string("Salva come"), nomi.join(", "))), false, false))
+}
+
+/// Il primo nome libero in `dir` come lo sceglie il motore con «Aggiungi -2»: «nome.ext», poi «nome-2.ext»…
+fn libero(dir: &std::path::Path, nome: String) -> String {
+    if !dir.join(&nome).exists() {
+        return nome;
+    }
+    let (stem, ext) = match nome.strip_suffix(".asm.json") {
+        Some(s) => (s.to_string(), "asm.json".to_string()),
+        None => match nome.rsplit_once('.') {
+            Some((s, e)) => (s.to_string(), e.to_string()),
+            None => (nome.clone(), String::new()),
+        },
+    };
+    for i in 2..100 {
+        let n = if ext.is_empty() { format!("{stem}-{i}") } else { format!("{stem}-{i}.{ext}") };
+        if !dir.join(&n).exists() {
+            return n;
+        }
+    }
+    nome
 }
 
 /// Semplice | Completa: quanti comandi vedere.
@@ -1473,7 +1718,9 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
         f.p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(mix(deep, pal.surface, 0.6)), None);
     }
     let icon = super::go_icon(app);
-    let tw = f.measure(&label, 19.0, BOLD);
+    // Il verbo con i formati («Converti 1 file in Excel + Allotrope») può essere lungo: si stringe un po'.
+    let size = [19.0f32, 17.5, 16.0, 15.0].into_iter().find(|&sz| f.measure(&label, sz, BOLD) <= r.2 - 38.0 - 28.0).unwrap_or(15.0);
+    let tw = f.measure(&label, size, BOLD).min(r.2 - 38.0 - 28.0);
     let x = r.0 + (r.2 - tw - 38.0) / 2.0;
     if app.busy() {
         f.spinner(x + 12.0, r.1 + r.3 / 2.0, 10.0, WHITE);
@@ -1481,7 +1728,7 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
         let ip = f.icon_t(&act, enabled);
         f.icon_live(icon, x, r.1 + (r.3 - 26.0) / 2.0, 26.0, WHITE, ip);
     }
-    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, 19.0, BOLD, WHITE, Align::Left);
+    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, size, BOLD, WHITE, Align::Left);
     f.focus_ring(r, 13.0, &act);
     if enabled {
         f.hit(r, act);
@@ -1494,100 +1741,187 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
     }
 }
 
-/// Il pannello dei comandi: il file, Semplice | Completa, le scelte o tutte le opzioni del motore,
-/// dove si salva, e in fondo il pulsante con l'esito.
+/// Il pannello dei comandi, fatto allo stesso modo in tutte le pagine: in testa la pagina e che file è;
+/// poi tre blocchi numerati («Trasforma in», «Regola», «Altre azioni»); in fondo, sempre in vista, dove
+/// salva, il pulsante con il verbo e il formato, e come si chiamerà quello che esce.
 fn side_panel(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
     let (deep, _) = colors(app);
     f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
     let (x, w) = (r.0 + 24.0, r.2 - 48.0);
     let mut y = r.1 + 20.0;
-    // In Labs il pannello è uno solo, con tutto: niente «Semplice | Completa».
-    y += panel_head(f, app, x, y, w) + 8.0;
+    y += panel_head(f, app, x, y, w);
+    f.hline(r.0 + 1.0, y, r.2 - 2.0);
     // A lavoro finito, sotto l'esito, il testo del lavoro da incollare nel quaderno di laboratorio.
     let quaderno = app.lavoro_appena && app.finished() && !app.lavori.is_empty();
-    let foot_h = if quaderno { 142.0 + 52.0 } else { 142.0 };
+    let foot_h = if quaderno { FOOT + 52.0 } else { FOOT };
     let foot_y = r.1 + r.3 - foot_h;
-    let body = (r.0 + 1.0, y, r.2 - 2.0, foot_y - y);
+    let body = (r.0 + 1.0, y + 1.0, r.2 - 2.0, foot_y - y - 1.0);
     if let Some((j, l)) = app.strum_corrente() {
         super::strumenti::side_body(f, app, j, &l, body, x, w, deep);
     } else if let Some((j, c)) = app.cito_corrente() {
         super::citometria::side_body(f, app, j, &c, body, x, w);
     } else if let Some((j, s)) = app.seq_corrente() {
         super::sequenze::side_body(f, app, j, &s, body, x, w);
-    } else if f.simple {
-        let ids = choices(app);
-        super::scrolled(f, body, Scroll::Inspector, |f| {
-            let mut cy = body.1 + 2.0;
-            for id in &ids {
-                let v = app.voce(id);
-                choice_row(f, (x, cy, w, 62.0), &v, v.label, v.hint, app.action == *id, Act::Action(id), deep);
-                cy += 70.0;
-            }
-            if !ids.iter().any(|id| app.action == *id) {
-                // Una voce scelta in «Completa» resta valida: lo si dice, invece di cambiarla di nascosto.
-                let line = format!("Stai usando una voce scelta in «Completa»: {}.", super::action_title(app, false));
-                cy += f.para(&line, x, cy + 4.0, w, 14.5, SANS, pal.muted, 1.4, 3) + 12.0;
-            }
-            cy += 6.0 + f.para(&super::summary_line(app), x, cy + 6.0, w, 14.5, SANS, pal.muted, 1.4, 4);
-            cy - body.1 + 16.0
-        });
     } else {
         super::scrolled(f, body, Scroll::Inspector, |f| {
-            let mut cy = body.1 + 4.0;
-            // Che file è, come per gli strumenti, la citometria e le sequenze.
-            let vis = app.visible();
-            if let Some(i) = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied()) {
-                cy += riconosciuto_file(f, app, i, x, cy, w) + 14.0;
-            }
-            // «Togli i nomi» e «Prepara una figura» sono già la scelta: niente menu dei formati, si dice che cosa fanno.
-            let fixed = matches!(app.lab, Lab::Anonimizza | Lab::Figura);
-            if fixed {
-                let v = app.action_voce();
-                f.text(v.label, x, cy, w, 26.0, 17.0, SEMI, pal.text);
-                cy += 30.0;
-                if !v.hint.is_empty() {
-                    cy += f.para(v.hint, x, cy, w, 14.5, SANS, pal.muted, 1.4, 3) + 16.0;
-                }
-            }
-            cy += super::options_panel(f, app, x, cy, w, OPT_LABS, !fixed);
-            f.hline(x, cy, w);
-            cy += 16.0;
-            f.text("Salvataggio", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-            cy += 32.0;
-            f.text("Cartella", x, cy, 110.0, 42.0, 15.0, SEMI, pal.text);
-            super::dest_select(f, app, (x + 116.0, cy, w - 116.0, 42.0), 15.0);
-            cy += 48.0;
-            cy += f.para(&super::dest_note(app), x, cy, w, 14.0, SANS, pal.muted, 1.4, 3) + 14.0;
-            f.text("Se esiste già", x, cy, 110.0, 42.0, 15.0, SEMI, pal.text);
-            super::exists_select(f, app, (x + 116.0, cy, w - 116.0, 42.0), 15.0);
-            cy += 48.0;
-            cy += f.para(&app.exists_example(), x, cy, w, 14.0, SANS, pal.muted, 1.4, 2);
-            // Con un'immagine, le due pagine vicine: togliere i nomi, preparare una figura.
-            if app.lab == Lab::Immagini && app.kind() == Kind::Image {
-                f.hline(x, cy + 14.0, w);
-                cy += 28.0;
-                f.text("Oppure", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-                cy += 32.0;
-                for (lab, id, hint) in [(Lab::Anonimizza, "strip", "nome del paziente e dati nascosti"), (Lab::Figura, "figure", "più immagini in una tavola")] {
-                    let v = app.voce(id);
-                    choice_row(f, (x, cy, w, 62.0), &v, lab.name(), hint, false, Act::Lab(lab), lab_colors(lab).0);
-                    cy += 70.0;
-                }
-            }
-            cy - body.1 + 18.0
+            let h = blocchi(f, app, x, body.1 + 16.0, w, deep);
+            h + 16.0 + 18.0
         });
     }
+    piede(f, app, r, foot_y, x, w, deep, quaderno);
+}
+
+/// L'altezza del piede del pannello: «Salva in» e «Se c'è già», il pulsante, la riga sotto.
+const FOOT: f32 = 228.0;
+
+/// Il piede fermo del pannello: dove salva e che cosa fa se il file c'è già, il pulsante, e sotto come si
+/// chiamerà quello che esce (o l'esito, o l'avviso).
+#[allow(clippy::too_many_arguments)]
+fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb, quaderno: bool) {
+    let pal = f.pal;
     f.hline(r.0 + 1.0, foot_y, r.2 - 2.0);
-    let go = (x, foot_y + 18.0, w, 58.0);
+    let mut fy = foot_y + 14.0;
+    // «Salva in» e «Se c'è già» su due righe: il nome a sinistra, il menu largo accanto (si legge tutto).
+    let col = 104.0f32.min((w * 0.34).round());
+    f.icon(ic::FOLDER, x, fy + 11.0, 16.0, pal.muted);
+    f.text("Salva in", x + 22.0, fy, col - 22.0, 38.0, 14.0, SEMI, pal.muted);
+    super::dest_select(f, app, (x + col, fy, w - col, 38.0), 14.5);
+    fy += 44.0;
+    f.text("Se c'è già", x, fy, col, 38.0, 14.0, SEMI, pal.muted);
+    super::exists_select(f, app, (x + col, fy, w - col, 38.0), 14.5);
+    fy += 52.0;
+    let go = (x, fy, w, 58.0);
     go_button(f, app, go, deep);
-    if !super::notice(f, app, (x - 6.0, go.1 + go.3 + 12.0, w + 12.0, 44.0), 14.0) {
-        super::go_extras(f, app, (go.0, go.1, go.2, go.3 + 4.0), false);
+    let sotto = go.1 + go.3 + 10.0;
+    if !super::notice(f, app, (x - 6.0, sotto, w + 12.0, 44.0), 14.0) {
+        if app.busy() {
+            super::go_extras(f, app, (go.0, go.1, go.2, go.3 + 4.0), false);
+        } else {
+            let mut righe = 2;
+            if app.finished() {
+                // A lavoro finito sotto c'è anche «Ricomincia»: l'esito sta su una riga.
+                righe = 1;
+                super::go_extras(f, app, (go.0, go.1, go.2, go.3 + 26.0), false);
+            }
+            if let Some((testo, err, ok)) = salva_come(app) {
+                let c = if err { pal.bad } else if ok { pal.ok } else { pal.muted };
+                f.para(&testo, x, sotto + 2.0, w, 13.5, SANS, c, 1.3, righe);
+            }
+        }
     }
     if quaderno {
         let label = if app.lavoro_appena_copiato { "Copiato" } else { "Copia per il quaderno" };
-        f.button((x, go.1 + go.3 + 64.0, w, 42.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 15.0, Act::QuadernoUltimo);
+        f.button((x, go.1 + go.3 + 62.0, w, 42.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 15.0, Act::QuadernoUltimo);
     }
+}
+
+/// La nota del blocco «Trasforma in» quando se ne spuntano più d'uno: «2 scelti».
+pub(super) fn scelti(n: usize) -> String {
+    match n {
+        1 => crate::i18n::lit(&crate::i18n::tr_string("1 scelto")),
+        n => crate::i18n::lit(&crate::i18n::tr_string(&format!("{n} scelti"))),
+    }
+}
+
+/// La nota del blocco «Regola»: con più file le regolazioni valgono per tutti.
+pub(super) fn nota_regola(app: &App) -> String {
+    match app.targets().len() {
+        0 | 1 => String::new(),
+        n => crate::i18n::lit(&crate::i18n::tr_string(&format!("vale per tutti i {n} file"))),
+    }
+}
+
+/// Le pagine vicine che hanno senso per il file in evidenza: (pagina, voce per l'iconcina, che cosa fa).
+fn altre_azioni(app: &App) -> Vec<(Lab, &'static str, &'static str)> {
+    let ano = (Lab::Anonimizza, "strip", "nome del paziente e dati nascosti");
+    let fig = (Lab::Figura, "figure", "più immagini in una tavola");
+    match (app.kind(), app.lab) {
+        (Kind::Image, Lab::Anonimizza) => vec![fig],
+        (Kind::Image, Lab::Figura) => vec![ano],
+        (Kind::Image, _) => vec![ano, fig],
+        (Kind::Pdf | Kind::Doc, Lab::Pdf | Lab::Converti) => vec![ano],
+        _ => Vec::new(),
+    }
+}
+
+/// I tre blocchi del pannello per le pagine che usano le voci del motore (Immagini, Dati, PDF, Converti,
+/// Togli i nomi, Figura). Restituisce l'altezza usata.
+fn blocchi(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
+    let mut cy = y;
+    let fixed = matches!(app.lab, Lab::Anonimizza | Lab::Figura);
+    let modi = !fixed && super::pagine::shows_modes(f, app);
+    let converti = !modi || app.pdf_mode() == crate::ui::model::PdfMode::Convert;
+    // 1 · Trasforma in: i formati come righe da vedere tutte, con la sigla colorata.
+    cy += sezione(f, 1, if fixed { "Risultato" } else { "Trasforma in" }, "", x, cy, w, deep);
+    if modi {
+        cy += super::pagine::modes(f, app, x, cy, w, (OPT_LABS.control_h * 1.85).round()) + 14.0;
+        if !converti {
+            let h = super::pagine::panel_extras(f, app, x, cy, w, OPT_LABS);
+            if h > 0.0 {
+                cy += h + 14.0;
+            }
+        }
+    }
+    if fixed {
+        let v = app.action_voce();
+        let id: &'static str = if app.lab == Lab::Figura { "figure" } else { "strip" };
+        cy += uscita(f, x, cy, w, Segno::Voce(&v), v.label, v.hint, true, false, Act::Action(id), deep);
+    } else if converti {
+        let ids = choices(app);
+        let (formati, mut azioni): (Vec<&'static str>, Vec<&'static str>) = ids.iter().partition(|id| sigla(id).is_some());
+        // Nel PDF unire, dividire, comprimere… sono già i pulsanti qui sopra: non si ripetono.
+        if modi {
+            azioni.retain(|id| !conversioni::is_page_action(app.kind(), id) && !matches!(*id, "merge" | "split" | "compress" | "pages" | "edit"));
+        }
+        for id in &formati {
+            let v = app.voce(id);
+            let (s, c) = sigla(id).unwrap_or(("", deep));
+            cy += uscita(f, x, cy, w, Segno::Sigla(s, c), v.label, v.hint, app.action == *id, false, Act::Action(id), deep);
+        }
+        if !azioni.is_empty() {
+            let vis = app.visible();
+            let sel = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied());
+            let slide = sel.and_then(|i| app.media_of(&app.files[i].path)).is_some_and(|m| m.slide.is_some());
+            cy += 6.0 + gruppo(f, if slide { "Oppure, per il vetrino" } else { "Oppure" }, x, cy + 6.0, w, deep);
+            for id in &azioni {
+                let v = app.voce(id);
+                cy += uscita(f, x, cy, w, Segno::Voce(&v), v.label, v.hint, app.action == *id, false, Act::Action(id), deep);
+            }
+        }
+        // Tutte le altre voci del motore per questo file restano nel menu completo; se è scelta una di
+        // quelle, il menu la mostra con il suo nome.
+        let r = (x, cy + 4.0, w, 44.0);
+        if ids.iter().any(|id| app.action == *id) {
+            f.select(r, "Altri formati e strumenti", Some(ic::MENU), 15.0, Act::FormatMenu);
+        } else {
+            let title = super::action_title(app, false);
+            f.select_voce(r, &title, app.action_voce(), 15.0, Act::FormatMenu);
+        }
+        cy += 4.0 + 44.0 + 6.0;
+    }
+    cy += 18.0;
+    // 2 · Regola: le opzioni vere del motore per la voce scelta, a righe.
+    cy += sezione(f, 2, "Regola", &nota_regola(app), x, cy, w, deep);
+    if modi && app.pdf_mode() == crate::ui::model::PdfMode::Pages {
+        let h = super::pagine::pages_summary(f, app, x, cy, w, OPT_LABS);
+        if h > 0.0 {
+            cy += h + 12.0;
+        }
+    }
+    cy += super::options_panel_ex(f, app, x, cy, w, OPT_LABS, false, true);
+    // 3 · Altre azioni: le pagine vicine che hanno senso per questo file.
+    let altre = altre_azioni(app);
+    if !altre.is_empty() {
+        cy += 8.0;
+        cy += sezione(f, 3, "Altre azioni", "", x, cy, w, deep);
+        for (lab, id, hint) in altre {
+            let v = app.voce(id);
+            choice_row(f, (x, cy, w, 60.0), &v, lab.name(), hint, false, Act::Lab(lab), lab_colors(lab).0);
+            cy += 68.0;
+        }
+    }
+    cy - y
 }
 
 /// «Inizio» con un file: che cosa ci si può fare, e in quale pagina.
