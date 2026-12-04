@@ -6,6 +6,7 @@
 mod activity;
 mod banco;
 pub mod cedro;
+pub mod citometria;
 mod compatto;
 mod documento;
 mod essenziale;
@@ -21,6 +22,7 @@ mod pdfedpage;
 mod pdfedprops;
 mod revisione;
 mod riassunto;
+mod sequenze;
 mod strumenti;
 
 pub use activity::{links_page, transcribe_page};
@@ -869,6 +871,7 @@ pub fn category_icon(kind: Kind) -> &'static str {
         Kind::Audio => ic::AUDIO,
         Kind::Video => ic::VIDEO,
         Kind::Archive | Kind::Other => ic::FOLDER,
+        Kind::Citometria | Kind::Sequenza => ic::FILE,
     }
 }
 

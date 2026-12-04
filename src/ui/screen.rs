@@ -119,7 +119,13 @@ impl Screen {
         }
         Screen {
             app,
-            ui: UiState { side_w: (s.side_w > 0).then_some(s.side_w as f32), rail_small: s.rail_small, ..UiState::default() },
+            ui: UiState {
+                side_w: (s.side_w > 0).then_some(s.side_w as f32),
+                rail_small: s.rail_small,
+                lab_rail_w: (s.lab_rail_w > 0).then_some(s.lab_rail_w as f32),
+                lab_side_w: (s.lab_side_w > 0).then_some(s.lab_side_w as f32),
+                ..UiState::default()
+            },
             theme,
             simple: s.simple,
             surface,
@@ -156,7 +162,8 @@ impl Screen {
 
     /// Disegna il fotogramma in un'immagine di `w`×`h` pixel con `scale` pixel per unità.
     pub fn render(&mut self, w: u32, h: u32, scale: f32) -> Painter<'_> {
-        self.app.simple_view = self.simple;
+        // Cedro 4 Labs non ha «Semplice»: il pannello è uno solo, con tutte le scelte.
+        self.app.simple_view = self.simple && self.theme != ThemeId::CedroLabs;
         if self.theme == ThemeId::CedroLabs {
             self.app.lab_sync();
         } else if self.theme.is_cedro() {
@@ -194,7 +201,7 @@ impl Screen {
             ui: &self.ui,
             pal: self.theme.palette(),
             theme: self.theme,
-            simple: self.simple,
+            simple: self.simple && self.theme != ThemeId::CedroLabs,
             w: w as f32 / scale,
             h: h as f32 / scale,
             ms,
@@ -422,6 +429,12 @@ impl Screen {
                 self.app.strum.sopra = p;
                 return true;
             }
+            if act == Act::Cito(super::labdati::CitoAct::Piano) {
+                if let Some(p) = self.app.cito_punto(r, x, y) {
+                    self.app.cito_muovi(p);
+                }
+                return true;
+            }
             self.slide(&act, r, x);
             return true;
         }
@@ -473,12 +486,26 @@ impl Screen {
     pub fn pointer_down(&mut self, x: f32, y: f32) {
         let hit = self.hit_at(x, y).map(|h| (h.act.clone(), h.kind, h.r));
         self.ui.pressed = hit.as_ref().map(|h| h.0.clone());
-        // Doppio clic sul bordo del pannello: torna alla larghezza di base.
-        if matches!(hit, Some((Act::SideGrip, ..))) {
+        // Doppio clic sul bordo del pannello (o della barra, in Cedro 4 Labs): torna alla larghezza di base.
+        if let Some((grip @ (Act::SideGrip | Act::LabRailGrip | Act::LabSideGrip), ..)) = &hit {
             if self.ui.side_click.take().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(450)) {
-                self.ui.side_w = None;
                 let mut st = crate::read_settings();
-                st.side_w = 0;
+                match grip {
+                    Act::SideGrip => {
+                        self.ui.side_w = None;
+                        st.side_w = 0;
+                    }
+                    Act::LabRailGrip => {
+                        self.ui.lab_rail_w = None;
+                        self.ui.rail_small = false;
+                        st.lab_rail_w = 0;
+                        st.rail_small = false;
+                    }
+                    _ => {
+                        self.ui.lab_side_w = None;
+                        st.lab_side_w = 0;
+                    }
+                }
                 let _ = crate::write_settings(&st);
                 self.ui.pressed = None;
                 return;
@@ -494,11 +521,19 @@ impl Screen {
                 self.box_drag(r, x, y);
             } else if act == Act::LogScroll {
                 self.log_drag(r, y);
+            } else if matches!(act, Act::LabRailGrip | Act::LabSideGrip) {
+                // Il bordo segue il mouse da dove lo si è preso: premere non lo sposta, e il doppio clic resta sul bordo.
+                let bordo = if act == Act::LabRailGrip { r.0 + 7.0 } else { r.0 + 2.0 + views::labs::PAD };
+                self.ui.drag_x = (x, bordo);
             } else if let Act::Ed(a) = &act {
                 self.ed_drag(a, r, x, y, super::pdfedact::Phase::Down);
             } else if act == Act::Strum(super::strumenti::StrumAct::Piastra) {
                 if let Some(p) = self.strum_pozzetto(r, x, y) {
                     self.app.strum_premi(p);
+                }
+            } else if act == Act::Cito(super::labdati::CitoAct::Piano) {
+                if let Some(p) = self.app.cito_punto(r, x, y) {
+                    self.app.cito_premi(p);
                 }
             } else {
                 self.slide(&act, r, x);
@@ -515,6 +550,11 @@ impl Screen {
             }
             if act == Act::Strum(super::strumenti::StrumAct::Piastra) {
                 self.app.strum_rilascia();
+                self.ui.pressed = None;
+                return;
+            }
+            if act == Act::Cito(super::labdati::CitoAct::Piano) {
+                self.app.cito_rilascia();
                 self.ui.pressed = None;
                 return;
             }
@@ -550,6 +590,13 @@ impl Screen {
                     st.side_w = w.round().clamp(0.0, 2000.0) as u16;
                     let _ = crate::write_settings(&st);
                 }
+            }
+            if matches!(act, Act::LabRailGrip | Act::LabSideGrip) {
+                let mut st = crate::read_settings();
+                st.lab_rail_w = self.ui.lab_rail_w.map(|w| w.round().clamp(0.0, 2000.0) as u16).unwrap_or(0);
+                st.lab_side_w = self.ui.lab_side_w.map(|w| w.round().clamp(0.0, 2000.0) as u16).unwrap_or(0);
+                st.rail_small = self.ui.rail_small;
+                let _ = crate::write_settings(&st);
             }
             if act == Act::ReviewSeek {
                 if let Some(frac) = self.app.review_scrub.take() {
@@ -685,6 +732,11 @@ impl Screen {
             self.app.lab = super::model::Lab::Converti;
             self.app.cedro_sync();
         }
+        // Cedro 4 Labs fa lo stesso: un FCS va in «Analizza citometria», un AB1 in «Leggi sequenze» e così via.
+        if added > 0 && self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Home {
+            self.app.lab = if self.app.kind() == crate::engine::Kind::Text { super::model::Lab::Dati } else { super::model::Lab::Immagini };
+            self.app.lab_sync();
+        }
     }
 
     /// Applica gli eventi dei lavori; vero se c'è da ridisegnare.
@@ -800,6 +852,16 @@ impl Screen {
             Act::ReviewSeek => self.app.review_scrub = Some(frac),
             Act::MediaVolume => self.app.set_play_volume(frac),
             Act::SideGrip => self.ui.side_w = Some((self.ui.frame_w - views::SIDE_RIGHT - x).max(0.0)),
+            Act::LabRailGrip => {
+                let bordo = self.ui.drag_x.1 + x - self.ui.drag_x.0;
+                self.ui.rail_small = false;
+                self.ui.lab_rail_w = Some(bordo.clamp(views::labs::RAIL_MIN, views::labs::RAIL_MAX));
+            }
+            Act::LabSideGrip => {
+                let bordo = self.ui.drag_x.1 + x - self.ui.drag_x.0;
+                self.ui.lab_side_w = Some((self.ui.frame_w - views::labs::PAD - bordo).clamp(views::labs::SIDE_MIN, views::labs::SIDE_MAX));
+            }
+            Act::Seq(super::labdati::SeqAct::Panoramica) if r.2 > 0.0 => self.app.seq_panoramica((x - r.0) / r.2),
             Act::OptSlider(opt) => {
                 if let Some(def) = self.app.option_defs().into_iter().find(|d| d.opt == *opt) {
                     if let Control::Range { min, max, .. } = def.control {
@@ -962,6 +1024,17 @@ impl Screen {
                 self.open_menu(items, sel, &Act::Strum(StrumAct::CambiaStrumento));
             }
             Act::Strum(a) => app.strum_act(a),
+            Act::Cito(super::labdati::CitoAct::MenuAsse(k)) => {
+                let (items, sel) = super::views::citometria::menu_asse(&self.app, k);
+                self.open_menu(items, sel, &Act::Cito(super::labdati::CitoAct::MenuAsse(k)));
+            }
+            Act::Cito(a) => app.cito_act(a),
+            Act::Seq(a) => app.seq_act(a),
+            Act::LabsCercaVia => {
+                app.labs_cerca.clear();
+                self.ui.edit = Some(Field::LabsCerca);
+                self.ui.caret = 0;
+            }
             Act::PdfMode(mode) => app.set_pdf_mode(mode, simple),
             Act::MoveFile(i, d) => app.move_file(i, d),
             Act::RowDrag(..) | Act::PageDrag(..) => {}
@@ -1053,7 +1126,7 @@ impl Screen {
                     app.cuts.clear();
                 }
             }
-            Act::OptSlider(_) | Act::Quality | Act::MediaSeek | Act::MediaVolume | Act::SideGrip | Act::LogScroll | Act::ReviewSeek => {}
+            Act::OptSlider(_) | Act::Quality | Act::MediaSeek | Act::MediaVolume | Act::SideGrip | Act::LabRailGrip | Act::LabSideGrip | Act::LogScroll | Act::ReviewSeek => {}
             Act::MediaSkip(d) => app.media_skip(d),
             Act::MediaPhrase(d) => app.media_phrase(d),
             Act::MediaSpeed(k) => app.set_play_speed(k),
@@ -1334,6 +1407,11 @@ impl Screen {
             }
             Act::ResetRecommended => app.reset_recommended(),
             Act::RailToggle => {
+                // Cedro 4 Labs: una barra stretta a sole icone perché trascinata torna larga come di base.
+                if self.theme == ThemeId::CedroLabs && !self.ui.rail_small && self.ui.lab_rail_w.is_some_and(|w| w < views::labs::RAIL_ICONS) {
+                    self.ui.lab_rail_w = None;
+                    self.ui.rail_small = true;
+                }
                 self.ui.rail_small = !self.ui.rail_small;
                 let mut s = crate::read_settings();
                 s.rail_small = self.ui.rail_small;
@@ -2064,6 +2142,7 @@ impl Screen {
             Field::VoiceName(v) => self.app.review.as_ref().and_then(|r| r.names.get(v as usize)).cloned().unwrap_or_default(),
             Field::ImpCerca => self.ui.imp.as_ref().map(|i| i.query.clone()).unwrap_or_default(),
             Field::ImpCrediti => self.ui.imp.as_ref().map(|i| i.credits_q.clone()).unwrap_or_default(),
+            Field::LabsCerca => self.app.labs_cerca.clone(),
             Field::Webinar(k) => self.app.youtube.webinar.get(k as usize).cloned().unwrap_or_default(),
             Field::CasoCodice => self.app.caso_bozza.0.clone(),
             Field::CasoNota => self.app.caso_bozza.1.clone(),
@@ -2090,6 +2169,7 @@ impl Screen {
 
     fn set_field_text(&mut self, field: Field, text: String) {
         match field {
+            Field::LabsCerca => self.app.labs_cerca = text,
             Field::ImpCerca => {
                 // Cambia la ricerca: la pagina riparte dall'inizio (i risultati possono essere pochi).
                 if let Some(i) = self.ui.imp.as_mut() {
@@ -2353,7 +2433,7 @@ impl Screen {
                 }
                 Key::Escape | Key::Tab | Key::ShiftTab => {
                     // Esc in una ricerca delle Impostazioni la svuota subito (e la pagina torna in cima).
-                    if key == Key::Escape && matches!(field, Field::ImpCerca | Field::ImpCrediti) && !self.field_text(field).is_empty() {
+                    if key == Key::Escape && matches!(field, Field::ImpCerca | Field::ImpCrediti | Field::LabsCerca) && !self.field_text(field).is_empty() {
                         self.set_field_text(field, String::new());
                         self.ui.caret = 0;
                         self.ui.sel_all = false;

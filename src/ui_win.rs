@@ -754,7 +754,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
-        WM_LBUTTONDOWN => {
+        // La classe ha CS_DBLCLKS: il secondo clic rapido arriva come doppio clic e va trattato come una pressione,
+        // altrimenti si perde (e con lui il doppio clic che Cedro riconosce da sé).
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
             let _ = SetFocus(Some(hwnd));
             SetCapture(hwnd);
             let (x, y) = xy(lparam, hwnd);

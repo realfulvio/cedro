@@ -31,6 +31,10 @@ pub enum Kind {
     Doc,
     /// Un archivio ZIP: si convertono i file che contiene.
     Archive,
+    /// I dati di un citometro a flusso (FCS).
+    Citometria,
+    /// Una corsa di sequenziamento Sanger (AB1, SCF).
+    Sequenza,
     Other,
 }
 
@@ -147,6 +151,9 @@ const PDF_CONVERT: &[Slice] = &[
 const PDF_TOOLS: &[Slice] = &[Slice { id: "ocr", label: "OCR" }, Slice { id: "strip", label: "Anonimo" }, Slice { id: "merge", label: "Unisci" }, Slice { id: "split", label: "Dividi" }, Slice { id: "compress", label: "Comprimi" }];
 const DOC_TOOLS: &[Slice] = &[Slice { id: "strip", label: "Anonimo" }];
 const EMPTY: &[Slice] = &[Slice { id: "none", label: "Niente qui" }];
+/// Cedro 4 Labs: una voce sola, le uscite si scelgono nel pannello.
+const CITOMETRIA_CONVERT: &[Slice] = &[Slice { id: "citometria", label: "Statistiche, eventi e grafici" }];
+const SEQUENZA_CONVERT: &[Slice] = &[Slice { id: "sequenze", label: "Sequenza e cromatogramma" }];
 
 /// I formati di uscita del pannello Conversioni: quelli della ruota più gli altri, che alla ruota
 /// non entrano (la ruota ha una tavola con un numero fisso di fette).
@@ -173,6 +180,8 @@ pub fn slices(kind: Kind, mode: Mode) -> &'static [Slice] {
         (Kind::Doc, Mode::Tools) => DOC_TOOLS,
         (Kind::Archive, Mode::Convert) => ARCHIVE_CONVERT,
         (Kind::Archive, Mode::Tools) => ARCHIVE_TOOLS,
+        (Kind::Citometria, Mode::Convert) => CITOMETRIA_CONVERT,
+        (Kind::Sequenza, Mode::Convert) => SEQUENZA_CONVERT,
         _ => EMPTY,
     }
 }
@@ -240,6 +249,8 @@ fn kind_by_extension(ext: &str) -> Kind {
         "wav" | "mp3" | "ogg" | "oga" | "opus" | "m4a" | "aac" | "flac" | "aif" | "aiff" | "aifc" | "caf" => Kind::Audio,
         "mp4" | "webm" | "mov" | "mkv" | "avi" => Kind::Video,
         "zip" => Kind::Archive,
+        "fcs" | "lmd" => Kind::Citometria,
+        "ab1" | "abi" | "scf" => Kind::Sequenza,
         _ => Kind::Other,
     }
 }
@@ -252,7 +263,7 @@ pub fn kind_of(path: &Path) -> Kind {
     let Some(real) = crate::imgfmt::sniff_file(path) else {
         return by_ext;
     };
-    let sure = matches!(real, "png" | "jpg" | "gif" | "webp" | "bmp" | "tiff" | "dcm" | "nd2" | "lif" | "czi" | "avif" | "heic" | "jxl" | "qoi" | "dds" | "exr" | "hdr" | "pdf" | "flac" | "wav" | "aiff" | "ogg" | "opus" | "svg");
+    let sure = matches!(real, "png" | "jpg" | "gif" | "webp" | "bmp" | "tiff" | "dcm" | "nd2" | "lif" | "czi" | "avif" | "heic" | "jxl" | "qoi" | "dds" | "exr" | "hdr" | "pdf" | "flac" | "wav" | "aiff" | "ogg" | "opus" | "svg" | "fcs" | "ab1" | "scf");
     let by_content = kind_by_extension(real);
     if by_content != Kind::Other && by_content != by_ext && (by_ext == Kind::Other || sure) {
         return by_content;
@@ -999,6 +1010,10 @@ pub struct Options {
     pub ufficio: crate::ufficio::Scelte,
     /// I dati di uno strumento di laboratorio (azione «strumento»): lo strumento, i ruoli dei pozzetti e le uscite.
     pub strumento: crate::strumenti::Scelte,
+    /// I dati di un citometro (azione «citometria»): uscite, compensazione, assi e gate.
+    pub citometria: crate::citometria::Scelte,
+    /// Una corsa Sanger (azione «sequenze»): uscite, taglio delle estremità, complemento inverso.
+    pub sequenze: crate::sequenze::Scelte,
 }
 
 /// Le scelte per le pagine di un PDF e per comprimerlo.
@@ -1096,6 +1111,8 @@ impl Default for Options {
             pdf_edit: PdfEdit::default(),
             ufficio: Default::default(),
             strumento: Default::default(),
+            citometria: Default::default(),
+            sequenze: Default::default(),
         }
     }
 }
@@ -1618,6 +1635,8 @@ mod micro_out;
 mod svslab_out;
 #[path = "engine_strumenti.rs"]
 mod strumenti_out;
+#[path = "engine_lab.rs"]
+mod lab_out;
 pub use strumenti_out::{esito_strumento, Esito as EsitoStrumento};
 pub use svslab_out::SOLO_VETRINI;
 
@@ -1766,6 +1785,13 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     // I dati di uno strumento di laboratorio: Excel, CSV, Allotrope.
     if action == "strumento" {
         return strumenti_out::scrivi(path, &dir, opts);
+    }
+    // Cedro 4 Labs: i dati dei citometri e le corse Sanger.
+    if action == "citometria" {
+        return lab_out::citometria(path, &dir, opts);
+    }
+    if action == "sequenze" {
+        return lab_out::sequenze(path, &dir, opts);
     }
 
     if kind == Kind::Text && matches!(action, "txt" | "md" | "csv" | "xlsx" | "html" | "json" | "pdf" | "upper" | "lower") {

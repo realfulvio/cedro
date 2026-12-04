@@ -1,6 +1,6 @@
 [package]
 name = "cedro"
-version = "0.65.0"
+version = "0.66.0"
 edition = "2021"
 license = "MIT"
 description = "Converti e modifica file in locale, con una ruota al cursore. Windows e Linux."
@@ -19,7 +19,7 @@ hayro = "0.9"
 jpeg-decoder = { version = "0.3", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 lopdf = "0.47"
-rust_xlsxwriter = { version = "0.102", default-features = false }
+rust_xlsxwriter = { version = "0.102", default-features = false, features = ["constant_memory"] }
 mp4 = "0.14"
 skrifa = "0.49"
 # I PDF da Word ed Excel incorporano solo i caratteri usati dei font del sistema (Calibri, Arial…): file piccoli.
@@ -43,7 +43,7 @@ ureq = "2"
 # I modelli delle voci (chi parla) arrivano in un .tar.bz2: bzip2 in Rust (libbz2-rs-sys), niente C.
 bzip2 = "0.6"
 # Formati di foto in più, tutti in Rust: SVG (resvg), AVIF (ravif per scrivere, avif-decode/rav1d per leggere), JPEG XL (jxl-oxide per leggere, zune-jpegxl per scrivere); FLAC in scrittura (flacenc).
-resvg = { version = "0.49", default-features = false, features = ["text", "system-fonts"] }
+resvg = { version = "0.49", default-features = false, features = ["text", "system-fonts", "raster-images"] }
 ravif = { version = "0.13", default-features = false }
 avif-decode = { version = "3", default-features = false }
 jxl-oxide = { version = "0.12", default-features = false }

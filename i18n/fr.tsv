@@ -3752,3 +3752,171 @@ Aggiorna	Mettre à jour
 Il file log.txt e config.txt stanno in %APPDATA%\Cedro.	Les fichiers log.txt et config.txt sont dans %APPDATA%\Cedro.
 Le copie in Cedro/ dentro la cartella del file	Les copies dans Cedro/ dans le dossier du fichier
 Ascolto il primo pezzo di audio…	Écoute de la première partie de l'audio…
+# Cedro 4 Labs: citometria, sequenze, Inizio con la ricerca
+Analizza citometria	Analyser la cytométrie
+Leggi sequenze	Lire les séquences
+Citometria	Cytométrie
+Sequenze	Séquences
+Sequenza	Séquence
+FCS 2.0, 3.0, 3.1, LMD	FCS 2.0, 3.0, 3.1, LMD
+AB1, SCF	AB1, SCF
+Statistiche, eventi e grafici dei citometri a flusso.	Statistiques, événements et graphiques des cytomètres en flux.
+Sequenze Sanger: FASTA, FASTQ e cromatogramma.	Séquences Sanger : FASTA, FASTQ et chromatogramme.
+Statistiche, eventi e grafici	Statistiques, événements et graphiques
+Statistiche, gate e grafici	Statistiques, gates et graphiques
+Sequenza e cromatogramma	Séquence et chromatogramme
+FASTA, FASTQ e cromatogramma	FASTA, FASTQ et chromatogramme
+File FCS 2.0, 3.0 e 3.1 e LMD dei citometri a flusso (BD, Beckman Coulter, Cytek, Sony…)	Fichiers FCS 2.0, 3.0 et 3.1 et LMD des cytomètres en flux (BD, Beckman Coulter, Cytek, Sony…)
+Corse Sanger AB1 e SCF (Applied Biosystems 3130, 3500, 3730, SeqStudio)	Runs Sanger AB1 et SCF (Applied Biosystems 3130, 3500, 3730, SeqStudio)
+Dot plot	Dot plot
+Istogramma	Histogramme
+Cromatogramma	Chromatogramme
+Logaritmica	Logarithmique
+Biesponenziale	Biexponentielle
+Parametro	Paramètre
+Parametri	Paramètres
+Marcatore	Marqueur
+Mediana	Médiane
+Popolazione	Population
+Popolazioni	Populations
+Eventi	Événements
+% del padre	% du parent
+% del totale	% du total
+Tutti gli eventi	Tous les événements
+Solo il gate che guardi	Seulement le gate affiché
+Scegli qui sotto il gate da guardare: escono i suoi eventi.	Choisis ci-dessous le gate à afficher : ses événements sont exportés.
+Compensa con la matrice del file	Compenser avec la matrice du fichier
+$SPILLOVER, come l'ha salvata il citometro	$SPILLOVER, telle qu'enregistrée par le cytomètre
+statistiche, gate, eventi e strumento	statistiques, gates, événements et instrument
+un evento per riga	un événement par ligne
+Grafico (PNG)	Graphique (PNG)
+il dot plot con i gate, come lo vedi	le dot plot avec les gates, tel que tu le vois
+Copia anonima (FCS)	Copie anonyme (FCS)
+senza nome del paziente, date e operatore	sans nom du patient, dates ni opérateur
+Trascina sul grafico per disegnare un gate.	Fais glisser sur le graphique pour dessiner un gate.
+Trascina sul grafico per un altro gate; nel pannello scegli quale guardare.	Fais glisser sur le graphique pour un autre gate ; dans le panneau, choisis lequel afficher.
+Questo file non ha i parametri di qualche gate: per lui quei gate non contano.	Ce fichier n'a pas les paramètres de certains gates : ils ne s'appliquent pas à lui.
+I gate si disegnano trascinando sul dot plot e valgono per tutti i file in coda.	Les gates se dessinent en faisant glisser sur le dot plot et valent pour tous les fichiers de la file.
+matrice di compensazione nel file	matrice de compensation dans le fichier
+senza matrice di compensazione	sans matrice de compensation
+più insiemi di dati: si legge il primo	plusieurs jeux de données : le premier est lu
+eventi	événements
+evento	événement
+parametri	paramètres
+mediana	médiane
+Tolte dalla copia:	Retirés de la copie :
+Excel tiene al più	Excel contient au plus
+eventi: gli altri sono nel CSV.	événements : les autres sont dans le CSV.
+{#} eventi · {#} parametri → {}	{} événements · {} paramètres → {}
+1 evento · {#} parametri → {}	1 événement · {} paramètres → {}
+{#} basi → {}	{} bases → {}
+~grafico	graphique
+~copia anonima	copie anonyme
+~testo	texte
+FASTQ non scritto	FASTQ non écrit
+basi	bases
+Tratto buono	Segment de bonne qualité
+tratto buono	segment de bonne qualité
+in grigio le estremità tagliate sotto Q20	en gris les extrémités coupées sous Q20
+Nessun tratto sopra Q20: si terrebbe una sequenza vuota.	Aucun segment au-dessus de Q20 : la séquence serait vide.
+Il file non ha basi lette.	Le fichier n'a pas de bases lues.
+Il file non ha i valori di qualità delle basi.	Le fichier n'a pas les valeurs de qualité des bases.
+Q media	Q moyen
+senza qualità	sans qualité
+la sequenza, 60 basi per riga	la séquence, 60 bases par ligne
+con la qualità di ogni base (Phred+33)	avec la qualité de chaque base (Phred+33)
+il file non ha la qualità: non si può fare	le fichier n'a pas de qualité : impossible
+Cromatogramma (PDF)	Chromatogramme (PDF)
+le tracce con basi e qualità, su A4	les traces avec bases et qualité, sur A4
+a blocchi di 10 con i numeri	en blocs de 10 avec les numéros
+una riga per base, con qualità e picco	une ligne par base, avec qualité et pic
+il file non ha la qualità: si tiene tutto	le fichier n'a pas de qualité : tout est gardé
+si tengono le basi	garde les bases
+di	sur
+nessun tratto sopra Q20	aucun segment au-dessus de Q20
+Taglia le estremità sotto Q20	Couper les extrémités sous Q20
+Complemento inverso	Complément inverse
+per leggere il filamento opposto	pour lire le brin opposé
+Oppure	Ou
+nome del paziente e dati nascosti	nom du patient et données cachées
+più immagini in una tavola	plusieurs images sur une planche
+Trascinalo qui dentro: Cedro apre la pagina giusta. Oppure cerca il formato, o scegli il tipo di dato.	Glisse-le ici : Cedro ouvre la bonne page. Ou cherche le format, ou choisis le type de données.
+Cerca un formato o uno strumento: FCS, AB1, CZI, NanoZoomer, Tecan…	Cherche un format ou un instrument : FCS, AB1, CZI, NanoZoomer, Tecan…
+Nessun formato per	Aucun format pour
+Trascina comunque il file: se Cedro lo sa leggere, apre la pagina giusta.	Glisse quand même le fichier : si Cedro sait le lire, il ouvre la bonne page.
+altri: scrivi qualcosa di più preciso	autres : écris quelque chose de plus précis
+Piastre e strumenti	Plaques et instruments
+CSV, Excel, qPCR	CSV, Excel, qPCR
+PDF, Word	PDF, Word
+SVS · NDPI · MRXS	SVS · NDPI · MRXS
+FCS · LMD	FCS · LMD
+AB1 · SCF	AB1 · SCF
+Vetrino digitale	Lame numérique
+Radiografia, TAC, ecografia	Radiographie, scanner, échographie
+Immagine a 16 bit, OME-TIFF	Image 16 bits, OME-TIFF
+Citometria a flusso 2.0, 3.0, 3.1	Cytométrie en flux 2.0, 3.0, 3.1
+Citometria a flusso	Cytométrie en flux
+Sequenziamento Sanger	Séquençage Sanger
+Referto, documento	Compte rendu, document
+Referto Word	Compte rendu Word
+FASTA	FASTA
+FASTQ	FASTQ
+Valore medio	Moyenne
+Basi sotto Q20	Bases sous Q20
+Basi	Bases
+Chiave	Clé
+Valore	Valeur
+Voce	Élément
+Versione	Version
+Compensazione	Compensation
+applicata	appliquée
+nel file, non applicata	dans le fichier, non appliquée
+nessuna matrice nel file	aucune matrice dans le fichier
+Corsa	Run
+Dentro a	Dans
+Impronta SHA-256	Empreinte SHA-256
+Insieme	Ensemble
+Lunghezza	Longueur
+Minimo	Minimum
+Nel tratto buono	Dans la partie de qualité
+Parametro X	Paramètre X
+Parametro Y	Paramètre Y
+X da	X de
+X a	X à
+Y da	Y de
+Y a	Y à
+Picco (punto della traccia)	Pic (point de la trace)
+Qualità media	Qualité moyenne
+qualità media	qualité moyenne
+Qualità media del tratto buono	Qualité moyenne de la partie de qualité
+Segnale A	Signal A
+Segnale C	Signal C
+Segnale G	Signal G
+Segnale T	Signal T
+Statistiche	Statistiques
+Tratto buono (Q20)	Partie de qualité (Q20)
+tratto buono (Q20)	partie de qualité (Q20)
+complemento inverso	complément inverse
+in grigio le estremità sotto Q20	en gris les extrémités sous Q20
+tagliata a	coupée à
+nessuno: la corsa è tutta sotto Q20	aucune : tout le run est sous Q20
+il file non la scrive	le fichier ne l'enregistre pas
+il file non ha basi lette	le fichier ne contient aucune base lue
+la corsa è tutta sotto Q20: togli «Taglia le estremità» per avere la sequenza intera	tout le run est sous Q20 : désactivez « Couper les extrémités » pour obtenir la séquence entière
+Scala lineare: dimensione e granularità	Échelle linéaire : taille et granularité
+Gli indirizzi dei dati del file FCS sono sbagliati.	Les adresses des données du fichier FCS sont erronées.
+Il file FCS ha i dati come istogrammi (modo C o U): Cedro legge solo i file a eventi (modo L).	Le fichier FCS contient des histogrammes (mode C ou U) : Cedro ne lit que les fichiers en mode liste (mode L).
+Il file FCS ha un numero di parametri impossibile.	Le fichier FCS a un nombre de paramètres impossible.
+Il file FCS non dice quanti parametri ha ($PAR).	Le fichier FCS n'indique pas combien de paramètres il contient ($PAR).
+Il file FCS usa numeri interi con un numero di bit che non è un multiplo di 8: non è ancora letto.	Le fichier FCS utilise des entiers dont le nombre de bits n'est pas un multiple de 8 : il n'est pas encore lu.
+Il file FCS usa un tipo di dati sconosciuto	Le fichier FCS utilise un type de données inconnu
+Il segmento TEXT del file FCS è vuoto.	Le segment TEXT du fichier FCS est vide.
+L'intestazione del file FCS è rovinata.	L'en-tête du fichier FCS est endommagé.
+La matrice di compensazione del file non si può invertire.	La matrice de compensation du fichier n'est pas inversible.
+Non riesco a leggere il file	Impossible de lire le fichier
+Non è un file FCS.	Ce n'est pas un fichier FCS.
+Nessun gate disegnato: le statistiche sono su tutti gli eventi.	Aucun gate tracé : les statistiques portent sur tous les événements.
+Il file non ha la qualità delle basi: il FASTQ non si può fare.	Le fichier n'a pas la qualité des bases : impossible de faire le FASTQ.
+Il file AB1 è rovinato.	Le fichier AB1 est endommagé.
+Il file SCF è rovinato.	Le fichier SCF est endommagé.
+Non è un file di sequenziamento AB1 o SCF.	Ce n'est pas un fichier de séquençage AB1 ou SCF.

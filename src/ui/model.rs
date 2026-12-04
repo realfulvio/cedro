@@ -65,6 +65,10 @@ pub enum Lab {
     Trascrivi,
     Converti,
     Pdf,
+    /// I dati dei citometri a flusso (FCS).
+    Citometria,
+    /// Le corse di sequenziamento Sanger (AB1, SCF).
+    Sequenze,
     /// Il Cedro di partenza: YouTube e gli altri siti in una pagina sola.
     Video,
     /// Il Cedro di partenza: firma e verifica.
@@ -75,7 +79,7 @@ impl Lab {
     /// Le pagine del Cedro di partenza, nell'ordine della barra.
     pub const CEDRO: [Lab; 6] = [Lab::Home, Lab::Converti, Lab::Pdf, Lab::Trascrivi, Lab::Video, Lab::Firma];
 
-    pub const LAB: [Lab; 6] = [Lab::Immagini, Lab::Anonimizza, Lab::Figura, Lab::Dati, Lab::Referti, Lab::Trascrivi];
+    pub const LAB: [Lab; 8] = [Lab::Immagini, Lab::Anonimizza, Lab::Figura, Lab::Dati, Lab::Citometria, Lab::Sequenze, Lab::Referti, Lab::Trascrivi];
     pub const STANDARD: [Lab; 2] = [Lab::Converti, Lab::Pdf];
 
     pub fn name(self) -> &'static str {
@@ -85,6 +89,8 @@ impl Lab {
             Lab::Anonimizza => "Togli i nomi",
             Lab::Figura => "Prepara una figura",
             Lab::Dati => "Converti dati e piastre",
+            Lab::Citometria => "Analizza citometria",
+            Lab::Sequenze => "Leggi sequenze",
             Lab::Referti => "Firma e manda referti",
             Lab::Trascrivi => "Trascrivi e riassumi",
             Lab::Converti => "Converti file",
@@ -500,6 +506,8 @@ pub struct App {
     /// La finestrella del caso è aperta, con quel che c'è scritto nei due campi (codice, nota).
     pub caso_aperto: bool,
     pub caso_bozza: (String, String),
+    /// «Inizio»: la ricerca dei formati.
+    pub labs_cerca: String,
     /// Si guarda l'elenco dei lavori invece della pagina scelta.
     pub lavori_aperti: bool,
     /// Cedro 4 Labs: i file in coda come striscia di miniature invece dell'elenco a tabella.
@@ -510,6 +518,8 @@ pub struct App {
     pub lavori_esportato: Option<Result<PathBuf, String>>,
     /// «Converti dati e piastre»: la finestra dei dati degli strumenti (scelte comuni e di ogni file).
     pub strum: super::strumenti::Stato,
+    pub cito: super::labdati::Cito,
+    pub seq: super::labdati::Seq,
     /// Cosa è uscito dai file di strumento già convertiti: i file in più, lo strumento, l'impronta, le note.
     pub strum_esiti: HashMap<PathBuf, engine::EsitoStrumento>,
     /// Le scelte di ogni file di strumento nel momento in cui è partito il lavoro (per sapere con che scelte è stato fatto).
@@ -628,6 +638,9 @@ impl App {
             lavori_aperti: false,
             lab_miniature: false,
             strum: Default::default(),
+            cito: Default::default(),
+            labs_cerca: String::new(),
+            seq: Default::default(),
             strum_esiti: HashMap::new(),
             strum_chiavi_partenza: HashMap::new(),
             quaderno_copiato: None,
@@ -732,6 +745,16 @@ impl App {
                     self.set_action("xlsx");
                 }
             }
+            Lab::Citometria => {
+                self.activity = Activity::Convert;
+                cat(self, Kind::Citometria);
+                self.set_action("citometria");
+            }
+            Lab::Sequenze => {
+                self.activity = Activity::Convert;
+                cat(self, Kind::Sequenza);
+                self.set_action("sequenze");
+            }
             Lab::Pdf => {
                 self.activity = Activity::Convert;
                 cat(self, Kind::Pdf);
@@ -776,6 +799,8 @@ impl App {
                 (Kind::Image, _, Lab::Converti) => Lab::Converti,
                 (Kind::Image, _, _) => Lab::Immagini,
                 (Kind::Text, "xlsx" | "csv", Lab::Dati) => Lab::Dati,
+                (Kind::Citometria, _, _) => Lab::Citometria,
+                (Kind::Sequenza, _, _) => Lab::Sequenze,
                 (Kind::Pdf, _, Lab::Converti) => Lab::Converti,
                 (Kind::Pdf, _, _) => Lab::Pdf,
                 _ => Lab::Converti,
@@ -1465,14 +1490,15 @@ impl App {
             String::new()
         };
         format!(
-            "{:?}|{}|{}|{}|{:?}|{:?}|{}|{pages}",
+            "{:?}|{}|{}|{}|{:?}|{:?}|{}|{}|{pages}",
             self.activity,
             self.category,
             self.action,
             self.quality,
             self.dest,
             self.values,
-            format!("{:?}{}", self.transcribe.format, self.transcribe.model)
+            format!("{:?}{}", self.transcribe.format, self.transcribe.model),
+            self.labdati_chiave()
         )
     }
 
@@ -1829,6 +1855,8 @@ impl App {
         if self.simple_view && action == "split" {
             opts.pdf_pages.plan = crate::pdfpages::Plan::EveryPage;
         }
+        opts.citometria = self.cito_scelte_comuni();
+        opts.sequenze = self.seq.scelte.clone();
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
         std::thread::spawn(move || {
             for path in paths {
@@ -2372,6 +2400,8 @@ impl App {
             (crate::engine::Kind::Image, "rot90") => ("nomefile-ruotato", "png"),
             (crate::engine::Kind::Image, "ocr") => ("nomefile", "txt"),
             (crate::engine::Kind::Image, "jpeg") => ("nomefile", "jpg"),
+            (crate::engine::Kind::Citometria, _) => ("nomefile", "xlsx"),
+            (crate::engine::Kind::Sequenza, _) => ("nomefile", "fasta"),
             (_, e) => ("nomefile", e),
         };
         (name, ext)

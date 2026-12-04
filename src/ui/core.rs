@@ -65,6 +65,8 @@ pub enum Field {
     /// Impostazioni: la ricerca in alto e quella dei componenti.
     ImpCerca,
     ImpCrediti,
+    /// Cedro 4 Labs, «Inizio»: la ricerca dei formati e degli strumenti.
+    LabsCerca,
     /// Video dal web, registrazioni GoToWebinar: 0 nome, 1 cognome, 2 email.
     Webinar(u8),
 }
@@ -113,6 +115,8 @@ pub enum Scroll {
     EdProps,
     /// Cedro 4 Labs, dati degli strumenti: l'elenco, i dati dello strumento e il file Allotrope.
     Strum,
+    /// Cedro 4 Labs, citometria e sequenze: la tabella e la sequenza.
+    LabDati,
     /// Impostazioni: la pagina e l'elenco dei componenti.
     Imp,
     ImpCrediti,
@@ -215,6 +219,9 @@ pub enum Act {
     TrView(u8),
     /// Il bordo del pannello di destra, che si trascina per allargarlo o stringerlo.
     SideGrip,
+    /// Cedro 4 Labs: i bordi trascinabili della barra delle pagine e del pannello di destra.
+    LabRailGrip,
+    LabSideGrip,
     /// La barra di scorrimento del testo che si trascrive (si trascina).
     LogScroll,
     CompactTab(u8),
@@ -384,6 +391,12 @@ pub enum Act {
     Ed(super::pdfedact::EdAct),
     /// «Converti dati e piastre»: i comandi della finestra dei dati degli strumenti.
     Strum(super::strumenti::StrumAct),
+    /// «Analizza citometria».
+    Cito(super::labdati::CitoAct),
+    /// «Leggi sequenze».
+    Seq(super::labdati::SeqAct),
+    /// «Inizio»: svuota la ricerca dei formati.
+    LabsCercaVia,
     /// Solo per bloccare i clic sotto un riquadro (per esempio dentro un menu aperto).
     Nothing,
 }
@@ -446,6 +459,9 @@ pub struct UiState {
     pub side_w: Option<f32>,
     /// La barra delle pagine a sinistra è ridotta a sole icone.
     pub rail_small: bool,
+    /// Cedro 4 Labs: la larghezza scelta trascinando il bordo della barra e quella del pannello di destra.
+    pub lab_rail_w: Option<f32>,
+    pub lab_side_w: Option<f32>,
     /// Quando è stato premuto per ultimo il bordo del pannello (il doppio clic ripristina la larghezza).
     pub side_click: Option<std::time::Instant>,
     /// Larghezza dell'ultimo fotogramma disegnato, in unità logiche (serve a trascinare il pannello).
@@ -981,7 +997,7 @@ impl<'a> Frame<'a> {
             Kind::Text => self.text_icon(x, y, s),
             Kind::Audio => self.icon(ic::AUDIO, x, y, s, self.pal.primary),
             Kind::Video => self.icon(ic::VIDEO, x, y, s, self.pal.primary),
-            Kind::Other | Kind::Archive => self.icon(ic::FILE, x, y, s, self.pal.muted),
+            Kind::Other | Kind::Archive | Kind::Citometria | Kind::Sequenza => self.icon(ic::FILE, x, y, s, self.pal.muted),
         }
     }
 

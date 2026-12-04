@@ -32,7 +32,7 @@ fn d(s: &str) -> String {
 }
 
 /// Un numero come lo scrive chi legge: con la virgola, tranne in inglese.
-fn num(v: f64, dec: usize) -> String {
+pub(super) fn num(v: f64, dec: usize) -> String {
     let mut s = format!("{v:.dec$}");
     // «-0,000»: un numero che arrotondato è zero non ha segno.
     if s.starts_with('-') && s[1..].chars().all(|c| c == '0' || c == '.') {
@@ -802,7 +802,7 @@ fn riconosciuto(f: &mut Frame, app: &App, path: &Path, l: &Lettura, x: f32, y: f
 }
 
 /// Cosa è uscito dall'ultimo «Converti»: le note per chi ha convertito.
-fn esito(f: &mut Frame, app: &App, i: usize, x: f32, y: f32, w: f32) -> f32 {
+pub(super) fn esito(f: &mut Frame, app: &App, i: usize, x: f32, y: f32, w: f32) -> f32 {
     let pal = f.pal;
     let path = &app.files[i].path;
     // Le note valgono per l'ultimo «Converti»: se dopo si è cambiato qualcosa, non si mostrano più.
@@ -823,7 +823,7 @@ fn esito(f: &mut Frame, app: &App, i: usize, x: f32, y: f32, w: f32) -> f32 {
     cy - y
 }
 
-fn riga_spunta(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, hint: &str, on: bool, act: Act) -> f32 {
+pub(super) fn riga_spunta(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, hint: &str, on: bool, act: Act) -> f32 {
     let pal = f.pal;
     // Il commento può andare a capo (al massimo due righe) invece di tagliarsi.
     let righe = if hint.is_empty() { 0 } else { f.p.wrap_lines(hint, 14.0, SANS, w - 34.0, 2).len().max(1) };
@@ -840,7 +840,7 @@ fn riga_spunta(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, hint: &str, o
 }
 
 /// Due o tre scelte esclusive in fila (come «Semplice | Completa»).
-fn segmento(f: &mut Frame, r: R, voci: &[(&str, bool, Act)]) {
+pub(super) fn segmento(f: &mut Frame, r: R, voci: &[(&str, bool, Act)]) {
     let pal = f.pal;
     f.p.rrect(r.0, r.1, r.2, r.3, 10.0, Some(pal.alt), None);
     let w = (r.2 - 6.0) / voci.len() as f32;

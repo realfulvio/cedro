@@ -16,16 +16,47 @@ use crate::ui::theme::{lab_colors, LABS_FRAME, LABS_FRAME_HI, LABS_INK, LABS_LEA
 use crate::ui::voci;
 
 const TOP: f32 = 64.0;
-const RAIL: f32 = 300.0;
-/// La barra ridotta a sole icone (il pulsante «Riduci barra» in fondo).
-const RAIL_SMALL: f32 = 68.0;
+/// La barra delle pagine: larga di base, e i limiti entro cui si trascina il suo bordo.
+const RAIL: f32 = 276.0;
+pub(crate) const RAIL_MIN: f32 = 64.0;
+pub(crate) const RAIL_MAX: f32 = 400.0;
+/// Sotto questa larghezza la barra mostra solo le icone (con il nome quando ci si passa sopra).
+pub(crate) const RAIL_ICONS: f32 = 150.0;
 
-/// La larghezza della barra delle pagine: larga, o ridotta a sole icone.
+/// La larghezza della barra delle pagine: quella scelta trascinando il bordo, o ridotta a sole icone.
 fn rail_w(f: &Frame) -> f32 {
-    if f.ui.rail_small { RAIL_SMALL } else { RAIL }
+    if f.ui.rail_small {
+        RAIL_MIN
+    } else {
+        f.ui.lab_rail_w.unwrap_or(RAIL).clamp(RAIL_MIN, RAIL_MAX)
+    }
 }
-const PAD: f32 = 12.0;
-const SIDE: f32 = 412.0;
+
+/// La barra è così stretta che si vedono solo le icone.
+fn rail_icons(f: &Frame) -> bool {
+    rail_w(f) < RAIL_ICONS
+}
+
+pub(crate) const PAD: f32 = 12.0;
+/// Il pannello di destra: largo di base, e i limiti entro cui si trascina il suo bordo.
+const SIDE: f32 = 372.0;
+pub(crate) const SIDE_MIN: f32 = 300.0;
+pub(crate) const SIDE_MAX: f32 = 560.0;
+/// Quanto resta almeno al centro, per il file.
+const STAGE_MIN: f32 = 420.0;
+
+/// La larghezza del pannello di destra in un'area larga `area_w`.
+fn side_w(f: &Frame, area_w: f32) -> f32 {
+    f.ui.lab_side_w.unwrap_or(SIDE).clamp(SIDE_MIN, SIDE_MAX.min((area_w - PAD - STAGE_MIN).max(SIDE_MIN)))
+}
+
+/// Un bordo che si trascina (la barra o il pannello): una lineetta che si accende sotto il mouse.
+fn grip(f: &mut Frame, r: R, act: Act) {
+    let hot = f.hovered(&act) || f.ui.drag.as_ref().is_some_and(|d| d.0 == act);
+    let c = if hot { LABS_INK } else { mix(LABS_INK, LABS_FRAME, 0.72) };
+    f.p.rrect(r.0 + r.2 / 2.0 - 2.0, r.1 + r.3 / 2.0 - 28.0, 4.0, 56.0, 2.0, Some(c), None);
+    f.hit_kind(r, act, crate::ui::core::HitKind::Slider);
+}
 const STRIP: f32 = 96.0;
 /// La riga di stato in fondo alla finestra.
 const STATUS: f32 = 32.0;
@@ -37,21 +68,33 @@ const WHITE: Rgb = (255, 255, 255);
 
 const OPT_LABS: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 42.0, gap: 20.0, visible: 0, switch_w: 52.0, switch_h: 28.0 };
 
-const ICON_HOME: &str = "M4 11 12 4l8 7v9h-5v-6H9v6H4z";
-const ICON_FIGURE: &str = "M3 4h8v7H3z M13 4h8v7h-8z M3 13h18v7H3z M14 17h5";
-const ICON_TABLE: &str = "M3 5h18v14H3z M3 10h18 M9 5v14";
+// Le icone della barra: disegni grandi e letterali (il microscopio, la piastra con i pozzetti, il dot plot,
+// la doppia elica…), su una griglia di 24.
+const ICON_HOME: &str = "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z";
+const ICON_MICROSCOPIO: &str = "M5 21h14 M8 21a7 7 0 0 0 8-11 M9.5 3.5l4.5 2.2-3.2 6.6-4.5-2.2z M7.5 17h6";
+const ICON_ANONIMO: &str = "M8.4 8a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0z M5 20.5c0-4.2 3-6.3 7-6.3s7 2.1 7 6.3 M3.5 3.5l17 17";
+const ICON_FIGURA: &str = "M4.5 3.5h5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5h-5a1.5 1.5 0 0 1 -1.5 -1.5v-5a1.5 1.5 0 0 1 1.5 -1.5z M14.5 3.5h5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5h-5a1.5 1.5 0 0 1 -1.5 -1.5v-5a1.5 1.5 0 0 1 1.5 -1.5z M4.5 13.5h15a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-15a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z M6 18.5l3-2.5 2.5 1.5 3-2.5 3.5 2.5";
+const ICON_PIASTRA: &str = "M5.5 4.5h13a3 3 0 0 1 3 3v9a3 3 0 0 1 -3 3h-13a3 3 0 0 1 -3 -3v-9a3 3 0 0 1 3 -3z M6.7 9.5a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z M11.2 9.5a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z M15.7 9.5a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z M6.7 14.5a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z M11.2 14.5a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z M15.7 14.5a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z";
+const ICON_CITOMETRIA: &str = "M3.5 3v17.5H21 M7.6 15.5a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z M10.6 13a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z M7.4 11a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0z M14.6 8a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z M17.6 5.5a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z M17.9 10.5a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0z M13.4 4.5a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0z";
+const ICON_SEQUENZE: &str = "M7 2.5c0 5.5 10 4.5 10 9.5s-10 4-10 9.5 M17 2.5c0 5.5-10 4.5-10 9.5s10 4 10 9.5 M9 5.5h6M9 18.5h6M10 9.5h4M10 14.5h4";
+const ICON_REFERTO: &str = "M6 2.5h8.5L19 7v14.5H6z M14 2.5V7h5 M8.5 11h6 M8.5 17.5c1.2-2.8 2.2-2.8 2.8-.5s1.6 1.4 2.4-.2 1.4-.6 2.3.7";
+const ICON_MICROFONO: &str = "M12 2.5a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1 -7 0v-5a3.5 3.5 0 0 1 3.5 -3.5z M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7";
+const ICON_CONVERTI: &str = "M4 8.5h15l-3.5-3.5M20 15.5H5l3.5 3.5";
+const ICON_PDF: &str = "M6 2.5h8.5L19 7v14.5H6z M14 2.5V7h5 M9 12h6M9 15.5h6";
 
-fn lab_icon(lab: Lab) -> &'static str {
+pub(super) fn lab_icon(lab: Lab) -> &'static str {
     match lab {
         Lab::Home => ICON_HOME,
-        Lab::Immagini => ic::IMAGE,
-        Lab::Anonimizza => ic::SHIELD,
-        Lab::Figura => ICON_FIGURE,
-        Lab::Dati => ICON_TABLE,
-        Lab::Referti => ic::PEN,
-        Lab::Trascrivi => ic::TRANSCRIBE,
-        Lab::Converti => ic::CONVERT,
-        Lab::Pdf => ic::FILE,
+        Lab::Immagini => ICON_MICROSCOPIO,
+        Lab::Anonimizza => ICON_ANONIMO,
+        Lab::Figura => ICON_FIGURA,
+        Lab::Dati => ICON_PIASTRA,
+        Lab::Citometria => ICON_CITOMETRIA,
+        Lab::Sequenze => ICON_SEQUENZE,
+        Lab::Referti => ICON_REFERTO,
+        Lab::Trascrivi => ICON_MICROFONO,
+        Lab::Converti => ICON_CONVERTI,
+        Lab::Pdf => ICON_PDF,
         Lab::Video => ic::WEB,
         Lab::Firma => ic::PEN,
     }
@@ -139,22 +182,29 @@ fn frame(f: &mut Frame, app: &App) {
     let cx = 64.0 + cw + 8.0 + f.measure("4 Labs", 22.0, BOLD) + 22.0;
     campione_field(f, app, cx, left - 14.0 - jobs_w - 12.0 - cx);
 
+    // Le voci si stringono un poco se la finestra è bassa: tutte restano visibili, sopra i pulsanti in fondo.
+    let voci = (1 + Lab::LAB.len() + Lab::STANDARD.len()) as f32;
+    let room = f.h - PAD - STATUS - 132.0 - (TOP + 4.0) - 2.0 * 38.0 - 6.0;
+    let step = (room / voci).clamp(44.0, 54.0).floor();
     let mut y = TOP + 4.0;
-    rail_item(f, y, Lab::Home, Lab::Home.name(), app.lab == Lab::Home, Act::Lab(Lab::Home));
-    y += 54.0;
+    rail_item(f, y, step, Lab::Home, Lab::Home.name(), app.lab == Lab::Home, Act::Lab(Lab::Home));
+    y += step;
     rail_heading(f, "Laboratorio", y);
     y += 38.0;
     for lab in Lab::LAB {
-        rail_item(f, y, lab, lab.name(), app.lab == lab, Act::Lab(lab));
-        y += 54.0;
+        rail_item(f, y, step, lab, lab.name(), app.lab == lab, Act::Lab(lab));
+        y += step;
     }
     rail_heading(f, "Cedro di sempre", y);
     y += 38.0;
     for lab in Lab::STANDARD {
-        rail_item(f, y, lab, lab.name(), app.lab == lab, Act::Lab(lab));
-        y += 54.0;
+        rail_item(f, y, step, lab, lab.name(), app.lab == lab, Act::Lab(lab));
+        y += step;
     }
-    let small = f.ui.rail_small;
+    // Il bordo della barra si trascina: da sole icone fino a larga.
+    let rw = rail_w(f);
+    grip(f, (rw - 7.0, TOP + 4.0, 14.0, f.h - TOP - STATUS - 8.0), Act::LabRailGrip);
+    let small = rail_icons(f);
     let (toggle_label, toggle_icon) = rail_toggle(small);
     let items = [(toggle_label, toggle_icon, Act::RailToggle), ("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)];
     for (k, (label, icon, act)) in items.into_iter().enumerate() {
@@ -177,10 +227,11 @@ fn frame(f: &mut Frame, app: &App) {
 
 /// Il titoletto di un gruppo della barra; ridotta, una lineetta al suo posto.
 fn rail_heading(f: &mut Frame, label: &str, y: f32) {
-    if f.ui.rail_small {
-        f.p.rrect_a(24.0, y + 20.0, RAIL_SMALL - 48.0, 2.0, 1.0, LABS_MUTED, 0.45);
+    let w = rail_w(f);
+    if rail_icons(f) {
+        f.p.rrect_a(22.0, y + 20.0, w - 44.0, 2.0, 1.0, LABS_MUTED, 0.45);
     } else {
-        f.p.text(label, 24.0, y + 8.0, RAIL - 40.0, 26.0, 14.5, SEMI, LABS_MUTED, Align::Left);
+        f.p.text(label, 24.0, y + 8.0, w - 40.0, 26.0, 14.5, SEMI, LABS_MUTED, Align::Left);
     }
 }
 
@@ -382,10 +433,10 @@ pub fn caso_dialog(f: &mut Frame, app: &App) {
 
 /// Una voce della barra: l'icona su una piastrella sfumata del suo colore, e la voce scelta che si
 /// accende di quel colore.
-fn rail_item(f: &mut Frame, y: f32, lab: Lab, label: &str, on: bool, act: Act) {
+fn rail_item(f: &mut Frame, y: f32, step: f32, lab: Lab, label: &str, on: bool, act: Act) {
     let (deep, bright) = lab_colors(lab);
-    let small = f.ui.rail_small;
-    let r = (12.0, y, rail_w(f) - 24.0, 50.0);
+    let small = rail_icons(f);
+    let r = (if small { 8.0 } else { 12.0 }, y, rail_w(f) - if small { 16.0 } else { 24.0 }, step - 4.0);
     if on {
         f.p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(bright, LABS_FRAME, 0.74)), Some((mix(bright, LABS_FRAME, 0.45), 1.0)));
     } else {
@@ -394,12 +445,14 @@ fn rail_item(f: &mut Frame, y: f32, lab: Lab, label: &str, on: bool, act: Act) {
             f.p.rrect_a(r.0, r.1, r.2, r.3, 12.0, WHITE, 0.07 * t);
         }
     }
-    let ts = 34.0;
-    let (tx, ty) = (if small { r.0 + (r.2 - ts) / 2.0 } else { r.0 + 8.0 }, y + 8.0);
+    // La piastrella di 37 con il disegno di 26: grande abbastanza da riconoscerlo al volo.
+    let ts = 37.0f32.min(r.3 - 6.0);
+    let (tx, ty) = (if small { r.0 + (r.2 - ts) / 2.0 } else { r.0 + 7.0 }, y + (r.3 - ts) / 2.0);
     f.p.shadow(tx, ty, ts, ts, 10.0, 5.0, 0.3, 2.0);
     f.p.rrect_vgrad(tx, ty, ts, ts, 10.0, bright, deep);
     f.p.rrect_line(tx, ty, ts, ts, 10.0, WHITE, 1.0, 0.22, None);
-    f.icon(lab_icon(lab), tx + 7.0, ty + 7.0, 20.0, WHITE);
+    let is = ts * 26.0 / 37.0;
+    f.icon(lab_icon(lab), tx + (ts - is) / 2.0, ty + (ts - is) / 2.0, is, WHITE);
     if small {
         rail_tip(f, r, &act, label);
         f.focus_ring(r, 12.0, &act);
@@ -408,8 +461,8 @@ fn rail_item(f: &mut Frame, y: f32, lab: Lab, label: &str, on: bool, act: Act) {
     }
     let c = if on { WHITE } else { LABS_INK };
     // Si traduce prima di andare a capo: le righe spezzate non si ritroverebbero nella tabella.
-    let label = &crate::i18n::tr_string(label);
-    let (lx, lw) = (r.0 + 54.0, r.2 - 62.0);
+    let label = &crate::i18n::lit(&crate::i18n::tr_string(label));
+    let (lx, lw) = (r.0 + 56.0, r.2 - 64.0);
     let size = 16.0;
     if f.measure(label, size, SEMI) <= lw {
         f.p.text(label, lx, y, lw, r.3, size, SEMI, c, Align::Left);
@@ -419,7 +472,7 @@ fn rail_item(f: &mut Frame, y: f32, lab: Lab, label: &str, on: bool, act: Act) {
         let lh = 19.0;
         let top = y + (r.3 - lh * lines.len() as f32) / 2.0;
         for (k, line) in lines.iter().enumerate() {
-            f.p.text(line, lx, top + k as f32 * lh, lw, lh, size, SEMI, c, Align::Left);
+            f.p.text(&crate::i18n::lit(line), lx, top + k as f32 * lh, lw, lh, size, SEMI, c, Align::Left);
         }
     }
     f.focus_ring(r, 12.0, &act);
@@ -435,19 +488,24 @@ pub fn draw(f: &mut Frame, app: &App) {
         lavori_page(f, app, area);
         return;
     }
+    let side = side_w(f, area.2);
+    let stage = (area.0, area.1, area.2 - side - PAD, area.3);
+    let panel = (area.0 + area.2 - side, area.1, side, area.3);
     match app.lab {
         Lab::Home if app.files.is_empty() => home(f, app, area),
         Lab::Home => {
-            let stage = (area.0, area.1, area.2 - SIDE - PAD, area.3);
             stage_draw(f, app, stage);
-            file_card(f, app, (area.0 + area.2 - SIDE, area.1, SIDE, area.3));
+            file_card(f, app, panel);
         }
         Lab::Referti | Lab::Trascrivi => page(f, app, area),
         _ => {
-            let stage = (area.0, area.1, area.2 - SIDE - PAD, area.3);
             stage_draw(f, app, stage);
-            side_panel(f, app, (area.0 + area.2 - SIDE, area.1, SIDE, area.3));
+            side_panel(f, app, panel);
         }
+    }
+    // Il bordo del pannello, tra il file e i comandi: si trascina per dare più spazio all'uno o agli altri.
+    if !(app.lab == Lab::Home && app.files.is_empty()) && !matches!(app.lab, Lab::Referti | Lab::Trascrivi) {
+        grip(f, (stage.0 + stage.2 - 2.0, area.1 + 8.0, PAD + 4.0, area.3 - 16.0), Act::LabSideGrip);
     }
 }
 
@@ -480,53 +538,281 @@ fn page(f: &mut Frame, app: &App, area: R) {
     }
 }
 
+/// I formati che Cedro 4 Labs legge, per la ricerca di «Inizio»: sigla, che cos'è, chi lo scrive, la pagina.
+const FORMATI: &[(&str, &str, &str, Lab)] = &[
+    ("SVS", "Vetrino digitale", "Aperio, Leica", Lab::Immagini),
+    ("NDPI", "Vetrino digitale", "Hamamatsu NanoZoomer", Lab::Immagini),
+    ("MRXS", "Vetrino digitale", "3DHistech Pannoramic", Lab::Immagini),
+    ("DICOM", "Radiografia, TAC, ecografia", "DCM, tutte le modalità", Lab::Immagini),
+    ("CZI", "Microscopia", "Zeiss", Lab::Immagini),
+    ("ND2", "Microscopia", "Nikon NIS-Elements", Lab::Immagini),
+    ("LIF", "Microscopia", "Leica LAS X", Lab::Immagini),
+    ("TIFF", "Immagine a 16 bit, OME-TIFF", "microscopi e scanner", Lab::Immagini),
+    ("FCS", "Citometria a flusso 2.0, 3.0, 3.1", "BD FACSCanto e LSRFortessa, Beckman CytoFLEX, Cytek, Sony", Lab::Citometria),
+    ("LMD", "Citometria a flusso", "Beckman Coulter", Lab::Citometria),
+    ("AB1", "Sequenziamento Sanger", "Applied Biosystems 3130, 3500, 3730, SeqStudio", Lab::Sequenze),
+    ("SCF", "Sequenziamento Sanger", "Staden e programmi di analisi", Lab::Sequenze),
+    ("CSV", "Tabella", "lettori di piastre, qPCR, contacellule", Lab::Dati),
+    ("XLSX", "Excel", "lettori di piastre, qPCR", Lab::Dati),
+    ("PDF", "Referto, documento", "", Lab::Referti),
+    ("DOCX", "Referto Word", "", Lab::Referti),
+    ("MP3", "Audio", "dettato o riunione", Lab::Trascrivi),
+    ("WAV", "Audio", "dettato o riunione", Lab::Trascrivi),
+    ("M4A", "Audio", "registratore del telefono", Lab::Trascrivi),
+];
+
+/// Le righe che rispondono alla ricerca: i formati e gli strumenti che Cedro riconosce.
+fn cerca(q: &str) -> Vec<(String, String, String, Lab)> {
+    let parole: Vec<String> = q.split_whitespace().map(|p| p.to_lowercase()).collect();
+    if parole.is_empty() {
+        return Vec::new();
+    }
+    let mut out: Vec<(String, String, String, Lab)> = Vec::new();
+    let mut prova = |sigla: String, cosa: String, chi: String, lab: Lab| {
+        let tutto = format!("{sigla} {cosa} {chi} {}", crate::i18n::tr_string(lab.name())).to_lowercase();
+        if parole.iter().all(|p| tutto.contains(p.as_str())) {
+            out.push((sigla, cosa, chi, lab));
+        }
+    };
+    for (sigla, cosa, chi, lab) in FORMATI {
+        prova(sigla.to_string(), crate::i18n::tr_string(cosa), chi.to_string(), *lab);
+    }
+    for p in crate::strumenti::profili() {
+        let sigla = p.estensioni.iter().map(|e| e.to_ascii_uppercase()).collect::<Vec<_>>().join(" · ");
+        let chi = if p.nome.starts_with(p.produttore) { p.nome.to_string() } else { format!("{} {}", p.produttore, p.nome) };
+        prova(sigla, crate::i18n::tr_string(p.tecnica.nome()), chi, Lab::Dati);
+    }
+    out
+}
+
+/// Le tessere delle due pagine nuove non hanno una foto: si disegna un dot plot e un cromatogramma finti.
+fn tile_dati(i: usize) -> Option<Image> {
+    static IMAGES: OnceLock<[Option<Image>; 2]> = OnceLock::new();
+    IMAGES
+        .get_or_init(|| {
+            let (w, h) = (480usize, 360usize);
+            // Il dot plot: tre popolazioni a densità, sul fondo scuro dei programmi dei citometri.
+            let mut conta = vec![0u32; w * h];
+            let mut seme = 0x2545_F491_4F6C_DD1Du64;
+            let mut u = || {
+                seme ^= seme << 13;
+                seme ^= seme >> 7;
+                seme ^= seme << 17;
+                (seme >> 11) as f32 / (1u64 << 53) as f32
+            };
+            for k in 0..60000 {
+                let (cx, cy, sx, sy) = match k % 10 {
+                    0..=4 => (0.36, 0.40, 0.06, 0.07),
+                    5..=7 => (0.62, 0.66, 0.08, 0.06),
+                    _ => (0.20, 0.78, 0.05, 0.05),
+                };
+                let (a, b) = (u().max(1e-6), u());
+                let r = (-2.0 * a.ln()).sqrt();
+                let (gx, gy) = (r * (6.2832 * b).cos(), r * (6.2832 * b).sin());
+                let x = ((cx + sx * gx) * w as f32) as isize;
+                let y = ((cy + sy * gy) * h as f32) as isize;
+                if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h {
+                    conta[y as usize * w + x as usize] += 1;
+                }
+            }
+            let max = conta.iter().copied().max().unwrap_or(1) as f32;
+            let mut rgba = vec![0u8; w * h * 4];
+            for (k, &c) in conta.iter().enumerate() {
+                let col = if c == 0 { [16, 12, 26] } else { crate::citometria::grafico::colore_densita(((c + 1) as f32).ln() / (max + 1.0).ln()) };
+                rgba[k * 4..k * 4 + 3].copy_from_slice(&col);
+                rgba[k * 4 + 3] = 255;
+            }
+            let cito = Image::from_rgba(w as u32, h as u32, &rgba);
+            // Il cromatogramma: quattro tracce di picchi colorati su carta bianca.
+            let seq = tiny_skia::Pixmap::new(w as u32, h as u32).and_then(|mut pm| {
+                pm.fill(tiny_skia::Color::from_rgba8(255, 255, 255, 255));
+                let base = h as f32 * 0.56;
+                let mut basi: Vec<(usize, f32, f32)> = Vec::new();
+                let mut x = 8.0;
+                while x < w as f32 {
+                    basi.push(((u() * 4.0) as usize % 4, x, 0.45 + 0.5 * u()));
+                    x += 15.0;
+                }
+                for (k, c) in crate::sequenze::grafico::COLORI.iter().enumerate() {
+                    let mut pb = tiny_skia::PathBuilder::new();
+                    for px in 0..w {
+                        let xf = px as f32;
+                        let mut v = 0.0f32;
+                        for (b, bx, alto) in basi.iter().filter(|(b, bx, _)| *b == k && (bx - xf).abs() < 20.0) {
+                            let _ = b;
+                            v += alto * (-((xf - bx) * (xf - bx)) / 18.0).exp();
+                        }
+                        let y = base - v * (base - 26.0);
+                        if px == 0 {
+                            pb.move_to(xf, y);
+                        } else {
+                            pb.line_to(xf, y);
+                        }
+                    }
+                    if let Some(path) = pb.finish() {
+                        let mut paint = tiny_skia::Paint::default();
+                        paint.set_color_rgba8(c[0], c[1], c[2], 255);
+                        paint.anti_alias = true;
+                        let st = tiny_skia::Stroke { width: 2.2, ..Default::default() };
+                        pm.stroke_path(&path, &paint, &st, tiny_skia::Transform::identity(), None);
+                    }
+                }
+                Image::from_rgba(w as u32, h as u32, pm.data())
+            });
+            [cito, seq]
+        })
+        .get(i)
+        .cloned()
+        .flatten()
+}
+
+/// La ricerca di «Inizio», sul fondo scuro.
+fn cerca_campo(f: &mut Frame, app: &App, r: R) {
+    let field = Field::LabsCerca;
+    let editing = f.ui.edit == Some(field);
+    let text = app.labs_cerca.as_str();
+    f.p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(LABS_FRAME_HI), Some((if editing { LABS_LEAF } else { LABS_LINE }, 1.5)));
+    f.icon(ic::SEARCH, r.0 + 16.0, r.1 + (r.3 - 22.0) / 2.0, 22.0, LABS_MUTED);
+    let tx = r.0 + 50.0;
+    let room = r.2 - 50.0 - if text.is_empty() { 14.0 } else { 44.0 };
+    let size = 17.0;
+    f.p.push_clip(tx, r.1, room, r.3);
+    if text.is_empty() && !editing {
+        f.p.text("Cerca un formato o uno strumento: FCS, AB1, CZI, NanoZoomer, Tecan…", tx, r.1, room, r.3, size, SANS, LABS_MUTED, Align::Left);
+    } else {
+        if editing && f.ui.sel_all && !text.is_empty() {
+            let tw = f.measure(text, size, SANS).min(room);
+            f.p.rrect_a(tx - 2.0, r.1 + r.3 * 0.2, tw + 4.0, r.3 * 0.6, 3.0, LABS_LEAF, 0.35);
+        }
+        let caret: String = text.chars().take(f.ui.caret.min(text.chars().count())).collect();
+        let cx = f.measure(&crate::i18n::lit(&caret), size, SANS);
+        let shift = if editing && cx > room - 4.0 { cx - room + 4.0 } else { 0.0 };
+        f.p.text(&crate::i18n::lit(text), tx - shift, r.1, room + shift + 400.0, r.3, size, SANS, LABS_INK, Align::Left);
+        if editing && (f.ms / 530).is_multiple_of(2) {
+            f.p.rrect_a(tx - shift + cx, r.1 + r.3 * 0.24, 1.5, r.3 * 0.52, 0.0, LABS_INK, 1.0);
+        }
+    }
+    f.p.pop_clip();
+    if editing {
+        f.animating = true;
+    }
+    f.hit_kind(r, Act::Edit(field), crate::ui::core::HitKind::Text);
+    if !text.is_empty() {
+        let b = (r.0 + r.2 - 38.0, r.1 + (r.3 - 26.0) / 2.0, 26.0, 26.0);
+        let via = Act::LabsCercaVia;
+        let h = f.hover_t(&via, true);
+        f.p.disc_a(b.0 + 13.0, b.1 + 13.0, 13.0, WHITE, 0.10 + 0.1 * h);
+        f.icon(ic::CLOSE, b.0 + 6.0, b.1 + 6.0, 14.0, LABS_INK);
+        f.hit(b, via);
+    }
+}
+
+/// I formati trovati: sigla, che cos'è, chi lo scrive, e la pagina dove si apre (un clic ci porta).
+fn risultati(f: &mut Frame, app: &App, r: R) {
+    let righe = cerca(&app.labs_cerca);
+    if righe.is_empty() {
+        f.p.rrect(r.0, r.1, r.2, 90.0f32.min(r.3), 14.0, Some(LABS_FRAME_HI), Some((LABS_LINE, 1.0)));
+        let t = crate::i18n::lit(&format!("{} «{}». {}", crate::i18n::tr_string("Nessun formato per"), app.labs_cerca.trim(), crate::i18n::tr_string("Trascina comunque il file: se Cedro lo sa leggere, apre la pagina giusta.")));
+        f.text_c(&t, (r.0 + 20.0, r.1, r.2 - 40.0, 90.0), 16.0, SANS, LABS_MUTED);
+        return;
+    }
+    let rh = 50.0;
+    let max = (((r.3 - 8.0) / rh).floor() as usize).max(1);
+    // Il riquadro è alto quanto le righe che mostra, non fino in fondo.
+    let alto = (righe.len().min(max) as f32 * rh + 8.0).min(r.3);
+    f.p.rrect(r.0, r.1, r.2, alto, 14.0, Some(LABS_FRAME_HI), Some((LABS_LINE, 1.0)));
+    // Sigla, che cos'è, chi lo scrive e la pagina (a destra): le colonne di mezzo si dividono lo spazio.
+    let (c1, c2) = (r.0 + 16.0, r.0 + 16.0 + 170.0);
+    let pw = 250.0f32.min(r.2 * 0.24);
+    let c4 = r.0 + r.2 - 16.0 - pw;
+    let mezzo = (c4 - 16.0 - c2).max(40.0);
+    let c3 = c2 + mezzo * 0.45;
+    let mostrate = if righe.len() > max { max - 1 } else { righe.len() };
+    for (k, (sigla, cosa, chi, lab)) in righe.iter().take(mostrate).enumerate() {
+        let y = r.1 + 4.0 + k as f32 * rh;
+        let act = Act::Lab(*lab);
+        let (deep, bright) = lab_colors(*lab);
+        if k > 0 {
+            f.p.fill(r.0 + 1.0, y, r.2 - 2.0, 1.0, LABS_LINE);
+        }
+        if f.hovered(&act) {
+            f.p.fill_a(r.0 + 1.0, y + 1.0, r.2 - 2.0, rh - 1.0, WHITE, 0.06);
+        }
+        let s = crate::i18n::lit(sigla);
+        let sw = (f.measure(&s, 12.5, BOLD) + 16.0).min(160.0);
+        f.p.rrect(c1, y + (rh - 26.0) / 2.0, sw, 26.0, 6.0, Some(deep), None);
+        f.text_c(&s, (c1, y + (rh - 26.0) / 2.0, sw, 26.0), 12.5, BOLD, WHITE);
+        f.p.text(&crate::i18n::lit(cosa), c2, y, c3 - c2 - 16.0, rh, 15.5, BOLD, LABS_INK, Align::Left);
+        f.p.text(&crate::i18n::lit(chi), c3, y, c4 - 16.0 - c3, rh, 14.5, SANS, LABS_MUTED, Align::Left);
+        let pagina = crate::i18n::lit(&format!("→ {}", crate::i18n::tr_string(lab.name())));
+        f.p.text(&pagina, c4, y, pw, rh, 15.0, BOLD, bright, Align::Right);
+        f.hit((r.0, y, r.2, rh), act);
+    }
+    if righe.len() > mostrate {
+        let y = r.1 + 4.0 + mostrate as f32 * rh;
+        let t = crate::i18n::lit(&format!("{} {}", righe.len() - mostrate, crate::i18n::tr_string("altri: scrivi qualcosa di più preciso")));
+        f.p.text(&t, c1, y, r.2 - 32.0, rh, 14.5, SANS, LABS_MUTED, Align::Left);
+    }
+}
+
 fn home(f: &mut Frame, app: &App, area: R) {
     let x = area.0 + 12.0;
     let w = area.2 - 24.0;
     f.p.text("Che file hai?", x, area.1 + 6.0, w, 50.0, 38.0, BOLD, LABS_INK, Align::Left);
-    f.p.text("Trascinalo qui dentro, oppure scegli il tipo. Se sai già cosa fare, parti dalle voci a sinistra.", x, area.1 + 58.0, w, 28.0, 17.0, SANS, LABS_MUTED, Align::Left);
-    let tiles: [(&str, &str, Lab); 6] = [
-        ("Vetrino", "SVS · NDPI · MRXS", Lab::Immagini),
-        ("Radiografia", "DICOM", Lab::Immagini),
-        ("Microscopia", "CZI, ND2, LIF, TIFF a 16 bit", Lab::Immagini),
-        ("Tabella", "CSV, Excel", Lab::Dati),
-        ("Referto", "PDF, Word", Lab::Referti),
-        ("Audio", "Dettato o riunione", Lab::Trascrivi),
-    ];
-    let gap = 18.0;
-    let top = area.1 + 110.0;
-    let tw = ((w - 2.0 * gap) / 3.0).floor();
-    let th = ((area.3 - 110.0 - 64.0 - gap) / 2.0).clamp(150.0, 280.0).floor();
-    for (i, (name, kinds, lab)) in tiles.into_iter().enumerate() {
-        let (deep, _) = lab_colors(lab);
-        let act = Act::LabGo(Lab::Home, kinds);
-        let t = f.hover_t(&act, true);
-        let tx = x + (i % 3) as f32 * (tw + gap);
-        let ty = top + (i / 3) as f32 * (th + gap) - 4.0 * t;
-        f.p.shadow(tx, ty, tw, th, 16.0, 12.0 + 6.0 * t, 0.45, 8.0);
-        f.p.rrect(tx, ty, tw, th, 16.0, Some(LABS_STAGE), None);
-        if let Some(img) = tile_image(i) {
-            f.p.image(&img, tx, ty, tw, th, 16.0, Fit::Cover);
+    f.p.text("Trascinalo qui dentro: Cedro apre la pagina giusta. Oppure cerca il formato, o scegli il tipo di dato.", x, area.1 + 58.0, w, 28.0, 17.0, SANS, LABS_MUTED, Align::Left);
+    cerca_campo(f, app, (x, area.1 + 100.0, w, 50.0));
+    let top = area.1 + 100.0 + 50.0 + 18.0;
+    let bottom = area.1 + area.3 - 44.0;
+    if !app.labs_cerca.trim().is_empty() {
+        risultati(f, app, (x, top, w, bottom - top - 8.0));
+    } else {
+        // Una tessera per tipo di dato (non per formato): sotto il nome, i formati che apre.
+        let tiles: [(&str, &str, Lab, (u8, usize)); 8] = [
+            ("Vetrino", "SVS · NDPI · MRXS", Lab::Immagini, (0, 0)),
+            ("Radiografia", "DICOM", Lab::Immagini, (0, 1)),
+            ("Microscopia", "CZI, ND2, LIF, TIFF a 16 bit", Lab::Immagini, (0, 2)),
+            ("Citometria", "FCS · LMD", Lab::Citometria, (1, 0)),
+            ("Sequenze", "AB1 · SCF", Lab::Sequenze, (1, 1)),
+            ("Piastre e strumenti", "CSV, Excel, qPCR", Lab::Dati, (0, 3)),
+            ("Referto", "PDF, Word", Lab::Referti, (0, 4)),
+            ("Audio", "Dettato o riunione", Lab::Trascrivi, (0, 5)),
+        ];
+        let gap = 16.0;
+        let cols = 4usize;
+        let tw = ((w - (cols - 1) as f32 * gap) / cols as f32).floor();
+        let th = ((bottom - top - gap - 8.0) / 2.0).clamp(110.0, 260.0).floor();
+        for (i, (name, kinds, lab, (src, idx))) in tiles.into_iter().enumerate() {
+            let (deep, _) = lab_colors(lab);
+            let act = Act::LabGo(Lab::Home, kinds);
+            let t = f.hover_t(&act, true);
+            let tx = x + (i % cols) as f32 * (tw + gap);
+            let ty = top + (i / cols) as f32 * (th + gap) - 4.0 * t;
+            f.p.shadow(tx, ty, tw, th, 16.0, 12.0 + 6.0 * t, 0.45, 8.0);
+            f.p.rrect(tx, ty, tw, th, 16.0, Some(LABS_STAGE), None);
+            let img = if src == 0 { tile_image(idx) } else { tile_dati(idx) };
+            if let Some(img) = img {
+                f.p.image(&img, tx, ty, tw, th, 16.0, Fit::Cover);
+            }
+            // La didascalia sfuma nel colore del tipo di file: fasce sempre più piene, poi il fondo arrotondato.
+            let c = mix(deep, (0, 0, 0), 0.06);
+            let (g0, g1) = (ty + th * 0.38, ty + th - 16.0);
+            let bands = 28;
+            let bh = (g1 - g0) / bands as f32;
+            for k in 0..bands {
+                let a = ((k + 1) as f32 / bands as f32).powf(1.5) * 0.96;
+                f.p.fill_a(tx, g0 + k as f32 * bh, tw, bh + 0.6, c, a);
+            }
+            f.p.push_clip(tx, ty + th - 16.0, tw, 16.0);
+            f.p.rrect_a(tx, ty + th - 48.0, tw, 48.0, 16.0, c, 0.96);
+            f.p.pop_clip();
+            f.p.rrect_line(tx, ty, tw, th, 16.0, WHITE, 1.0, 0.14, None);
+            f.p.text(name, tx + 18.0, ty + th - 62.0, tw - 36.0, 30.0, 22.0, BOLD, WHITE, Align::Left);
+            f.p.text(kinds, tx + 18.0, ty + th - 34.0, tw - 36.0, 22.0, 14.5, SEMI, WHITE, Align::Left);
+            f.focus_ring((tx, ty, tw, th), 16.0, &act);
+            f.hit((tx, ty, tw, th), act);
         }
-        // La didascalia sfuma nel colore del tipo di file: fasce sempre più piene, poi il fondo arrotondato.
-        let c = mix(deep, (0, 0, 0), 0.06);
-        let (g0, g1) = (ty + th * 0.42, ty + th - 16.0);
-        let bands = 28;
-        let bh = (g1 - g0) / bands as f32;
-        for k in 0..bands {
-            let a = ((k + 1) as f32 / bands as f32).powf(1.5) * 0.96;
-            f.p.fill_a(tx, g0 + k as f32 * bh, tw, bh + 0.6, c, a);
-        }
-        f.p.push_clip(tx, ty + th - 16.0, tw, 16.0);
-        f.p.rrect_a(tx, ty + th - 48.0, tw, 48.0, 16.0, c, 0.96);
-        f.p.pop_clip();
-        f.p.rrect_line(tx, ty, tw, th, 16.0, WHITE, 1.0, 0.14, None);
-        f.p.text(name, tx + 20.0, ty + th - 66.0, tw - 40.0, 32.0, 25.0, BOLD, WHITE, Align::Left);
-        f.p.text(kinds, tx + 20.0, ty + th - 36.0, tw - 40.0, 22.0, 15.0, SEMI, WHITE, Align::Left);
-        f.focus_ring((tx, ty, tw, th), 16.0, &act);
-        f.hit((tx, ty, tw, th), act);
     }
-    let by = top + 2.0 * th + gap + 16.0;
+    let by = bottom + 8.0;
     let q = "Foto, documenti, video o archivi?";
     f.p.text(q, x, by, w, 26.0, 16.0, SANS, LABS_MUTED, Align::Left);
     let qx = x + f.measure(q, 16.0, SANS) + 8.0;
@@ -538,7 +824,6 @@ fn home(f: &mut Frame, app: &App, area: R) {
     f.p.fill(qx, by + 23.0, lw, 1.0, c);
     f.focus_ring((qx - 4.0, by - 2.0, lw + 8.0, 30.0), 6.0, &act);
     f.hit((qx - 4.0, by - 2.0, lw + 8.0, 30.0), act);
-    let _ = app;
 }
 
 /// Il centro: il file scelto, grande, sopra l'alone dei suoi colori; sotto, la striscia dei file in coda.
@@ -548,7 +833,11 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R) {
     f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(LABS_STAGE), None);
     // Il file di uno strumento (lettore di piastre, qPCR…) non ha un'immagine: si vede la sua piastra.
     let strum = app.strum_corrente().filter(|(j, _)| Some(*j) == sel);
-    if let Some(img) = sel.filter(|_| strum.is_none()).and_then(|i| halo(app, i)) {
+    // Così un FCS o una corsa Sanger: il dot plot, il cromatogramma.
+    let cito = app.cito_corrente().filter(|(j, _)| Some(*j) == sel);
+    let seq = app.seq_corrente().filter(|(j, _)| Some(*j) == sel);
+    let dati = strum.is_some() || cito.is_some() || seq.is_some();
+    if let Some(img) = sel.filter(|_| !dati).and_then(|i| halo(app, i)) {
         f.p.image(&img, r.0, r.1, r.2, r.3, 16.0, Fit::Cover);
         // Una pagina bianca abbaglierebbe: più il file è chiaro, più l'alone si spegne.
         f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, LABS_STAGE, 0.34 + 0.5 * img.luma().powf(1.5));
@@ -563,13 +852,15 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R) {
     // Sotto l'anteprima i file: elenco a tabella (come in Esplora file) o la striscia di miniature.
     let low = if app.lab_miniature { STRIP } else { list_h(vis.len(), r.3) };
     let area = (r.0 + 18.0, r.1 + 18.0, r.2 - 36.0, r.3 - 18.0 - low);
-    match &strum {
-        Some((_, l)) => {
-            let (_, bright) = colors(app);
-            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.84), mix(bright, LABS_STAGE, 0.95));
-            super::strumenti::stage(f, app, i, l, area);
-        }
-        None => viewer(f, app, i, area),
+    if dati {
+        let (_, bright) = colors(app);
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.84), mix(bright, LABS_STAGE, 0.95));
+    }
+    match (&strum, &cito, &seq) {
+        (Some((_, l)), _, _) => super::strumenti::stage(f, app, i, l, area),
+        (_, Some((_, c)), _) => super::citometria::stage(f, app, c, area),
+        (_, _, Some((_, s))) => super::sequenze::stage(f, app, s, area),
+        _ => viewer(f, app, i, area),
     }
     if app.lab_miniature {
         strip(f, app, (r.0, r.1 + r.3 - STRIP, r.2, STRIP), &vis, i);
@@ -607,6 +898,8 @@ fn kind_label(app: &App, i: usize) -> &'static str {
         Kind::Audio => "Audio",
         Kind::Video => "Video",
         Kind::Archive => "Archivio",
+        Kind::Citometria => "Citometria",
+        Kind::Sequenza => "Sequenza",
         Kind::Other => "Altro",
     }
 }
@@ -782,12 +1075,14 @@ fn empty(f: &mut Frame, app: &App, r: R) {
         Lab::Immagini | Lab::Figura => "Vetrini SVS, NDPI e MRXS, DICOM, CZI, ND2, LIF, TIFF a 16 bit, PNG, JPEG e le altre immagini".to_string(),
         Lab::Anonimizza => "DICOM, vetrini SVS, NDPI e MRXS, foto, PDF, Word".to_string(),
         Lab::Dati => "CSV, TSV, Excel, ODS, JSON".to_string(),
+        Lab::Citometria => "File FCS 2.0, 3.0 e 3.1 e LMD dei citometri a flusso (BD, Beckman Coulter, Cytek, Sony…)".to_string(),
+        Lab::Sequenze => "Corse Sanger AB1 e SCF (Applied Biosystems 3130, 3500, 3730, SeqStudio)".to_string(),
         Lab::Converti => "Immagini, documenti, PDF, testi, audio, video, archivi".to_string(),
         _ => format!("{} · {}", cat.hint, cat.accepts),
     };
     let lines = f.p.wrap_lines(&accepts, 16.0, SANS, r.2 - 80.0, 3);
     for (k, line) in lines.iter().enumerate() {
-        f.p.text(line, r.0 + 40.0, cy + 40.0 + k as f32 * 23.0, r.2 - 80.0, 23.0, 16.0, SANS, LABS_MUTED, Align::Center);
+        f.p.text(&crate::i18n::lit(line), r.0 + 40.0, cy + 40.0 + k as f32 * 23.0, r.2 - 80.0, 23.0, 16.0, SANS, LABS_MUTED, Align::Center);
     }
     f.focus_ring(r, 14.0, &Act::AddFiles);
     f.hit(r, Act::AddFiles);
@@ -1025,6 +1320,28 @@ pub(super) fn file_head(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32
 
 /// In cima al pannello dei comandi: il nome del comando (lo stesso della barra a sinistra) e quanti file
 /// prende; sotto, se il file in evidenza è fatto o non è riuscito, che cosa è successo. Restituisce l'altezza.
+/// Il riquadro «riconosciuto» di un file qualsiasi: che tipo è, il formato, le misure.
+fn riconosciuto_file(f: &mut Frame, app: &App, i: usize, x: f32, y: f32, w: f32) -> f32 {
+    let pal = f.pal;
+    let file = &app.files[i];
+    let ext = file.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_uppercase();
+    let tipo = crate::i18n::tr_string(kind_label(app, i));
+    let titolo = crate::i18n::lit(&if ext.is_empty() { tipo } else { format!("{tipo} · {ext}") });
+    let (size, extra) = super::file_meta(app, i);
+    let riga = crate::i18n::lit(&[size, crate::i18n::tr_string(&extra)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "));
+    let (_, light) = colors(app);
+    let deep = colors(app).0;
+    let h = if riga.is_empty() { 50.0 } else { 72.0 };
+    f.p.rrect(x, y, w, h, 12.0, Some(mix(light, pal.surface, 0.86)), Some((mix(deep, pal.surface, 0.55), 1.5)));
+    f.p.disc_a(x + 24.0, y + 25.0, 11.0, deep, 0.9);
+    f.icon(ic::CHECK, x + 15.0, y + 16.0, 18.0, (255, 255, 255));
+    f.text(&titolo, x + 44.0, y + 12.0, w - 56.0, 26.0, 16.5, BOLD, pal.text);
+    if !riga.is_empty() {
+        f.text(&riga, x + 14.0, y + 42.0, w - 28.0, 20.0, 14.0, SANS, pal.muted);
+    }
+    h
+}
+
 fn panel_head(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
     let pal = f.pal;
     f.text(app.lab.name(), x, y, w, 28.0, 20.0, BOLD, pal.text);
@@ -1185,9 +1502,8 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
     f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
     let (x, w) = (r.0 + 24.0, r.2 - 48.0);
     let mut y = r.1 + 20.0;
-    y += panel_head(f, app, x, y, w) + 6.0;
-    mode_switch(f, (x, y, w, 42.0));
-    y += 42.0 + 14.0;
+    // In Labs il pannello è uno solo, con tutto: niente «Semplice | Completa».
+    y += panel_head(f, app, x, y, w) + 8.0;
     // A lavoro finito, sotto l'esito, il testo del lavoro da incollare nel quaderno di laboratorio.
     let quaderno = app.lavoro_appena && app.finished() && !app.lavori.is_empty();
     let foot_h = if quaderno { 142.0 + 52.0 } else { 142.0 };
@@ -1195,6 +1511,10 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
     let body = (r.0 + 1.0, y, r.2 - 2.0, foot_y - y);
     if let Some((j, l)) = app.strum_corrente() {
         super::strumenti::side_body(f, app, j, &l, body, x, w, deep);
+    } else if let Some((j, c)) = app.cito_corrente() {
+        super::citometria::side_body(f, app, j, &c, body, x, w);
+    } else if let Some((j, s)) = app.seq_corrente() {
+        super::sequenze::side_body(f, app, j, &s, body, x, w);
     } else if f.simple {
         let ids = choices(app);
         super::scrolled(f, body, Scroll::Inspector, |f| {
@@ -1215,6 +1535,11 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
     } else {
         super::scrolled(f, body, Scroll::Inspector, |f| {
             let mut cy = body.1 + 4.0;
+            // Che file è, come per gli strumenti, la citometria e le sequenze.
+            let vis = app.visible();
+            if let Some(i) = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied()) {
+                cy += riconosciuto_file(f, app, i, x, cy, w) + 14.0;
+            }
             // «Togli i nomi» e «Prepara una figura» sono già la scelta: niente menu dei formati, si dice che cosa fanno.
             let fixed = matches!(app.lab, Lab::Anonimizza | Lab::Figura);
             if fixed {
@@ -1238,6 +1563,18 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
             super::exists_select(f, app, (x + 116.0, cy, w - 116.0, 42.0), 15.0);
             cy += 48.0;
             cy += f.para(&app.exists_example(), x, cy, w, 14.0, SANS, pal.muted, 1.4, 2);
+            // Con un'immagine, le due pagine vicine: togliere i nomi, preparare una figura.
+            if app.lab == Lab::Immagini && app.kind() == Kind::Image {
+                f.hline(x, cy + 14.0, w);
+                cy += 28.0;
+                f.text("Oppure", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
+                cy += 32.0;
+                for (lab, id, hint) in [(Lab::Anonimizza, "strip", "nome del paziente e dati nascosti"), (Lab::Figura, "figure", "più immagini in una tavola")] {
+                    let v = app.voce(id);
+                    choice_row(f, (x, cy, w, 62.0), &v, lab.name(), hint, false, Act::Lab(lab), lab_colors(lab).0);
+                    cy += 70.0;
+                }
+            }
             cy - body.1 + 18.0
         });
     }
@@ -1294,6 +1631,8 @@ pub(super) fn file_card(f: &mut Frame, app: &App, r: R) {
         Kind::Audio => rows.push((Lab::Converti, "mp3", "Converti in MP3, WAV, FLAC…")),
         Kind::Video => rows.push((Lab::Converti, "mp4", "Converti in MP4")),
         Kind::Archive => rows.extend([(Lab::Converti, "verify-pack", "Verifica il pacchetto di dati"), (Lab::Converti, "z-webp", "Converti i file dentro lo ZIP")]),
+        Kind::Citometria => rows.push((Lab::Citometria, "citometria", "Statistiche, gate e grafici")),
+        Kind::Sequenza => rows.push((Lab::Sequenze, "sequenze", "FASTA, FASTQ e cromatogramma")),
         Kind::Other => {}
     }
     let body = (r.0 + 1.0, y, r.2 - 2.0, r.1 + r.3 - y - 12.0);

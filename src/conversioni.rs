@@ -23,7 +23,13 @@ pub const CATEGORIES: &[Category] = &[
     Category { kind: Kind::Audio, name: "Audio", hint: "MP3, WAV, FLAC, Opus e AIFF.", accepts: "WAV, MP3, OGG, Opus, M4A, AAC, FLAC, AIFF, CAF" },
     Category { kind: Kind::Video, name: "Video", hint: "MP4, WebM, MOV, MKV e AVI.", accepts: "MP4, WebM, MOV, MKV, AVI" },
     Category { kind: Kind::Archive, name: "Archivi", hint: "Converte i file dentro uno ZIP e lo rifà.", accepts: "ZIP" },
+    // Cedro 4 Labs: queste due hanno la loro pagina e non sono schede del Cedro di partenza.
+    Category { kind: Kind::Citometria, name: "Citometria", hint: "Statistiche, eventi e grafici dei citometri a flusso.", accepts: "FCS 2.0, 3.0, 3.1, LMD" },
+    Category { kind: Kind::Sequenza, name: "Sequenze", hint: "Sequenze Sanger: FASTA, FASTQ e cromatogramma.", accepts: "AB1, SCF" },
 ];
+
+/// Le categorie che il Cedro di partenza mostra come schede: le altre sono solo di Cedro 4 Labs.
+pub const CATEGORIE_CEDRO: usize = 7;
 
 /// I formati di uscita di una categoria.
 pub fn formats(kind: Kind) -> &'static [Slice] {
@@ -108,7 +114,7 @@ pub fn simple_formats(kind: Kind) -> &'static [SimpleFormat] {
         Kind::Audio => AUDIO,
         Kind::Video => VIDEO,
         Kind::Archive => ARCHIVE,
-        Kind::Other => &[],
+        Kind::Citometria | Kind::Sequenza | Kind::Other => &[],
     }
 }
 
@@ -1138,7 +1144,8 @@ mod simple_tests {
 
     #[test]
     fn simple_formats_are_real_engine_formats() {
-        for cat in CATEGORIES {
+        // Citometria e Sequenze stanno solo in Cedro 4 Labs, che non ha la modalità Semplice.
+        for cat in &CATEGORIES[..CATEGORIE_CEDRO] {
             let simple = simple_formats(cat.kind);
             assert!(!simple.is_empty());
             for f in simple {

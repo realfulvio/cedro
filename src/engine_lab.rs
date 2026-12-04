@@ -1,0 +1,152 @@
+//! Le azioni di Cedro 4 Labs «citometria» e «sequenze»: leggono un FCS o una corsa Sanger (AB1, SCF)
+//! e scrivono le uscite scelte nel pannello. I nomi dei file nuovi seguono le regole di sempre.
+
+use super::strumenti_out::{metti_esito, Esito};
+use super::*;
+use crate::strumenti::scelte::Nota;
+
+fn impronta(b: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn nome_file(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Il titolo resta in italiano (lo traduce la finestra), il testo è già tradotto e non si ritraduce.
+fn nota(titolo: &str, testo: String) -> Nota {
+    Nota { titolo: titolo.to_string(), testo: crate::i18n::lit(&testo), attenzione: true }
+}
+
+/// Un FCS: l'Excel (statistiche, gate, eventi, strumento), il CSV degli eventi, il dot plot in PNG e la copia anonima.
+pub(super) fn citometria(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    let s0 = &opts.citometria;
+    if !(s0.excel || s0.csv || s0.grafico || s0.anonimo) {
+        return Err(err("scegli almeno un'uscita"));
+    }
+    let b = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
+    crate::progress::report(0.05);
+    let mut f = crate::citometria::fcs::leggi_byte(&b).map_err(err)?;
+    if s0.compensa {
+        f.compensa().map_err(err)?;
+    }
+    let s = s0.per_file(&f);
+    let base = stem(path);
+    let x_out = if s.excel { Some(reserve(dir, &base, "xlsx")?) } else { None };
+    let c_out = if s.csv { Some(reserve(dir, &format!("{base}_eventi"), "csv")?) } else { None };
+    let g_out = if s.grafico { Some(reserve(dir, &format!("{base}_grafico"), "png")?) } else { None };
+    let a_out = if s.anonimo { Some(reserve(dir, &format!("{base}_anonimo"), "fcs")?) } else { None };
+    crate::progress::report(0.2);
+    let sha = impronta(&b);
+    let nome = nome_file(path);
+    let mut scritti: Vec<PathBuf> = Vec::new();
+    let mut parti: Vec<&str> = Vec::new();
+    let mut note: Vec<Nota> = Vec::new();
+    if let Some(p) = &x_out {
+        let n = crate::citometria::uscite::excel(&f, &s, p, &nome, &sha).map_err(err)?;
+        note.extend(n.into_iter().map(|t| nota("Da controllare", t)));
+        scritti.push(p.clone());
+        parti.push("Excel");
+    }
+    crate::progress::report(0.55);
+    if let Some(p) = &c_out {
+        crate::citometria::uscite::csv(&f, &s, p).map_err(err)?;
+        scritti.push(p.clone());
+        parti.push("CSV");
+    }
+    crate::progress::report(0.75);
+    if let Some(p) = &g_out {
+        let titolo = format!("{nome} · {} / {}", f.parametri[s.px].etichetta(), f.parametri[s.py].etichetta());
+        let png = crate::citometria::grafico::png_da_svg(&crate::citometria::uscite::svg(&f, &s, &titolo)).map_err(err)?;
+        write_bytes(p, &png)?;
+        scritti.push(p.clone());
+        parti.push("grafico");
+    }
+    if let Some(p) = &a_out {
+        let (copia, tolte) = crate::citometria::fcs::copia_anonima(&b).map_err(err)?;
+        write_bytes(p, &copia)?;
+        scritti.push(p.clone());
+        parti.push("copia anonima");
+        if !tolte.is_empty() {
+            note.push(Nota { titolo: "Copia anonima".into(), testo: crate::i18n::lit(&format!("{} {}", crate::i18n::tr_string("Tolte dalla copia:"), tolte.join(", "))), attenzione: false });
+        }
+    }
+    let Some(primo) = scritti.first().cloned() else { return Err(err("niente da scrivere")) };
+    let cit = f.citometro();
+    let strumento = [f.versione.clone(), cit].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+    metti_esito(Esito { strumento, origine: (nome, sha), altri: scritti[1..].to_vec(), note });
+    let message = format!("{} {} · {} {} → {}", f.eventi, if f.eventi == 1 { "evento" } else { "eventi" }, f.np(), "parametri", parti.join(" + "));
+    Ok(Output { path: primo, message })
+}
+
+/// Una corsa Sanger: FASTA, FASTQ, il cromatogramma in PDF, il riassunto in testo e la qualità in Excel.
+pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    let sc = &opts.sequenze;
+    if !(sc.fasta || sc.fastq || sc.pdf || sc.testo || sc.excel) {
+        return Err(err("scegli almeno un'uscita"));
+    }
+    let b = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
+    let s = crate::sequenze::leggi_byte(&b).map_err(err)?;
+    if s.is_empty() {
+        return Err(err("il file non ha basi lette"));
+    }
+    if sc.taglia && (sc.fasta || sc.fastq) {
+        let (a, b) = s.taglio(crate::sequenze::SOGLIA_Q20);
+        if b <= a {
+            return Err(err("la corsa è tutta sotto Q20: togli «Taglia le estremità» per avere la sequenza intera"));
+        }
+    }
+    let base = stem(path);
+    let fa = if sc.fasta { Some(reserve(dir, &base, "fasta")?) } else { None };
+    let fq = if sc.fastq { Some(reserve(dir, &base, "fastq")?) } else { None };
+    let pd = if sc.pdf { Some(reserve(dir, &format!("{base}_cromatogramma"), "pdf")?) } else { None };
+    let tx = if sc.testo { Some(reserve(dir, &format!("{base}_sequenza"), "txt")?) } else { None };
+    let xl = if sc.excel { Some(reserve(dir, &base, "xlsx")?) } else { None };
+    let sha = impronta(&b);
+    let nome = nome_file(path);
+    let mut scritti: Vec<PathBuf> = Vec::new();
+    let mut parti: Vec<&str> = Vec::new();
+    let mut note: Vec<Nota> = Vec::new();
+    if let Some(p) = &fa {
+        write_bytes(p, crate::sequenze::uscite::fasta(&s, sc, &nome).as_bytes())?;
+        scritti.push(p.clone());
+        parti.push("FASTA");
+    }
+    if let Some(p) = &fq {
+        match crate::sequenze::uscite::fastq(&s, sc, &nome) {
+            Ok(t) => {
+                write_bytes(p, t.as_bytes())?;
+                scritti.push(p.clone());
+                parti.push("FASTQ");
+            }
+            Err(e) => {
+                let _ = fs::remove_file(p);
+                note.push(nota("FASTQ non scritto", e));
+            }
+        }
+    }
+    crate::progress::report(0.3);
+    if let Some(p) = &pd {
+        write_bytes(p, &crate::sequenze::uscite::pdf(&s, sc, &nome).map_err(err)?)?;
+        scritti.push(p.clone());
+        parti.push("PDF");
+    }
+    crate::progress::report(0.8);
+    if let Some(p) = &tx {
+        write_bytes(p, crate::sequenze::uscite::testo(&s, sc, &nome).as_bytes())?;
+        scritti.push(p.clone());
+        parti.push("testo");
+    }
+    if let Some(p) = &xl {
+        crate::sequenze::uscite::excel(&s, sc, p, &nome, &sha).map_err(err)?;
+        scritti.push(p.clone());
+        parti.push("Excel");
+    }
+    let Some(primo) = scritti.first().cloned() else { return Err(err(note.first().map(|n| n.testo.clone()).unwrap_or_else(|| "niente da scrivere".into()))) };
+    let (p, _) = crate::sequenze::prepara(&s, sc);
+    let strumento = [s.formato.clone(), s.strumento.clone()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+    metti_esito(Esito { strumento, origine: (nome, sha), altri: scritti[1..].to_vec(), note });
+    let message = format!("{} basi → {}", p.len(), parti.join(" + "));
+    Ok(Output { path: primo, message })
+}
