@@ -72,6 +72,22 @@ fn selects_moves_replaces_and_saves_from_the_editor() {
         assert!((moved.rect.x - initial.rect.x - 12.0).abs() < 0.02);
         assert!((moved.rect.y - initial.rect.y - 7.0).abs() < 0.02);
     }
+    // Subito dopo la modifica, prima che arrivi il testo nuovo: il clic su un'altra immagine la seleziona già.
+    {
+        let other = screen.app.ed.as_ref().unwrap().text_of(0).unwrap().images[2];
+        let (ox, oy) = other.rect.center();
+        let (ox, oy) = (x + (ox - initial.rect.center().0) * k, y + (oy - initial.rect.center().1) * k);
+        screen.pointer_move(ox, oy);
+        screen.pointer_down(ox, oy);
+        screen.pointer_up(ox, oy, &mut platform);
+        assert_eq!(screen.app.ed.as_ref().unwrap().image_selected().map(|(p, t)| (p, t.index)), Some((0, other.index)));
+        // Si torna sull'immagine spostata per sostituirla.
+        let (mx, my) = (x + 12.0 * k, y + 7.0 * k);
+        screen.pointer_move(mx, my);
+        screen.pointer_down(mx, my);
+        screen.pointer_up(mx, my, &mut platform);
+        assert_eq!(screen.app.ed.as_ref().unwrap().image_selected().map(|(_, t)| t.index), Some(initial.index));
+    }
     screen.act(Act::Ed(EdAct::ReplaceImage), &mut platform);
     screen.act(Act::Ed(EdAct::Undo), &mut platform);
     screen.act(Act::Ed(EdAct::Redo), &mut platform);
