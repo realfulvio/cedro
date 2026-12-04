@@ -750,7 +750,7 @@ impl Values {
         self.text_of(def.opt)
     }
 
-    fn text_of(&self, opt: Opt) -> &str {
+    pub(crate) fn text_of(&self, opt: Opt) -> &str {
         self.texts.iter().find(|(o, _)| *o == opt).map(|(_, t)| t.as_str()).unwrap_or("")
     }
 

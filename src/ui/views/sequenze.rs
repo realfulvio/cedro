@@ -6,8 +6,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::citometria::salvataggio;
-use super::strumenti::{esito, num, riga_spunta};
+use super::labs::{gruppo, interruttore, nota_regola, scelti, sezione, sigla, uscita, Segno};
+use super::strumenti::{esito, num};
 use super::*;
 use crate::sequenze::{self, grafico, Sanger};
 use crate::ui::core::{HitKind, Scroll};
@@ -367,8 +367,8 @@ fn qualita(f: &mut Frame, c: &Corsa, r: R) {
 
 // ───────────────────────── il pannello ─────────────────────────
 
-fn riconosciuto(f: &mut Frame, s: &Sanger, x: f32, y: f32, w: f32) -> f32 {
-    let pal = f.pal;
+/// Che corsa è, per la testa del pannello: il formato e lo strumento; sotto campione, basi, qualità.
+pub(super) fn riconosciuto_testo(s: &Sanger) -> (String, String) {
     let titolo = d(&[s.formato.clone(), s.strumento.clone()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "));
     let mut pezzi: Vec<String> = Vec::new();
     if !s.campione.is_empty() {
@@ -386,40 +386,40 @@ fn riconosciuto(f: &mut Frame, s: &Sanger, x: f32, y: f32, w: f32) -> f32 {
     if !s.basecaller.is_empty() {
         pezzi.push(s.basecaller.clone());
     }
-    let riga = d(&pezzi.join(" · "));
-    let lines = f.p.wrap_lines(&riga, 14.0, SANS, w - 28.0, 4).len().max(1);
-    let h = 12.0 + 28.0 + lines as f32 * 19.0 + 12.0;
-    f.p.rrect(x, y, w, h, 12.0, Some(mix(pal.ok, pal.surface, 0.9)), Some((mix(pal.ok, pal.surface, 0.5), 1.5)));
-    f.p.disc_a(x + 24.0, y + 25.0, 11.0, pal.ok, 0.18);
-    f.icon(ic::CHECK, x + 15.0, y + 16.0, 18.0, pal.ok);
-    f.text(&titolo, x + 44.0, y + 12.0, w - 56.0, 26.0, 16.5, BOLD, pal.text);
-    f.para(&riga, x + 14.0, y + 42.0, w - 28.0, 14.0, SANS, pal.muted, 1.35, 4);
-    h
+    (titolo, d(&pezzi.join(" · ")))
 }
 
 /// Il corpo del pannello di destra con una corsa: il file, le note, cosa esce, come, dove si salva.
 pub fn side_body(f: &mut Frame, app: &App, i: usize, s: &Arc<Sanger>, body: R, x: f32, w: f32) {
-    let pal = f.pal;
     let sc = &app.seq.scelte;
+    let deep = super::labs::colors(app).0;
     super::scrolled(f, body, Scroll::Inspector, |f| {
-        let mut cy = body.1 + 2.0;
-        cy += riconosciuto(f, s, x, cy, w) + 12.0;
+        let mut cy = body.1 + 16.0;
         let nota = esito(f, app, i, x, cy, w);
         if nota > 0.0 {
-            cy += nota + 4.0;
+            cy += nota + 6.0;
         }
-        f.text("Esce in", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-        cy += 30.0;
-        cy += riga_spunta(f, x, cy, w, "FASTA", "la sequenza, 60 basi per riga", sc.fasta, a(SeqAct::Esce(EsceSeq::Fasta)));
+        let n = [sc.fasta, sc.fastq, sc.pdf, sc.testo, sc.excel].iter().filter(|b| **b).count();
+        cy += sezione(f, 1, "Trasforma in", &scelti(n), x, cy, w, deep);
         let fq = if s.ha_qualita { "con la qualità di ogni base (Phred+33)" } else { "il file non ha la qualità: non si può fare" };
-        cy += riga_spunta(f, x, cy, w, "FASTQ", fq, sc.fastq, a(SeqAct::Esce(EsceSeq::Fastq)));
-        cy += riga_spunta(f, x, cy, w, "Cromatogramma (PDF)", "le tracce con basi e qualità, su A4", sc.pdf, a(SeqAct::Esce(EsceSeq::Pdf)));
-        cy += riga_spunta(f, x, cy, w, "Testo", "a blocchi di 10 con i numeri", sc.testo, a(SeqAct::Esce(EsceSeq::Testo)));
-        cy += riga_spunta(f, x, cy, w, "Excel", "una riga per base, con qualità e picco", sc.excel, a(SeqAct::Esce(EsceSeq::Excel)));
-        f.hline(x, cy + 4.0, w);
+        let righe: [(&str, &str, &str, bool, EsceSeq); 5] = [
+            ("FASTA", "FASTA", "la sequenza, 60 basi per riga", sc.fasta, EsceSeq::Fasta),
+            ("FASTQ", "FASTQ", fq, sc.fastq, EsceSeq::Fastq),
+            ("PDF", "Cromatogramma", "le tracce con basi e qualità, su A4", sc.pdf, EsceSeq::Pdf),
+            ("TXT", "Testo", "a blocchi di 10 con i numeri", sc.testo, EsceSeq::Testo),
+            ("XLSX", "Excel", "una riga per base, con qualità e picco", sc.excel, EsceSeq::Excel),
+        ];
+        for (sg, label, hint, on, e) in righe {
+            let c = match sg {
+                "FASTA" => (0x4F, 0x7D, 0x00),
+                "FASTQ" => (0x2E, 0x7D, 0x6B),
+                _ => sigla(&sg.to_ascii_lowercase()).map(|p| p.1).unwrap_or(deep),
+            };
+            cy += uscita(f, x, cy, w, Segno::Sigla(sg, c), label, hint, on, true, a(SeqAct::Esce(e)), deep);
+        }
         cy += 18.0;
-        f.text("Sequenza", x, cy, w, 24.0, 15.0, SEMI, pal.muted);
-        cy += 30.0;
+        cy += sezione(f, 2, "Regola", &nota_regola(app), x, cy, w, deep);
+        cy += gruppo(f, "Sequenza", x, cy, w, deep);
         let taglio_hint = if !s.ha_qualita {
             tradotto("il file non ha la qualità: si tiene tutto")
         } else {
@@ -431,11 +431,8 @@ pub fn side_body(f: &mut Frame, app: &App, i: usize, s: &Arc<Sanger>, body: R, x
                 tradotto("nessun tratto sopra Q20")
             }
         };
-        cy += riga_spunta(f, x, cy, w, "Taglia le estremità sotto Q20", &taglio_hint, sc.taglia, a(SeqAct::Taglia));
-        cy += riga_spunta(f, x, cy, w, "Complemento inverso", "per leggere il filamento opposto", sc.inverso, a(SeqAct::Inverso));
-        f.hline(x, cy + 4.0, w);
-        cy += 18.0;
-        cy += salvataggio(f, app, x, cy, w);
+        cy += interruttore(f, x, cy, w, "Taglia le estremità sotto Q20", &taglio_hint, sc.taglia, a(SeqAct::Taglia), deep);
+        cy += interruttore(f, x, cy, w, "Complemento inverso", "per leggere il filamento opposto", sc.inverso, a(SeqAct::Inverso), deep);
         cy - body.1 + 18.0
     });
 }

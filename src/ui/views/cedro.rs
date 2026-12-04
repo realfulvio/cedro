@@ -44,7 +44,7 @@ pub(super) const WHITE: Rgb = (255, 255, 255);
 pub(super) const STAGE_INK: Rgb = (0xF4, 0xEF, 0xFA);
 pub(super) const STAGE_MUTED: Rgb = (0xB9, 0xAD, 0xCA);
 
-const OPT: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 42.0, gap: 18.0, visible: 0, switch_w: 52.0, switch_h: 28.0 };
+const OPT: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 42.0, gap: 18.0, visible: 0, switch_w: 52.0, switch_h: 28.0, riga: false };
 
 const ICON_HOME: &str = "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z";
 const ICON_CONV: &str = "M4 8h13l-3-3M20 16H7l3 3";
