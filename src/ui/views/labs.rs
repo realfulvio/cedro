@@ -1403,11 +1403,11 @@ pub(super) enum Segno<'a> {
 pub(super) fn uscita(f: &mut Frame, x: f32, y: f32, w: f32, segno: Segno, label: &str, hint: &str, on: bool, multi: bool, act: Act, deep: Rgb) -> f32 {
     let pal = f.pal;
     let (tx, tw) = (x + 74.0, w - 74.0 - 40.0);
-    let righe = if hint.is_empty() { 0 } else { f.p.wrap_lines(hint, 13.5, SANS, tw, 2).len().max(1) };
-    // Un nome lungo («Togli autore e dati nascosti») va a capo invece di tagliarsi.
+    // Le altezze vere dei testi (anche con i caratteri grandi): la scheda cresce quanto serve.
+    let lab_h = f.p.wrap_height(label, 15.5, SEMI, tw, 15.5 * 1.25, 2);
     let lr = f.p.wrap_lines(label, 15.5, SEMI, tw, 2).len().max(1);
-    let extra = 20.0 * (lr - 1) as f32;
-    let h = extra + if righe == 0 { 48.0 } else { 34.0 + 18.0 * righe as f32 };
+    let hint_h = if hint.is_empty() { 0.0 } else { f.p.wrap_height(hint, 13.5, SANS, tw, 13.5 * 1.3, 2) };
+    let h = (10.0 + lab_h + if hint.is_empty() { 0.0 } else { 2.0 + hint_h } + 10.0).max(48.0);
     let t = f.hover_t(&act, !on);
     if on {
         f.p.rrect(x, y, w, h, 11.0, Some(mix(deep, pal.surface, 0.9)), Some((deep, 1.5)));
@@ -1423,16 +1423,14 @@ pub(super) fn uscita(f: &mut Frame, x: f32, y: f32, w: f32, segno: Segno, label:
         }
         Segno::Voce(v) => f.voce_tile(x + 22.0, y + (h - 30.0) / 2.0, 30.0, v),
     }
-    if righe == 0 && lr == 1 {
+    if hint.is_empty() && lr == 1 {
         f.text(label, tx, y, tw, h, 15.5, SEMI, pal.text);
-    } else if righe == 0 {
-        f.para(label, tx, y + 7.0, tw, 15.5, SEMI, pal.text, 1.25, 2);
-    } else if lr == 1 {
-        f.text(label, tx, y + 7.0, tw, 22.0, 15.5, SEMI, pal.text);
-        f.para(hint, tx, y + 29.0, tw, 13.5, SANS, pal.muted, 1.3, 2);
     } else {
-        f.para(label, tx, y + 8.0, tw, 15.5, SEMI, pal.text, 1.25, 2);
-        f.para(hint, tx, y + 29.0 + extra, tw, 13.5, SANS, pal.muted, 1.3, 2);
+        let ty = y + (h - lab_h - if hint.is_empty() { 0.0 } else { 2.0 + hint_h }) / 2.0;
+        f.para(label, tx, ty, tw, 15.5, SEMI, pal.text, 1.25, 2);
+        if !hint.is_empty() {
+            f.para(hint, tx, ty + lab_h + 2.0, tw, 13.5, SANS, pal.muted, 1.3, 2);
+        }
     }
     let (mx, my) = (x + w - 32.0, y + (h - 20.0) / 2.0);
     if multi {
@@ -1513,12 +1511,11 @@ pub(super) fn sigla(id: &str) -> Option<(&'static str, Rgb)> {
 }
 
 /// La parola del formato sul pulsante: «Salva 3 file in PNG».
-fn nome_formato(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "xlsx" => "Excel",
-        "docx" => "Word",
-        _ => sigla(id)?.0,
-    })
+fn nome_formato(app: &App, id: &str) -> Option<&'static str> {
+    sigla(id)?;
+    // La stessa parola della riga scelta («WebP», «JPG», «Excel»), se è corta; se no la sigla.
+    let v = app.voce(id);
+    Some(if v.label.chars().count() <= 8 { v.label } else { sigla(id)?.0 })
 }
 
 /// Le parole delle uscite spuntate, per il pulsante: «Excel + Grafico».
@@ -1562,7 +1559,7 @@ pub(crate) fn go_label_labs(app: &App) -> String {
         };
         return crate::i18n::lit(&format!("{testa} {coda}"));
     }
-    let formato = nome_formato(&app.action).filter(|_| !matches!(app.lab, Lab::Anonimizza | Lab::Figura));
+    let formato = nome_formato(app, &app.action).filter(|_| !matches!(app.lab, Lab::Anonimizza | Lab::Figura));
     let con_formato = |s: String| match formato {
         Some(fm) if n > 0 => crate::i18n::lit(&format!("{} {fm}", crate::i18n::tr_string(&format!("{s} in")))),
         _ => s,
@@ -1617,7 +1614,34 @@ fn salva_come(app: &App) -> Option<(String, bool, bool)> {
     if nomi.is_empty() {
         return None;
     }
+    // Con «Aggiungi -2» un nome già preso diventa «-2», «-3»…: lo si dice prima, come farà il motore.
+    let dir = app.dest.clone().or_else(|| file.path.parent().map(|p| p.to_path_buf()));
+    let nomi: Vec<String> = match (&dir, app.values.exists) {
+        (Some(dir), crate::engine::Exists::Number) => nomi.into_iter().map(|n| libero(dir, n)).collect(),
+        _ => nomi,
+    };
     Some((crate::i18n::lit(&format!("{} {}", crate::i18n::tr_string("Salva come"), nomi.join(", "))), false, false))
+}
+
+/// Il primo nome libero in `dir` come lo sceglie il motore con «Aggiungi -2»: «nome.ext», poi «nome-2.ext»…
+fn libero(dir: &std::path::Path, nome: String) -> String {
+    if !dir.join(&nome).exists() {
+        return nome;
+    }
+    let (stem, ext) = match nome.strip_suffix(".asm.json") {
+        Some(s) => (s.to_string(), "asm.json".to_string()),
+        None => match nome.rsplit_once('.') {
+            Some((s, e)) => (s.to_string(), e.to_string()),
+            None => (nome.clone(), String::new()),
+        },
+    };
+    for i in 2..100 {
+        let n = if ext.is_empty() { format!("{stem}-{i}") } else { format!("{stem}-{i}.{ext}") };
+        if !dir.join(&n).exists() {
+            return n;
+        }
+    }
+    nome
 }
 
 /// Semplice | Completa: quanti comandi vedere.
@@ -1749,7 +1773,7 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
 }
 
 /// L'altezza del piede del pannello: «Salva in» e «Se c'è già», il pulsante, la riga sotto.
-const FOOT: f32 = 208.0;
+const FOOT: f32 = 228.0;
 
 /// Il piede fermo del pannello: dove salva e che cosa fa se il file c'è già, il pulsante, e sotto come si
 /// chiamerà quello che esce (o l'esito, o l'avviso).
@@ -1758,14 +1782,15 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb,
     let pal = f.pal;
     f.hline(r.0 + 1.0, foot_y, r.2 - 2.0);
     let mut fy = foot_y + 14.0;
-    let half = ((w - 10.0) / 2.0).floor();
-    f.icon(ic::FOLDER, x, fy, 16.0, pal.muted);
-    f.text("Salva in", x + 22.0, fy - 1.0, half - 22.0, 18.0, 13.5, SEMI, pal.muted);
-    f.text("Se c'è già", x + half + 10.0, fy - 1.0, half, 18.0, 13.5, SEMI, pal.muted);
-    fy += 22.0;
-    super::dest_select(f, app, (x, fy, half, 40.0), 14.5);
-    super::exists_select(f, app, (x + half + 10.0, fy, w - half - 10.0, 40.0), 14.5);
-    fy += 54.0;
+    // «Salva in» e «Se c'è già» su due righe: il nome a sinistra, il menu largo accanto (si legge tutto).
+    let col = 104.0f32.min((w * 0.34).round());
+    f.icon(ic::FOLDER, x, fy + 11.0, 16.0, pal.muted);
+    f.text("Salva in", x + 22.0, fy, col - 22.0, 38.0, 14.0, SEMI, pal.muted);
+    super::dest_select(f, app, (x + col, fy, w - col, 38.0), 14.5);
+    fy += 44.0;
+    f.text("Se c'è già", x, fy, col, 38.0, 14.0, SEMI, pal.muted);
+    super::exists_select(f, app, (x + col, fy, w - col, 38.0), 14.5);
+    fy += 52.0;
     let go = (x, fy, w, 58.0);
     go_button(f, app, go, deep);
     let sotto = go.1 + go.3 + 10.0;
