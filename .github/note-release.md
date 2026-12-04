@@ -20,3 +20,5 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 - **«Salva in» e «Se c'è già» sempre in vista,** in fondo al pannello accanto al pulsante, invece che in coda da raggiungere scorrendo.
 - **Il pulsante dice che cosa fa:** «Salva 3 file in PNG», «Esporta 1 file in Excel», «Converti 1 file in Excel + Allotrope». Sotto, il nome del file che uscirà.
 - **Altre azioni** porta alle pagine vicine che hanno senso per quel file (Togli i nomi, Prepara una figura): non più solo in Immagini, ma anche in Figura, Togli i nomi, PDF e Converti.
+
+**Editor PDF.** Il clic su un'altra immagine subito dopo averne modificata una la seleziona al primo colpo, senza aspettare.
