@@ -14,15 +14,18 @@ on:
   push:
     branches: [main]
     paths: ["site/**", "tools/aggiorna-sito.py", "tools/genera-novita.py"]
-  # Le release desktop le crea la CI e non fanno partire altri workflow: il sito controlla da solo, ogni 6 ore,
-  # se c'è una versione nuova da mettere nella pagina «Scarica».
+  # Le release desktop le crea la CI con il token di GitHub Actions, e quell'evento «release» non fa partire altri
+  # workflow: per questo il job «apri» di windows-arm64.yml lancia questo a mano (workflow_dispatch) appena pubblica.
+  # Il controllo ogni 6 ore resta come riserva, ma GitHub salta spesso le corse pianificate (a dicembre 2026 ne
+  # partiva una al giorno, e la 0.65.0 è rimasta fuori dal sito per 12 ore).
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       ref:
-        description: "Tag Android da cui prendere i metadati (es. android-v0.21.3)"
-        required: true
+        description: "Tag Android da cui prendere i metadati (es. android-v0.21.3); vuoto = main"
+        required: false
+        default: ""
 
 permissions:
   contents: read

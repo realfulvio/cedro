@@ -788,6 +788,9 @@ jobs:
           gh release view "$TAG" --json isDraft,assets --jq '"bozza: \(.isDraft)", (.assets[].name)'
           # Analisi antivirus su VirusTotal (workflow «Antivirus»): scrive il risultato nelle note.
           gh workflow run antivirus.yml --ref "$GITHUB_REF_NAME" -f tag="$TAG" || echo "Analisi antivirus non avviata"
+          # Sito cedrolabs.app: versione, file e Novità della release appena uscita. L'evento «release» creato da
+          # questo token non fa partire android-fdroid.yml, quindi lo si lancia qui (sempre da main).
+          gh workflow run android-fdroid.yml --ref main || echo "Aggiornamento del sito non avviato"
 
   verifica:
     name: "Dopo la pubblicazione: una 0.17 vera si aggiorna da GitHub, la nuova trascrive"
