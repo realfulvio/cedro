@@ -973,7 +973,10 @@ impl Screen {
                     image_corners(t.rect).into_iter().find(|(_, x, y)| (p.0 - x).abs() <= tolerance && (p.1 - y).abs() <= tolerance)
                         .map(|(corner, _, _)| (t, Some(corner)))
                 });
-                let hit = handle.or_else(|| ed.fresh_text(page)?.images.iter().rev().filter_map(|t| ed.image_on_page(page, *t))
+                // Anche il testo della versione di prima va bene: le immagini sono quelle del PDF di partenza e
+                // image_on_page mette le misure dell'ultima modifica. Così il clic subito dopo una modifica (anche
+                // quella chiusa da questo stesso clic, uscendo da un campo in mm) seleziona senza aspettare.
+                let hit = handle.or_else(|| ed.text_of(page)?.images.iter().rev().filter_map(|t| ed.image_on_page(page, *t))
                     .find(|t| t.rect.contains(p.0, p.1)).map(|t| (t, None)));
                 ed.selected_image = hit.map(|(t, _)| (page, t.index));
                 if let Some((t, corner)) = hit {
