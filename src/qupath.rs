@@ -276,9 +276,17 @@ pub fn abbina(vetrino: &Path, geojson: &Path) {
     }
 }
 
-/// Vero se le annotazioni del vetrino sono state abbinate a mano.
+/// Vero se le annotazioni del vetrino sono state abbinate a mano: un file diverso da quello che ha il suo
+/// nome (un .geojson col nome del vetrino messo in coda insieme a lui resta «abbinato per nome»).
 pub fn abbinata_a_mano(vetrino: &Path) -> bool {
-    ABBINATI.lock().is_ok_and(|a| a.iter().any(|(v, _)| v == vetrino))
+    let Some(g) = ABBINATI.lock().ok().and_then(|a| a.iter().find(|(v, _)| v == vetrino).map(|(_, g)| g.clone())) else {
+        return false;
+    };
+    per_nome(vetrino).is_none_or(|p| !stesso_file(&p, &g))
+}
+
+fn stesso_file(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
 }
 
 /// Toglie l'abbinamento fatto a mano.
@@ -308,6 +316,11 @@ pub fn abbinate(vetrino: &Path) -> Option<PathBuf> {
             return Some(p);
         }
     }
+    per_nome(vetrino)
+}
+
+/// Le annotazioni accanto al vetrino con il suo nome.
+fn per_nome(vetrino: &Path) -> Option<PathBuf> {
     let dir = vetrino.parent()?;
     let nome = vetrino.file_name()?.to_string_lossy().into_owned();
     let r = radice(vetrino);

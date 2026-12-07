@@ -1297,7 +1297,7 @@ impl App {
             }
             let mut visti: Vec<conversioni::Opt> = defs.iter().map(|d| d.opt).collect();
             qp.retain(|d| {
-                let nuovo = !matches!(d.opt, conversioni::Opt::QpClasses | conversioni::Opt::QpRoi) && !visti.contains(&d.opt);
+                let nuovo = d.opt != conversioni::Opt::QpRoi && !visti.contains(&d.opt);
                 visti.push(d.opt);
                 nuovo
             });
@@ -1410,8 +1410,9 @@ impl App {
         for path in expanded {
             let voice_only = trascrizione::only_transcribable(&path);
             let kind = engine::kind_of(&path);
-            // Lo ZIP di export di ProSize è una corsa di elettroforesi: sta con i dati degli strumenti.
-            let kind = if kind == Kind::Archive && crate::elettroforesi::e_elettroforesi(&path) { Kind::Text } else { kind };
+            // Lo ZIP di export di ProSize e gli export compressi in gzip (.xml.gz, .csv.gz, come gli esempi di
+            // Agilent) sono corse di elettroforesi: stanno con i dati degli strumenti.
+            let kind = if matches!(kind, Kind::Archive | Kind::Other) && crate::elettroforesi::e_elettroforesi(&path) { Kind::Text } else { kind };
             if (kind == Kind::Other && !voice_only) || known.contains(&path) {
                 continue;
             }

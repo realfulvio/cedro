@@ -289,6 +289,10 @@ pub fn mode_from_vk(vk: u32) -> Option<Mode> {
 }
 
 pub(crate) fn stem(path: &Path) -> String {
+    // Un vetrino DICOM è una cartella di file con nomi qualunque: i file fatti prendono il nome del vetrino.
+    if let Some(n) = crate::dicom::wsi::nome_vetrino(path) {
+        return n;
+    }
     // Un nome non UTF-8 (Linux) resta riconoscibile: con «file» per tutti, le copie si sostituirebbero a vicenda.
     path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into())
 }

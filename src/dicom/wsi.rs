@@ -340,6 +340,23 @@ pub fn serie(path: &Path) -> Result<Vec<Testa>, String> {
     Ok(out)
 }
 
+/// Il nome da dare ai file fatti da un vetrino DICOM: il suo identificativo (Container Identifier) se c'è,
+/// altrimenti la cartella che lo contiene. I file di una serie si chiamano spesso «000005.dcm», che non dice
+/// di quale vetrino si tratta. `None` se `path` non è un vetrino DICOM.
+pub fn nome_vetrino(path: &Path) -> Option<String> {
+    if !matches!(crate::engine::extension(path).as_str(), "dcm" | "dicom" | "") || !is_wsi(path) {
+        return None;
+    }
+    let pulito = |s: &str| s.chars().map(|c| if c.is_alphanumeric() || " -_.()".contains(c) { c } else { '_' }).collect::<String>().trim().trim_matches('.').to_string();
+    if let Ok(t) = testa(path) {
+        let c = pulito(&t.contenitore);
+        if !c.is_empty() {
+            return Some(c);
+        }
+    }
+    path.parent()?.file_name().map(|n| pulito(&n.to_string_lossy())).filter(|n| !n.is_empty())
+}
+
 /// Il file del livello più grande della serie di `path`: quello che rappresenta il vetrino in coda.
 pub fn principale(path: &Path) -> Option<PathBuf> {
     let s = serie(path).ok()?;

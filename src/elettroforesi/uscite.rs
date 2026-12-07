@@ -697,7 +697,22 @@ pub fn traccia_svg(corsa: &Corsa, sc: &Scelte, quali: &[usize], w: f64, h: f64, 
         }
     }
     let alto = alto.max(1e-6) * 1.15;
-    let ypx = |y: f64| t + ph - (y / alto).clamp(0.0, 1.06) * ph;
+    // Dentro il riquadro: il marker, fuori scala, si ferma in cima e non copre il titolo.
+    let ypx = |y: f64| t + ph - (y / alto).clamp(0.0, 1.0) * ph;
+    // I valori dell'asse verticale, con un passo tondo (1, 2 o 5 per una potenza di dieci).
+    let grezzo = alto / 5.0;
+    let p10 = 10f64.powf(grezzo.log10().floor());
+    let passo = [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * p10).find(|s| *s >= grezzo).unwrap_or(10.0 * p10);
+    let mut yv = 0.0;
+    while yv <= alto * 0.999 {
+        let y = ypx(yv);
+        if yv > 0.0 {
+            let _ = write!(v, "<line x1=\"{l}\" y1=\"{y:.1}\" x2=\"{:.1}\" y2=\"{y:.1}\" stroke=\"#F0EBF4\" stroke-width=\"1\"/>\n", l + pw);
+        }
+        let et = if passo < 1.0 { dec(yv) } else { intero(yv) };
+        let _ = write!(v, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" text-anchor=\"end\" fill=\"#4A3D5C\">{et}</text>\n", l - 6.0, y + 4.0);
+        yv += passo;
+    }
     // La griglia e le tacche.
     for tk in ax.tacche() {
         let x = xpx(tk);
@@ -713,7 +728,7 @@ pub fn traccia_svg(corsa: &Corsa, sc: &Scelte, quali: &[usize], w: f64, h: f64, 
         tr("Tempo di migrazione [s]")
     };
     let _ = write!(v, "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"14\" text-anchor=\"middle\" fill=\"#4A3D5C\">{}</text>\n", l + pw / 2.0, h - 8.0, esc(&nome_x));
-    let _ = write!(v, "<text transform=\"translate(18 {:.1}) rotate(-90)\" font-size=\"14\" text-anchor=\"middle\" fill=\"#4A3D5C\">{}</text>\n", t + ph / 2.0, esc(&tr("Fluorescenza [FU]")));
+    let _ = write!(v, "<text transform=\"translate(15 {:.1}) rotate(-90)\" font-size=\"14\" text-anchor=\"middle\" fill=\"#4A3D5C\">{}</text>\n", t + ph / 2.0, esc(&tr("Fluorescenza [FU]")));
     let _ = write!(v, "<line x1=\"{l}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"#9A8FA8\"/>\n", t + ph, l + pw, t + ph);
     let singolo = quali.len() == 1;
     // La regione (scelta a mano o del file) dietro la traccia.
@@ -857,6 +872,7 @@ pub fn gel_svg(corsa: &Corsa, sc: &Scelte, corsie: &[usize], scelto: Option<usiz
         // La banda: per ogni riga del gel il segnale più alto che ci cade, scalato sul campione.
         let alto = c.massimo(false).max(1e-6);
         let mut riga = vec![0.0f64; righe];
+        let mut toccata = vec![false; righe];
         for j in 0..c.y.len() {
             let Some(xv) = punto(c, j, &ax) else { continue };
             if !sc.marker && c.nel_marker(c.x[j]) {
@@ -868,6 +884,17 @@ pub fn gel_svg(corsa: &Corsa, sc: &Scelte, corsie: &[usize], scelto: Option<usiz
             }
             let r = ((1.0 - tt) * (righe - 1) as f64).round() as usize;
             riga[r] = riga[r].max(c.y[j] as f64 / alto);
+            toccata[r] = true;
+        }
+        // Dove le dimensioni grandi si stringono più righe del gel cadono fra due punti del segnale: senza
+        // riempirle resterebbero righe chiare dentro la banda. Si riempiono fra le due righe vicine.
+        let toccate: Vec<usize> = (0..righe).filter(|&r| toccata[r]).collect();
+        for w2 in toccate.windows(2) {
+            let (a, b) = (w2[0], w2[1]);
+            for r in a + 1..b {
+                let f = (r - a) as f64 / (b - a) as f64;
+                riga[r] = riga[a] + (riga[b] - riga[a]) * f;
+            }
         }
         let hr = ph / righe as f64;
         for (r, &a) in riga.iter().enumerate() {
@@ -908,7 +935,8 @@ fn svg(w: f64, h: f64, dentro: &str) -> String {
 pub fn png(corsa: &Corsa, sc: &Scelte) -> Result<Vec<u8>, String> {
     let (w, h) = (1400.0, 760.0);
     let dentro = if sc.png_gel {
-        gel_svg(corsa, sc, &corsie(corsa), sc.png_campione, w, h, false)
+        // Il gel esportato non ha il riquadro della corsia scelta nella finestra.
+        gel_svg(corsa, sc, &corsie(corsa), None, w, h, false)
     } else {
         let ax = AsseX::per(corsa, sc.asse_dimensione);
         let quali: Vec<usize> = match sc.png_campione {
@@ -921,14 +949,17 @@ pub fn png(corsa: &Corsa, sc: &Scelte) -> Result<Vec<u8>, String> {
 }
 
 /// Una pagina A4 orizzontale (2 unità per punto) in JPEG.
-fn pagina_jpeg(dentro: &str) -> Result<(Vec<u8>, u32, u32), String> {
-    let pm = pixmap_da_svg(&svg(1684.0, 1190.0, dentro), 1.04)?;
+/// Una pagina del rapporto disegnata, con le sue scritte: nel PDF diventano testo che si seleziona e si cerca.
+fn pagina_jpeg(dentro: &str) -> Result<((Vec<u8>, u32, u32), Vec<crate::ocr::Line>), String> {
+    let s = svg(1684.0, 1190.0, dentro);
+    let righe = crate::citometria::grafico::testi_da_svg(&s, 1.04)?;
+    let pm = pixmap_da_svg(&s, 1.04)?;
     let (w, h) = (pm.width(), pm.height());
     let rgb: Vec<u8> = pm.data().chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
     let img = image::RgbImage::from_raw(w, h, rgb).ok_or_else(|| "immagine".to_string())?;
     let mut jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 88).encode_image(&img).map_err(|e| e.to_string())?;
-    Ok((jpeg, w, h))
+    Ok(((jpeg, w, h), righe))
 }
 
 /// Un blocco SVG spostato.
@@ -1040,7 +1071,8 @@ pub fn pdf(corsa: &Corsa, sc: &Scelte, nome_file: &str) -> Result<Vec<u8>, Strin
             }
         }
     }
-    Ok(crate::pdf::pdf_from_jpegs(&out))
+    let (pagine, righe): (Vec<_>, Vec<_>) = out.into_iter().unzip();
+    Ok(crate::pdf::pdf_from_jpegs_text(&pagine, &righe))
 }
 
 fn riepilogo_teste(corsa: &Corsa, sc: &Scelte) -> (Vec<String>, Vec<f64>) {

@@ -114,6 +114,10 @@ fn una_corsa_tapestation_finta() {
     assert!(std::fs::metadata(d.join("finta.xlsx")).unwrap().len() > 3000);
     let pdf = uscite::pdf(&c, &sc, "finta.xml").unwrap();
     assert!(pdf.starts_with(b"%PDF"));
+    // Le pagine sono disegnate, ma le scritte ci sono anche come testo: si selezionano e si cercano.
+    let doc = lopdf::Document::load_mem(&pdf).unwrap();
+    let testo = doc.extract_text(&[1]).unwrap();
+    assert!(testo.contains("Pozzetto") && testo.contains("finta.xml"), "{testo}");
     let png = uscite::png(&c, &Scelte { png_gel: true, ..sc.clone() }).unwrap();
     assert!(png.starts_with(b"\x89PNG"));
     let png = uscite::png(&c, &Scelte { png_campione: Some(1), ..sc.clone() }).unwrap();
@@ -126,6 +130,31 @@ fn una_corsa_tapestation_finta() {
     let doc = &a["electrophoresis aggregate document"]["electrophoresis document"][0]["measurement aggregate document"]["measurement document"];
     assert_eq!(doc.as_array().unwrap().len(), 2);
     assert_eq!(doc[0]["measurement time"], "2020-09-18T06:29:00");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// Gli export compressi in gzip (come gli esempi di Agilent): si riconoscono, si raggruppano e si leggono.
+#[test]
+fn una_corsa_compressa_in_gzip() {
+    use std::io::Write;
+    let d = cartella("gzip");
+    let xml = corsa_finta(&d);
+    let csv = d.join("finta_Electropherogram.csv");
+    let gz = |p: &Path| {
+        let q = PathBuf::from(format!("{}.gz", p.display()));
+        let mut e = flate2::write::GzEncoder::new(std::fs::File::create(&q).unwrap(), flate2::Compression::default());
+        e.write_all(&std::fs::read(p).unwrap()).unwrap();
+        e.finish().unwrap();
+        std::fs::remove_file(p).unwrap();
+        q
+    };
+    let (xml, csv) = (gz(&xml), gz(&csv));
+    assert!(elettroforesi::e_elettroforesi(&xml));
+    assert_eq!(elettroforesi::raggruppa(vec![csv.clone(), xml.clone()]), vec![xml.clone()]);
+    let c = elettroforesi::leggi(&xml).unwrap();
+    assert_eq!(c.campioni.len(), 2);
+    assert_eq!(c.file.len(), 2, "{:?}", c.note);
+    assert_eq!(c.campioni[1].y.len(), 900);
     let _ = std::fs::remove_dir_all(&d);
 }
 

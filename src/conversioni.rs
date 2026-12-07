@@ -223,7 +223,6 @@ pub enum Opt {
     SlideLabel,
     SlideMacro,
     QpDraw,
-    QpClasses,
     QpOutline,
     QpRoi,
     DicomWindow,
@@ -356,20 +355,18 @@ pub const SLIDE_LEVEL: OptionDef = OptionDef { opt: Opt::SlideLevel, title: "Vet
 const SLIDE_LABEL: OptionDef = sw(Opt::SlideLabel, "Etichetta", "La targhetta con il codice del vetrino", true);
 const SLIDE_MACRO: OptionDef = sw(Opt::SlideMacro, "Foto del vetrino intero", "La «macro» scattata dallo scanner", true);
 
-const QP_CLASSES: &[Choice] = &[Choice { label: "Tutte", value: 0 }, Choice { label: "Solo quelle accese", value: 1 }];
 const QP_CROP: &[Choice] = &[Choice { label: "Rettangolo", value: 0 }, Choice { label: "Solo dentro il contorno", value: 1 }];
 const QP_DRAW: OptionDef = sw(Opt::QpDraw, "Disegnale sulle immagini salvate", "Contorni colorati per classe, su JPEG, PNG e PDF", false);
-const QP_CLASS: OptionDef = pick(Opt::QpClasses, "Classi", "Quali annotazioni usare", QP_CLASSES, 0);
 const QP_OUTLINE: OptionDef = pick(Opt::QpOutline, "Ritagli", "Fuori dal contorno il ritaglio diventa bianco", QP_CROP, 0);
 const QP_ROI: OptionDef = sw(Opt::QpRoi, "Regioni dentro l'OME-TIFF", "Come ROI OME: le aprono QuPath e Fiji", true);
 
-/// Le opzioni delle annotazioni di QuPath, quando il vetrino in coda ne ha.
+/// Le opzioni delle annotazioni di QuPath, quando il vetrino in coda ne ha. Le classi da usare non sono
+/// un'opzione: le sceglie l'utente accendendo e spegnendo i bottoni delle classi nel pannello.
 pub fn annotation_option_defs(action: &str) -> Vec<&'static OptionDef> {
     match action {
-        "jpeg" | "png" | "pdf" | "compress" | "webp" => vec![&QP_DRAW, &QP_CLASS],
-        "qpritagli" => vec![&QP_OUTLINE, &QP_CLASS],
-        "ometiff" => vec![&QP_ROI, &QP_CLASS],
-        "qpmisure" | "qpgeojson" => vec![&QP_CLASS],
+        "jpeg" | "png" | "pdf" | "compress" | "webp" => vec![&QP_DRAW],
+        "qpritagli" => vec![&QP_OUTLINE],
+        "ometiff" => vec![&QP_ROI],
         _ => vec![],
     }
 }
@@ -530,7 +527,7 @@ pub fn sheet_option_defs(action: &str) -> Vec<&'static OptionDef> {
 pub fn is_lead(opt: Opt) -> bool {
     matches!(
         opt,
-        Opt::SlideLevel | Opt::SlideLabel | Opt::SlideMacro | Opt::QpDraw | Opt::QpClasses | Opt::QpOutline | Opt::QpRoi | Opt::DicomWindow | Opt::DicomAllFrames | Opt::Dicom16 | Opt::DicomAnon | Opt::MicroChannels | Opt::MicroZ | Opt::MicroAllT | Opt::MicroContrast | Opt::MicroScale | Opt::Micro16
+        Opt::SlideLevel | Opt::SlideLabel | Opt::SlideMacro | Opt::QpDraw | Opt::QpOutline | Opt::QpRoi | Opt::DicomWindow | Opt::DicomAllFrames | Opt::Dicom16 | Opt::DicomAnon | Opt::MicroChannels | Opt::MicroZ | Opt::MicroAllT | Opt::MicroContrast | Opt::MicroScale | Opt::Micro16
     )
 }
 

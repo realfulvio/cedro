@@ -139,7 +139,7 @@ pub fn stage(f: &mut Frame, app: &App, i: usize, corsa: &Arc<Corsa>, area: R) {
                 if !corsa.ha_traccia() {
                     f.text_c("Il file ha solo le tabelle dei picchi: la traccia è in un altro file (per TapeStation il CSV «_Electropherogram» accanto all'XML).", g, 16.0, SEMI, f.pal.muted);
                 } else {
-                    let quali: Vec<usize> = if app.elet.sovrapponi { corsa.veri().map(|(k, _)| k).collect() } else { vec![scelto] };
+                    let quali: Vec<usize> = if app.elet_sovrapposti() { corsa.veri().map(|(k, _)| k).collect() } else { vec![scelto] };
                     if let Some(img) = traccia(f, corsa, &sc, &quali, g.2, g.3) {
                         f.p.image(&img, g.0, g.1, g.2, g.3, 6.0, Fit::Contain);
                     }
@@ -216,7 +216,7 @@ fn righe_corsie(f: &Frame, corsa: &Corsa, w: f32, sovrapponi: bool) -> Option<us
 fn corsie_bottoni(f: &mut Frame, app: &App, corsa: &Corsa, scelto: usize, r: R, traccia: bool) {
     let pal = f.pal;
     let (deep, _) = super::labs::colors(app);
-    let sovr = traccia && app.elet.sovrapponi;
+    let sovr = traccia && app.elet_sovrapposti();
     let sc = app.elet_scelte();
     let qualita = |c: &Campione| c.indice(corsa.indice.as_deref()).map(|q| colore_livello(el::livello(q, sc.soglie)));
     let veri: Vec<(usize, &Campione)> = corsa.veri().collect();

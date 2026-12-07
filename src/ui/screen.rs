@@ -739,8 +739,14 @@ impl Screen {
         }
         // Cedro 4 Labs fa lo stesso: un FCS va in «Analizza citometria», un AB1 in «Leggi sequenze» e così via.
         if added > 0 && self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Home {
-            self.app.lab = if self.app.kind() == crate::engine::Kind::Text { super::model::Lab::Dati } else { super::model::Lab::Immagini };
-            self.app.lab_sync();
+            if self.app.kind() == crate::engine::Kind::Text {
+                // «Converti dati e piastre» con la sua voce (Excel): con la voce di partenza dei testi (PDF, TXT)
+                // il file finirebbe in «Converti file», dove una corsa di elettroforesi o uno ZIP non si leggono.
+                self.app.set_lab(super::model::Lab::Dati, simple);
+            } else {
+                self.app.lab = super::model::Lab::Immagini;
+                self.app.lab_sync();
+            }
         }
     }
 

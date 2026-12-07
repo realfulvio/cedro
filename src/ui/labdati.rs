@@ -397,6 +397,11 @@ impl App {
         self.elet.campione
     }
 
+    /// Vero se nella corsa in evidenza si guardano tutti i campioni sovrapposti.
+    pub fn elet_sovrapposti(&self) -> bool {
+        self.elet.sovrapponi && self.elet_corrente().is_some_and(|(i, _)| self.elet.file.as_ref() == Some(&self.files[i].path))
+    }
+
     /// Le scelte dell'elettroforesi come partono verso il motore: il PNG è quello che si guarda.
     pub fn elet_scelte(&self) -> el::Scelte {
         let mut s = self.elet.scelte.clone();
@@ -408,7 +413,7 @@ impl App {
         s.png_gel = self.elet.vista == VistaElet::Gel;
         s.png_campione = match (self.elet_corrente(), self.elet.vista) {
             (Some((i, c)), VistaElet::Gel) => Some(self.elet_campione(i, &c)),
-            (Some((i, c)), _) if !self.elet.sovrapponi => Some(self.elet_campione(i, &c)),
+            (Some((i, c)), _) if !self.elet_sovrapposti() => Some(self.elet_campione(i, &c)),
             _ => None,
         };
         s
@@ -423,7 +428,15 @@ impl App {
                 self.elet.sovrapponi = false;
                 self.elet.file = self.elet_corrente().map(|(i, _)| self.files[i].path.clone());
             }
-            EletAct::Sovrapponi => self.elet.sovrapponi = !self.elet.sovrapponi,
+            EletAct::Sovrapponi => {
+                let prima = self.elet_sovrapposti();
+                // «Sovrapponi tutti» vale per la corsa in evidenza: passando a un'altra si torna al campione solo.
+                if let Some((i, c)) = self.elet_corrente() {
+                    self.elet.campione = self.elet_campione(i, &c);
+                    self.elet.file = Some(self.files[i].path.clone());
+                }
+                self.elet.sovrapponi = !prima;
+            }
             EletAct::Esce(u) => match u {
                 EsceElet::Excel => s.excel = !s.excel,
                 EsceElet::Pdf => s.pdf = !s.pdf,
