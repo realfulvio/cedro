@@ -229,12 +229,13 @@ pub fn install_silent(release: &cedro::update::Release) -> Result<(), String> {
 }
 
 /// Dopo l'aggiornamento della versione portable: fra qualche secondo riparte il cedro.exe nuovo, mentre questo si chiude.
+/// Riparte nella tray (`tray`), senza finestra: senza argomenti la portable ora la aprirebbe.
 #[cfg(windows)]
 fn restart_portable() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     let exe = cedro::portable::root().ok_or("Cedro non è in modalità portable")?.join("cedro.exe");
     std::process::Command::new("cmd")
-        .raw_arg(format!("/D /C \"ping -n 4 127.0.0.1 >nul & start \"\" \"{}\"\"", exe.display()))
+        .raw_arg(format!("/D /C \"ping -n 4 127.0.0.1 >nul & start \"\" \"{}\" tray\"", exe.display()))
         .creation_flags(0x0800_0000)
         .spawn()
         .map_err(|e| e.to_string())?;

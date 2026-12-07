@@ -122,13 +122,14 @@ thread_local! {
 }
 
 /// `open`: partito dal collegamento (`cedro.exe apri`), oltre all'icona vicino all'orologio si vede la finestra.
-/// Come `start(true)`, ma la finestra si apre sulle Impostazioni (`cedro impostazioni`).
+/// Come `start(true, true)`, ma la finestra si apre sulle Impostazioni (`cedro impostazioni`).
 pub fn start_settings() -> std::result::Result<(), String> {
     OPEN_SETTINGS.store(true, Ordering::Relaxed);
-    start(true)
+    start(true, true)
 }
 
-pub fn start(open: bool) -> std::result::Result<(), String> {
+/// `show_running`: con Cedro già nella tray gli si chiede comunque di mostrare la finestra.
+pub fn start(open: bool, show_running: bool) -> std::result::Result<(), String> {
     crate::winfont::load();
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -136,7 +137,7 @@ pub fn start(open: bool) -> std::result::Result<(), String> {
         let _mutex = CreateMutexW(None, true, w!("Local\\CedroTray")).map_err(|e| e.to_string())?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             // Cedro è già nella tray: il collegamento gli chiede di mostrare la finestra.
-            if open {
+            if open || show_running {
                 ask_running_to_open();
             }
             return Ok(());
@@ -188,6 +189,7 @@ pub fn start(open: bool) -> std::result::Result<(), String> {
         if let Some(version) = update::take_updated() {
             balloon(&format!("Cedro è stato aggiornato alla {version}."));
         }
+        fix_portable_autostart();
         let settings = read_settings();
         apply_settings(&settings);
         if settings.update_check {
@@ -196,7 +198,11 @@ pub fn start(open: bool) -> std::result::Result<(), String> {
         // L'elenco europeo dei certificatori per la «Firma digitale», aggiornato ogni giorno.
         cedro::firma::trust::daily();
         // Il doppio clic sui file firmati (si accende e si spegne nella «Firma digitale»).
-        if let Err(e) = cedro::associa::apply(settings.firma_assoc, settings.firma_pdf) {
+        // La portable non toglie i file firmati a un altro Cedro (l'installato) che c'è ancora: cancellata la
+        // cartella della portable, il doppio clic sui .p7m resterebbe rotto.
+        if cedro::portable::is_portable() && cedro::associa::other_owner() {
+            // niente: le associazioni restano a quello installato
+        } else if let Err(e) = cedro::associa::apply(settings.firma_assoc, settings.firma_pdf) {
             append_log(&format!("associazioni dei file firmati: {e}"));
         }
         if open {
@@ -1728,6 +1734,28 @@ fn on_update(hwnd: HWND) {
     });
 }
 
+/// Portable con l'avvio automatico scritto da una versione di prima (senza `tray`): con la regola nuova
+/// all'accesso aprirebbe la finestra. Si corregge la voce, solo se è proprio quella di questo cedro.exe.
+fn fix_portable_autostart() {
+    if !cedro::portable::is_portable() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let mut buf = vec![0u16; 1024];
+    let mut len = (buf.len() * 2) as u32;
+    let ok = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, w!("Cedro"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)).is_ok()
+    };
+    if !ok {
+        return;
+    }
+    let n = (len as usize / 2).saturating_sub(1).min(buf.len());
+    let value = String::from_utf16_lossy(&buf[..n]);
+    if value.trim().eq_ignore_ascii_case(&format!("\"{}\"", exe.display())) {
+        let _ = set_autostart(true);
+    }
+}
+
 pub(crate) fn autostart_enabled() -> bool {
     unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, w!("Cedro"), RRF_RT_REG_SZ, None, None, None).is_ok() }
 }
@@ -1737,8 +1765,10 @@ pub(crate) fn set_autostart(on: bool) -> std::result::Result<(), String> {
     unsafe {
         let result = if on {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            // La portable senza argomenti apre la finestra: all'accesso le si chiede di restare nella tray.
+            let args = if cedro::portable::is_portable() { " tray" } else { "" };
             let value: Vec<u16> =
-                format!("\"{}\"", exe.display()).encode_utf16().chain(std::iter::once(0)).collect();
+                format!("\"{}\"{args}", exe.display()).encode_utf16().chain(std::iter::once(0)).collect();
             RegSetKeyValueW(
                 HKEY_CURRENT_USER,
                 RUN_KEY,

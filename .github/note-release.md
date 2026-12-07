@@ -11,14 +11,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Il pannello di destra di Cedro 4 Labs è ordinato allo stesso modo in tutte le pagine.**
+**La versione portable si apre col doppio clic.**
 
-- **Tre blocchi numerati, uguali ovunque.** In Immagini, Dati, PDF, Converti, Togli i nomi, Figura, Citometria, Sequenze e Strumenti il pannello ha sempre lo stesso ordine: **1 · Trasforma in** (o **Risultato** dove il risultato è uno solo), **2 · Regola**, **3 · Altre azioni**.
-- **I formati si vedono tutti.** Al posto del menu «Formato» ci sono le righe dei formati con la sigla colorata (XLSX, CSV, PDF, TIFF, FASTA…) e una riga che spiega: un clic e scegli. Le operazioni che non sono un formato (tasselli per l'IA, conta delle mitosi, pacchetto per un consulto) stanno sotto, a parte; tutte le altre voci restano in «Altri formati e strumenti».
-- **«Regola» con le opzioni in riga.** Levette a sinistra del nome, scelte accanto al nome quando c'è posto: si vede di più senza scorrere. Con più file, una nota ricorda che le regolazioni valgono per tutti.
-- **Che file è, in testa.** Il tipo di file riconosciuto sta sotto il nome della pagina, senza il riquadro verde ripetuto.
-- **«Salva in» e «Se c'è già» sempre in vista,** in fondo al pannello accanto al pulsante, invece che in coda da raggiungere scorrendo.
-- **Il pulsante dice che cosa fa:** «Salva 3 file in PNG», «Esporta 1 file in Excel», «Converti 1 file in Excel + Allotrope». Sotto, il nome del file che uscirà.
-- **Altre azioni** porta alle pagine vicine che hanno senso per quel file (Togli i nomi, Prepara una figura): non più solo in Immagini, ma anche in Figura, Togli i nomi, PDF e Converti.
-
-**Editor PDF.** Il clic su un'altra immagine subito dopo averne modificata una la seleziona al primo colpo, senza aspettare.
+- **Il doppio clic su cedro.exe della portable apre la finestra.** Prima metteva solo l'icona vicino all'orologio (spesso nascosta nella freccia) e sembrava che Cedro non partisse o ci mettesse tanto. Se Cedro è già aperto, un altro doppio clic mostra la sua finestra invece di non fare niente. All'avvio con Windows la portable resta nella tray, come prima.
+- **La portable non si prende i file firmati del Cedro installato.** Se sul PC c'è anche Cedro installato, il doppio clic sui .p7m resta a lui: cancellando la cartella della portable non si rompe più.
+- **Avvio più leggero.** Cedro riscriveva a ogni avvio le associazioni dei file firmati e faceva ridisegnare icone e desktop a Explorer: ora lo fa solo se è cambiato qualcosa.
+- **Il LEGGIMI della portable** spiega come evitare l'«Avviso di sicurezza» di Windows al primo avvio (Proprietà dello zip → Sblocca, prima di estrarlo).
