@@ -11,9 +11,14 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Cedro 4 Labs salva i vetrini digitali come vetrini, non come foto enormi.**
+**Cedro 4 Labs scrive mentre detti: registri dal microfono, metti in pausa, riprendi, e il referto è già nel Word.**
 
-- **Nuova uscita SVS (Aperio).** In «Salva immagini e vetrini», quando il file è un vetrino (MIRAX .mrxs, Hamamatsu .ndpi, Aperio .svs, Olympus .vsi), la prima riga di «Trasforma in» è **SVS**: un vetrino a livelli con tessere JPEG, l'etichetta e la foto del vetrino dentro, i micrometri per pixel e l'ingrandimento dello scanner. Si apre in QuPath, ImageScope, OpenSlide e nei programmi che leggono gli Aperio.
-- **Nuova uscita OME-TIFF a livelli.** Lo stesso vetrino nel formato aperto della microscopia, per QuPath, OMERO e Fiji.
-- **Pochi GB invece di decine.** Un MIRAX da 153.856 × 334.848 pixel in TIFF senza perdita superava i 90 GB; in SVS la qualità è alta (JPEG 90, colori pieni 4:4:4) e il vetro vuoto si scrive una volta sola, quindi il file è una frazione di quello.
-- **Senza riempire la memoria.** Il vetrino si legge una fila di tessere alla volta e la piramide esce in una sola passata, su tutti i core, con l'avanzamento nella coda.
+- **Nuova scheda «Detta dal vivo»** in «Trascrivi e riassumi» (anche «Detta ora» nella tessera Audio di Inizio e «Detta il referto» in «Firma e manda referti»). Pulsanti grandi **Registra, Pausa, Fine**, oppure F9 (registra/pausa) e F10 (fine).
+- **Il testo esce mentre parli**: ogni frase compare sul foglio pochi secondi dopo la pausa, nelle sezioni del modello scelto (Referto istologico: Macroscopia, Microscopia, Diagnosi; citologico; riscontro autoptico; foglio vuoto).
+- **Ripassata col modello più preciso** (Large-v3 con 8 ipotesi): con la scheda video avviene subito dopo ogni frase, senza scheda video quando premi Fine. Le parole cambiate si accendono in giallo.
+- **Termini di anatomia patologica**: istotipi, gradi (FNCLCC, Gleason, Nottingham, Breslow), anticorpi e Ki-67 riconosciuti e scritti giusti; anche veterinaria e biotech.
+- **«Le mie parole»**: clicchi una parola sbagliata, la correggi e Cedro la scrive sempre così.
+- **Comandi a voce**: «virgola», «punto a capo», «apri parentesi», «sezione diagnosi», «cancella l'ultima frase», «nuovo paragrafo».
+- **Salva in Word, testo e audio** (FLAC, WAV o MP3) con un clic; poi «Manda alla firma», «Riassumi» o «Togli i nomi».
+- **Non si perde niente**: il dettato si salva da solo a ogni frase; se Cedro si chiude, alla riapertura lo riprendi. Pausa da sola dopo 2 minuti di silenzio.
+- Tutto resta sul PC, come sempre.

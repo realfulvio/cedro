@@ -3945,3 +3945,119 @@ vetrino a livelli, leggero: QuPath, ImageScope	preparación piramidal, ligera: Q
 OME-TIFF a livelli	OME-TIFF piramidal
 vetrino aperto: QuPath, OMERO, Fiji	formato abierto: QuPath, OMERO, Fiji
 Salva come vetrino SVS	Guardar como preparación SVS
+microfono predefinito	micrófono predeterminado
+Da un file audio	Desde un archivo de audio
+Detta dal vivo	Dictado en vivo
+Microfono: {}	Micrófono: {}
+Registra…	Grabando…
+Riprendi	Reanudar
+Registra	Grabar
+pronto	listo
+● registra	● grabando
+in pausa	en pausa
+finisce…	terminando…
+finito	terminado
+salvato	guardado
+volume del microfono	volumen del micrófono
+Il microfono è pronto. Premi «Registra» o F9.	El micrófono está listo. Pulsa «Grabar» o F9.
+In pausa · F9 per riprendere	En pausa · F9 para reanudar
+C'è un dettato non salvato: {#} frasi, {} di audio	Hay un dictado sin guardar: {} frases, {} de audio
+Butta via	Descartar
+mentre parli	mientras hablas
+scritta, in ripassata	escrita, en revisión
+definitiva	definitiva
+corretta dai termini	corregida por los términos
+cambiata dalla ripassata	cambiada por la revisión
+nessuna frase	ninguna frase
+{#} di {#} frasi	{} de {} frases
+ripassa con Massima…	revisa con Máxima…
+sta ripassando…	revisando…
+a Fine	al pulsar Fin
+tutto definitivo	todo definitivo
+Ripassata	Revisión
+{} · dettato in Cedro 4 Labs	{} · dictado en Cedro 4 Labs
+qui si scrive	aquí se escribe
+clic: si scrive qui	clic: escribir aquí
+Premi «Registra» e comincia a parlare.	Pulsa «Grabar» y empieza a hablar.
+Correggi «{}»	Corregir «{}»
+Ricordala: scrivila sempre così	Recordar: escribirla siempre así
+Il microfono non si apre: controlla le impostazioni audio	El micrófono no se abre: revisa la configuración de audio
+Microfono pronto · {}	Micrófono listo · {}
+Prova	Probar
+Basta	Parar
+Dettato {} · {#} parole · si salva da solo a ogni frase	Dictado {} · {} palabras · se guarda solo en cada frase
+FLAC, senza perdita, circa 1 MB al minuto	FLAC, sin pérdida, unos 1 MB por minuto
+WAV, senza perdita, circa 2 MB al minuto	WAV, sin pérdida, unos 2 MB por minuto
+MP3, leggero, per mandarlo via mail	MP3, ligero, para enviarlo por correo
+titolo, data e sezioni del modello	título, fecha y secciones de la plantilla
+testo semplice, senza formattazione	texto simple, sin formato
+Riconoscimento	Reconocimiento
+Termini	Términos
+Ripassata della frase	Revisión de la frase
+Resta il testo scritto mentre parli.	Queda el texto escrito mientras hablas.
+Senza scheda video la ripassata si fa quando premi Fine.	Sin tarjeta gráfica la revisión se hace al pulsar Fin.
+Large-v3 con 8 ipotesi, qualche secondo dopo la frase.	Large-v3 con 8 hipótesis, unos segundos después de la frase.
+Large-v3 con 5 ipotesi, qualche secondo dopo la frase.	Large-v3 con 5 hipótesis, unos segundos después de la frase.
+Le mie parole: {#}	Mis palabras: {}
+clicca una parola nel testo per correggerla e ricordarla	haz clic en una palabra del texto para corregirla y recordarla
+Dettatura	Dictado
+Comandi a voce	Comandos de voz
+«punto», «a capo», «sezione diagnosi»…	«punto», «a capo», «sezione diagnosi»…
+Scrive dove c'è il cursore	Escribe donde está el cursor
+in pausa clicca una sezione del foglio, poi riprendi	en pausa haz clic en una sección de la hoja y luego reanuda
+Pausa da sola dopo 2 minuti di silenzio	Pausa sola tras 2 minutos de silencio
+se ti dimentichi il microfono acceso	por si olvidas el micrófono encendido
+Microfono e audio	Micrófono y audio
+Quello predefinito del sistema	El predeterminado del sistema
+Volume	Volumen
+Audio in	Audio en
+Manda a «Firma e manda referti»	Enviar a «Firmar y enviar informes»
+il dettato diventa la bozza da firmare	el dictado se convierte en el borrador para firmar
+Riassumi	Resumir
+in poche righe, sempre su questo PC	en pocas líneas, siempre en este PC
+dal Word prima di mandarlo fuori	del Word antes de enviarlo fuera
+Detta qualcosa, poi salva	Dicta algo y luego guarda
+Finisci e salva in {}	Terminar y guardar en {}
+Finisce la ripassata, poi salva…	Terminando la revisión, luego guarda…
+Finisce la ripassata…	Terminando la revisión…
+Salva in {}	Guardar en {}
+Aggiungi (2)	Añadir (2)
+Fatto:	Hecho:
+Apri il Word	Abrir el Word
+Nuovo dettato	Nuevo dictado
+Dettato	Dictado
+In pausa: puoi correggere a mano, poi «Riprendi»	En pausa: puedes corregir a mano y luego «Reanudar»
+Finisco le ultime frasi…	Terminando las últimas frases…
+Ripreso il dettato: puoi salvarlo o continuare	Dictado recuperado: puedes guardarlo o continuar
+Il dettato è vuoto: non c'è niente da salvare	El dictado está vacío: no hay nada que guardar
+Spunta «Word» in «Trasforma in» per mandarlo alla firma	Marca «Word» en «Convertir en» para enviarlo a firmar
+Spunta «Word» in «Trasforma in» per togliere i nomi	Marca «Word» en «Convertir en» para quitar los nombres
+Aggiunta a «Le mie parole»: {} → {}	Añadida a «Mis palabras»: {} → {}
+Il modello si cambia prima di cominciare a dettare	La plantilla se cambia antes de empezar a dictar
+Comando a voce: «{}»	Comando de voz: «{}»
+In pausa da sola: due minuti senza parlare	En pausa sola: dos minutos sin hablar
+Ripassata finita: il dettato è pronto da salvare	Revisión terminada: el dictado está listo para guardar
+Referto istologico	Informe histológico
+Macroscopia	Macroscopía
+Referto citologico	Informe citológico
+Materiale	Material
+Riscontro autoptico	Informe de autopsia
+Esame esterno	Examen externo
+Esame interno	Examen interno
+Foglio vuoto	Hoja en blanco
+Anatomia patologica	Anatomía patológica
+Veterinaria	Veterinaria
+Biotech e ricerca	Biotecnología e investigación
+English	English
+Dettato del {} · {} di audio	Dictado el {} · {} de audio
+il motore si è fermato	el motor se ha detenido
+audio del dettato: {}	audio del dictado: {}
+microfono bloccato	micrófono bloqueado
+fine del file di prova	fin del archivo de prueba
+il motore della trascrizione non è partito	el motor de transcripción no ha arrancado
+ripassata non disponibile: {}	revisión no disponible: {}
+la dettatura dal vivo non c'è su Android	el dictado en vivo no está en Android
+Detta il referto	Dictar el informe
+dettato o riunione	dictado o reunión
+Detta ora	Dictar ahora
+PDF in Word	PDF a Word

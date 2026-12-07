@@ -3948,3 +3948,119 @@ vetrino a livelli, leggero: QuPath, ImageScope	Pyramiden-Objektträger, leicht: 
 OME-TIFF a livelli	OME-TIFF mit Ebenen
 vetrino aperto: QuPath, OMERO, Fiji	offenes Format: QuPath, OMERO, Fiji
 Salva come vetrino SVS	Als SVS-Objektträger speichern
+microfono predefinito	Standardmikrofon
+Da un file audio	Aus einer Audiodatei
+Detta dal vivo	Live diktieren
+Microfono: {}	Mikrofon: {}
+Registra…	Aufnahme…
+Riprendi	Fortsetzen
+Registra	Aufnehmen
+pronto	bereit
+● registra	● Aufnahme
+in pausa	pausiert
+finisce…	wird beendet…
+finito	beendet
+salvato	gespeichert
+volume del microfono	Mikrofonlautstärke
+Il microfono è pronto. Premi «Registra» o F9.	Das Mikrofon ist bereit. Drücke „Aufnehmen“ oder F9.
+In pausa · F9 per riprendere	Pausiert · F9 zum Fortsetzen
+C'è un dettato non salvato: {#} frasi, {} di audio	Es gibt ein ungespeichertes Diktat: {} Sätze, {} Audio
+Butta via	Verwerfen
+mentre parli	während du sprichst
+scritta, in ripassata	geschrieben, wird überarbeitet
+definitiva	endgültig
+corretta dai termini	durch die Fachbegriffe korrigiert
+cambiata dalla ripassata	durch die Überarbeitung geändert
+nessuna frase	keine Sätze
+{#} di {#} frasi	{} von {} Sätzen
+ripassa con Massima…	überarbeitet mit Maximal…
+sta ripassando…	wird überarbeitet…
+a Fine	bei Fertig
+tutto definitivo	alles endgültig
+Ripassata	Überarbeitung
+{} · dettato in Cedro 4 Labs	{} · diktiert in Cedro 4 Labs
+qui si scrive	hier wird geschrieben
+clic: si scrive qui	Klick: hier schreiben
+Premi «Registra» e comincia a parlare.	Drücke „Aufnehmen“ und fang an zu sprechen.
+Correggi «{}»	„{}“ korrigieren
+Ricordala: scrivila sempre così	Merken: immer so schreiben
+Il microfono non si apre: controlla le impostazioni audio	Das Mikrofon lässt sich nicht öffnen: prüfe die Audioeinstellungen
+Microfono pronto · {}	Mikrofon bereit · {}
+Prova	Testen
+Basta	Stopp
+Dettato {} · {#} parole · si salva da solo a ogni frase	Diktiert {} · {} Wörter · speichert sich nach jedem Satz
+FLAC, senza perdita, circa 1 MB al minuto	FLAC, verlustfrei, etwa 1 MB pro Minute
+WAV, senza perdita, circa 2 MB al minuto	WAV, verlustfrei, etwa 2 MB pro Minute
+MP3, leggero, per mandarlo via mail	MP3, leicht, zum Versand per E-Mail
+titolo, data e sezioni del modello	Titel, Datum und Abschnitte der Vorlage
+testo semplice, senza formattazione	reiner Text, ohne Formatierung
+Riconoscimento	Erkennung
+Termini	Fachbegriffe
+Ripassata della frase	Satzüberarbeitung
+Resta il testo scritto mentre parli.	Der beim Sprechen geschriebene Text bleibt.
+Senza scheda video la ripassata si fa quando premi Fine.	Ohne Grafikkarte erfolgt die Überarbeitung, wenn du Fertig drückst.
+Large-v3 con 8 ipotesi, qualche secondo dopo la frase.	Large-v3 mit 8 Hypothesen, einige Sekunden nach dem Satz.
+Large-v3 con 5 ipotesi, qualche secondo dopo la frase.	Large-v3 mit 5 Hypothesen, einige Sekunden nach dem Satz.
+Le mie parole: {#}	Meine Wörter: {}
+clicca una parola nel testo per correggerla e ricordarla	klicke ein Wort im Text an, um es zu korrigieren und zu merken
+Dettatura	Diktat
+Comandi a voce	Sprachbefehle
+«punto», «a capo», «sezione diagnosi»…	„punto“, „a capo“, „sezione diagnosi“…
+Scrive dove c'è il cursore	Schreibt an der Cursorposition
+in pausa clicca una sezione del foglio, poi riprendi	in der Pause einen Abschnitt im Blatt anklicken, dann fortsetzen
+Pausa da sola dopo 2 minuti di silenzio	Pausiert von selbst nach 2 Minuten Stille
+se ti dimentichi il microfono acceso	falls du das Mikrofon eingeschaltet lässt
+Microfono e audio	Mikrofon und Audio
+Quello predefinito del sistema	Systemstandard
+Volume	Lautstärke
+Audio in	Audio als
+Manda a «Firma e manda referti»	An „Berichte signieren und senden“ schicken
+il dettato diventa la bozza da firmare	das Diktat wird zum Entwurf für die Signatur
+Riassumi	Zusammenfassen
+in poche righe, sempre su questo PC	in wenigen Zeilen, immer auf diesem PC
+dal Word prima di mandarlo fuori	aus der Word-Datei, bevor sie verschickt wird
+Detta qualcosa, poi salva	Diktiere etwas, dann speichern
+Finisci e salva in {}	Beenden und speichern als {}
+Finisce la ripassata, poi salva…	Überarbeitung wird beendet, dann speichern…
+Finisce la ripassata…	Überarbeitung wird beendet…
+Salva in {}	Speichern als {}
+Aggiungi (2)	Hinzufügen (2)
+Fatto:	Fertig:
+Apri il Word	Word-Datei öffnen
+Nuovo dettato	Neues Diktat
+Dettato	Diktat
+In pausa: puoi correggere a mano, poi «Riprendi»	Pausiert: du kannst von Hand korrigieren, dann „Fortsetzen“
+Finisco le ultime frasi…	Die letzten Sätze werden fertiggestellt…
+Ripreso il dettato: puoi salvarlo o continuare	Diktat wiederhergestellt: du kannst es speichern oder weitermachen
+Il dettato è vuoto: non c'è niente da salvare	Das Diktat ist leer: nichts zu speichern
+Spunta «Word» in «Trasforma in» per mandarlo alla firma	Hake „Word“ unter „Umwandeln in“ an, um es zur Signatur zu schicken
+Spunta «Word» in «Trasforma in» per togliere i nomi	Hake „Word“ unter „Umwandeln in“ an, um die Namen zu entfernen
+Aggiunta a «Le mie parole»: {} → {}	Zu „Meine Wörter“ hinzugefügt: {} → {}
+Il modello si cambia prima di cominciare a dettare	Die Vorlage wird vor Beginn des Diktats gewählt
+Comando a voce: «{}»	Sprachbefehl: „{}“
+In pausa da sola: due minuti senza parlare	Von selbst pausiert: zwei Minuten ohne Sprechen
+Ripassata finita: il dettato è pronto da salvare	Überarbeitung fertig: das Diktat kann gespeichert werden
+Referto istologico	Histologischer Befund
+Macroscopia	Makroskopie
+Referto citologico	Zytologischer Befund
+Materiale	Material
+Riscontro autoptico	Obduktionsbefund
+Esame esterno	Äußere Untersuchung
+Esame interno	Innere Untersuchung
+Foglio vuoto	Leeres Blatt
+Anatomia patologica	Pathologie
+Veterinaria	Tiermedizin
+Biotech e ricerca	Biotech und Forschung
+English	English
+Dettato del {} · {} di audio	Diktiert am {} · {} Audio
+il motore si è fermato	die Engine wurde beendet
+audio del dettato: {}	Audio des Diktats: {}
+microfono bloccato	Mikrofon blockiert
+fine del file di prova	Ende der Testdatei
+il motore della trascrizione non è partito	die Transkriptions-Engine ist nicht gestartet
+ripassata non disponibile: {}	Überarbeitung nicht verfügbar: {}
+la dettatura dal vivo non c'è su Android	Live-Diktat gibt es nicht unter Android
+Detta il referto	Befund diktieren
+dettato o riunione	Diktat oder Besprechung
+Detta ora	Jetzt diktieren
+PDF in Word	PDF in Word

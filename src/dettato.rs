@@ -587,6 +587,31 @@ impl Documento {
             return;
         }
         let sezione = self.frasi[k].sezione;
+        // Il modello veloce non aveva capito «sezione diagnosi» («sezione di Aniosi»): la ripassata sì. La frase
+        // diventa il comando, e quello che è stato detto dopo (fino al comando seguente) passa nella sezione giusta.
+        if scelte.comandi {
+            if let Some(Comando::Sezione(i)) = comando(grezzo, self.sezioni()) {
+                self.frasi.remove(k);
+                let mut dopo = Vec::new();
+                let mut j = 0;
+                while j < self.frasi.len() {
+                    if self.frasi[j].id > id && self.frasi[j].sezione == sezione {
+                        dopo.push(self.frasi.remove(j));
+                    } else {
+                        j += 1;
+                    }
+                }
+                for mut f in dopo {
+                    f.sezione = i;
+                    let dove = self.frasi.iter().rposition(|g| g.sezione <= i).map_or(0, |k| k + 1);
+                    self.frasi.insert(dove, f);
+                }
+                if self.cursore == sezione {
+                    self.cursore = i;
+                }
+                return;
+            }
+        }
         let (testo, verdi) = self.rifinisci(grezzo, scelte, mie, sezione, Some(k));
         let gialle = cambiate(&self.frasi[k].testo, &testo);
         let f = &mut self.frasi[k];
@@ -2262,6 +2287,23 @@ mod tests {
         assert_eq!(pulisci_allucinazioni(" Nevo composto. "), "Nevo composto.");
     }
 
+    #[test]
+    fn la_ripassata_capisce_il_comando_che_il_veloce_aveva_perso() {
+        let sc = Scelte::default();
+        let mut d = Documento::nuovo(0);
+        d.aggiungi(1, "Frammento di cute.", 0.0, 1.0, &sc, &[]);
+        d.aggiungi(2, "Sezione di Aniosi.", 1.0, 2.0, &sc, &[]);
+        d.aggiungi(3, "Nevo composto.", 2.0, 3.0, &sc, &[]);
+        assert_eq!(d.paragrafi(0)[0].len(), 3);
+        d.ripassa(1, "Frammento di cute.", &sc, &[]);
+        d.ripassa(2, "Sezione diagnosi.", &sc, &[]);
+        assert_eq!(d.paragrafi(0)[0].len(), 1);
+        assert_eq!(d.paragrafi(2)[0][0].testo, "Nevo composto.");
+        assert_eq!(d.cursore, 2);
+        d.aggiungi(4, "Benigno.", 3.0, 4.0, &sc, &[]);
+        assert_eq!(d.paragrafi(2)[0].len(), 2);
+    }
+
     /// Prova sul PC, col motore vero: con `CEDRO_TRASCRIVI_DIR` (i motori compilati) ed `espeak-ng` detta tre frasi
     /// con le pause, come dal microfono (`CEDRO_DETTATO_FINTO`), e guarda le frasi arrivare. Con
     /// `CEDRO_DETTATO_RIPASSA=1` anche la ripassata col modello grande. Altrove non fa niente.
@@ -2333,9 +2375,13 @@ mod tests {
         assert!(wav.is_file() && secondi > 6.0, "{} {secondi}", wav.display());
         let testo = String::from_utf8(testo_bytes(&doc, "")).unwrap().to_lowercase();
         eprintln!("{testo}");
-        assert!(testo.contains("frammenti"), "{testo}");
-        // «Sezione diagnosi» è un comando: il carcinoma finisce nella diagnosi.
-        assert!(doc.paragrafi(2).iter().flatten().any(|f| f.testo.to_lowercase().contains("carcinoma")), "{testo}");
+        // La voce di espeak è robotica: «diagnosi» a volte non si capisce, quindi il comando non si controlla qui.
+        assert!(testo.contains("frammenti") && testo.contains("carcinoma"), "{testo}");
+        if ripassa {
+            assert!(doc.da_ripassare() == 0, "frasi non ripassate: {testo}");
+            // Il modello grande capisce «sezione diagnosi»: il carcinoma finisce nella diagnosi.
+            assert!(doc.paragrafi(2).iter().flatten().any(|f| f.testo.to_lowercase().contains("carcinoma")), "{testo}");
+        }
         drop(sessione);
         let _ = std::fs::remove_dir_all(&work);
     }
