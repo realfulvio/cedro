@@ -6,10 +6,10 @@ use std::path::Path;
 use super::{err, reserve, stem, CedroResult, Options, Output};
 
 /// Le voci che valgono solo per i vetrini.
-pub const SOLO_VETRINI: &[&str] = &["tiles", "mitosi", "consult"];
+pub const SOLO_VETRINI: &[&str] = &["svs", "ometiff", "tiles", "mitosi", "consult"];
 
 /// `None` se `action` non è una voce dei vetrini (per «strip» solo se il file è un vetrino).
-pub fn perform(path: &Path, action: &str, dir: &Path, opts: &Options) -> Option<CedroResult<Output>> {
+pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Options) -> Option<CedroResult<Output>> {
     let vetrino = crate::svs::is_slide(path);
     if !SOLO_VETRINI.contains(&action) && !(action == "strip" && vetrino) {
         return None;
@@ -19,6 +19,22 @@ pub fn perform(path: &Path, action: &str, dir: &Path, opts: &Options) -> Option<
     }
     let report = |p: f32| crate::progress::report(p);
     Some((|| match action {
+        "svs" | "ometiff" => {
+            // Il vetrino riscritto come vetrino: piramide a tessere JPEG, qualunque fosse lo scanner.
+            let s = crate::svs::Slide::open(path).map_err(err)?;
+            let (stile, ext, nome) = if action == "svs" { (crate::piramide::Stile::Svs, "svs", "SVS Aperio") } else { (crate::piramide::Stile::OmeTiff, "ome.tiff", "OME-TIFF") };
+            let out = reserve(dir, &super::templated_stem(&stem(path)), ext)?;
+            // Almeno 90: è un vetrino da diagnosi, già JPEG all'origine; a 82 ogni ricompressione si vedeva (scarto medio 2,8 contro 1,9).
+            let scelte = crate::piramide::Scelte { qualita: quality.max(90), etichetta: opts.slide_label, macro_: opts.slide_macro };
+            let f = crate::piramide::scrivi(&s, path, &out, stile, scelte, &report).map_err(err)?;
+            let (w, h) = f.livelli[0];
+            let mut message = format!("{nome} {w}×{h}, {} livelli, {}", f.livelli.len(), super::size_words(f.byte));
+            let con: Vec<&str> = [(f.etichetta, "etichetta"), (f.macro_, "foto del vetrino")].iter().filter(|c| c.0).map(|c| c.1).collect();
+            if !con.is_empty() {
+                message.push_str(&format!(" · con {}", con.join(" e ")));
+            }
+            Ok(Output { path: out, message })
+        }
         "strip" => {
             // Il nome del file spesso è quello del paziente o del proprietario: la copia prende il codice del caso.
             let codice = crate::svs_lab::codice_caso(path);
@@ -112,10 +128,17 @@ mod prove {
         assert!(nome.starts_with("caso-") && nome.ends_with("-consulto.zip") && !nome.contains("Rossi"), "{nome}");
         let v = crate::pacchetto::verifica(&out.path, &|_| {}).unwrap();
         assert!(v.tutto_bene() && v.integri == 3, "{v:?}");
+        // Il vetrino riscritto come vetrino: SVS e OME-TIFF, con il nome dell'originale.
+        let out = perform_with(&src, "svs", 82, None, &Options::default()).unwrap();
+        assert!(out.path.extension().is_some_and(|e| e == "svs") && out.message.starts_with("SVS Aperio") && out.message.contains("livell"), "{}", out.message);
+        assert!(crate::svs::is_slide(&out.path));
+        let out = perform_with(&src, "ometiff", 82, None, &Options::default()).unwrap();
+        assert!(out.path.to_string_lossy().ends_with(".ome.tiff") && out.message.starts_with("OME-TIFF"), "{}", out.message);
         // Un'immagine qualsiasi non è un vetrino.
         let png = d.join("foto.png");
         image::RgbImage::new(4, 4).save(&png).unwrap();
         assert!(perform_with(&png, "mitosi", 80, None, &Options::default()).err().is_some_and(|e| e.0.contains("vetrino")));
+        assert!(perform_with(&png, "svs", 80, None, &Options::default()).err().is_some_and(|e| e.0.contains("vetrino")));
         let _ = std::fs::remove_dir_all(&d);
     }
     #[test]
