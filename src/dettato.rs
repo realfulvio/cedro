@@ -612,7 +612,23 @@ impl Documento {
                 return;
             }
         }
-        let (testo, verdi) = self.rifinisci(grezzo, scelte, mie, sezione, Some(k));
+        // Il modello grande a volte toglie punti e maiuscole: se le parole sono le stesse resta il testo di prima,
+        // se sono cambiate ma manca il punto in fondo si rimette quello di prima.
+        let chiave = |t: &str| t.split_whitespace().map(|w| w.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>()).filter(|w| !w.is_empty()).collect::<Vec<_>>();
+        if scelte.comandi && chiave(&punteggiatura(grezzo)) == chiave(&self.frasi[k].testo) || chiave(grezzo) == chiave(&self.frasi[k].testo) {
+            let f = &mut self.frasi[k];
+            f.grezzo = grezzo.to_string();
+            f.stato = Stato::Definitiva;
+            return;
+        }
+        let (mut testo, verdi) = self.rifinisci(grezzo, scelte, mie, sezione, Some(k));
+        let fine_prima = self.frasi[k].testo.trim_end().chars().last().filter(|c| matches!(c, '.' | '?' | '!'));
+        if let Some(c) = fine_prima {
+            let t = testo.trim_end().trim_end_matches([',', ';']);
+            if !t.ends_with(['.', '?', '!', ':']) {
+                testo = format!("{t}{c}");
+            }
+        }
         let gialle = cambiate(&self.frasi[k].testo, &testo);
         let f = &mut self.frasi[k];
         f.testo = testo;
@@ -1208,6 +1224,8 @@ pub struct Misure {
     pub campioni: AtomicU64,
     /// Gli ultimi volumi, uno ogni 50 ms, per l'onda.
     pub onda: Mutex<VecDeque<f32>>,
+    /// Campioni di fila esattamente a zero dal microfono: Windows manda così il microfono negato dalla privacy.
+    pub zeri: AtomicU64,
 }
 
 impl Misure {
@@ -1217,6 +1235,19 @@ impl Misure {
 
     pub fn livello(&self) -> f32 {
         self.livello.load(Ordering::Relaxed) as f32 / 1000.0
+    }
+
+    /// Il microfono manda solo zeri da più di 3 secondi (un microfono vero ha sempre un po' di fruscio).
+    pub fn muto(&self) -> bool {
+        self.zeri.load(Ordering::Relaxed) > 3 * RATE as u64
+    }
+
+    fn conta_zeri(&self, c: &[i16]) {
+        if c.iter().all(|&x| x == 0) {
+            self.zeri.fetch_add(c.len() as u64, Ordering::Relaxed);
+        } else {
+            self.zeri.store(0, Ordering::Relaxed);
+        }
     }
 }
 
@@ -1314,6 +1345,7 @@ impl Ascolto {
                 if out.is_empty() {
                     continue;
                 }
+                m.conta_zeri(&out);
                 let rms = (out.iter().map(|&x| (x as f32 / 32768.0).powi(2)).sum::<f32>() / out.len() as f32).sqrt();
                 let liv = ((rms.max(1e-5).log10() * 20.0 + 60.0) / 60.0).clamp(0.0, 1.0);
                 m.livello.store((liv * 1000.0) as u32, Ordering::Relaxed);
@@ -1785,6 +1817,7 @@ impl Lavoro {
                 if let Some(r) = self.ricampiona.as_mut() {
                     r.spingi(&grezzi, &mut nuovi);
                 }
+                self.misure.conta_zeri(&nuovi);
             }
             Some(Sorgente::Finto { campioni, letti, inizio, gia }) if self.registra => {
                 let fino = (((gia.to_owned() + inizio.elapsed().as_secs_f64()) * RATE as f64) as usize).min(campioni.len());
@@ -1792,8 +1825,8 @@ impl Lavoro {
                     nuovi.extend_from_slice(&campioni[*letti..fino]);
                     *letti = fino;
                 }
-                if *letti >= campioni.len() {
-                    // Il file è finito: si aggiunge un secondo di silenzio e ci si ferma come con Fine.
+                if *letti == campioni.len() {
+                    // Il file è finito (una volta sola: poi `letti` va oltre la fine): si aggiunge un secondo di silenzio e ci si ferma come con Fine.
                     nuovi.extend(std::iter::repeat_n(0i16, RATE as usize));
                     *letti = usize::MAX / 2;
                     let _ = self.stato_tx.send("fine del file di prova".into());
@@ -2285,6 +2318,20 @@ mod tests {
     fn le_allucinazioni_sul_silenzio_si_tolgono() {
         assert_eq!(pulisci_allucinazioni("Grazie per la visione."), "");
         assert_eq!(pulisci_allucinazioni(" Nevo composto. "), "Nevo composto.");
+    }
+
+    #[test]
+    fn la_ripassata_senza_punti_non_toglie_la_punteggiatura() {
+        let sc = Scelte::default();
+        let mut d = Documento::nuovo(0);
+        d.aggiungi(1, "Carcinoma basocellulare. Margini indenni.", 0.0, 1.0, &sc, &[]);
+        d.ripassa(1, "carcinoma basocellulare margini indenni", &sc, &[]);
+        assert_eq!(d.frasi[0].testo, "Carcinoma basocellulare. Margini indenni.");
+        assert_eq!(d.frasi[0].stato, Stato::Definitiva);
+        assert!(d.frasi[0].gialle.is_empty());
+        d.aggiungi(2, "Nevo compost.", 1.0, 2.0, &sc, &[]);
+        d.ripassa(2, "nevo composto", &sc, &[]);
+        assert_eq!(d.frasi[1].testo, "Nevo composto.");
     }
 
     #[test]

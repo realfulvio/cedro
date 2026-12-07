@@ -37,6 +37,9 @@ fn orologio(secondi: f64) -> String {
     lt(&format!("{:02}:{:02}", s / 60, s % 60))
 }
 
+/// Il microfono manda solo silenzio esatto: di solito Windows non lo lascia usare.
+const MUTO: &str = "Arriva solo silenzio: controlla che Windows lasci usare il microfono alle app (Impostazioni > Privacy > Microfono) o scegli un altro microfono.";
+
 fn nome_microfono(app: &App) -> String {
     if app.dett.scelte.microfono.is_empty() {
         crate::i18n::tr_string("microfono predefinito")
@@ -191,7 +194,9 @@ fn centro(f: &mut Frame, app: &App, r: R) {
     };
     f.text(sotto, ox, by + 28.0, 110.0, 18.0, 12.5, SEMI, if registra { (0xFF, 0x8A, 0x8A) } else { LABS_MUTED });
     // Il volume, a destra.
-    let liv = d.sessione.as_ref().map(|s| s.misure.livello()).or(d.prova.as_ref().map(|p| p.misure.livello().min(1.0))).unwrap_or(0.0);
+    // In pausa la barra va a zero (il microfono è chiuso, l'ultimo volume resterebbe fermo).
+    let liv = d.prova.as_ref().map(|p| p.misure.livello().min(1.0)).or(d.sessione.as_ref().filter(|_| registra).map(|s| s.misure.livello())).unwrap_or(0.0);
+    let muto = d.prova.as_ref().is_some_and(|p| p.misure.muto()) || (registra && d.sessione.as_ref().is_some_and(|s| s.misure.muto()));
     let vx = deck.0 + deck.2 - 12.0 - 110.0;
     if vx > ox + 100.0 {
         f.text_r("volume del microfono", (vx - 40.0, by + 4.0, 150.0, 18.0), 12.5, SANS, LABS_MUTED);
@@ -211,7 +216,9 @@ fn centro(f: &mut Frame, app: &App, r: R) {
         let bh = (v * wr.3 * 0.9).max(2.0);
         f.p.fill_a(wr.0 + k as f32 * 4.0, wr.1 + (wr.3 - bh) / 2.0, 2.5, bh, col, 0.35 + 0.65 * (k as f32 / n as f32));
     }
-    if d.fase == Fase::Pronto && d.sessione.is_none() {
+    if muto {
+        f.text(MUTO, wr.0 + 8.0, wr.1, wr.2 - 16.0, wr.3, 13.5, SEMI, (0xFF, 0xC8, 0x6A));
+    } else if d.fase == Fase::Pronto && d.sessione.is_none() {
         f.text("Il microfono è pronto. Premi «Registra» o F9.", wr.0 + 8.0, wr.1, wr.2, wr.3, 14.0, SEMI, (0xB9, 0xAD, 0xCA));
     } else if d.fase == Fase::Pausa {
         f.text_r("In pausa · F9 per riprendere", (wr.0, wr.1, wr.2 - 8.0, wr.3), 14.0, BOLD, OCRA.0);
@@ -818,7 +825,8 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb)
     if d.fase == Fase::Salvato && !d.salvati.is_empty() {
         let nomi: Vec<String> = d.salvati.iter().filter_map(|p| p.file_name().and_then(|n| n.to_str()).map(str::to_string)).collect();
         let t = lt(&format!("{} {}", crate::i18n::tr_string("Fatto:"), nomi.join(", ")));
-        let h = f.para(&t, x, sotto, w, 13.5, SANS, pal.ok, 1.3, 2);
+        // Una riga sola: sotto ci stanno i link anche nella finestra piccola.
+        let h = f.para(&t, x, sotto, w, 13.5, SANS, pal.ok, 1.3, 1);
         let ly = sotto + h + 4.0;
         let mut lx = x;
         for (label, act) in [("Apri il Word", Act::DettApri), ("Nuovo dettato", Act::DettNuovo)] {
