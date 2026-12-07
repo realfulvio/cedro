@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use cedro::ui::core::Act;
 use cedro::ui::model::Lab;
-use cedro::ui::screen::{Key, Platform, Screen, Surface};
+use cedro::ui::screen::{Cursor, Key, Platform, Screen, Surface};
 use cedro::ui::theme::ThemeId;
 
 struct Finta;
@@ -185,10 +185,18 @@ fn piu_spazio_all_immagine() {
     giro(&mut s);
     let st = cedro::read_settings();
     assert!(!st.lab_float.is_empty(), "la posizione resta nelle impostazioni");
+    // Portato in mezzo il pannello galleggia sopra: il vetrino resta intero sotto, non si stringe di lato.
+    s.act(Act::VetMag(0), &mut plat);
+    giro(&mut s);
+    let zona = s.app.vetrino.as_ref().unwrap().vista.borrow().zona;
+    assert!(zona.2 > W as f32 - 64.0 - 12.0 - 40.0, "con il pannello in mezzo l'intero usa tutta la larghezza: {zona:?}");
     let (nx, ny) = (64.0 + f.0, 64.0 + f.1);
-    trascina(&mut s, &mut plat, (nx + 3.0, ny + 300.0), (nx - 100.0, ny + 300.0));
+    // Il bordo si prende anche qualche punto fuori dal pannello, e il puntatore lo dice.
+    assert_eq!(s.cursor_at(nx - 5.0, ny + 300.0), Cursor::ResizeEW);
+    assert_eq!(s.cursor_at(nx + 60.0, ny + 18.0), Cursor::Move);
+    trascina(&mut s, &mut plat, (nx - 5.0, ny + 300.0), (nx - 100.0, ny + 300.0));
     let f2 = s.ui.lab_float.unwrap();
-    assert!((f2.2 - (pw + 103.0)).abs() < 2.0, "allargato dal bordo sinistro: {f2:?}");
+    assert!((f2.2 - (pw + 95.0)).abs() < 2.0, "allargato dal bordo sinistro: {f2:?}");
     foto(&mut s, "spazio-4-pannello-spostato");
     // Rimetti com'era.
     s.act(Act::LabPanReset, &mut plat);

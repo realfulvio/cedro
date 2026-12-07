@@ -15,8 +15,14 @@ use crate::svs::Slide;
 pub const TESSERA: u32 = 512;
 /// Quante tessere si tengono in memoria (circa 1 MB l'una).
 const TENUTE: usize = 120;
-/// Lo zoom più grande: 4 punti dello schermo per pixel dello scanner.
-pub const Z_MAX: f32 = 4.0;
+/// Lo zoom più grande: 2 punti dello schermo per pixel dello scanner (su un vetrino a 20× arriva a 40×;
+/// oltre sarebbe solo ingrandimento digitale, sfocato).
+pub const Z_MAX: f32 = 2.0;
+
+/// Lo zoom più grande per questo riquadro: `Z_MAX`, ma su un'immagine piccola almeno 4 volte l'intero.
+pub fn z_max(fit: f32) -> f32 {
+    Z_MAX.max(fit * 4.0)
+}
 
 /// Chiave di una tessera: livello, colonna, riga.
 pub type Chiave = (usize, u32, u32);
@@ -152,7 +158,7 @@ impl Vetrino {
             v.cx = w0 / 2.0;
             v.cy = h0 / 2.0;
         }
-        v.z = v.z.clamp(fit, Z_MAX.max(fit));
+        v.z = v.z.clamp(fit, z_max(fit));
         let (hw, hh) = (v.zona.2 / 2.0 / v.z, v.zona.3 / 2.0 / v.z);
         v.cx = if hw * 2.0 >= w0 { w0 / 2.0 } else { v.cx.clamp(hw, w0 - hw) };
         v.cy = if hh * 2.0 >= h0 { h0 / 2.0 } else { v.cy.clamp(hh, h0 - hh) };
@@ -166,7 +172,7 @@ impl Vetrino {
         let (mx, my) = (v.zona.0 + v.zona.2 / 2.0, v.zona.1 + v.zona.3 / 2.0);
         let (ix, iy) = (v.cx + (px - mx) / v.z, v.cy + (py - my) / v.z);
         let fit = Self::intero(&m, v.zona);
-        v.z = (v.z * k).clamp(fit, Z_MAX.max(fit));
+        v.z = (v.z * k).clamp(fit, z_max(fit));
         v.cx = ix - (px - mx) / v.z;
         v.cy = iy - (py - my) / v.z;
         v.intero = (v.z - fit).abs() <= fit * 1e-3;

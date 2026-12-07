@@ -746,6 +746,11 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                     Cursor::Arrow => IDC_ARROW,
                     Cursor::Hand => IDC_HAND,
                     Cursor::Text => IDC_IBEAM,
+                    Cursor::ResizeEW => IDC_SIZEWE,
+                    Cursor::ResizeNS => IDC_SIZENS,
+                    Cursor::ResizeNESW => IDC_SIZENESW,
+                    Cursor::ResizeNWSE => IDC_SIZENWSE,
+                    Cursor::Move => IDC_SIZEALL,
                 };
                 if let Ok(cur) = LoadCursorW(None, id) {
                     SetCursor(Some(cur));

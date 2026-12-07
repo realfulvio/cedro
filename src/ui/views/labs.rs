@@ -721,13 +721,24 @@ fn pannello(f: &mut Frame, app: &App, r: R, home: bool) {
     if float && !mini {
         let k = crate::ui::core::HitKind::Slider;
         let (x0, y0, w, h) = r;
-        for (zona, lati) in [((x0, y0 + 16.0, 8.0, h - 32.0), 1u8), ((x0 + w - 8.0, y0 + 16.0, 8.0, h - 32.0), 2), ((x0 + 16.0, y0 + h - 7.0, w - 32.0, 7.0), 4), ((x0, y0 + h - 16.0, 16.0, 16.0), 5), ((x0 + w - 16.0, y0 + h - 16.0, 16.0, 16.0), 6)] {
+        // Larghi: metà dentro e metà fuori dal bordo, così non si manca di un pixel (e fuori non si prende
+        // l'immagine sotto per sbaglio).
+        let (fuori, dentro, ang) = (8.0, 8.0, 22.0);
+        let spes = fuori + dentro;
+        for (zona, lati) in [
+            ((x0 - fuori, y0 + 16.0, spes, h - 16.0 - ang), 1u8),
+            ((x0 + w - dentro, y0 + 16.0, spes, h - 16.0 - ang), 2),
+            ((x0 + ang, y0 + h - dentro, w - 2.0 * ang, spes), 4),
+            ((x0 - fuori, y0 + h - ang, ang + fuori, ang + fuori), 5),
+            ((x0 + w - ang, y0 + h - ang, ang + fuori, ang + fuori), 6),
+        ] {
             let act = Act::LabPanSize(lati);
             let caldo = f.hovered(&act) || f.ui.drag.as_ref().is_some_and(|d| d.0 == act);
             if caldo {
                 match lati {
-                    1 | 2 => f.p.rrect(zona.0 + 2.0, y0 + h * 0.4, 4.0, h * 0.2, 2.0, Some(deep), None),
-                    4 => f.p.rrect(x0 + w * 0.4, zona.1 + 1.5, w * 0.2, 4.0, 2.0, Some(deep), None),
+                    1 => f.p.rrect(x0 + 2.0, y0 + h * 0.4, 4.0, h * 0.2, 2.0, Some(deep), None),
+                    2 => f.p.rrect(x0 + w - 6.0, y0 + h * 0.4, 4.0, h * 0.2, 2.0, Some(deep), None),
+                    4 => f.p.rrect(x0 + w * 0.4, y0 + h - 6.0, w * 0.2, 4.0, 2.0, Some(deep), None),
                     _ => {}
                 }
             }
@@ -1128,12 +1139,41 @@ fn libera(r: R, panel: Option<R>) -> R {
     if p.3 < r.3 * 0.45 {
         return r;
     }
-    let destra = p.0 + p.2 / 2.0 > r.0 + r.2 / 2.0;
-    let l = if destra { (r.0, r.1, p.0 - PAD - r.0, r.3) } else { (p.0 + p.2 + PAD, r.1, r.0 + r.2 - p.0 - p.2 - PAD, r.3) };
+    // Solo un pannello appoggiato a un lato toglie quel lato; portato in mezzo galleggia sopra l'immagine,
+    // che resta intera sotto (altrimenti «Intero» la rimpicciolirebbe nella striscia accanto).
+    let destra = p.0 + p.2 >= r.0 + r.2 - PAD - 8.0;
+    let sinistra = p.0 <= r.0 + PAD + 8.0;
+    let l = if destra {
+        (r.0, r.1, p.0 - PAD - r.0, r.3)
+    } else if sinistra {
+        (p.0 + p.2 + PAD, r.1, r.0 + r.2 - p.0 - p.2 - PAD, r.3)
+    } else {
+        return r;
+    };
     if l.2 < 260.0 {
         r
     } else {
         l
+    }
+}
+
+/// Dove sta una striscia alta `h` a partire da `y` (l'elenco in basso, la pillola in alto) con il pannello
+/// sopra: se lo tocca, dal lato dove c'è più posto (almeno 260 punti), altrimenti larga tutto e il pannello
+/// le passa sopra. Restituisce x e larghezza.
+fn accanto(r: R, panel: Option<R>, y: f32, h: f32) -> (f32, f32) {
+    let tutta = (r.0 + PAD, r.2 - 2.0 * PAD);
+    let Some(p) = panel else { return tutta };
+    if p.1 >= y + h || p.1 + p.3 <= y {
+        return tutta;
+    }
+    let sx = p.0 - PAD - (r.0 + PAD);
+    let dx = r.0 + r.2 - PAD - (p.0 + p.2 + PAD);
+    if sx >= 260.0 {
+        (r.0 + PAD, sx)
+    } else if dx >= 260.0 {
+        (p.0 + p.2 + PAD, dx)
+    } else {
+        tutta
     }
 }
 
@@ -1204,16 +1244,19 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
         }
         _ => viewer(f, app, i, area),
     }
-    let l = libera(r, panel.filter(|p| p.1 + p.3 > r.1 + r.3 - low - 30.0));
-    let lista = (r.0 + PAD, r.1 + r.3 - PAD - low, l.0 + l.2 - r.0 - 2.0 * PAD, low);
+    let ly = r.1 + r.3 - PAD - low;
+    let (lx, lw) = accanto(r, panel, ly, low);
+    let lista = (lx, ly, lw, low);
     if vetro {
         if let Some(v) = &app.vetrino {
-            super::vetrino::sopra(f, app, i, v, r, if solo { r.1 + r.3 - PAD } else { lista.1 - 10.0 });
+            let (mx, _) = accanto(r, panel, r.1 + 56.0, 280.0);
+            super::vetrino::sopra(f, app, i, v, r, mx - PAD + 12.0, if solo { r.1 + r.3 - PAD } else { lista.1 - 10.0 });
         }
     } else {
         geom_set(|g| g.mappa = None);
     }
-    pillola_nome(f, app, i, (r.0 + PAD, r.1 + PAD, l.2.min(r.2) - 2.0 * PAD), vetro);
+    let (px, pw) = accanto(r, panel, r.1 + PAD, 38.0);
+    pillola_nome(f, app, i, (px, r.1 + PAD, pw), vetro);
     if solo {
         return;
     }
@@ -1232,7 +1275,8 @@ fn pillola_nome(f: &mut Frame, app: &App, i: usize, r: (f32, f32, f32), vetro: b
     let (x, y, max_w) = r;
     let h = 38.0;
     let solo = f.ui.lab_solo;
-    let label = if solo { "Torna ai pannelli" } else { "Solo l'immagine" };
+    let foto = vetro || app.files[i].kind == Kind::Image;
+    let label = if solo { "Torna ai pannelli" } else if foto { "Solo l'immagine" } else { "Solo l'anteprima" };
     let lw = f.measure(label, 13.0, BOLD);
     let kw = f.measure(&crate::i18n::lit("Tab"), 11.0, BOLD) + 12.0;
     let bw = 12.0 + 17.0 + 7.0 + lw + 8.0 + kw + 6.0;
@@ -1349,7 +1393,7 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
         f.hit((x - 7.0, y - 7.0, 32.0, 32.0), act);
     };
     cb(f, x0 + 2.0, hy + 6.0, all, Act::CheckAll);
-    let head = if vis.len() == 1 { tt(&format!("{n_on} scelto su 1")) } else { tt(&format!("{n_on} scelti su {}", vis.len())) };
+    let head = if vis.len() == 1 { tt(&format!("{n_on} scelto su 1")) } else if n_on == 1 { tt(&format!("{n_on} scelto su {}", vis.len())) } else { tt(&format!("{n_on} scelti su {}", vis.len())) };
     f.p.text("File", x0 + 32.0, hy, 60.0, 30.0, 15.0, BOLD, LABS_INK, Align::Left);
     let fw = f.measure("File", 15.0, BOLD);
     f.p.text(&head, x0 + 32.0 + fw + 10.0, hy, 160.0, 30.0, 13.5, SANS, LABS_MUTED, Align::Left);
@@ -1989,6 +2033,10 @@ pub(crate) fn go_label_labs(app: &App) -> String {
 fn salva_come(app: &App) -> Option<(String, bool, bool)> {
     let vis = app.visible();
     let i = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
+    // Se il file evidenziato non è tra quelli spuntati, il nome d'esempio è del primo che si convertirà.
+    let todo = app.todo();
+    let dati = app.strum_corrente().is_some() || app.cito_corrente().is_some() || app.seq_corrente().is_some();
+    let i = if dati || todo.is_empty() || todo.contains(&i) || app.files[i].state == FileState::Failed || app.is_fresh_done(i) { i } else { todo[0] };
     let file = &app.files[i];
     match file.state {
         FileState::Failed => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), true, false)),
@@ -2161,7 +2209,8 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
     f.hline(r.0 + 1.0, y, r.2 - 2.0);
     // A lavoro finito, sotto l'esito, il testo del lavoro da incollare nel quaderno di laboratorio.
     let quaderno = app.lavoro_appena && app.finished() && !app.lavori.is_empty();
-    let foot_h = if quaderno { FOOT + 44.0 } else { FOOT };
+    // Con l'avviso («Fatto: 1 file.») il piede si allunga di una riga: così non copre «Salva come…».
+    let foot_h = FOOT + if quaderno { 44.0 } else { 0.0 } + if app.notice.is_some() { AVVISO } else { 0.0 };
     let foot_y = r.1 + r.3 - foot_h;
     let body = (r.0 + 1.0, y + 1.0, r.2 - 2.0, foot_y - y - 1.0);
     if let Some((j, l)) = app.strum_corrente() {
@@ -2181,6 +2230,8 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
 
 /// L'altezza del piede del pannello: «Salva in» e «Se c'è già», il pulsante, la riga sotto.
 const FOOT: f32 = 150.0;
+/// La riga in più del piede quando c'è l'avviso.
+const AVVISO: f32 = 38.0;
 
 /// Il piede fermo del pannello: dove salva e che cosa fa se il file c'è già, il pulsante, e sotto come si
 /// chiamerà quello che esce (o l'esito, o l'avviso).
@@ -2190,26 +2241,32 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb,
     f.hline(r.0 + 1.0, foot_y, r.2 - 2.0);
     let mut fy = foot_y + 9.0;
     // «Salva in» e «Se c'è già» affiancati: il nome piccolo sopra, il menu sotto (si legge tutto).
-    let half = ((w - 8.0) / 2.0).floor();
+    // «Se c'è già» ha parole corte: gli basta la più lunga; il resto va a «Salva in» (la cartella è lunga).
+    let corta = ["Aggiungi -2", "Sostituisci", "Salta", "Chiedi"].iter().map(|t| f.measure(t, 12.5, SANS)).fold(0.0f32, f32::max) + 56.0;
+    let ew = corta.clamp(96.0, ((w - 8.0) / 2.0).floor());
+    let half = (w - 8.0 - ew).floor();
     f.icon(ic::FOLDER, x, fy + 1.0, 12.0, pal.muted);
     f.text("Salva in", x + 16.0, fy - 1.0, half - 16.0, 15.0, 11.5, SEMI, pal.muted);
-    f.text("Se c'è già", x + half + 8.0, fy - 1.0, half, 15.0, 11.5, SEMI, pal.muted);
+    f.text("Se c'è già", x + half + 8.0, fy - 1.0, ew, 15.0, 11.5, SEMI, pal.muted);
     fy += 16.0;
-    super::dest_select(f, app, (x, fy, half, 32.0), 13.0);
-    super::exists_select(f, app, (x + half + 8.0, fy, half, 32.0), 13.0);
+    super::dest_select(f, app, (x, fy, half, 32.0), 12.5);
+    super::exists_select(f, app, (x + half + 8.0, fy, ew, 32.0), 12.5);
     fy += 40.0;
     let go = (x, fy, w, 44.0);
     go_button(f, app, go, deep);
-    let sotto = go.1 + go.3 + 6.0;
-    if !super::notice(f, app, (x - 6.0, sotto, w + 12.0, 40.0), 13.0) {
+    let mut sotto = go.1 + go.3 + 6.0;
+    if super::notice(f, app, (x - 6.0, sotto, w + 12.0, AVVISO - 4.0), 13.0) {
+        sotto += AVVISO;
+    }
+    {
         if app.busy() {
-            super::go_extras(f, app, (go.0, go.1, go.2, go.3 + 4.0), false);
+            super::go_extras(f, app, (go.0, sotto - 6.0 - go.3, go.2, go.3 + 4.0), false);
         } else {
             let mut righe = 1;
             if app.finished() {
                 // A lavoro finito sotto c'è anche «Ricomincia»: l'esito sta su una riga.
                 righe = 1;
-                super::go_extras(f, app, (go.0, go.1, go.2, go.3 + 22.0), false);
+                super::go_extras(f, app, (go.0, sotto - 6.0 - go.3, go.2, go.3 + 22.0), false);
             }
             if let Some((testo, err, ok)) = salva_come(app) {
                 let c = if err { pal.bad } else if ok { pal.ok } else { pal.muted };
@@ -2219,7 +2276,7 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb,
     }
     if quaderno {
         let label = if app.lavoro_appena_copiato { "Copiato" } else { "Copia per il quaderno" };
-        f.button((x, go.1 + go.3 + 50.0, w, 36.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 13.5, Act::QuadernoUltimo);
+        f.button((x, sotto + 44.0, w, 36.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 13.5, Act::QuadernoUltimo);
     }
 }
 

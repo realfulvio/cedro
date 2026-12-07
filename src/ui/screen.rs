@@ -54,6 +54,12 @@ pub enum Cursor {
     Arrow,
     Hand,
     Text,
+    /// Le frecce per allargare (←→), allungare (↑↓) e gli angoli (↙↗, ↖↘); la croce per spostare.
+    ResizeEW,
+    ResizeNS,
+    ResizeNESW,
+    ResizeNWSE,
+    Move,
 }
 
 /// I tasti che contano.
@@ -402,12 +408,31 @@ impl Screen {
     }
 
     pub fn cursor_at(&self, x: f32, y: f32) -> Cursor {
+        // Mentre si trascina un bordo il puntatore resta quello del bordo, anche se esce dalla sua striscia.
+        if let Some(d) = &self.ui.drag {
+            if let Some(c) = Self::cursor_of(&d.0) {
+                return c;
+            }
+        }
         match self.hit_at(x, y) {
             Some(h) if h.kind == HitKind::Text => Cursor::Text,
             Some(h) if h.act == Act::Nothing => Cursor::Arrow,
-            Some(_) => Cursor::Hand,
+            Some(h) => Self::cursor_of(&h.act).unwrap_or(Cursor::Hand),
             None => Cursor::Arrow,
         }
+    }
+
+    /// Il puntatore dei bordi e delle maniglie: dice che cosa succede trascinando.
+    fn cursor_of(act: &Act) -> Option<Cursor> {
+        Some(match act {
+            Act::SideGrip | Act::LabRailGrip | Act::LabSideGrip => Cursor::ResizeEW,
+            Act::LabPanSize(1 | 2) => Cursor::ResizeEW,
+            Act::LabPanSize(4) => Cursor::ResizeNS,
+            Act::LabPanSize(5) => Cursor::ResizeNESW,
+            Act::LabPanSize(_) => Cursor::ResizeNWSE,
+            Act::LabPanMove => Cursor::Move,
+            _ => return None,
+        })
     }
 
     /// Il mouse si muove: vero se cambia qualcosa da ridisegnare.

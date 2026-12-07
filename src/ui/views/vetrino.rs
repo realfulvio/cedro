@@ -135,13 +135,13 @@ pub(super) fn vetro(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, zona:
 
 /// Sopra il vetrino: la panoramica con lo zoom (in alto a sinistra, sotto la pillola del nome) e la barra
 /// di scala in basso a sinistra, appena sopra `fondo`.
-pub(super) fn sopra(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, fondo: f32) {
+pub(super) fn sopra(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, x0: f32, fondo: f32) {
     let Some(m) = v.misure() else { return };
     let vista = *v.vista.borrow();
     let (w0, h0) = m.pieno();
     let (mw, mh) = MAPPA;
     let pad = 5.0;
-    let x = r.0 + 12.0;
+    let x = x0;
     let y = r.1 + 56.0;
     let card_w = mw + 2.0 * pad;
     let righe = 3.0 * 26.0 + 2.0 * 4.0;
@@ -220,7 +220,7 @@ pub(super) fn sopra(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, fondo
         let label = crate::i18n::lit(&label);
         let tw = f.measure(&label, 11.5, BOLD);
         let w = len.max(tw) + 16.0;
-        let b = (r.0 + 14.0, fondo - 36.0, w, 34.0);
+        let b = (x0 + 2.0, fondo - 36.0, w, 34.0);
         f.p.shadow(b.0, b.1, b.2, b.3, 9.0, 8.0, 0.25, 3.0);
         f.p.rrect_a(b.0, b.1, b.2, b.3, 9.0, WHITE, 0.82);
         let ink = (0x2A, 0x1F, 0x36);
