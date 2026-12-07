@@ -34,6 +34,10 @@ pub struct Loaded {
     pub citometria: Option<Arc<crate::citometria::Fcs>>,
     /// Una corsa Sanger (AB1, SCF).
     pub sequenza: Option<Arc<crate::sequenze::Sanger>>,
+    /// Una corsa di elettroforesi Agilent (TapeStation, Bioanalyzer, Fragment Analyzer), con i file letti insieme.
+    pub elettroforesi: Option<Arc<crate::elettroforesi::Corsa>>,
+    /// Le annotazioni di QuPath (.geojson) abbinate al vetrino.
+    pub annotazioni: Option<Arc<crate::qupath::Annotazioni>>,
     /// Perché un file di citometria o di sequenze non si è potuto leggere.
     pub errore_lab: Option<String>,
 }
@@ -229,7 +233,11 @@ fn info(path: &Path) -> Loaded {
             if crate::svs::is_slide(path) {
                 out.slide = crate::svs::Slide::open(path).ok().map(|s| SlideInfo::of(&s));
             }
-            if crate::imgfmt::sniff_file(path) == Some("dcm") || matches!(engine::extension(path).as_str(), "dcm" | "dicom") {
+            if out.slide.is_some() {
+                // Un vetrino DICOM è un vetrino, non una radiografia. Le annotazioni di QuPath accanto (o
+                // abbinate a mano) si leggono subito: il pannello dice quante sono e di che classi.
+                out.annotazioni = crate::qupath::abbinate(path).and_then(|g| crate::qupath::leggi(&g).ok()).map(Arc::new);
+            } else if crate::imgfmt::sniff_file(path) == Some("dcm") || matches!(engine::extension(path).as_str(), "dcm" | "dicom") {
                 out.dicom = crate::dicom::DicomFile::open(path).ok().map(|f| DicomInfo::of(&f));
             } else if crate::microscopia::is_stack(path) {
                 out.micro = crate::microscopia::Pila::open(path).ok().map(|p| MicroInfo::of(&p));
@@ -242,11 +250,18 @@ fn info(path: &Path) -> Loaded {
             }
         }
         Kind::Text | Kind::Doc => {
-            if kind == Kind::Text {
+            // Prima l'elettroforesi: l'XML di TapeStation o Bioanalyzer, il CSV di ProSize.
+            if kind == Kind::Text && crate::elettroforesi::e_elettroforesi(path) {
+                match crate::elettroforesi::leggi(path) {
+                    Ok(c) => out.elettroforesi = Some(Arc::new(c)),
+                    Err(e) => out.errore_lab = Some(e),
+                }
+            }
+            if kind == Kind::Text && out.elettroforesi.is_none() {
                 out.strumento = super::strumenti::leggi(path, out.bytes);
             }
             // L'export di uno strumento è una tabella di misure, non un documento da sfogliare: niente «2 pagine».
-            if out.strumento.is_none() {
+            if out.strumento.is_none() && out.elettroforesi.is_none() {
                 out.pages = super::preview::page_count(path);
             }
         }
@@ -268,7 +283,15 @@ fn info(path: &Path) -> Loaded {
             out.about = Some(super::preview::about_other(path));
             // Lo ZIP di un export (QuantStudio Absolute Q) è un file di strumento.
             if engine::extension(path) == "zip" {
-                out.strumento = super::strumenti::leggi(path, out.bytes);
+                // Lo ZIP di export di ProSize (Fragment Analyzer, Femto Pulse) è una corsa di elettroforesi.
+                if crate::elettroforesi::e_elettroforesi(path) {
+                    match crate::elettroforesi::leggi(path) {
+                        Ok(c) => out.elettroforesi = Some(Arc::new(c)),
+                        Err(e) => out.errore_lab = Some(e),
+                    }
+                } else {
+                    out.strumento = super::strumenti::leggi(path, out.bytes);
+                }
             }
         }
     }

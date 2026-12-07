@@ -73,6 +73,12 @@ pub fn misure(w: u32, h: u32) -> Vec<(u32, u32)> {
 
 /// Scrive il vetrino `path` (letto in `s`) come vetrino piramidale in `out`.
 pub fn scrivi(s: &Slide, path: &Path, out: &Path, stile: Stile, scelte: Scelte, avanzamento: &dyn Fn(f32)) -> Result<Fatto, String> {
+    scrivi_con_roi(s, path, out, stile, scelte, None, avanzamento)
+}
+
+/// Come `scrivi`, con le regioni (ROI) da mettere nell'OME-XML: le forme e i riferimenti
+/// dell'immagine (vedi `qupath::ome_roi`). Per gli SVS non contano.
+pub fn scrivi_con_roi(s: &Slide, path: &Path, out: &Path, stile: Stile, scelte: Scelte, roi: Option<&(String, String)>, avanzamento: &dyn Fn(f32)) -> Result<Fatto, String> {
     let pieno = s.full();
     let (w0, h0) = (pieno.width, pieno.height);
     let livelli = misure(w0, h0);
@@ -103,7 +109,7 @@ pub fn scrivi(s: &Slide, path: &Path, out: &Path, stile: Stile, scelte: Scelte, 
         let etichetta = extra(scelte.etichetta, s.label);
         let macro_ = extra(scelte.macro_, s.macro_image);
         let fatto = Fatto { livelli: livelli.clone(), byte: 0, etichetta: etichetta.is_some(), macro_: macro_.is_some() };
-        sc.chiudi(stile, s, &mini, etichetta.as_ref(), macro_.as_ref())?;
+        sc.chiudi(stile, s, &mini, etichetta.as_ref(), macro_.as_ref(), roi)?;
         Ok(fatto)
     })();
     match fatto {
@@ -371,7 +377,7 @@ impl<W: Write + Seek> Scrittore<W> {
     }
 
     /// Le pagine in fondo e l'indirizzo della prima nell'intestazione.
-    fn chiudi(&mut self, stile: Stile, s: &Slide, mini: &image::RgbImage, etichetta: Option<&image::RgbImage>, macro_: Option<&image::RgbImage>) -> Result<(), String> {
+    fn chiudi(&mut self, stile: Stile, s: &Slide, mini: &image::RgbImage, etichetta: Option<&image::RgbImage>, macro_: Option<&image::RgbImage>, roi: Option<&(String, String)>) -> Result<(), String> {
         let mpp = s.mpp.filter(|m| *m > 0.0 && m.is_finite());
         let (w0, h0) = (self.livelli[0].w, self.livelli[0].h);
         let q = self.qualita;
@@ -425,7 +431,7 @@ impl<W: Write + Seek> Scrittore<W> {
                 if let Some(m) = macro_ {
                     immagini.push(("macro", m.width(), m.height()));
                 }
-                let mut v = self.voci_livello(0, &ome_xml(&immagini, mpp), mpp, false);
+                let mut v = self.voci_livello(0, &ome_xml(&immagini, mpp, roi), mpp, false);
                 if !sotto.is_empty() {
                     let tipo: u16 = if self.big { 18 } else { 13 };
                     let b: Vec<u8> = sotto.iter().flat_map(|&o| self.parola(o)).collect();
@@ -498,7 +504,7 @@ fn risoluzione(mpp: f64) -> Vec<Voce> {
 }
 
 /// L'OME-XML della pagina piena: un'immagine per pagina della catena (vetrino, etichetta, macro).
-fn ome_xml(immagini: &[(&str, u32, u32)], mpp: Option<f32>) -> String {
+fn ome_xml(immagini: &[(&str, u32, u32)], mpp: Option<f32>, roi: Option<&(String, String)>) -> String {
     let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?><OME xmlns=\"http://www.openmicroscopy.org/Schemas/OME/2016-06\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.openmicroscopy.org/Schemas/OME/2016-06 http://www.openmicroscopy.org/Schemas/OME/2016-06/ome.xsd\" Creator=\"Cedro\">");
     for (i, (nome, w, h)) in immagini.iter().enumerate() {
         let fisico = match (i, mpp) {
@@ -506,8 +512,16 @@ fn ome_xml(immagini: &[(&str, u32, u32)], mpp: Option<f32>) -> String {
             _ => String::new(),
         };
         x.push_str(&format!(
-            "<Image ID=\"Image:{i}\" Name=\"{nome}\"><Pixels ID=\"Pixels:{i}\" DimensionOrder=\"XYCZT\" Type=\"uint8\" SizeX=\"{w}\" SizeY=\"{h}\" SizeC=\"3\" SizeZ=\"1\" SizeT=\"1\" Interleaved=\"true\"{fisico}><Channel ID=\"Channel:{i}:0\" SamplesPerPixel=\"3\"><LightPath/></Channel><TiffData IFD=\"{i}\" PlaneCount=\"1\"/></Pixels></Image>"
+            "<Image ID=\"Image:{i}\" Name=\"{nome}\"><Pixels ID=\"Pixels:{i}\" DimensionOrder=\"XYCZT\" Type=\"uint8\" SizeX=\"{w}\" SizeY=\"{h}\" SizeC=\"3\" SizeZ=\"1\" SizeT=\"1\" Interleaved=\"true\"{fisico}><Channel ID=\"Channel:{i}:0\" SamplesPerPixel=\"3\"><LightPath/></Channel><TiffData IFD=\"{i}\" PlaneCount=\"1\"/></Pixels>{}</Image>",
+            match (i, roi) {
+                (0, Some((_, rif))) => rif.as_str(),
+                _ => "",
+            }
         ));
+    }
+    // Le regioni vengono dopo le immagini, come vuole lo schema OME.
+    if let Some((forme, _)) = roi {
+        x.push_str(forme);
     }
     x.push_str("</OME>");
     x

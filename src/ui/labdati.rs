@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::core::R;
 use super::model::{App, Lab};
 use crate::citometria::{self, Asse, Fcs, Gate, Scala};
+use crate::elettroforesi::{self as el, Corsa};
 use crate::sequenze::{self, Sanger};
 
 /// Le schede sopra un FCS.
@@ -47,6 +48,59 @@ impl VistaSeq {
             VistaSeq::Qualita => "Qualità",
         }
     }
+}
+
+/// Le schede sopra una corsa di elettroforesi.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum VistaElet {
+    Elettroferogramma,
+    Gel,
+    Picchi,
+    Campioni,
+    Strumento,
+}
+
+impl VistaElet {
+    pub const TUTTE: [VistaElet; 5] = [VistaElet::Elettroferogramma, VistaElet::Gel, VistaElet::Picchi, VistaElet::Campioni, VistaElet::Strumento];
+
+    pub fn nome(self) -> &'static str {
+        match self {
+            VistaElet::Elettroferogramma => "Elettroferogramma",
+            VistaElet::Gel => "Gel",
+            VistaElet::Picchi => "Picchi",
+            VistaElet::Campioni => "Campioni",
+            VistaElet::Strumento => "Strumento",
+        }
+    }
+}
+
+/// Le uscite di una corsa di elettroforesi.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum EsceElet {
+    Excel,
+    Pdf,
+    Png,
+    Csv,
+    Asm,
+}
+
+/// I comandi della pagina dell'elettroforesi.
+#[derive(Clone, PartialEq, Debug)]
+pub enum EletAct {
+    Vista(VistaElet),
+    /// Il campione che si guarda (indice nella corsa).
+    Campione(usize),
+    Sovrapponi,
+    Esce(EsceElet),
+    /// L'asse orizzontale in dimensione (true) o nel tempo di migrazione.
+    AsseDimensione(bool),
+    /// Nel PDF i campioni sovrapposti (true) o uno per pagina.
+    PdfSovrapposti(bool),
+    Marker,
+    GelAccanto,
+    SegnaSotto,
+    Dimero,
+    Controlla,
 }
 
 /// Le uscite di un FCS.
@@ -138,6 +192,87 @@ impl Default for Seq {
     }
 }
 
+/// Le annotazioni di QuPath sui vetrini: che cosa esce in più (misure, ritagli, GeoJSON, regioni
+/// dentro l'OME-TIFF) e le classi spente (quelle che non si usano).
+#[derive(Clone, Debug)]
+pub struct Qp {
+    pub uscite: [bool; 4],
+    pub spente: std::collections::BTreeSet<String>,
+}
+
+impl Default for Qp {
+    fn default() -> Qp {
+        Qp { uscite: [true, false, false, false], spente: Default::default() }
+    }
+}
+
+/// I comandi delle annotazioni di QuPath.
+#[derive(Clone, PartialEq, Debug)]
+pub enum QpAct {
+    /// 0 misure, 1 ritagli, 2 GeoJSON, 3 regioni dentro l'OME-TIFF.
+    Uscita(u8),
+    Classe(String),
+    /// Sceglie a mano il .geojson del vetrino in evidenza.
+    Abbina,
+    /// Toglie l'abbinamento fatto a mano.
+    Separa,
+}
+
+/// Lo stato dell'elettroforesi: le scelte comuni a tutte le corse e il campione che si guarda.
+#[derive(Clone, Debug)]
+pub struct Elet {
+    pub scelte: el::Scelte,
+    pub vista: VistaElet,
+    /// Il campione che si guarda (indice nella corsa) e la corsa a cui si riferisce: un'altra corsa riparte dal primo.
+    pub campione: usize,
+    pub file: Option<std::path::PathBuf>,
+    /// Tutti i campioni sovrapposti nell'elettroferogramma.
+    pub sovrapponi: bool,
+    /// Quello che si è scritto nei campi: la regione («200–700») e le soglie (verde da, giallo da).
+    pub testo_regione: String,
+    pub testo_verde: String,
+    pub testo_giallo: String,
+}
+
+impl Default for Elet {
+    fn default() -> Elet {
+        let scelte = el::Scelte::default();
+        let (v, g) = scelte.soglie;
+        Elet { scelte, vista: VistaElet::Elettroferogramma, campione: 0, file: None, sovrapponi: false, testo_regione: String::new(), testo_verde: numero_breve(v), testo_giallo: numero_breve(g) }
+    }
+}
+
+fn numero_breve(v: f64) -> String {
+    if v.fract() == 0.0 {
+        format!("{v:.0}")
+    } else {
+        format!("{v}").replace('.', ",")
+    }
+}
+
+fn leggi_numero(t: &str) -> Option<f64> {
+    let t = t.trim().replace(' ', "");
+    // «7,5» e «7.5» sono sette e mezzo; «1.000» e «1.000,5» hanno il punto delle migliaia.
+    let t = if t.contains(',') {
+        t.replace('.', "").replace(',', ".")
+    } else if t.contains('.') && t.split('.').skip(1).all(|g| g.len() == 3) {
+        t.replace('.', "")
+    } else {
+        t
+    };
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// «200–700», «200-700», «200 a 700»: la regione, con il più piccolo per primo. Vuoto o sbagliato: nessuna.
+pub fn leggi_regione(t: &str) -> Option<(f64, f64)> {
+    let t = t.trim().trim_end_matches(|c: char| c.is_alphabetic() || c.is_whitespace());
+    let parti: Vec<&str> = t.split(['–', '-', '—', '/', ';']).map(str::trim).filter(|p| !p.is_empty()).collect();
+    let parti: Vec<&str> = if parti.len() == 2 { parti } else { t.split(" a ").map(str::trim).filter(|p| !p.is_empty()).collect() };
+    let [a, b] = parti[..] else { return None };
+    let (a, b) = (leggi_numero(a.trim_end_matches(|c: char| c.is_alphabetic() || c.is_whitespace()))?, leggi_numero(b)?);
+    (a > 0.0 && b > 0.0 && a != b).then(|| (a.min(b), a.max(b)))
+}
+
 /// Quante basi si vedono per schermata sul cromatogramma, in una larghezza `w`.
 pub fn basi_per_vista(w: f32) -> usize {
     ((w / 13.0).floor() as usize).max(20)
@@ -162,6 +297,148 @@ impl App {
         let vis = self.visible();
         let i = self.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
         Some((i, self.media_of(&self.files[i].path)?.sequenza.clone()?))
+    }
+
+    /// Le classi accese da passare al motore (None: tutte).
+    pub fn qp_classi(&self) -> Option<Vec<String>> {
+        if self.qp.spente.is_empty() {
+            return None;
+        }
+        let mut v: Vec<String> = Vec::new();
+        for f in &self.files {
+            if let Some(a) = self.media_of(&f.path).and_then(|m| m.annotazioni.as_ref()) {
+                for c in a.classi(None) {
+                    if !self.qp.spente.contains(&c.nome) && !v.contains(&c.nome) {
+                        v.push(c.nome);
+                    }
+                }
+            }
+        }
+        // Tutte spente: una classe che non c'è, così non esce niente invece di tutto.
+        if v.is_empty() {
+            v.push("\u{0}".into());
+        }
+        Some(v)
+    }
+
+    /// Il vetrino in evidenza, con le sue annotazioni se ne ha.
+    pub fn qp_vetrino(&self) -> Option<(usize, Option<Arc<crate::qupath::Annotazioni>>)> {
+        let vis = self.visible();
+        let i = self.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
+        let m = self.media_of(&self.files[i].path)?;
+        m.slide.as_ref()?;
+        Some((i, m.annotazioni.clone()))
+    }
+
+    pub fn qp_act(&mut self, a: QpAct) {
+        match a {
+            QpAct::Uscita(k) => {
+                if let Some(u) = self.qp.uscite.get_mut(k as usize) {
+                    *u = !*u;
+                }
+            }
+            QpAct::Classe(c) => {
+                if !self.qp.spente.remove(&c) {
+                    self.qp.spente.insert(c);
+                }
+            }
+            QpAct::Abbina => {}
+            QpAct::Separa => {
+                if let Some((i, _)) = self.qp_vetrino() {
+                    let p = self.files[i].path.clone();
+                    crate::qupath::separa(&p);
+                    self.loader.request(&p);
+                }
+            }
+        }
+    }
+
+    /// I .geojson arrivati con i file: ognuno va al vetrino con lo stesso nome, o a quello in evidenza
+    /// (o all'unico in coda). Restituisce quanti se ne sono abbinati.
+    pub fn qp_abbina_file(&mut self, geo: &[std::path::PathBuf]) -> usize {
+        let vetrini: Vec<std::path::PathBuf> = self.files.iter().filter(|f| self.media_of(&f.path).is_some_and(|m| m.slide.is_some()) || crate::svs::is_slide(&f.path)).map(|f| f.path.clone()).collect();
+        let scelto = self.qp_vetrino().map(|(i, _)| self.files[i].path.clone()).or_else(|| (vetrini.len() == 1).then(|| vetrini[0].clone()));
+        let mut n = 0;
+        for g in geo {
+            let radice = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default().split('.').next().unwrap_or("").to_string();
+            let per_nome = vetrini.iter().find(|v| radice(v) == radice(g)).cloned();
+            let Some(v) = per_nome.or_else(|| scelto.clone()) else { continue };
+            crate::qupath::abbina(&v, g);
+            self.loader.request(&v);
+            n += 1;
+        }
+        if n < geo.len() {
+            self.notice = Some(super::model::Notice { text: "Le annotazioni di QuPath vanno con un vetrino: aggiungi prima il vetrino, poi il .geojson.".into(), error: false });
+        }
+        n
+    }
+
+    /// Il file in evidenza, se è una corsa di elettroforesi letta e la pagina è «Converti dati e piastre».
+    pub fn elet_corrente(&self) -> Option<(usize, Arc<Corsa>)> {
+        if self.lab != Lab::Dati {
+            return None;
+        }
+        let vis = self.visible();
+        let i = self.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
+        Some((i, self.media_of(&self.files[i].path)?.elettroforesi.clone()?))
+    }
+
+    /// Il file è una corsa di elettroforesi già letta (esce con le uscite dell'elettroforesi).
+    pub fn elet_di(&self, p: &std::path::Path) -> bool {
+        self.media_of(p).is_some_and(|m| m.elettroforesi.is_some())
+    }
+
+    /// Il campione che si guarda nella corsa in evidenza: il primo vero se è un'altra corsa.
+    pub fn elet_campione(&self, i: usize, c: &Corsa) -> usize {
+        let primo = c.veri().next().map(|(k, _)| k).unwrap_or(0);
+        if self.elet.file.as_ref() != Some(&self.files[i].path) || self.elet.campione >= c.campioni.len() {
+            return primo;
+        }
+        self.elet.campione
+    }
+
+    /// Le scelte dell'elettroforesi come partono verso il motore: il PNG è quello che si guarda.
+    pub fn elet_scelte(&self) -> el::Scelte {
+        let mut s = self.elet.scelte.clone();
+        s.regione = leggi_regione(&self.elet.testo_regione);
+        let (v0, g0) = el::Scelte::default().soglie;
+        let v = leggi_numero(&self.elet.testo_verde).unwrap_or(v0);
+        let g = leggi_numero(&self.elet.testo_giallo).unwrap_or(g0);
+        s.soglie = (v.max(g), v.min(g));
+        s.png_gel = self.elet.vista == VistaElet::Gel;
+        s.png_campione = match (self.elet_corrente(), self.elet.vista) {
+            (Some((i, c)), VistaElet::Gel) => Some(self.elet_campione(i, &c)),
+            (Some((i, c)), _) if !self.elet.sovrapponi => Some(self.elet_campione(i, &c)),
+            _ => None,
+        };
+        s
+    }
+
+    pub fn elet_act(&mut self, a: EletAct) {
+        let s = &mut self.elet.scelte;
+        match a {
+            EletAct::Vista(v) => self.elet.vista = v,
+            EletAct::Campione(k) => {
+                self.elet.campione = k;
+                self.elet.sovrapponi = false;
+                self.elet.file = self.elet_corrente().map(|(i, _)| self.files[i].path.clone());
+            }
+            EletAct::Sovrapponi => self.elet.sovrapponi = !self.elet.sovrapponi,
+            EletAct::Esce(u) => match u {
+                EsceElet::Excel => s.excel = !s.excel,
+                EsceElet::Pdf => s.pdf = !s.pdf,
+                EsceElet::Png => s.png = !s.png,
+                EsceElet::Csv => s.csv = !s.csv,
+                EsceElet::Asm => s.asm = !s.asm,
+            },
+            EletAct::AsseDimensione(on) => s.asse_dimensione = on,
+            EletAct::PdfSovrapposti(on) => s.sovrapposti = on,
+            EletAct::Marker => s.marker = !s.marker,
+            EletAct::GelAccanto => s.gel_accanto = !s.gel_accanto,
+            EletAct::SegnaSotto => s.segna_sotto = !s.segna_sotto,
+            EletAct::Dimero => s.dimero = !s.dimero,
+            EletAct::Controlla => s.controlla = !s.controlla,
+        }
     }
 
     /// Le scelte della citometria come partono verso il motore: «solo il gate» vuol dire quello che si guarda.
@@ -368,6 +645,7 @@ impl App {
         match self.lab {
             Lab::Citometria => format!("{:?}|{:?}", self.cito.scelte, self.cito.mostra),
             Lab::Sequenze => format!("{:?}", self.seq.scelte),
+            Lab::Dati if self.elet_corrente().is_some() => format!("{:?}", self.elet_scelte()),
             _ => String::new(),
         }
     }
@@ -376,4 +654,22 @@ impl App {
 /// La scala dell'asse scelta, per i pulsanti.
 pub fn scale() -> [(Scala, &'static str); 2] {
     [(Scala::Logaritmica, "Logaritmica"), (Scala::Biesponenziale, "Biesponenziale")]
+}
+
+#[cfg(test)]
+mod prove {
+    use super::leggi_regione;
+
+    #[test]
+    fn la_regione_scritta_a_mano() {
+        assert_eq!(leggi_regione("200–700"), Some((200.0, 700.0)));
+        assert_eq!(leggi_regione("700 - 200 bp"), Some((200.0, 700.0)));
+        assert_eq!(leggi_regione("1.000-5.000"), Some((1000.0, 5000.0)));
+        assert_eq!(leggi_regione("150 a 5500"), Some((150.0, 5500.0)));
+        assert_eq!(leggi_regione(""), None);
+        assert_eq!(leggi_regione("200"), None);
+        assert_eq!(super::leggi_numero("7.5"), Some(7.5));
+        assert_eq!(super::leggi_numero("7,5"), Some(7.5));
+        assert_eq!(super::leggi_numero("10.000"), Some(10000.0));
+    }
 }

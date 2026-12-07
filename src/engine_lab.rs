@@ -150,3 +150,93 @@ pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
     let message = format!("{} basi → {}", p.len(), parti.join(" + "));
     Ok(Output { path: primo, message })
 }
+
+/// Una corsa di elettroforesi Agilent (TapeStation, Bioanalyzer, Fragment Analyzer): l'Excel, il rapporto
+/// in PDF, il grafico in PNG, il CSV lungo della traccia e l'Allotrope. I file letti insieme (l'XML e il
+/// CSV del segnale, i CSV di ProSize) entrano tutti nel lavoro.
+pub(super) fn elettroforesi(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    use crate::elettroforesi::{self as el, uscite};
+    let sc = &opts.elettroforesi;
+    if !sc.esce_qualcosa() {
+        return Err(err("scegli almeno un'uscita"));
+    }
+    let corsa = el::leggi(path).map_err(err)?;
+    crate::progress::report(0.15);
+    let b = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
+    let sha = impronta(&b);
+    let nome = nome_file(path);
+    // «2026-12-05_lib-NGS_Electropherogram.csv» si chiama come la corsa, non come il CSV.
+    let base = {
+        let s = stem(path);
+        let s = s.strip_suffix(".csv").unwrap_or(&s).to_string();
+        ["_Electropherogram", " Electropherogram", "_electropherogram"].iter().find_map(|suf| s.strip_suffix(suf)).map(str::to_string).unwrap_or(s)
+    };
+    let xl = if sc.excel { Some(reserve(dir, &base, "xlsx")?) } else { None };
+    let pd = if sc.pdf { Some(reserve(dir, &format!("{base}_rapporto"), "pdf")?) } else { None };
+    let pn = if sc.png { Some(reserve(dir, &format!("{base}_{}", if sc.png_gel { "gel" } else { "elettroferogramma" }), "png")?) } else { None };
+    let cs = if sc.csv { Some(reserve(dir, &format!("{base}_tracce"), "csv")?) } else { None };
+    let am = if sc.asm { Some(reserve(dir, &format!("{base}.asm"), "json")?) } else { None };
+    let mut scritti: Vec<PathBuf> = Vec::new();
+    let mut parti: Vec<&str> = Vec::new();
+    let mut note: Vec<Nota> = Vec::new();
+    if let Some(p) = &xl {
+        uscite::excel(&corsa, sc, p, &sha).map_err(err)?;
+        scritti.push(p.clone());
+        parti.push("Excel");
+    }
+    crate::progress::report(0.35);
+    if let Some(p) = &pd {
+        write_bytes(p, &uscite::pdf(&corsa, sc, &nome).map_err(err)?)?;
+        scritti.push(p.clone());
+        parti.push("PDF");
+    }
+    crate::progress::report(0.7);
+    if let Some(p) = &pn {
+        write_bytes(p, &uscite::png(&corsa, sc).map_err(err)?)?;
+        scritti.push(p.clone());
+        parti.push("grafico");
+    }
+    if let Some(p) = &cs {
+        let sep = if crate::i18n::english() { ',' } else { ';' };
+        write_bytes(p, uscite::csv(&corsa, sep).as_bytes())?;
+        scritti.push(p.clone());
+        parti.push("CSV");
+    }
+    crate::progress::report(0.85);
+    if let Some(p) = &am {
+        let nome_asm = nome_file(p);
+        let v = uscite::asm(&corsa, sc, &nome, &nome_asm);
+        let ok = if sc.controlla {
+            match crate::strumenti::asm::controlla(&v) {
+                Ok(()) => true,
+                Err(e) => {
+                    note.push(nota("Allotrope non salvato", format!("{} {e}", crate::i18n::tr_string("Il controllo dello schema non è passato:"))));
+                    false
+                }
+            }
+        } else {
+            true
+        };
+        if ok {
+            write_bytes(p, &serde_json::to_vec_pretty(&v).map_err(|e| err(e.to_string()))?)?;
+            scritti.push(p.clone());
+            parti.push("Allotrope");
+        } else {
+            let _ = fs::remove_file(p);
+        }
+    }
+    // Gli avvisi dei campioni (qualità sotto soglia, dimero degli adattatori), uno per riga.
+    let righe: Vec<String> = corsa.veri().flat_map(|(_, c)| el::avvisi(c, &corsa, sc).into_iter().map(move |a| format!("{}: {a}", c.etichetta()))).collect();
+    if !righe.is_empty() {
+        note.push(nota("Da controllare", righe.join("\n")));
+    }
+    for n in &corsa.note {
+        note.push(Nota { titolo: "Lettura".into(), testo: crate::i18n::lit(n), attenzione: false });
+    }
+    let Some(primo) = scritti.first().cloned() else { return Err(err(note.first().map(|n| n.testo.clone()).unwrap_or_else(|| "niente da scrivere".into()))) };
+    let strumento = corsa.titolo();
+    metti_esito(Esito { strumento, origine: (nome, sha), altri: scritti[1..].to_vec(), note });
+    let n = corsa.veri().count();
+    let message = format!("{n} {} → {}", if n == 1 { "campione" } else { "campioni" }, parti.join(" + "));
+    Ok(Output { path: primo, message })
+}

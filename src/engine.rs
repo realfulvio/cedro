@@ -77,6 +77,7 @@ const IMAGE_TOOLS: &[Slice] = &[
     Slice { id: "figure", label: "Figura" },
     Slice { id: "svs", label: "SVS" },
     Slice { id: "ometiff", label: "OME-TIFF" },
+    Slice { id: "dicomwsi", label: "DICOM WSI" },
     Slice { id: "tiles", label: "Tessere AI" },
     Slice { id: "mitosi", label: "Mitosi" },
     Slice { id: "consult", label: "Consulto" },
@@ -757,7 +758,7 @@ pub fn zip_paths(paths: &[PathBuf], out_dir: &Path, name: Option<&str>, opts: &O
     finish_outputs(result, used)
 }
 
-fn write_bytes(path: &Path, bytes: &[u8]) -> CedroResult<()> {
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> CedroResult<()> {
     fs::write(path, bytes).map_err(|e| err(e.to_string()))
 }
 
@@ -983,6 +984,12 @@ pub struct Options {
     pub slide_level: u32,
     pub slide_label: bool,
     pub slide_macro: bool,
+    /// Le annotazioni di QuPath abbinate al vetrino: disegnate sulle immagini salvate, solo le classi
+    /// scelte (`None` = tutte), ritagli solo dentro il contorno, regioni dentro l'OME-TIFF.
+    pub qp_draw: bool,
+    pub qp_classes: Option<Vec<String>>,
+    pub qp_outline: bool,
+    pub qp_roi: bool,
     /// I DICOM: la finestra (0 del file, 1 polmone, 2 osso, 3 tessuti molli), tutte le immagini o la
     /// prima, i valori originali a 16 bit (PNG e TIFF) e i nomi in codice al posto di quello del file.
     pub dicom_window: u32,
@@ -1016,6 +1023,8 @@ pub struct Options {
     pub citometria: crate::citometria::Scelte,
     /// Una corsa Sanger (azione «sequenze»): uscite, taglio delle estremità, complemento inverso.
     pub sequenze: crate::sequenze::Scelte,
+    /// Una corsa di elettroforesi Agilent (azione «elettroforesi»): uscite, grafici, regione e soglie.
+    pub elettroforesi: crate::elettroforesi::Scelte,
 }
 
 /// Le scelte per le pagine di un PDF e per comprimerlo.
@@ -1096,6 +1105,10 @@ impl Default for Options {
             slide_level: 1,
             slide_label: true,
             slide_macro: true,
+            qp_draw: false,
+            qp_classes: None,
+            qp_outline: false,
+            qp_roi: true,
             dicom_window: 0,
             dicom_all_frames: true,
             dicom_16bit: false,
@@ -1115,6 +1128,7 @@ impl Default for Options {
             strumento: Default::default(),
             citometria: Default::default(),
             sequenze: Default::default(),
+            elettroforesi: Default::default(),
         }
     }
 }
@@ -1797,6 +1811,9 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     if action == "sequenze" {
         return lab_out::sequenze(path, &dir, opts);
     }
+    if action == "elettroforesi" {
+        return lab_out::elettroforesi(path, &dir, opts);
+    }
 
     if kind == Kind::Text && matches!(action, "txt" | "md" | "csv" | "xlsx" | "html" | "json" | "pdf" | "upper" | "lower") {
         let from = extension(path);
@@ -2182,7 +2199,8 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     }
 
     // TC, RX, ecografie e risonanze: finestra, tutte le immagini della serie e anonimizzazione.
-    if crate::imgfmt::sniff_file(path) == Some("dcm") || matches!(extension(path).as_str(), "dcm" | "dicom") {
+    // (Un vetrino DICOM WSI no: è un vetrino come gli SVS, va più sotto.)
+    if (crate::imgfmt::sniff_file(path) == Some("dcm") || matches!(extension(path).as_str(), "dcm" | "dicom")) && !crate::dicom::wsi::is_wsi(path) {
         if let Some(done) = dicom_out::perform(path, action, quality, &dir, opts) {
             return done;
         }
@@ -2265,12 +2283,25 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
             l.height
         );
         message.push_str(note);
+        if opts.qp_draw && crate::qupath::abbinate(path).is_some() {
+            message.push_str(" · annotazioni non disegnate: il livello è troppo grande, scegli «Media»");
+        }
         message.push_str(&slide_extras(s, path, &dir, action, format, ext, q, opts)?);
         return Ok(Output { path: out, message });
     }
 
     let mut img = match (&slide, &plan) {
-        (Some(s), Some(p)) => DynamicImage::ImageRgb8(s.read_level(path, p.level).map_err(err)?),
+        (Some(s), Some(p)) => {
+            let mut rgb = s.read_level(path, p.level).map_err(err)?;
+            // Le annotazioni di QuPath disegnate sopra, del colore della loro classe.
+            if opts.qp_draw && matches!(action, "jpeg" | "png" | "pdf" | "compress" | "webp") {
+                if let Some(Ok(a)) = svslab_out::annotazioni(path, opts) {
+                    let riduzione = s.full().width as f64 / s.levels[p.level].width.max(1) as f64;
+                    crate::qupath::disegna(&mut rgb, &a, riduzione, (0.0, 0.0));
+                }
+            }
+            DynamicImage::ImageRgb8(rgb)
+        }
         _ => load_image(path, opts.straighten, opts.max_side)?,
     };
     if let Some(side) = opts
