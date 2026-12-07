@@ -66,6 +66,8 @@ mod sink;
 pub(crate) mod scarico;
 mod textconv;
 pub mod trascrizione;
+#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+pub mod dettato;
 mod softvideo;
 pub mod update;
 pub mod vista;

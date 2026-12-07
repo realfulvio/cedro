@@ -816,6 +816,8 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 VK_A if ctrl() && !alt() => Some(Key::SelectAll),
                 VK_Z if ctrl() && !alt() => Some(if shift() { Key::Redo } else { Key::Undo }),
                 VK_Y if ctrl() && !alt() => Some(Key::Redo),
+                VK_F9 => Some(Key::F9),
+                VK_F10 => Some(Key::F10),
                 _ => None,
             };
             if let Some(k) = key {

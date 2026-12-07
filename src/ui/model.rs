@@ -428,6 +428,8 @@ pub enum Event {
     PdEd(super::pdfedwork::Msg),
     /// Un export di strumento riletto con il profilo scelto a mano.
     Strumento(PathBuf, String, Result<Arc<crate::strumenti::Lettura>, String>),
+    /// Cedro 4 Labs, «Detta dal vivo»: quello che arriva dal microfono e dai motori.
+    Dettato(crate::dettato::Evento),
 }
 
 /// Cosa fa la scheda PDF: converte, unisce, divide, cambia le pagine o comprime.
@@ -583,6 +585,8 @@ pub struct App {
     /// L'editor dei PDF, quando è aperto, e il suo thread di fondo.
     pub ed: Option<Box<super::pdfeditor::PdfEd>>,
     pub(super) edw: super::pdfedwork::Worker,
+    /// Cedro 4 Labs, «Detta dal vivo».
+    pub dett: super::dett::Dettato,
 }
 
 /// «C:\Users\Mario\Documenti\Cedro» → «Cedro»; vuoto se non c'è un nome.
@@ -681,6 +685,7 @@ impl App {
             pdfwork,
             ed: None,
             edw,
+            dett: Default::default(),
         };
         app.action = app.default_action(false);
         app
@@ -2311,6 +2316,7 @@ impl App {
                     self.media.insert(path, loaded);
                 }
                 Event::Strumento(path, profilo, esito) => self.strum_riletto(&path, &profilo, esito),
+                Event::Dettato(e) => self.dett_evento(e),
                 Event::Preview(path, page, img) => {
                     let key = (path, page);
                     if let Some(slot) = self.previews.get_mut(&key) {

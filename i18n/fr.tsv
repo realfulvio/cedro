@@ -3947,3 +3947,120 @@ vetrino a livelli, leggero: QuPath, ImageScope	lame pyramidale, légère : QuPat
 OME-TIFF a livelli	OME-TIFF pyramidal
 vetrino aperto: QuPath, OMERO, Fiji	format ouvert : QuPath, OMERO, Fiji
 Salva come vetrino SVS	Enregistrer en lame SVS
+microfono predefinito	micro par défaut
+Da un file audio	Depuis un fichier audio
+Detta dal vivo	Dictée en direct
+Microfono: {}	Micro : {}
+Registra…	Enregistrement…
+Riprendi	Reprendre
+Registra	Enregistrer
+pronto	prêt
+● registra	● enregistrement
+in pausa	en pause
+finisce…	se termine…
+finito	terminé
+salvato	enregistré
+volume del microfono	volume du micro
+Il microfono è pronto. Premi «Registra» o F9.	Le micro est prêt. Appuie sur « Enregistrer » ou F9.
+In pausa · F9 per riprendere	En pause · F9 pour reprendre
+C'è un dettato non salvato: {#} frasi, {} di audio	Une dictée n'a pas été enregistrée : {} phrases, {} d'audio
+Butta via	Jeter
+mentre parli	pendant que tu parles
+scritta, in ripassata	écrite, en relecture
+definitiva	définitive
+corretta dai termini	corrigée par les termes
+cambiata dalla ripassata	modifiée par la relecture
+nessuna frase	aucune phrase
+{#} di {#} frasi	{} sur {} phrases
+ripassa con Massima…	relit avec Maximale…
+sta ripassando…	relecture en cours…
+a Fine	à Fin
+tutto definitivo	tout est définitif
+Ripassata	Relecture
+{} · dettato in Cedro 4 Labs	{} · dicté dans Cedro 4 Labs
+qui si scrive	on écrit ici
+clic: si scrive qui	clic : écrire ici
+Premi «Registra» e comincia a parlare.	Appuie sur « Enregistrer » et commence à parler.
+Correggi «{}»	Corriger « {} »
+Ricordala: scrivila sempre così	Retenir : toujours l'écrire ainsi
+Il microfono non si apre: controlla le impostazioni audio	Le micro ne s'ouvre pas : vérifie les réglages audio
+Microfono pronto · {}	Micro prêt · {}
+Prova	Tester
+Basta	Arrêter
+Dettato {} · {#} parole · si salva da solo a ogni frase	Dicté {} · {} mots · s'enregistre seul à chaque phrase
+FLAC, senza perdita, circa 1 MB al minuto	FLAC, sans perte, environ 1 Mo par minute
+WAV, senza perdita, circa 2 MB al minuto	WAV, sans perte, environ 2 Mo par minute
+MP3, leggero, per mandarlo via mail	MP3, léger, pour l'envoyer par e-mail
+titolo, data e sezioni del modello	titre, date et sections du modèle
+testo semplice, senza formattazione	texte simple, sans mise en forme
+Riconoscimento	Reconnaissance
+Termini	Termes
+Ripassata della frase	Relecture de la phrase
+Resta il testo scritto mentre parli.	Le texte écrit pendant que tu parles reste tel quel.
+Senza scheda video la ripassata si fa quando premi Fine.	Sans carte graphique la relecture se fait quand tu appuies sur Fin.
+Large-v3 con 8 ipotesi, qualche secondo dopo la frase.	Large-v3 avec 8 hypothèses, quelques secondes après la phrase.
+Large-v3 con 5 ipotesi, qualche secondo dopo la frase.	Large-v3 avec 5 hypothèses, quelques secondes après la phrase.
+Le mie parole: {#}	Mes mots : {}
+clicca una parola nel testo per correggerla e ricordarla	clique sur un mot du texte pour le corriger et le retenir
+Dettatura	Dictée
+Comandi a voce	Commandes vocales
+«punto», «a capo», «sezione diagnosi»…	« punto », « a capo », « sezione diagnosi »…
+Scrive dove c'è il cursore	Écrit là où se trouve le curseur
+in pausa clicca una sezione del foglio, poi riprendi	en pause clique sur une section de la feuille, puis reprends
+Pausa da sola dopo 2 minuti di silenzio	Pause automatique après 2 minutes de silence
+se ti dimentichi il microfono acceso	si tu oublies le micro allumé
+Microfono e audio	Micro et audio
+Quello predefinito del sistema	Celui du système
+Volume	Volume
+Audio in	Audio en
+Manda a «Firma e manda referti»	Envoyer à « Signer et envoyer les comptes rendus »
+il dettato diventa la bozza da firmare	la dictée devient le brouillon à signer
+Riassumi	Résumer
+in poche righe, sempre su questo PC	en quelques lignes, toujours sur ce PC
+dal Word prima di mandarlo fuori	du Word avant de l'envoyer
+Detta qualcosa, poi salva	Dicte quelque chose, puis enregistre
+Finisci e salva in {}	Terminer et enregistrer en {}
+Finisce la ripassata, poi salva…	Fin de la relecture, puis enregistrement…
+Finisce la ripassata…	Fin de la relecture…
+Salva in {}	Enregistrer en {}
+Aggiungi (2)	Ajouter (2)
+Fatto:	Fait :
+Apri il Word	Ouvrir le Word
+Nuovo dettato	Nouvelle dictée
+Dettato	Dictée
+In pausa: puoi correggere a mano, poi «Riprendi»	En pause : tu peux corriger à la main, puis « Reprendre »
+Finisco le ultime frasi…	Je termine les dernières phrases…
+Ripreso il dettato: puoi salvarlo o continuare	Dictée récupérée : tu peux l'enregistrer ou continuer
+Il dettato è vuoto: non c'è niente da salvare	La dictée est vide : rien à enregistrer
+Spunta «Word» in «Trasforma in» per mandarlo alla firma	Coche « Word » dans « Convertir en » pour l'envoyer à la signature
+Spunta «Word» in «Trasforma in» per togliere i nomi	Coche « Word » dans « Convertir en » pour retirer les noms
+Aggiunta a «Le mie parole»: {} → {}	Ajouté à « Mes mots » : {} → {}
+Il modello si cambia prima di cominciare a dettare	Le modèle se change avant de commencer à dicter
+Comando a voce: «{}»	Commande vocale : « {} »
+In pausa da sola: due minuti senza parlare	Pause automatique : deux minutes sans parler
+Ripassata finita: il dettato è pronto da salvare	Relecture terminée : la dictée est prête à être enregistrée
+Referto istologico	Compte rendu histologique
+Macroscopia	Macroscopie
+Referto citologico	Compte rendu cytologique
+Materiale	Matériel
+Riscontro autoptico	Rapport d'autopsie
+Esame esterno	Examen externe
+Esame interno	Examen interne
+Foglio vuoto	Feuille vide
+Anatomia patologica	Anatomie pathologique
+Veterinaria	Vétérinaire
+Biotech e ricerca	Biotech et recherche
+English	English
+Dettato del {} · {} di audio	Dicté le {} · {} d'audio
+il motore si è fermato	le moteur s'est arrêté
+audio del dettato: {}	audio de la dictée : {}
+microfono bloccato	micro bloqué
+fine del file di prova	fin du fichier de test
+il motore della trascrizione non è partito	le moteur de transcription n'a pas démarré
+ripassata non disponibile: {}	relecture indisponible : {}
+la dettatura dal vivo non c'è su Android	la dictée en direct n'existe pas sur Android
+Detta il referto	Dicter le compte rendu
+dettato o riunione	dictée ou réunion
+Detta ora	Dicter maintenant
+PDF in Word	PDF en Word
+Arriva solo silenzio: controlla che Windows lasci usare il microfono alle app (Impostazioni > Privacy > Microfono) o scegli un altro microfono.	Seul du silence arrive : vérifie que Windows laisse les applis utiliser le micro (Paramètres > Confidentialité > Microphone) ou choisis un autre micro.
