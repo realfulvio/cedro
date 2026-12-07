@@ -59,6 +59,7 @@ pub mod mrxs;
 pub mod ndpi;
 pub mod svs;
 pub mod svs_lab;
+pub mod piramide;
 pub mod vsi;
 pub mod rx;
 mod sink;

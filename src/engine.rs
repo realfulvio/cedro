@@ -75,6 +75,8 @@ const IMAGE_TOOLS: &[Slice] = &[
     Slice { id: "strip", label: "Metadati" },
     Slice { id: "ocr", label: "OCR" },
     Slice { id: "figure", label: "Figura" },
+    Slice { id: "svs", label: "SVS" },
+    Slice { id: "ometiff", label: "OME-TIFF" },
     Slice { id: "tiles", label: "Tessere AI" },
     Slice { id: "mitosi", label: "Mitosi" },
     Slice { id: "consult", label: "Consulto" },
@@ -1515,6 +1517,8 @@ pub fn size_words(bytes: u64) -> String {
     let b = bytes as f64;
     if b < 1024.0 * 1024.0 {
         format!("{} KB", ((b / 1024.0).round() as u64).max(1))
+    } else if b >= 1024.0 * 1024.0 * 1024.0 {
+        format!("{:.1} GB", b / 1024.0 / 1024.0 / 1024.0).replace('.', ",")
     } else {
         format!("{:.1} MB", b / 1024.0 / 1024.0).replace('.', ",")
     }
@@ -2192,7 +2196,7 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     }
 
     // I vetrini in laboratorio: copia anonima, tessere per l'AI, conta mitotica, consulto.
-    if let Some(done) = svslab_out::perform(path, action, &dir, opts) {
+    if let Some(done) = svslab_out::perform(path, action, quality, &dir, opts) {
         return done;
     }
 

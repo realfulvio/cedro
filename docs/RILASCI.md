@@ -4,13 +4,14 @@
 
 Ogni versione pubblicata finora, dalla più recente alla prima. Le note complete di ciascuna, con i file da scaricare e il controllo antivirus, sono nella pagina [Releases](https://github.com/realfulvio/cedro/releases).
 
-> Dal 21 ottobre al 4 dicembre 2026: **oltre 110 versioni** per Windows e Linux.
+> Dal 21 ottobre al 7 dicembre 2026: **oltre 110 versioni** per Windows e Linux.
 
 ## Dicembre 2026
 
 | Versione | Data | Cosa porta |
 | --- | --- | --- |
-| [0.67.1](https://github.com/realfulvio/cedro/releases/tag/v0.67.1) | 07/12 | **La portable si apre col doppio clic** (prima restava solo l'icona nella tray), non si prende più i file firmati del Cedro installato; avvio senza ridisegnare Explorer ogni volta |
+| [0.68.1](https://github.com/realfulvio/cedro/releases/tag/v0.68.1) | 07/12 | **La portable si apre col doppio clic** (prima restava solo l'icona nella tray), non si prende più i file firmati del Cedro installato; avvio senza ridisegnare Explorer ogni volta |
+| [0.68.0](https://github.com/realfulvio/cedro/releases/tag/v0.68.0) | 07/12 | **Cedro 4 Labs salva i vetrini come vetrini**: da MIRAX, NDPI, SVS e VSI a **SVS (Aperio)** o **OME-TIFF a livelli**, piramide a tessere JPEG scritta a blocchi (pochi GB invece delle decine di un TIFF piatto), con etichetta e foto del vetrino; si apre in QuPath, ImageScope, OpenSlide |
 | [0.67.0](https://github.com/realfulvio/cedro/releases/tag/v0.67.0) | 04/12 | **Pannello di destra di Cedro 4 Labs riordinato**: tre blocchi uguali in tutte le pagine (Trasforma in, Regola, Altre azioni), formati come righe con la sigla colorata, «Salva in» e «Se c'è già» sempre in vista, pulsante che dice che cosa fa («Esporta 1 file in Excel») e il nome del file che uscirà |
 | [0.66.0](https://github.com/realfulvio/cedro/releases/tag/v0.66.0) | 04/12 | **Cedro 4 Labs legge citometria (FCS) e sequenze Sanger (AB1, SCF)**, pannello unico, colonne ridimensionabili, ricerca dei formati in Inizio; **Video dal web scarica le registrazioni GoToWebinar** |
 | [0.65.0](https://github.com/realfulvio/cedro/releases/tag/v0.65.0) | 03/12 | **Editor PDF: modifica le immagini che il file ha già**: «Seleziona immagine» per spostarle, ridimensionarle dagli angoli (con o senza proporzioni), metterle a misura in millimetri, sostituirle con un PNG o JPEG ed eliminarle; cambia solo l'immagine cliccata anche quando la stessa compare su più pagine |

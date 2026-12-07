@@ -1489,6 +1489,8 @@ pub(super) fn sigla(id: &str) -> Option<(&'static str, Rgb)> {
         "jpeg" | "jpg" => ("JPEG", (0xC7, 0x77, 0x00)),
         "png" => ("PNG", (0x0E, 0x7C, 0x86)),
         "tiff" | "tif" => ("TIFF", (0x00, 0x72, 0xB2)),
+        "svs" => ("SVS", (0xB0, 0x2E, 0x6E)),
+        "ometiff" => ("OME", (0x2F, 0x5D, 0x8C)),
         "webp" => ("WEBP", (0x2E, 0x7D, 0x6B)),
         "avif" => ("AVIF", (0x4F, 0x7D, 0x00)),
         "heic" => ("HEIC", (0x8A, 0x55, 0x2E)),
@@ -1671,7 +1673,8 @@ fn choices(app: &App) -> Vec<&'static str> {
     let have = |id: &str| conversioni::formats(kind).iter().any(|s| s.id == id) || tools.iter().any(|s| s.id == id);
     let pick = |ids: &[&'static str]| ids.iter().copied().filter(|id| have(id)).collect::<Vec<_>>();
     match app.lab {
-        Lab::Immagini => pick(&["jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
+        // Per un vetrino il primo è l'SVS: ci si salva un vetrino senza farlo diventare una foto enorme.
+        Lab::Immagini => pick(&["svs", "ometiff", "jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
         Lab::Anonimizza => pick(&["strip"]),
         Lab::Figura => pick(&["figure"]),
         Lab::Dati => pick(&["xlsx", "csv"]),
@@ -1949,7 +1952,7 @@ pub(super) fn file_card(f: &mut Frame, app: &App, r: R) {
         Kind::Image => {
             rows.push((Lab::Immagini, "jpeg", "Salva in JPEG, TIFF o PNG"));
             if slide {
-                rows.extend([(Lab::Immagini, "tiles", ""), (Lab::Immagini, "mitosi", ""), (Lab::Immagini, "consult", "")]);
+                rows.extend([(Lab::Immagini, "svs", "Salva come vetrino SVS"), (Lab::Immagini, "tiles", ""), (Lab::Immagini, "mitosi", ""), (Lab::Immagini, "consult", "")]);
             }
             if dicom {
                 rows.push((Lab::Immagini, "rx", ""));
