@@ -2035,9 +2035,10 @@ fn salva_come(app: &App) -> Option<(String, bool, bool)> {
     let vis = app.visible();
     let i = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
     // Se il file evidenziato non è tra quelli spuntati, il nome d'esempio è del primo che si convertirà.
-    let todo = app.todo();
+    let presi = app.targets();
+    let todo: Vec<usize> = presi.iter().copied().filter(|&j| !app.is_fresh_done(j)).collect();
     let dati = app.strum_corrente().is_some() || app.cito_corrente().is_some() || app.seq_corrente().is_some();
-    let i = if dati || todo.is_empty() || app.targets().contains(&i) { i } else { todo[0] };
+    let i = if dati || presi.is_empty() || presi.contains(&i) { i } else { todo.first().or(presi.first()).copied().unwrap_or(i) };
     let file = &app.files[i];
     match file.state {
         FileState::Failed => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), true, false)),
