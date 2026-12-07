@@ -217,7 +217,8 @@ fn centro(f: &mut Frame, app: &App, r: R) {
         f.p.fill_a(wr.0 + k as f32 * 4.0, wr.1 + (wr.3 - bh) / 2.0, 2.5, bh, col, 0.35 + 0.65 * (k as f32 / n as f32));
     }
     if muto {
-        f.text(MUTO, wr.0 + 8.0, wr.1, wr.2 - 16.0, wr.3, 13.5, SEMI, (0xFF, 0xC8, 0x6A));
+        // Su due righe: è lungo, e dice dove guardare.
+        f.para(MUTO, wr.0 + 8.0, wr.1 + 2.0, wr.2 - 16.0, 13.0, SEMI, (0xFF, 0xC8, 0x6A), 1.3, 2);
     } else if d.fase == Fase::Pronto && d.sessione.is_none() {
         f.text("Il microfono è pronto. Premi «Registra» o F9.", wr.0 + 8.0, wr.1, wr.2, wr.3, 14.0, SEMI, (0xB9, 0xAD, 0xCA));
     } else if d.fase == Fase::Pausa {
