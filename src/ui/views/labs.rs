@@ -723,7 +723,7 @@ fn pannello(f: &mut Frame, app: &App, r: R, home: bool) {
         let (x0, y0, w, h) = r;
         // Larghi: metà dentro e metà fuori dal bordo, così non si manca di un pixel (e fuori non si prende
         // l'immagine sotto per sbaglio).
-        let (fuori, dentro, ang) = (8.0, 8.0, 22.0);
+        let (fuori, dentro, ang) = (11.0, 8.0, 22.0);
         let spes = fuori + dentro;
         for (zona, lati) in [
             ((x0 - fuori, y0 + 16.0, spes, h - 16.0 - ang), 1u8),
@@ -1158,9 +1158,9 @@ fn libera(r: R, panel: Option<R>) -> R {
 }
 
 /// Dove sta una striscia alta `h` a partire da `y` (l'elenco in basso, la pillola in alto) con il pannello
-/// sopra: se lo tocca, dal lato dove c'è più posto (almeno 260 punti), altrimenti larga tutto e il pannello
-/// le passa sopra. Restituisce x e larghezza.
-fn accanto(r: R, panel: Option<R>, y: f32, h: f32) -> (f32, f32) {
+/// sopra: se lo tocca, a sinistra o a destra del pannello se lì ci sta (almeno `min` punti), altrimenti larga
+/// tutto e il pannello le passa sopra. Restituisce x e larghezza.
+fn accanto(r: R, panel: Option<R>, y: f32, h: f32, min: f32) -> (f32, f32) {
     let tutta = (r.0 + PAD, r.2 - 2.0 * PAD);
     let Some(p) = panel else { return tutta };
     if p.1 >= y + h || p.1 + p.3 <= y {
@@ -1168,9 +1168,9 @@ fn accanto(r: R, panel: Option<R>, y: f32, h: f32) -> (f32, f32) {
     }
     let sx = p.0 - PAD - (r.0 + PAD);
     let dx = r.0 + r.2 - PAD - (p.0 + p.2 + PAD);
-    if sx >= 260.0 {
+    if sx >= min {
         (r.0 + PAD, sx)
-    } else if dx >= 260.0 {
+    } else if dx >= min {
         (p.0 + p.2 + PAD, dx)
     } else {
         tutta
@@ -1245,17 +1245,18 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
         _ => viewer(f, app, i, area),
     }
     let ly = r.1 + r.3 - PAD - low;
-    let (lx, lw) = accanto(r, panel, ly, low);
+    // L'elenco ha intestazione e colonne: sotto i 600 punti non si legge più, meglio largo sotto il pannello.
+    let (lx, lw) = accanto(r, panel, ly, low, if app.lab_miniature { 300.0 } else { 600.0 });
     let lista = (lx, ly, lw, low);
     if vetro {
         if let Some(v) = &app.vetrino {
-            let (mx, _) = accanto(r, panel, r.1 + 56.0, 280.0);
+            let (mx, _) = accanto(r, panel, r.1 + 56.0, 280.0, 260.0);
             super::vetrino::sopra(f, app, i, v, r, mx - PAD + 12.0, if solo { r.1 + r.3 - PAD } else { lista.1 - 10.0 });
         }
     } else {
         geom_set(|g| g.mappa = None);
     }
-    let (px, pw) = accanto(r, panel, r.1 + PAD, 38.0);
+    let (px, pw) = accanto(r, panel, r.1 + PAD, 38.0, 260.0);
     pillola_nome(f, app, i, (px, r.1 + PAD, pw), vetro);
     if solo {
         return;
@@ -2036,7 +2037,7 @@ fn salva_come(app: &App) -> Option<(String, bool, bool)> {
     // Se il file evidenziato non è tra quelli spuntati, il nome d'esempio è del primo che si convertirà.
     let todo = app.todo();
     let dati = app.strum_corrente().is_some() || app.cito_corrente().is_some() || app.seq_corrente().is_some();
-    let i = if dati || todo.is_empty() || todo.contains(&i) || app.files[i].state == FileState::Failed || app.is_fresh_done(i) { i } else { todo[0] };
+    let i = if dati || todo.is_empty() || app.targets().contains(&i) { i } else { todo[0] };
     let file = &app.files[i];
     match file.state {
         FileState::Failed => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), true, false)),
@@ -2210,7 +2211,8 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
     // A lavoro finito, sotto l'esito, il testo del lavoro da incollare nel quaderno di laboratorio.
     let quaderno = app.lavoro_appena && app.finished() && !app.lavori.is_empty();
     // Con l'avviso («Fatto: 1 file.») il piede si allunga di una riga: così non copre «Salva come…».
-    let foot_h = FOOT + if quaderno { 44.0 } else { 0.0 } + if app.notice.is_some() { AVVISO } else { 0.0 };
+    // A lavoro finito sotto il pulsante c'è anche «Ricomincia» (e magari il pulsante del quaderno): il piede cresce.
+    let foot_h = FOOT + if app.finished() && !app.busy() { 24.0 } else { 0.0 } + if quaderno { 44.0 } else { 0.0 } + if app.notice.is_some() { AVVISO } else { 0.0 };
     let foot_y = r.1 + r.3 - foot_h;
     let body = (r.0 + 1.0, y + 1.0, r.2 - 2.0, foot_y - y - 1.0);
     if let Some((j, l)) = app.strum_corrente() {
@@ -2276,7 +2278,7 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb,
     }
     if quaderno {
         let label = if app.lavoro_appena_copiato { "Copiato" } else { "Copia per il quaderno" };
-        f.button((x, sotto + 44.0, w, 36.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 13.5, Act::QuadernoUltimo);
+        f.button((x, sotto + 58.0, w, 36.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 13.5, Act::QuadernoUltimo);
     }
 }
 
