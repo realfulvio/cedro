@@ -1048,7 +1048,7 @@ pub fn open_image(path: &Path, target_side: Option<u32>) -> Result<image::Dynami
 }
 
 /// Un numero senza zeri inutili: 20, 0.499.
-fn trim_num(v: f32) -> String {
+pub(crate) fn trim_num(v: f32) -> String {
     let s = format!("{v:.3}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }

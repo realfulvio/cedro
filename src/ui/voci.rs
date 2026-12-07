@@ -124,6 +124,8 @@ pub fn voce(kind: Kind, id: &str) -> Voce {
         (Kind::Image, "rot90") => v("Ruota di 90° a destra", "senso orario", RUOTA, ARANCIO),
         (Kind::Image, "strip") => v("Togli GPS e dati nascosti", "luogo, data, fotocamera", PULISCI, ROSSO),
         (Kind::Image, "ocr") => v("Leggi il testo (OCR)", "copia le scritte", OCR, VIOLA),
+        (Kind::Image, "svs") => v("SVS (Aperio)", "vetrino a livelli, leggero: QuPath, ImageScope", TIFF, LAB),
+        (Kind::Image, "ometiff") => v("OME-TIFF a livelli", "vetrino aperto: QuPath, OMERO, Fiji", TIFF, LAB),
         (Kind::Image, "tiles") => v("Tessere per l'AI", "riquadri del vetrino, solo tessuto", TESSERE, LAB),
         (Kind::Image, "mitosi") => v("Zona per la conta mitotica", "2,37 mm² in 10 campi", MITOSI, LAB),
         (Kind::Image, "consult") => v("Pacchetto per un consulto", "vetrino anonimo e scheda", CONSULTO, LAB),

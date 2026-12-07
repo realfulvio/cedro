@@ -11,14 +11,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Il pannello di destra di Cedro 4 Labs è ordinato allo stesso modo in tutte le pagine.**
+**Cedro 4 Labs salva i vetrini digitali come vetrini, non come foto enormi.**
 
-- **Tre blocchi numerati, uguali ovunque.** In Immagini, Dati, PDF, Converti, Togli i nomi, Figura, Citometria, Sequenze e Strumenti il pannello ha sempre lo stesso ordine: **1 · Trasforma in** (o **Risultato** dove il risultato è uno solo), **2 · Regola**, **3 · Altre azioni**.
-- **I formati si vedono tutti.** Al posto del menu «Formato» ci sono le righe dei formati con la sigla colorata (XLSX, CSV, PDF, TIFF, FASTA…) e una riga che spiega: un clic e scegli. Le operazioni che non sono un formato (tasselli per l'IA, conta delle mitosi, pacchetto per un consulto) stanno sotto, a parte; tutte le altre voci restano in «Altri formati e strumenti».
-- **«Regola» con le opzioni in riga.** Levette a sinistra del nome, scelte accanto al nome quando c'è posto: si vede di più senza scorrere. Con più file, una nota ricorda che le regolazioni valgono per tutti.
-- **Che file è, in testa.** Il tipo di file riconosciuto sta sotto il nome della pagina, senza il riquadro verde ripetuto.
-- **«Salva in» e «Se c'è già» sempre in vista,** in fondo al pannello accanto al pulsante, invece che in coda da raggiungere scorrendo.
-- **Il pulsante dice che cosa fa:** «Salva 3 file in PNG», «Esporta 1 file in Excel», «Converti 1 file in Excel + Allotrope». Sotto, il nome del file che uscirà.
-- **Altre azioni** porta alle pagine vicine che hanno senso per quel file (Togli i nomi, Prepara una figura): non più solo in Immagini, ma anche in Figura, Togli i nomi, PDF e Converti.
-
-**Editor PDF.** Il clic su un'altra immagine subito dopo averne modificata una la seleziona al primo colpo, senza aspettare.
+- **Nuova uscita SVS (Aperio).** In «Salva immagini e vetrini», quando il file è un vetrino (MIRAX .mrxs, Hamamatsu .ndpi, Aperio .svs, Olympus .vsi), la prima riga di «Trasforma in» è **SVS**: un vetrino a livelli con tessere JPEG, l'etichetta e la foto del vetrino dentro, i micrometri per pixel e l'ingrandimento dello scanner. Si apre in QuPath, ImageScope, OpenSlide e nei programmi che leggono gli Aperio.
+- **Nuova uscita OME-TIFF a livelli.** Lo stesso vetrino nel formato aperto della microscopia, per QuPath, OMERO e Fiji.
+- **Pochi GB invece di decine.** Un MIRAX da 153.856 × 334.848 pixel in TIFF senza perdita superava i 90 GB; in SVS la qualità è alta (JPEG 90, colori pieni 4:4:4) e il vetro vuoto si scrive una volta sola, quindi il file è una frazione di quello.
+- **Senza riempire la memoria.** Il vetrino si legge una fila di tessere alla volta e la piramide esce in una sola passata, su tutti i core, con l'avanzamento nella coda.

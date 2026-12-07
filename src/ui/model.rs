@@ -2383,6 +2383,8 @@ impl App {
         // Le voci del laboratorio hanno nomi loro (come in engine).
         let lab = match (self.kind(), self.action.as_str()) {
             (crate::engine::Kind::Image, "figure") => Some(("nomefile-figura", "tiff")),
+            (crate::engine::Kind::Image, "svs") => Some(("nomefile", "svs")),
+            (crate::engine::Kind::Image, "ometiff") => Some(("nomefile", "ome.tiff")),
             (crate::engine::Kind::Image, "tiles") => Some(("nomefile-tessere", "")),
             (crate::engine::Kind::Image, "mitosi") => Some(("nomefile-conta-mitotica", "jpg")),
             (crate::engine::Kind::Image, "consult") => Some(("caso-1a2b3c-consulto", "zip")),

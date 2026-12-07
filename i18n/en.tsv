@@ -3954,3 +3954,8 @@ Esporta	Export
 .asm.json, per LIMS e archivi dati	.asm.json, for LIMS and data archives
 contro lo schema Allotrope	against the Allotrope schema
 si apre se spunti «Allotrope»	opens if you tick “Allotrope”
+SVS (Aperio)	SVS (Aperio)
+vetrino a livelli, leggero: QuPath, ImageScope	pyramidal slide, light: QuPath, ImageScope
+OME-TIFF a livelli	Pyramidal OME-TIFF
+vetrino aperto: QuPath, OMERO, Fiji	open slide format: QuPath, OMERO, Fiji
+Salva come vetrino SVS	Save as SVS slide
