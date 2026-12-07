@@ -583,6 +583,8 @@ pub struct App {
     /// L'editor dei PDF, quando è aperto, e il suo thread di fondo.
     pub ed: Option<Box<super::pdfeditor::PdfEd>>,
     pub(super) edw: super::pdfedwork::Worker,
+    /// Cedro 4 Labs: il vetrino scelto, aperto per guardarlo con lo zoom vero.
+    pub vetrino: Option<super::vetrino::Vetrino>,
 }
 
 /// «C:\Users\Mario\Documenti\Cedro» → «Cedro»; vuoto se non c'è un nome.
@@ -681,6 +683,7 @@ impl App {
             pdfwork,
             ed: None,
             edw,
+            vetrino: None,
         };
         app.action = app.default_action(false);
         app
@@ -780,6 +783,21 @@ impl App {
         if self.activity != Activity::Firma && self.selected.is_none_or(|s| !self.visible().contains(&s)) {
             self.selected = self.visible().first().copied();
             self.preview_page = 0;
+        }
+    }
+
+    /// Cedro 4 Labs: il vetrino da guardare è quello scelto (si apre la prima volta, si chiude quando se ne sceglie un altro).
+    pub fn vetrino_sync(&mut self) {
+        let vis = self.visible();
+        let sel = self.selected.filter(|i| vis.contains(i)).or(vis.first().copied());
+        let path = sel
+            .filter(|_| self.lab != Lab::Home || !self.files.is_empty())
+            .map(|i| self.files[i].path.clone())
+            .filter(|p| self.media_of(p).is_some_and(|m| m.slide.is_some()));
+        match path {
+            Some(p) if self.vetrino.as_ref().is_some_and(|v| v.path == p) => {}
+            Some(p) => self.vetrino = Some(super::vetrino::Vetrino::apri(&p, self.wake.clone())),
+            None => self.vetrino = None,
         }
     }
 

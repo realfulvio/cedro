@@ -1608,6 +1608,18 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// Un'immagine stirata esattamente sul riquadro, senza angoli tondi né copie in cache: le tessere di un
+    /// vetrino, che cambiano misura a ogni scatto dello zoom. Rispetta il ritaglio.
+    pub fn image_rect(&mut self, img: &Image, x: f32, y: f32, w: f32, h: f32) {
+        if img.w == 0 || img.h == 0 || w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let tf = self.tf().pre_translate(x, y).pre_scale(w / img.w as f32, h / img.h as f32);
+        let paint = PixmapPaint { quality: FilterQuality::Bilinear, ..Default::default() };
+        let mask = self.clips.last().map(|(_, m)| m.clone());
+        self.pixmap.draw_pixmap(0, 0, img.pixmap.as_ref().as_ref(), &paint, tf, mask.as_deref());
+    }
+
     /// Un'immagine nel riquadro, con gli angoli arrotondati se `r` > 0.
     pub fn image(&mut self, img: &Image, x: f32, y: f32, w: f32, h: f32, r: f32, fit: Fit) {
         if self.image_pronta(img, x, y, w, h, r, fit) {

@@ -3945,3 +3945,17 @@ vetrino a livelli, leggero: QuPath, ImageScope	preparación piramidal, ligera: Q
 OME-TIFF a livelli	OME-TIFF piramidal
 vetrino aperto: QuPath, OMERO, Fiji	formato abierto: QuPath, OMERO, Fiji
 Salva come vetrino SVS	Guardar como preparación SVS
+# Labs, più spazio all'immagine (pannello che galleggia, barra a icone, vetrino con lo zoom)
+Tieni aperta	Mantener abierta
+Solo icone	Solo iconos
+Apri tutto il pannello	Abrir todo el panel
+Riduci: resta solo il pulsante	Reducir: solo queda el botón
+Aggancia a destra, come colonna	Acoplar a la derecha, como columna
+Stacca: il pannello galleggia sopra l'immagine	Desacoplar: el panel flota sobre la imagen
+Rimetti com'era: in alto a destra, misura di partenza	Restablecer: arriba a la derecha, tamaño inicial
+Nascondi il pannello (si riapre con «Opzioni» o col tasto O)	Ocultar el panel (se vuelve a abrir con «Opciones» o con la tecla O)
+1 file in coda: scegli che cosa farne	1 archivo en cola: elige qué hacer con él
+{} file in coda: scegli che cosa farne	{} archivos en cola: elige qué hacer con ellos
+Solo l'immagine	Solo la imagen
+Torna ai pannelli	Volver a los paneles
+Intero	Entero

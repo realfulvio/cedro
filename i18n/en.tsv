@@ -3959,3 +3959,17 @@ vetrino a livelli, leggero: QuPath, ImageScope	pyramidal slide, light: QuPath, I
 OME-TIFF a livelli	Pyramidal OME-TIFF
 vetrino aperto: QuPath, OMERO, Fiji	open slide format: QuPath, OMERO, Fiji
 Salva come vetrino SVS	Save as SVS slide
+# Labs, più spazio all'immagine (pannello che galleggia, barra a icone, vetrino con lo zoom)
+Tieni aperta	Keep open
+Solo icone	Icons only
+Apri tutto il pannello	Open the whole panel
+Riduci: resta solo il pulsante	Minimize: only the button stays
+Aggancia a destra, come colonna	Dock on the right, as a column
+Stacca: il pannello galleggia sopra l'immagine	Undock: the panel floats over the image
+Rimetti com'era: in alto a destra, misura di partenza	Reset: top right, original size
+Nascondi il pannello (si riapre con «Opzioni» o col tasto O)	Hide the panel (reopen it with “Options” or the O key)
+1 file in coda: scegli che cosa farne	1 file in the queue: choose what to do with it
+{} file in coda: scegli che cosa farne	{} files in the queue: choose what to do with them
+Solo l'immagine	Image only
+Torna ai pannelli	Back to the panels
+Intero	Whole

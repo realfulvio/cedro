@@ -3948,3 +3948,17 @@ vetrino a livelli, leggero: QuPath, ImageScope	Pyramiden-Objektträger, leicht: 
 OME-TIFF a livelli	OME-TIFF mit Ebenen
 vetrino aperto: QuPath, OMERO, Fiji	offenes Format: QuPath, OMERO, Fiji
 Salva come vetrino SVS	Als SVS-Objektträger speichern
+# Labs, più spazio all'immagine (pannello che galleggia, barra a icone, vetrino con lo zoom)
+Tieni aperta	Offen lassen
+Solo icone	Nur Symbole
+Apri tutto il pannello	Ganzes Bedienfeld öffnen
+Riduci: resta solo il pulsante	Verkleinern: nur die Schaltfläche bleibt
+Aggancia a destra, come colonna	Rechts andocken, als Spalte
+Stacca: il pannello galleggia sopra l'immagine	Lösen: das Bedienfeld schwebt über dem Bild
+Rimetti com'era: in alto a destra, misura di partenza	Zurücksetzen: oben rechts, Ausgangsgröße
+Nascondi il pannello (si riapre con «Opzioni» o col tasto O)	Bedienfeld ausblenden (mit „Optionen“ oder der Taste O wieder öffnen)
+1 file in coda: scegli che cosa farne	1 Datei in der Warteschlange: wähle, was damit passieren soll
+{} file in coda: scegli che cosa farne	{} Dateien in der Warteschlange: wähle, was damit passieren soll
+Solo l'immagine	Nur das Bild
+Torna ai pannelli	Zurück zu den Bedienfeldern
+Intero	Ganz

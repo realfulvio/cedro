@@ -3947,3 +3947,17 @@ vetrino a livelli, leggero: QuPath, ImageScope	lame pyramidale, légère : QuPat
 OME-TIFF a livelli	OME-TIFF pyramidal
 vetrino aperto: QuPath, OMERO, Fiji	format ouvert : QuPath, OMERO, Fiji
 Salva come vetrino SVS	Enregistrer en lame SVS
+# Labs, più spazio all'immagine (pannello che galleggia, barra a icone, vetrino con lo zoom)
+Tieni aperta	Garder ouverte
+Solo icone	Icônes seules
+Apri tutto il pannello	Ouvrir tout le panneau
+Riduci: resta solo il pulsante	Réduire : seul le bouton reste
+Aggancia a destra, come colonna	Ancrer à droite, en colonne
+Stacca: il pannello galleggia sopra l'immagine	Détacher : le panneau flotte au-dessus de l'image
+Rimetti com'era: in alto a destra, misura di partenza	Rétablir : en haut à droite, taille d'origine
+Nascondi il pannello (si riapre con «Opzioni» o col tasto O)	Masquer le panneau (il se rouvre avec « Options » ou la touche O)
+1 file in coda: scegli che cosa farne	1 fichier en attente : choisis quoi en faire
+{} file in coda: scegli che cosa farne	{} fichiers en attente : choisis quoi en faire
+Solo l'immagine	Image seule
+Torna ai pannelli	Revenir aux panneaux
+Intero	Entier

@@ -24,10 +24,12 @@ mod revisione;
 mod riassunto;
 mod sequenze;
 mod strumenti;
+mod vetrino;
 
 pub use activity::{links_page, transcribe_page};
 pub use firma::{draw_viewer, firma_page, viewer_size};
 pub use strumenti::strumenti_profili;
+pub use vetrino::preset as vetrino_preset;
 pub use pdfeditor::{comment_icon as editor_comment_icon, icons as editor_icons, tool_icon as editor_tool_icon};
 pub use pagine::{merged_pages, page_drop, split_file, BOARD_MAX, MERGE as ICON_MERGE, MERGED_MAX, SPLIT as ICON_SPLIT, SHRINK as ICON_SHRINK, STRIP_MAX};
 
@@ -129,7 +131,12 @@ fn draw_tip(f: &mut Frame) {
     let size = 14.5;
     let w = f.measure(&label, size, SEMI) + 24.0;
     let h = 32.0;
-    let (x, y) = (r.0 + r.2 + 10.0, (r.1 + (r.3 - h) / 2.0).clamp(0.0, (f.h - h).max(0.0)));
+    let (mut x, mut y) = (r.0 + r.2 + 10.0, (r.1 + (r.3 - h) / 2.0).clamp(0.0, (f.h - h).max(0.0)));
+    // Al bordo destro della finestra (i pulsanti del pannello di Labs) il nome va sotto, non fuori.
+    if x + w > f.w - 4.0 {
+        x = (r.0 + r.2 - w).clamp(4.0, (f.w - w - 4.0).max(4.0));
+        y = r.1 + r.3 + 6.0;
+    }
     f.p.shadow(x, y, w, h, 8.0, 8.0, 0.35, 3.0);
     f.p.rrect(x, y, w, h, 8.0, Some((0x24, 0x1E, 0x2E)), Some(((0x4A, 0x40, 0x58), 1.0)));
     f.p.text(&label, x + 12.0, y, w - 18.0, h, size, SEMI, (0xF4, 0xEF, 0xFA), Align::Left);
