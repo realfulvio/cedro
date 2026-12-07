@@ -22,3 +22,10 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 - **Salva in Word, testo e audio** (FLAC, WAV o MP3) con un clic; poi «Manda alla firma», «Riassumi» o «Togli i nomi».
 - **Non si perde niente**: il dettato si salva da solo a ogni frase; se Cedro si chiude, alla riapertura lo riprendi. Pausa da sola dopo 2 minuti di silenzio.
 - Tutto resta sul PC, come sempre.
+
+**La versione portable si apre col doppio clic.**
+
+- **Il doppio clic su cedro.exe della portable apre la finestra.** Prima metteva solo l'icona vicino all'orologio (spesso nascosta nella freccia) e sembrava che Cedro non partisse o ci mettesse tanto. Se Cedro è già aperto, un altro doppio clic mostra la sua finestra invece di non fare niente. All'avvio con Windows la portable resta nella tray, come prima.
+- **La portable non si prende i file firmati del Cedro installato.** Se sul PC c'è anche Cedro installato, il doppio clic sui .p7m resta a lui: cancellando la cartella della portable non si rompe più.
+- **Avvio più leggero.** Cedro riscriveva a ogni avvio le associazioni dei file firmati e faceva ridisegnare icone e desktop a Explorer: ora lo fa solo se è cambiato qualcosa.
+- **Il LEGGIMI della portable** spiega come evitare l'«Avviso di sicurezza» di Windows al primo avvio (Proprietà dello zip → Sblocca, prima di estrarlo).
