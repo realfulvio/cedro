@@ -28,6 +28,7 @@ pub mod review;
 pub mod summary;
 pub mod model;
 pub mod core;
+pub mod dett;
 pub mod screen;
 pub mod sezioni;
 pub mod strumenti;

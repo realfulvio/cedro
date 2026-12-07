@@ -87,7 +87,8 @@ impl Termini {
         let g = glossario?;
         let mut voci = Vec::new();
         for voce in g.split(',').map(str::trim).filter(|t| !t.is_empty()) {
-            if voce.eq_ignore_ascii_case("veterinaria") {
+            // «anatomia» (la dettatura dal vivo, anatomia patologica umana) usa lo stesso dizionario.
+            if voce.eq_ignore_ascii_case("veterinaria") || voce.eq_ignore_ascii_case("anatomia") {
                 voci.extend(VETERINARIA.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')));
             } else {
                 voci.push(voce);
@@ -834,6 +835,17 @@ mod tests {
         assert_eq!(t.correggi("il COMS diretto"), "il COMS diretto");
         assert_eq!(t.correggi("stadio due secondo IRIS"), "stadio due secondo IRIS");
         assert_eq!(t.correggi("secondo Marco"), "secondo Marco");
+    }
+
+    #[test]
+    fn referto_umano_dettato() {
+        let t = Termini::per_glossario(Some("anatomia")).expect("dizionario");
+        assert_eq!(t.correggi("Leiomio sarcoma cutaneo."), "Leiomiosarcoma cutaneo.");
+        assert_eq!(t.correggi("Positività per sinapto fisina e cromo granina."), "Positività per sinaptofisina e cromogranina.");
+        assert_eq!(t.correggi("Adenoma tubulo villoso con displasia."), "Adenoma tubulovilloso con displasia.");
+        // L'italiano vero resta.
+        let vero = "Si ricevono tre frammenti di tessuto biancastro, il maggiore di due centimetri, con margini netti.";
+        assert_eq!(t.correggi(vero), vero);
     }
 
     #[test]

@@ -2330,3 +2330,95 @@ sensibile
 resistente
 intermedio
 concentrazione minima inibente
+
+# --- Anatomia patologica umana: istotipi, gradi, immunoistochimica, pezzi operatori ---
+sarcoma sinoviale
+sarcoma di Ewing
+dermatofibrosarcoma protuberans
+tumore stromale gastrointestinale
+tumore filloide
+carcinoma duttale infiltrante
+carcinoma lobulare infiltrante
+carcinoma duttale in situ
+carcinoma squamocellulare
+carcinoma basocellulare
+carcinoma uroteliale
+carcinoma a cellule chiare
+carcinoma papillare
+carcinoma follicolare
+carcinoma midollare
+carcinoma anaplastico
+carcinoma neuroendocrino
+adenocarcinoma mucinoso
+adenocarcinoma acinare
+adenoma tubulare
+adenoma tubulovilloso
+adenoma villoso
+adenoma serrato
+polipo iperplastico
+melanoma nodulare
+melanoma a diffusione superficiale
+lentigo maligna
+nevo displastico
+nevo di Spitz
+cheratosi seborroica
+cheratosi attinica
+neoplasia intraepiteliale
+displasia di alto grado
+displasia di basso grado
+metaplasia intestinale
+gastrite cronica atrofica
+esofago di Barrett
+celiachia
+morbo di Crohn
+rettocolite ulcerosa
+linfoma diffuso a grandi cellule B
+linfoma follicolare
+linfoma di Hodgkin
+linfoma mantellare
+mieloma multiplo
+coriocarcinoma
+endometriosi
+adenomiosi
+iperplasia endometriale
+mastopatia fibrocistica
+tiroidite di Hashimoto
+gozzo multinodulare
+Gleason
+Breslow
+Clark
+Fuhrman
+FIGO
+infiltrato linfocitario
+invasione perineurale
+margini di resezione
+margine di resezione
+necrosi coagulativa
+necrosi a carta geografica
+corpi psammomatosi
+cellule ad anello con castone
+actina muscolo liscio
+caldesmone
+mammaglobina
+recettori per estrogeni
+recettori per progesterone
+positività nucleare
+positività citoplasmatica
+positività di membrana
+colorazione ematossilina eosina
+estemporaneo
+estemporanea
+biopsia escissionale
+biopsia incisionale
+quadrantectomia
+linfoadenectomia
+colecistectomia
+emicolectomia
+prostatectomia
+annessiectomia
+conizzazione
+pezzo operatorio
+fissato in formalina
+incluso in paraffina
+macroscopicamente
+microscopicamente
