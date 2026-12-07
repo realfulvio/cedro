@@ -77,6 +77,7 @@ const IMAGE_TOOLS: &[Slice] = &[
     Slice { id: "figure", label: "Figura" },
     Slice { id: "svs", label: "SVS" },
     Slice { id: "ometiff", label: "OME-TIFF" },
+    Slice { id: "ndpi", label: "NDPI" },
     Slice { id: "tiles", label: "Tessere AI" },
     Slice { id: "mitosi", label: "Mitosi" },
     Slice { id: "consult", label: "Consulto" },
