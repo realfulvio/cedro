@@ -11,9 +11,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Cedro 4 Labs salva i vetrini digitali come vetrini, non come foto enormi.**
+**La versione portable si apre col doppio clic.**
 
-- **Nuova uscita SVS (Aperio).** In «Salva immagini e vetrini», quando il file è un vetrino (MIRAX .mrxs, Hamamatsu .ndpi, Aperio .svs, Olympus .vsi), la prima riga di «Trasforma in» è **SVS**: un vetrino a livelli con tessere JPEG, l'etichetta e la foto del vetrino dentro, i micrometri per pixel e l'ingrandimento dello scanner. Si apre in QuPath, ImageScope, OpenSlide e nei programmi che leggono gli Aperio.
-- **Nuova uscita OME-TIFF a livelli.** Lo stesso vetrino nel formato aperto della microscopia, per QuPath, OMERO e Fiji.
-- **Pochi GB invece di decine.** Un MIRAX da 153.856 × 334.848 pixel in TIFF senza perdita superava i 90 GB; in SVS la qualità è alta (JPEG 90, colori pieni 4:4:4) e il vetro vuoto si scrive una volta sola, quindi il file è una frazione di quello.
-- **Senza riempire la memoria.** Il vetrino si legge una fila di tessere alla volta e la piramide esce in una sola passata, su tutti i core, con l'avanzamento nella coda.
+- **Il doppio clic su cedro.exe della portable apre la finestra.** Prima metteva solo l'icona vicino all'orologio (spesso nascosta nella freccia) e sembrava che Cedro non partisse o ci mettesse tanto. Se Cedro è già aperto, un altro doppio clic mostra la sua finestra invece di non fare niente. All'avvio con Windows la portable resta nella tray, come prima.
+- **La portable non si prende i file firmati del Cedro installato.** Se sul PC c'è anche Cedro installato, il doppio clic sui .p7m resta a lui: cancellando la cartella della portable non si rompe più.
+- **Avvio più leggero.** Cedro riscriveva a ogni avvio le associazioni dei file firmati e faceva ridisegnare icone e desktop a Explorer: ora lo fa solo se è cambiato qualcosa.
+- **Il LEGGIMI della portable** spiega come evitare l'«Avviso di sicurezza» di Windows al primo avvio (Proprietà dello zip → Sblocca, prima di estrarlo).

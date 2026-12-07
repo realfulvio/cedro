@@ -19,6 +19,8 @@ New-Item -ItemType File (Join-Path $root 'cedro.portable') | Out-Null
 Cedro $version - versione portable (Windows x64)
 
 Apri cedro.exe: non c'e' niente da installare.
+Se Windows al primo avvio mostra "Apri file - Avviso di sicurezza", rispondi Esegui; per non vederlo, prima di
+estrarre lo zip: tasto destro sullo zip > Proprieta' > spunta "Sblocca" > OK.
 Impostazioni, registro, modelli e programmi scaricati (trascrizione, video dal web...) stanno nella cartella
 "Dati" accanto a cedro.exe: per spostare Cedro su un'altra cartella o su una chiavetta porta tutta la cartella.
 Cedro si aggiorna da solo sostituendo i file di questa cartella (Dati resta com'e').

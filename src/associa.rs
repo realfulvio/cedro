@@ -7,6 +7,15 @@
 /// Le estensioni dei file firmati che Cedro apre col doppio clic.
 pub const EXTENSIONS: &[&str] = &["p7m", "p7s", "m7m", "tsd", "tsr", "p7e"];
 
+/// Vero se i file firmati si aprono già con un altro cedro.exe che esiste ancora (non questo).
+#[cfg(windows)]
+pub fn other_owner() -> bool {
+    imp::owner().is_some_and(|exe| {
+        let me = std::env::current_exe().ok();
+        exe.is_file() && me.is_none_or(|me| !exe.to_string_lossy().eq_ignore_ascii_case(&me.to_string_lossy()))
+    })
+}
+
 /// Scrive o toglie le associazioni. `on`: i file firmati; `pdf`: anche i PDF.
 pub fn apply(on: bool, pdf: bool) -> Result<(), String> {
     imp::apply(on, pdf)
@@ -21,7 +30,17 @@ mod imp {
     const PROGID: &str = "Cedro.Firmato";
     const CLASSES: &str = r"Software\Classes";
 
+    thread_local! {
+        /// Vero se `apply` ha cambiato qualcosa nel registro: solo allora si avvisa Explorer.
+        static CHANGED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
     fn set(key: &str, name: Option<&str>, value: &str) -> Result<(), String> {
+        // A ogni avvio si riscrivono gli stessi valori: se ci sono già, niente scrittura.
+        if get(key, name).as_deref() == Some(value) {
+            return Ok(());
+        }
+        CHANGED.with(|c| c.set(true));
         let key = HSTRING::from(format!(r"{CLASSES}\{key}"));
         let name = name.map(HSTRING::from);
         let data: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
@@ -55,9 +74,17 @@ mod imp {
     fn unset(key: &str, name: Option<&str>) {
         let key = HSTRING::from(format!(r"{CLASSES}\{key}"));
         let name = name.map(HSTRING::from);
-        unsafe {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, name.as_ref().map(|n| PCWSTR(n.as_ptr())).unwrap_or(PCWSTR::null()));
+        let removed = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, name.as_ref().map(|n| PCWSTR(n.as_ptr())).unwrap_or(PCWSTR::null())) };
+        if removed.is_ok() {
+            CHANGED.with(|c| c.set(true));
         }
+    }
+
+    /// Il cedro.exe che apre oggi i file firmati (dal comando `"…\cedro.exe" verifica "%1"`).
+    pub fn owner() -> Option<std::path::PathBuf> {
+        let command = get(&format!(r"{PROGID}\shell\open\command"), None)?;
+        let exe = command.strip_prefix('"')?.split('"').next()?;
+        (!exe.is_empty()).then(|| exe.into())
     }
 
     /// Il tipo di file predefinito di un'estensione diventa Cedro (o smette di esserlo, se lo era).
@@ -75,6 +102,7 @@ mod imp {
     }
 
     pub fn apply(on: bool, pdf: bool) -> Result<(), String> {
+        CHANGED.with(|c| c.set(false));
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let exe = exe.display().to_string();
         if on || pdf {
@@ -97,12 +125,16 @@ mod imp {
         }
         default_for("pdf", pdf)?;
         if !on && !pdf {
-            unsafe {
-                let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(format!(r"{CLASSES}\{PROGID}")));
+            let tree = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(format!(r"{CLASSES}\{PROGID}"))) };
+            if tree.is_ok() {
+                CHANGED.with(|c| c.set(true));
             }
             unset(PROGID, None);
         }
-        unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+        // Avvisare Explorer fa ridisegnare icone e desktop e blocca qualche istante: solo se è cambiato qualcosa.
+        if CHANGED.with(|c| c.get()) {
+            unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+        }
         Ok(())
     }
 }

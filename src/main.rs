@@ -69,9 +69,17 @@ fn main() {
             return;
         }
         // Il collegamento sul desktop e nel menu Start: Cedro parte nella tray (o, se c'è già, la lascia lì)
-        // e mostra la sua finestra. Senza argomenti (avvio con Windows) resta solo l'icona.
-        if args.is_empty() || args.first().is_some_and(|a| a == "apri" || a == "open") {
-            if let Err(err) = win::start(!args.is_empty()) {
+        // e mostra la sua finestra. Senza argomenti (avvio con Windows) resta solo l'icona; `tray` fa lo stesso.
+        // La versione portable si apre col doppio clic su cedro.exe, senza argomenti: lì la finestra si mostra
+        // (prima compariva solo l'icona nella tray e sembrava che Cedro non partisse più).
+        if args.is_empty() || args.first().is_some_and(|a| a == "apri" || a == "open" || a == "tray") {
+            let open = match args.first() {
+                Some(a) => a != "tray",
+                None => cedro::portable::is_portable(),
+            };
+            // Con Cedro già nella tray un nuovo doppio clic (senza argomenti) mostra la finestra; `tray` no.
+            let show_running = args.first().is_none_or(|a| a != "tray");
+            if let Err(err) = win::start(open, show_running) {
                 cedro::append_log(&err);
             }
             return;
