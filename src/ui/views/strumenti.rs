@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use super::*;
 use super::labs::{self, Segno};
@@ -123,7 +123,10 @@ fn colore_ruolo(r: Ruolo) -> Rgb {
 // ───────────────────────── cose calcolate una volta sola ─────────────────────────
 
 struct Pronto {
+    /// Usa l'indirizzo della lettura: `_lettura` ne tiene ferma la memoria finché la cache c'è, così una
+    /// lettura nuova (riletta con un altro profilo) non può prenderne l'indirizzo e mostrare la tabella vecchia.
     chiave: String,
+    _lettura: Weak<Lettura>,
     tab: excel::Tab,
     larghezze: Vec<f32>,
     asm: Vec<String>,
@@ -167,7 +170,7 @@ fn pronto(f: &Frame, app: &App, path: &Path, l: &Arc<Lettura>, vista: Vista) -> 
     } else {
         (Vec::new(), false)
     };
-    let p = Rc::new(Pronto { chiave, tab, larghezze, asm, asm_tagliato });
+    let p = Rc::new(Pronto { chiave, _lettura: Arc::downgrade(l), tab, larghezze, asm, asm_tagliato });
     CACHE.with(|c| *c.borrow_mut() = Some(p.clone()));
     p
 }

@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use super::labs::{gruppo, interruttore, nota_regola, riga_scelte, sezione, uscita, Segno};
 use super::strumenti::{esito, num, segmento};
@@ -67,12 +67,17 @@ fn percento(n: usize, tot: usize) -> String {
 
 /// Chi sta in ogni gate, la densità del dot plot, l'istogramma e le statistiche: si rifanno solo se
 /// cambia il file o una scelta che li tocca.
+///
+/// Le chiavi usano l'indirizzo del file letto: ogni voce tiene anche un `Weak` al file, che ne tiene
+/// ferma la memoria finché la voce c'è. Senza, un file tolto dalla coda lasciava libero l'indirizzo e
+/// il file aperto dopo poteva prenderlo: si vedevano grafico e conti del file di prima, e le
+/// appartenenze ai gate (lunghe quanto gli eventi di quello) facevano cadere Cedro.
 #[derive(Default)]
 struct Cache {
-    dentro: Option<(String, Rc<Vec<Vec<bool>>>)>,
-    dens: Option<(String, Image)>,
-    hist: Option<(String, Rc<Vec<u32>>)>,
-    stat: Option<(String, Rc<Vec<Statistica>>)>,
+    dentro: Option<(String, Weak<Fcs>, Rc<Vec<Vec<bool>>>)>,
+    dens: Option<(String, Weak<Fcs>, Image)>,
+    hist: Option<(String, Weak<Fcs>, Rc<Vec<u32>>)>,
+    stat: Option<(String, Weak<Fcs>, Rc<Vec<Statistica>>)>,
 }
 
 thread_local! {
@@ -86,11 +91,11 @@ fn chiave_gate(fcs: &Arc<Fcs>, s: &Scelte) -> String {
 /// Quali eventi stanno in ogni gate (con i gate genitori).
 fn dentro(fcs: &Arc<Fcs>, s: &Scelte) -> Rc<Vec<Vec<bool>>> {
     let k = chiave_gate(fcs, s);
-    if let Some(v) = CACHE.with(|c| c.borrow().dentro.as_ref().filter(|(ck, _)| *ck == k).map(|(_, v)| v.clone())) {
+    if let Some(v) = CACHE.with(|c| c.borrow().dentro.as_ref().filter(|(ck, _, _)| *ck == k).map(|(_, _, v)| v.clone())) {
         return v;
     }
     let v = Rc::new(citometria::appartenenza(fcs, &s.gate));
-    CACHE.with(|c| c.borrow_mut().dentro = Some((k, v.clone())));
+    CACHE.with(|c| c.borrow_mut().dentro = Some((k, Arc::downgrade(fcs), v.clone())));
     v
 }
 
@@ -100,7 +105,7 @@ fn scelti<'a>(dentro: &'a [Vec<bool>], mostra: Option<usize>) -> Option<&'a [boo
 
 fn densita(fcs: &Arc<Fcs>, s: &Scelte, mostra: Option<usize>, lato: usize) -> Option<Image> {
     let k = format!("{}|{}|{}|{:?}|{mostra:?}|{lato}", chiave_gate(fcs, s), s.px, s.py, s.scala);
-    if let Some(img) = CACHE.with(|c| c.borrow().dens.as_ref().filter(|(ck, _)| *ck == k).map(|(_, v)| v.clone())) {
+    if let Some(img) = CACHE.with(|c| c.borrow().dens.as_ref().filter(|(ck, _, _)| *ck == k).map(|(_, _, v)| v.clone())) {
         return Some(img);
     }
     let dn = dentro(fcs, s);
@@ -108,31 +113,31 @@ fn densita(fcs: &Arc<Fcs>, s: &Scelte, mostra: Option<usize>, lato: usize) -> Op
     let ay = Asse::per(fcs, s.py, s.scala);
     let rgba = grafico::densita(fcs, s.px, s.py, &ax, &ay, scelti(&dn, mostra), lato);
     let img = Image::from_rgba(lato as u32, lato as u32, &rgba)?;
-    CACHE.with(|c| c.borrow_mut().dens = Some((k, img.clone())));
+    CACHE.with(|c| c.borrow_mut().dens = Some((k, Arc::downgrade(fcs), img.clone())));
     Some(img)
 }
 
 fn istogramma(fcs: &Arc<Fcs>, s: &Scelte, p: usize, mostra: Option<usize>, barre: usize) -> Rc<Vec<u32>> {
     let k = format!("{}|{p}|{:?}|{mostra:?}|{barre}", chiave_gate(fcs, s), s.scala);
-    if let Some(v) = CACHE.with(|c| c.borrow().hist.as_ref().filter(|(ck, _)| *ck == k).map(|(_, v)| v.clone())) {
+    if let Some(v) = CACHE.with(|c| c.borrow().hist.as_ref().filter(|(ck, _, _)| *ck == k).map(|(_, _, v)| v.clone())) {
         return v;
     }
     let dn = dentro(fcs, s);
     let ax = Asse::per(fcs, p, s.scala);
     let v = Rc::new(grafico::istogramma(fcs, p, &ax, scelti(&dn, mostra), barre));
-    CACHE.with(|c| c.borrow_mut().hist = Some((k, v.clone())));
+    CACHE.with(|c| c.borrow_mut().hist = Some((k, Arc::downgrade(fcs), v.clone())));
     v
 }
 
 /// Le statistiche di tutti i parametri sugli eventi che si guardano.
 fn statistiche(fcs: &Arc<Fcs>, s: &Scelte, mostra: Option<usize>) -> Rc<Vec<Statistica>> {
     let k = format!("{}|{mostra:?}", chiave_gate(fcs, s));
-    if let Some(v) = CACHE.with(|c| c.borrow().stat.as_ref().filter(|(ck, _)| *ck == k).map(|(_, v)| v.clone())) {
+    if let Some(v) = CACHE.with(|c| c.borrow().stat.as_ref().filter(|(ck, _, _)| *ck == k).map(|(_, _, v)| v.clone())) {
         return v;
     }
     let dn = dentro(fcs, s);
     let v: Rc<Vec<Statistica>> = Rc::new((0..fcs.np()).map(|p| citometria::statistica(fcs, p, scelti(&dn, mostra))).collect());
-    CACHE.with(|c| c.borrow_mut().stat = Some((k, v.clone())));
+    CACHE.with(|c| c.borrow_mut().stat = Some((k, Arc::downgrade(fcs), v.clone())));
     v
 }
 

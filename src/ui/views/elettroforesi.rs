@@ -4,7 +4,7 @@
 //! gli stessi delle uscite (`elettroforesi::uscite`), così il PNG è davvero «come lo vedi».
 
 use std::cell::RefCell;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use super::labs::{gruppo, interruttore, nota_regola, riga_scelte, scelti, sezione, uscita, Segno};
 use super::strumenti::esito;
@@ -49,9 +49,12 @@ fn opz(v: Option<f64>) -> String {
 
 /// L'ultimo elettroferogramma e l'ultimo gel disegnati: si rifanno solo se cambia qualcosa.
 #[derive(Default)]
+///
+/// Le chiavi usano l'indirizzo della corsa letta: ogni voce tiene un `Weak` alla corsa, che ne tiene
+/// ferma la memoria; senza, una corsa aperta dopo poteva prenderne l'indirizzo e mostrare il grafico dell'altra.
 struct Cache {
-    traccia: Option<(String, Image)>,
-    gel: Option<(String, Image)>,
+    traccia: Option<(String, Weak<Corsa>, Image)>,
+    gel: Option<(String, Weak<Corsa>, Image)>,
 }
 
 thread_local! {
@@ -70,22 +73,22 @@ fn svg(w: f32, h: f32, dentro: &str) -> String {
 
 fn traccia(f: &Frame, corsa: &Arc<Corsa>, sc: &el::Scelte, quali: &[usize], w: f32, h: f32) -> Option<Image> {
     let chiave = format!("{:p}|{quali:?}|{sc:?}|{w}|{h}|{}", Arc::as_ptr(corsa), f.p.scale);
-    if let Some(img) = CACHE.with(|c| c.borrow().traccia.as_ref().filter(|(k, _)| *k == chiave).map(|(_, i)| i.clone())) {
+    if let Some(img) = CACHE.with(|c| c.borrow().traccia.as_ref().filter(|(k, _, _)| *k == chiave).map(|(_, _, i)| i.clone())) {
         return Some(img);
     }
     let ax = AsseX::per(corsa, sc.asse_dimensione);
     let img = immagine(&svg(w, h, &uscite::traccia_svg(corsa, sc, quali, w as f64, h as f64, true, &ax)), f.p.scale)?;
-    CACHE.with(|c| c.borrow_mut().traccia = Some((chiave, img.clone())));
+    CACHE.with(|c| c.borrow_mut().traccia = Some((chiave, Arc::downgrade(corsa), img.clone())));
     Some(img)
 }
 
 fn gel(f: &Frame, corsa: &Arc<Corsa>, sc: &el::Scelte, corsie: &[usize], scelto: usize, w: f32, h: f32) -> Option<Image> {
     let chiave = format!("{:p}|{scelto}|{sc:?}|{w}|{h}|{}", Arc::as_ptr(corsa), f.p.scale);
-    if let Some(img) = CACHE.with(|c| c.borrow().gel.as_ref().filter(|(k, _)| *k == chiave).map(|(_, i)| i.clone())) {
+    if let Some(img) = CACHE.with(|c| c.borrow().gel.as_ref().filter(|(k, _, _)| *k == chiave).map(|(_, _, i)| i.clone())) {
         return Some(img);
     }
     let img = immagine(&svg(w, h, &uscite::gel_svg(corsa, sc, corsie, Some(scelto), w as f64, h as f64, false)), f.p.scale)?;
-    CACHE.with(|c| c.borrow_mut().gel = Some((chiave, img.clone())));
+    CACHE.with(|c| c.borrow_mut().gel = Some((chiave, Arc::downgrade(corsa), img.clone())));
     Some(img)
 }
 

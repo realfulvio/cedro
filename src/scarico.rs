@@ -24,6 +24,9 @@ use std::time::{Duration, Instant};
 pub(crate) const CONNESSIONI: usize = 8;
 /// Sotto questa dimensione una connessione sola basta.
 const MINIMO: u64 = 8 * 1024 * 1024;
+/// Sopra questa dimensione (4 TiB) il server dice una cosa impossibile: si scarica in fila. Senza limite
+/// una dimensione assurda nella risposta chiedeva l'elenco di miliardi di blocchi e Cedro si chiudeva.
+const MASSIMO: u64 = 4 << 40;
 /// Senza un byte nuovo per tanto tempo (e dopo qualche tentativo) ci si arrende: il `.part` resta.
 const SENZA_DATI: Duration = Duration::from_secs(120);
 const TENTATIVI_MINIMI: u32 = 8;
@@ -393,7 +396,7 @@ pub(crate) fn a_blocchi(fonti: &[String], part: &Path, cancel: &AtomicBool, avan
         }
     }
     let Some((indice, sonda)) = scelta else { return Ok(Esito::NonAdatto) };
-    if sonda.totale < MINIMO {
+    if !(MINIMO..=MASSIMO).contains(&sonda.totale) {
         return Ok(Esito::NonAdatto);
     }
     if let Some(dir) = part.parent() {
@@ -581,6 +584,29 @@ mod tests {
         let (url, _) = server(dati(1000), true, 0);
         assert_eq!(a_blocchi(&[url], &part, &AtomicBool::new(false), &mut |_, _| {}, &mut |_| {}).unwrap(), Esito::NonAdatto);
         assert!(!part.exists());
+    }
+
+    /// Un server che dichiara un file da 9 exabyte: prima si preparava la tabella di miliardi di
+    /// blocchi e Cedro finiva la memoria.
+    #[test]
+    fn totale_assurdo_lascia_fare_in_fila() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/f.bin", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for s in l.incoming() {
+                let Ok(mut s) = s else { continue };
+                let mut r = std::io::BufReader::new(s.try_clone().unwrap());
+                loop {
+                    let mut h = String::new();
+                    if r.read_line(&mut h).unwrap_or(0) == 0 || h == "\r\n" {
+                        break;
+                    }
+                }
+                let _ = s.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-0/9000000000000000000\r\nContent-Length: 1\r\n\r\nx");
+            }
+        });
+        let part = tempdir("assurdo").join("f.part");
+        assert_eq!(a_blocchi(&[url], &part, &AtomicBool::new(false), &mut |_, _| {}, &mut |_| {}).unwrap(), Esito::NonAdatto);
     }
 
     #[test]

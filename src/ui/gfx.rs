@@ -1819,9 +1819,22 @@ impl<'a> Painter<'a> {
         let (cx0, cy0, cx1, cy1) = self.clip_rect();
         let (pw, ph) = (self.pixmap.width() as i32, self.pixmap.height() as i32);
         let size_key = (s_px * 4.0).round() as u32;
+        // Un'etichetta messa a coordinate assurde (un picco a miliardi di punti in un file rovinato)
+        // faceva andare in overflow i conti in pixel: fuori dallo schermo non si disegna.
+        const LONTANO: f32 = 1e7;
+        if !(base_px.abs() < LONTANO) {
+            return;
+        }
         for ch in s.chars() {
             let (face, gid) = self.fonts.glyph(weight, ch);
             let adv = self.fonts.advance(face, gid, s_px);
+            if !(pen.abs() < LONTANO) {
+                if pen > 0.0 || !pen.is_finite() {
+                    break;
+                }
+                pen += adv;
+                continue;
+            }
             let ix = pen.floor();
             let sub = ((pen - ix) * 4.0).floor() as u8;
             let key: GlyphKey = (Arc::as_ptr(&face.data) as *const () as usize ^ face.index as usize, gid.to_u32(), size_key, sub);

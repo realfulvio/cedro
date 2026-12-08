@@ -41,12 +41,17 @@ impl Asse {
             max = par.zero_log * 10f64.powf(par.decadi);
         }
         // Qualche file ha $PnR sbagliato o assente: si guarda quanto arrivano davvero i dati.
-        let dati_max = (0..f.eventi).map(|e| f.v(e, p) as f64).fold(0.0f64, f64::max);
-        if !(max > 0.0) || dati_max > max * 1.05 {
+        let dati_max = f.massimi.get(p).copied().unwrap_or_else(|| (0..f.eventi).map(|e| f.v(e, p) as f64).fold(0.0f64, f64::max));
+        if !(max > 0.0) || !max.is_finite() || dati_max > max * 1.05 {
             max = dati_max.max(1.0);
         }
+        // Un $PnR «inf» o un dato infinito facevano un asse senza fine: le tacche crescevano fino a
+        // finire la memoria.
+        if !max.is_finite() {
+            max = 1e300;
+        }
         let lineare = par.lineare();
-        let min_log = if par.decadi > 0.0 { par.zero_log.max(1e-3) } else { 1.0f64.max(max / 1e5) };
+        let min_log = if par.decadi > 0.0 && par.zero_log.is_finite() { par.zero_log.max(1e-3) } else { 1.0f64.max(max / 1e5) };
         Asse { lineare, bi: scala == Scala::Biesponenziale && !lineare, max, min_log }
     }
 
@@ -86,15 +91,15 @@ impl Asse {
         if self.lineare {
             let passo = passo_bello(self.max / 5.0);
             let mut v = 0.0;
-            while v <= self.max * 1.0001 {
+            while v <= self.max * 1.0001 && out.len() < 50 {
                 out.push((self.pos(v), numero_corto(v)));
                 v += passo;
             }
             return out;
         }
         let (lo, hi) = if self.bi { (0.0, self.max) } else { (self.min_log, self.max) };
-        let mut e = lo.max(1.0).log10().floor() as i32;
-        let alto = hi.log10().ceil() as i32;
+        let mut e = (lo.max(1.0).log10().floor() as i32).min(308);
+        let alto = (hi.log10().ceil() as i32).clamp(-308, 308);
         if self.bi {
             out.push((self.pos(0.0), "0".to_string()));
             for k in [-1000.0] {

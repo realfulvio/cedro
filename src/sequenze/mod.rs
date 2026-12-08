@@ -214,6 +214,19 @@ mod prove {
     use super::*;
 
     #[test]
+    fn ab1_con_indice_enorme_non_chiude_cedro() {
+        // Un indice che promette due miliardi di voci in un file di 200 byte: prima Cedro chiedeva
+        // 64 GB di memoria in un colpo e si chiudeva.
+        let mut b = vec![0u8; 200];
+        b[..4].copy_from_slice(b"ABIF");
+        b[6..10].copy_from_slice(b"tdir");
+        b[18..22].copy_from_slice(&0x7FFF_FFFFi32.to_be_bytes());
+        b[22..26].copy_from_slice(&(0x7FFF_FFFFi32).to_be_bytes());
+        b[26..30].copy_from_slice(&128i32.to_be_bytes());
+        assert!(leggi_byte(&b).is_err());
+    }
+
+    #[test]
     fn complemento_inverso() {
         let s = Sanger { basi: b"AACGTN".to_vec(), qualita: vec![1, 2, 3, 4, 5, 6], picchi: vec![0, 1, 2, 3, 4, 5], tracce: [vec![0; 6], vec![1; 6], vec![2; 6], vec![3; 6]], ha_qualita: true, ..Default::default() };
         let r = s.complemento_inverso();

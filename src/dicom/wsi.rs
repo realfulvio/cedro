@@ -147,6 +147,11 @@ pub fn testa(path: &Path) -> Result<Testa, String> {
         return Err(err("misure mancanti"));
     }
     let fotogrammi = file.number(tag(0x0028, 0x0008)).unwrap_or(1.0).max(1.0) as usize;
+    // Ogni fotogramma occupa almeno un byte del file: un numero rovinato (un miliardo) chiedeva elenchi
+    // enormi in memoria e Cedro si chiudeva.
+    if fotogrammi as u64 > lunghezza {
+        return Err(err("numero di fotogrammi impossibile"));
+    }
     // I micrometri per pixel: dalla distanza tra i pixel (in mm), se no dalla larghezza del vetrino.
     let spacing = in_seq(&file.body, tag(0x5200, 0x9229), tag(0x0028, 0x9110)).and_then(|e| match &e.value {
         Value::Seq(items) => items.first().and_then(|i| find(i, tag(0x0028, 0x0030))).map(numbers),
@@ -251,7 +256,7 @@ impl Testa {
         if len != UNDEFINED {
             // Non compressi: i fotogrammi uno dopo l'altro, tutti della stessa misura.
             let fb = self.tile_w as u64 * self.tile_h as u64 * self.campioni as u64 * (self.bit as u64).div_ceil(8);
-            if dati + fb * n as u64 > lunghezza {
+            if fb == 0 || fb.checked_mul(n as u64).and_then(|t| t.checked_add(dati)).is_none_or(|fine| fine > lunghezza) {
                 return Err(err("file tagliato"));
             }
             return Ok((0..n as u64).map(|i| (dati + i * fb, fb)).collect());
@@ -443,7 +448,9 @@ fn livello(k: usize, g: &[&Testa]) -> Result<crate::svs::Level, String> {
     let (compression, photometric) = t.compressione()?;
     let across = t.width.div_ceil(t.tile_w) as usize;
     let rows = t.height.div_ceil(t.tile_h) as usize;
-    let n = across * rows;
+    // Misure rovinate (centomila pixel con tessere da uno) chiedevano decine di GB per gli elenchi delle
+    // tessere e Cedro si chiudeva: 16 milioni di tessere bastano per un vetrino da un milione di pixel per lato.
+    let n = across.checked_mul(rows).filter(|&n| n <= 1 << 24).ok_or_else(|| err("livello con troppe tessere"))?;
     let (mut offsets, mut counts) = (vec![0u64; n], vec![0u64; n]);
     let mut quale = if g.len() > 1 { vec![0u8; n] } else { Vec::new() };
     let mut file = Vec::new();

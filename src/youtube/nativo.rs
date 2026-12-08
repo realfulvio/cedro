@@ -265,7 +265,8 @@ fn scegli_audio<'a>(audio: &'a [Rendizione], gruppo: Option<&str>) -> Option<&'a
 
 fn esadecimale(s: &str) -> Option<[u8; 16]> {
     let s = s.trim_start_matches("0x").trim_start_matches("0X");
-    if s.len() > 32 {
+    // Solo cifre esadecimali: una lettera accentata spezzava il taglio a due a due (panic).
+    if s.len() > 32 || !s.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
     let s = format!("{s:0>32}");
@@ -281,7 +282,10 @@ fn byterange(v: &str, prossimo: u64) -> Option<(u64, u64)> {
         Some((l, o)) => (l.trim().parse::<u64>().ok()?, o.trim().parse::<u64>().ok()?),
         None => (v.trim().parse::<u64>().ok()?, prossimo),
     };
-    (len > 0).then_some((off, off + len - 1))
+    if len == 0 {
+        return None;
+    }
+    Some((off, off.checked_add(len - 1)?))
 }
 
 /// Una playlist di segmenti. Le dirette (senza `#EXT-X-ENDLIST`) e le cifrature diverse da AES-128 vanno a yt-dlp.
@@ -338,12 +342,12 @@ fn hls_media(testo: &str, base: &str) -> Result<Traccia, String> {
             let r = match range.take() {
                 Some((u64::MAX, len)) => {
                     let da = fine_prec.get(&url).copied().unwrap_or(0);
-                    Some((da, da + len - 1))
+                    Some((da, da.checked_add(len - 1).ok_or("intervallo di byte non valido")?))
                 }
                 other => other,
             };
             if let Some((_, b)) = r {
-                fine_prec.insert(url.clone(), b + 1);
+                fine_prec.insert(url.clone(), b.saturating_add(1));
             }
             let chiave = chiave.as_ref().map(|(u, iv)| {
                 let mut def = [0u8; 16];
@@ -419,7 +423,8 @@ fn sostituisci(modello: &str, id: &str, numero: u64, banda: u64, tempo: u64) -> 
         };
         let segnaposto = &dopo[..j];
         let (nome, formato) = segnaposto.split_once('%').unwrap_or((segnaposto, ""));
-        let larghezza: usize = formato.trim_start_matches('0').trim_end_matches(['d', 'i', 'u']).parse().unwrap_or(0);
+        // Una larghezza assurda (%0999999999d) faceva indirizzi enormi per ogni segmento: bastano 32 cifre.
+        let larghezza: usize = formato.trim_start_matches('0').trim_end_matches(['d', 'i', 'u']).parse::<usize>().unwrap_or(0).min(32);
         let num = |n: u64| format!("{n:0larghezza$}");
         match nome {
             "" => out.push('$'),
@@ -489,7 +494,8 @@ fn traccia_dash(rep: roxmltree::Node, gruppo: roxmltree::Node, base: &str, durat
                 } else {
                     r as u64 + 1
                 };
-                if volte > 200_000 {
+                // Il limite vale per tutta la traccia: tanti S da 200.000 l'uno riempivano la memoria.
+                if volte.saturating_add(segmenti.len() as u64) > 200_000 {
                     return Err("troppi segmenti".into());
                 }
                 for _ in 0..volte {
@@ -1155,6 +1161,27 @@ mod tests {
         assert_eq!(durata_iso("P1DT1S"), Some(86401.0));
         assert_eq!(sostituisci("v_$RepresentationID$_$Number%05d$.m4s", "720p", 42, 0, 0), "v_720p_00042.m4s");
         assert_eq!(sostituisci("$Time$-$Bandwidth$-$$.m4s", "", 0, 900, 1234), "1234-900-$.m4s");
+    }
+
+    /// Manifesti rovinati o fatti apposta: niente panic e niente memoria che esplode.
+    #[test]
+    fn manifesti_assurdi_non_fanno_cadere_cedro() {
+        // Un IV con una lettera accentata spezzava il taglio a due a due.
+        assert_eq!(esadecimale("0xé0000000000000000000000000000"), None);
+        assert_eq!(esadecimale("0x1"), Some([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+        let hls = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\",IV=0xàèìòù\n#EXTINF:1,\na.ts\n#EXT-X-BYTERANGE:18446744073709551615@18446744073709551615\n#EXTINF:1,\nb.ts\n#EXT-X-ENDLIST\n";
+        assert!(hls_media(hls, "https://x.it/").is_err());
+        // Una larghezza enorme nel modello: al massimo 32 cifre.
+        assert_eq!(sostituisci("$Number%0999999999d$", "", 7, 0, 0).len(), 32);
+        // Tanti S che da soli stanno sotto il limite, insieme no.
+        let mut s = String::new();
+        for _ in 0..15 {
+            s += r#"<S d="1" r="9999"/>"#;
+        }
+        let mpd = format!(r#"<MPD type="static" mediaPresentationDuration="PT9S"><Period><AdaptationSet contentType="video"><Representation id="1" bandwidth="1" height="480"><SegmentTemplate media="s$Number$.mp4"><SegmentTimeline>{s}</SegmentTimeline></SegmentTemplate></Representation></AdaptationSet></Period></MPD>"#);
+        assert!(dash(&mpd, "https://x.it/m.mpd", 0, false).is_ok());
+        let mpd = mpd.replace("r=\"9999\"", "r=\"99999\"");
+        assert!(dash(&mpd, "https://x.it/m.mpd", 0, false).is_err());
     }
 
     #[test]
