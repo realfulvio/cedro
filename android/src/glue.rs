@@ -9,6 +9,7 @@ use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use cedro::ui::gfx::{Fonts, GlyphCache, Image, Painter};
 use cedro::ui::theme::ThemeId;
 use jni::objects::{JObject, JString, JValue};
+mod fotocamera;
 mod saf;
 mod web;
 use saf::{copia_uri, figli};
@@ -353,7 +354,7 @@ fn scegli(app: &AndroidApp, sorgente: Sorgente) -> Result<(), String> {
             Sorgente::Audio => ("audio/*", &[]),
             Sorgente::Altri | Sorgente::Link | Sorgente::Banco => ("*/*", &[]),
             Sorgente::PdfAltri | Sorgente::EdPdf => ("application/pdf", &[]),
-            Sorgente::EdImmagini => ("image/*", &[]),
+            Sorgente::EdImmagini | Sorgente::BancoFoto => ("image/*", &[]),
             Sorgente::Coda | Sorgente::Cartella | Sorgente::Firmati | Sorgente::Originale => ("*/*", &[]),
             Sorgente::Documenti => (
                 "*/*",
@@ -1794,6 +1795,9 @@ fn android_main(app: AndroidApp) {
     let mut tentativi = 0;
 
     let cartella = dati.join("condivisi");
+    // Gli scatti della foto per il quaderno, prima di diventare il lavoro «quaderno».
+    let cartella_foto = dati.join("foto-quaderno");
+    let mut camera = fotocamera::Camera::default();
     let file_scelta=dati.join("scelta-in-attesa.json");
     let pending=match crate::picker::Attesa::leggi(&file_scelta) {
         Ok(p)=>p,
@@ -1877,6 +1881,9 @@ fn android_main(app: AndroidApp) {
             Duration::from_millis(if servizio_attivo { 500 } else { 1000 })
         } else if animando {
             Duration::from_millis(16).saturating_sub(ultimo_disegno.elapsed())
+        } else if camera.aperta {
+            // Il mirino della foto per il quaderno: un fotogramma ogni 33 ms basta.
+            Duration::from_millis(33).saturating_sub(ultimo_disegno.elapsed())
         } else if progresso_sporco {
             RITMO_PROGRESSO.saturating_sub(ultimo_disegno.elapsed()).min(Duration::from_millis(150))
         } else {
@@ -1900,7 +1907,7 @@ fn android_main(app: AndroidApp) {
                         sporco = true;
                         leggi_insets = true;
                     }
-                    MainEvent::Pause => {ui.pausa_audio();sporco=true;},
+                    MainEvent::Pause => {ui.pausa_audio();camera=fotocamera::Camera::default();sporco=true;},
                     MainEvent::Destroy => esci = true,
                     _ => {}
                 }
@@ -1997,6 +2004,11 @@ fn android_main(app: AndroidApp) {
         }) {effetti.extend(ui.azioni_accessibili(&commands,scala));}
         // L'editor PDF: le pagine disegnate dal thread di fondo, i file salvati da consegnare, la chiusura.
         effetti.extend(ui.editor_poll());
+        // Il banco di Cedro 4 Labs: il menu Condividi dopo la foto salvata, e la fotocamera del quaderno.
+        effetti.extend(ui.banco_poll());
+        if fotocamera::segui(&app, &mut ui, &mut camera, &cartella_foto) {
+            sporco = true;
+        }
         // Annulla o Salva nelle Impostazioni: si ricorda tutto quello che una sezione può aver cambiato.
         let effetti: Vec<Effetto> = effetti.into_iter().flat_map(|e| match e {
             Effetto::SalvaTutto => vec![Effetto::SalvaTema(ui.tema), Effetto::SalvaLingua(ui.lingua), Effetto::SalvaCaratteri(ui.grandi), Effetto::SalvaImpostazioni, Effetto::SalvaRete],
@@ -2276,6 +2288,12 @@ fn android_main(app: AndroidApp) {
                         if !ui.apri_banco(c.path.clone(), c.nome.clone()) {
                             carica_file(&mut ui, &consegne, &cartella, c.path, c.nome, false);
                         }
+                    }
+                    sporco = true;
+                }
+                Some(Ok(v)) if sorgente == Sorgente::BancoFoto => {
+                    if let Some(c) = v.into_iter().next() {
+                        ui.foto_scelta(c.path);
                     }
                     sporco = true;
                 }

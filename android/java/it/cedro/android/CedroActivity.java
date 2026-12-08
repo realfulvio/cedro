@@ -18,6 +18,25 @@ public class CedroActivity extends NativeActivity implements android.media.Audio
 
     public float fontScale() { return getResources().getConfiguration().fontScale; }
 
+    // «Foto per il quaderno» di Cedro 4 Labs: Rust chiede, Fotocamera fa (Camera2), Rust legge i fotogrammi.
+    private Fotocamera fotocamera;
+    private synchronized Fotocamera fotocamera() { if (fotocamera == null) fotocamera = new Fotocamera(this); return fotocamera; }
+    public boolean permessoFotocamera() { return checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    public void chiediFotocamera() {
+        runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { android.Manifest.permission.CAMERA }, 4343); } });
+    }
+    /** Il permesso è stato negato con «non chiedere più»: si apre solo dalle impostazioni dell'app. */
+    public boolean fotocameraBloccata() { return !permessoFotocamera() && !shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA); }
+    public void avviaFotocamera() { if (permessoFotocamera()) fotocamera().avvia(); }
+    public void fermaFotocamera() { fotocamera().ferma(); }
+    public byte[] fotogramma() { return fotocamera().fotogramma(); }
+    public void torcia(boolean accesa) { fotocamera().torcia(accesa); }
+    public boolean flashFotocamera() { return fotocamera().flash(); }
+    public void scatta(String percorso) { fotocamera().scatta(percorso); }
+    public String esitoScatto() { return fotocamera().esitoScatto(); }
+    public String erroreFotocamera() { return fotocamera().errore(); }
+    @Override protected void onPause() { if (fotocamera != null) fotocamera.ferma(); super.onPause(); }
+
     /** Il servizio dei lavori ha già chiamato startForeground: si può fermare senza far chiudere l'app. */
     public boolean servizioPronto() { return ServizioLavoro.inPrimoPiano; }
 

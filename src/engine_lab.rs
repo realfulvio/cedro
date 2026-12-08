@@ -156,3 +156,26 @@ pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
     let message = format!("{} basi → {}", p.len(), parti.join(" + "));
     Ok(Output { path: primo, message })
 }
+
+/// La «Foto per il quaderno» dal telefono: girata, ritagliata, con caso e data, senza dati nascosti.
+pub(super) fn quaderno(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    let s = &opts.quaderno;
+    let b = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
+    crate::progress::report(0.1);
+    let sha = impronta(&b);
+    drop(b);
+    let (jpeg, frase) = crate::quaderno::prepara(path, s).map_err(err)?;
+    crate::progress::report(0.8);
+    let tipo: String = s.tipo.chars().filter(|c| c.is_alphanumeric()).take(20).collect();
+    let base = if tipo.is_empty() { stem(path) } else { format!("{}_{tipo}", stem(path)) };
+    let out = reserve(dir, &base, "jpg")?;
+    write_bytes(&out, &jpeg)?;
+    let nome = nome_file(path);
+    let mut note = Vec::new();
+    if !s.scritta.trim().is_empty() {
+        note.push(Nota { titolo: "Sulla foto".into(), testo: crate::i18n::lit(s.scritta.trim()), attenzione: false });
+    }
+    note.push(Nota { titolo: "Impronta della foto salvata".into(), testo: crate::i18n::lit(&impronta(&jpeg)), attenzione: false });
+    metti_esito(Esito { strumento: crate::i18n::tr_string("Foto per il quaderno"), origine: (nome, sha), altri: vec![], note });
+    Ok(Output { path: out, message: format!("{} · {frase}", crate::i18n::tr("Foto per il quaderno")) })
+}

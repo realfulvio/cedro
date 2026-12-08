@@ -19,6 +19,7 @@ use super::casa::telefono::testo_a;
 use super::{App, Azione, Effetto, Forma, Scheda, Sorgente, R};
 
 pub mod cito;
+pub mod foto;
 pub mod seq;
 
 pub(super) type Rgb = (u8, u8, u8);
@@ -87,6 +88,9 @@ pub enum Vista {
     Ano,
     /// Una funzione del banco che arriva con il prossimo passo (lo dice, senza vicoli ciechi).
     Presto(u8),
+    /// «Foto per il quaderno»: il mirino, poi la foto scattata da preparare.
+    Foto,
+    FotoFatta,
 }
 
 /// I tocchi del banco.
@@ -113,6 +117,8 @@ pub enum BanAz {
     Vai,
     /// Il riquadro del grafico: si trascina, si pizzica.
     Grafico,
+    /// La foto per il quaderno: i suoi comandi.
+    Foto(foto::FotAz),
     /// La citometria: i suoi comandi.
     Cito(cito::CitAz),
     /// Chiude il foglio che sale dal basso.
@@ -149,6 +155,7 @@ pub struct Banco {
     pub uscita: u8,
     pub cito: cito::StatoCito,
     pub seq: seq::StatoSeq,
+    pub foto: foto::StatoFoto,
     /// L'avviso in fondo (lavoro partito, sequenza copiata), con l'istante in cui è comparso.
     pub avviso: Option<(String, std::time::Instant)>,
     /// Il riquadro del grafico nell'ultimo fotogramma (per trascinare e pizzicare).
@@ -157,7 +164,7 @@ pub struct Banco {
 
 impl Banco {
     fn nuovo() -> Banco {
-        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
+        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), foto: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
     }
 
     pub fn fcs(&self) -> Option<Arc<Fcs>> {
@@ -306,7 +313,11 @@ impl App {
             b.cito.foglio = None;
             return true;
         }
-        if b.vista == Vista::Banco || b.diretto {
+        if b.vista == Vista::FotoFatta {
+            // Si torna al mirino per rifare la foto; quella di prima resta solo se è già nei Lavori.
+            b.vista = Vista::Foto;
+            b.foto.foto = None;
+        } else if b.vista == Vista::Banco || b.diretto {
             self.banco = None;
         } else {
             b.vista = Vista::Banco;
@@ -354,6 +365,10 @@ impl App {
                             return Effetto::Scegli(Sorgente::Banco);
                         }
                     }
+                    6 => {
+                        b.vista = Vista::Foto;
+                        b.foto.errore = None;
+                    }
                     7 => b.vista = Vista::Ano,
                     k => b.vista = Vista::Presto(k),
                 }
@@ -391,6 +406,7 @@ impl App {
             BanAz::Vai => return self.banco_vai(),
             BanAz::Grafico => {}
             BanAz::Cito(c) => return self.azione_cito(c),
+            BanAz::Foto(f) => return self.azione_foto(f),
             BanAz::ChiudiFoglio => b.cito.foglio = None,
             BanAz::Apri => {}
         }
@@ -399,6 +415,9 @@ impl App {
 
     /// Il pulsante grande: esporta col motore, come «Converti» del computer.
     fn banco_vai(&mut self) -> Effetto {
+        if self.banco.as_ref().is_some_and(|b| b.vista == Vista::FotoFatta) {
+            return self.foto_salva();
+        }
         let Some(b) = self.banco.as_ref() else { return Effetto::Niente };
         let Some(a) = b.aperto.as_ref() else { return Effetto::Niente };
         let (path, nome) = (a.path.clone(), a.nome.clone());
@@ -455,6 +474,8 @@ impl App {
             Vista::Seq => self.disegna_seq(p, w, h, &k),
             Vista::Ano => self.disegna_ano(p, w, h, &k),
             Vista::Presto(i) => self.disegna_presto(p, w, h, &k, i),
+            Vista::Foto => self.disegna_foto(p, w, h, &k),
+            Vista::FotoFatta => self.disegna_foto_fatta(p, w, h, &k),
         }
         self.disegna_avviso(p, w, h, &k);
     }
@@ -789,6 +810,9 @@ impl App {
 
     /// Il dito giù dentro il banco: il grafico lo prende (gate, scorrimento) prima dei pulsanti.
     pub(super) fn banco_giu(&mut self, x: f32, y: f32) -> bool {
+        if self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::FotoFatta) {
+            return self.foto_giu(x, y);
+        }
         let Some(b) = self.banco.as_mut() else { return false };
         if b.nascosto || !Forma::R(b.area).dentro(x, y) {
             return false;
@@ -804,6 +828,9 @@ impl App {
     }
 
     pub(super) fn banco_muovi(&mut self, x: f32, y: f32) -> bool {
+        if self.banco.as_ref().is_some_and(|b| b.vista == Vista::FotoFatta) {
+            return self.foto_muovi(x, y);
+        }
         let Some(b) = self.banco.as_mut() else { return false };
         let area = b.area;
         match b.vista {
@@ -823,7 +850,8 @@ impl App {
         let Some(b) = self.banco.as_mut() else { return false };
         let a = b.cito.su();
         let c = b.seq.su();
-        a || c
+        let f = self.foto_su();
+        a || c || f
     }
 
     /// Due dita sul grafico: per la sequenza allargano e stringono il cromatogramma.

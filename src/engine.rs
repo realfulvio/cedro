@@ -1016,6 +1016,8 @@ pub struct Options {
     pub citometria: crate::citometria::Scelte,
     /// Una corsa Sanger (azione «sequenze»): uscite, taglio delle estremità, complemento inverso.
     pub sequenze: crate::sequenze::Scelte,
+    /// La «Foto per il quaderno» dal telefono (azione «quaderno»): giro, ritaglio, fascia con caso e data.
+    pub quaderno: crate::quaderno::Scelte,
 }
 
 /// Le scelte per le pagine di un PDF e per comprimerlo.
@@ -1115,6 +1117,7 @@ impl Default for Options {
             strumento: Default::default(),
             citometria: Default::default(),
             sequenze: Default::default(),
+            quaderno: Default::default(),
         }
     }
 }
@@ -1796,6 +1799,9 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     }
     if action == "sequenze" {
         return lab_out::sequenze(path, &dir, opts);
+    }
+    if action == "quaderno" {
+        return lab_out::quaderno(path, &dir, opts);
     }
 
     if kind == Kind::Text && matches!(action, "txt" | "md" | "csv" | "xlsx" | "html" | "json" | "pdf" | "upper" | "lower") {

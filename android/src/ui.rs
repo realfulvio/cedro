@@ -156,6 +156,8 @@ pub enum Sorgente {
     EdPdf,
     /// Un file per il banco di Cedro 4 Labs (FCS, AB1, SCF).
     Banco,
+    /// Una foto dalla galleria per «Foto per il quaderno».
+    BancoFoto,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -767,7 +769,10 @@ impl App {
     pub fn completa(&mut self,e:Completamento){
         if let Some(outputs)=e.uscite{self.uscite.insert(e.id,outputs);}
         if let Some(source)=e.sorgente{if let Some(l)=self.lavori.iter_mut().find(|l|l.id==e.id){l.sorgente=Some(source);}}
+        // La «Foto per il quaderno» aspetta la fine del suo lavoro per aprire Condividi.
+        let foto=match &e.stato{Stato::Fatto{path,..}=>Some(Ok(path.clone())),Stato::Errore(x)=>Some(Err(x.clone())),_=>None};
         self.finisce(e.id,e.stato);
+        if let Some(r)=foto{self.foto_lavoro_finito(e.id,r);}
     }
 
     pub fn recupera(&mut self,r:crate::publication::Registro){

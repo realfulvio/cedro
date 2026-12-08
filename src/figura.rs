@@ -165,16 +165,20 @@ fn alla_larghezza(img: &RgbImage, larghezza: u32) -> RgbImage {
 const FIGTREE_BOLD: &[u8] = include_bytes!("../assets/fonts/Figtree-Bold.ttf");
 
 /// La lettera del pannello, disegnata con un carattere vero (Figtree grassetto) e fusa sull'immagine.
+/// I caratteri delle scritte fuse sulle immagini (Figtree grassetto): anche la «Foto per il quaderno».
+pub(crate) fn caratteri() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
+    static DB: std::sync::OnceLock<std::sync::Arc<resvg::usvg::fontdb::Database>> = std::sync::OnceLock::new();
+    DB.get_or_init(|| {
+        let mut db = resvg::usvg::fontdb::Database::new();
+        db.load_font_data(FIGTREE_BOLD.to_vec());
+        std::sync::Arc::new(db)
+    })
+    .clone()
+}
+
 fn lettera(img: &mut RgbImage, ch: char, x: u32, y: u32, punti: f32, dpi: u32) {
     use resvg::usvg;
-    static DB: std::sync::OnceLock<std::sync::Arc<usvg::fontdb::Database>> = std::sync::OnceLock::new();
-    let db = DB
-        .get_or_init(|| {
-            let mut db = usvg::fontdb::Database::new();
-            db.load_font_data(FIGTREE_BOLD.to_vec());
-            std::sync::Arc::new(db)
-        })
-        .clone();
+    let db = caratteri();
     let corpo = punti / 72.0 * dpi as f32;
     let lato = (corpo * 1.3).ceil() as u32;
     // Bianca sui fondi scuri (fluorescenza), nera su quelli chiari (istologia, grafici).

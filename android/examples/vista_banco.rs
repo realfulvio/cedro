@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use cedro::ui::gfx::{Fonts, GlyphCache, Painter};
 use cedro::ui::theme::ThemeId;
 use cedro_android::ui::banco::cito::CitAz;
+use cedro_android::ui::banco::foto::FotAz;
 use cedro_android::ui::banco::BanAz;
 use cedro_android::ui::App;
 
@@ -118,6 +119,39 @@ fn scf_finto(path: &Path) {
     std::fs::write(path, cedro::sequenze::scf::scrivi(&s)).unwrap();
 }
 
+/// Un gel d'agarosio finto: fondo scuro, pozzetti e bande chiare.
+fn gel_finto(w: u32, h: u32) -> (u32, u32, Vec<u8>) {
+    let mut v = vec![0u8; (w * h * 4) as usize];
+    let corsie = 8;
+    for y in 0..h {
+        for x in 0..w {
+            let (u, t) = (x as f32 / w as f32, y as f32 / h as f32);
+            let mut l = 18.0 + 10.0 * (1.0 - ((u - 0.5).abs() * 2.0));
+            let c = (u * corsie as f32).floor() as u32;
+            let dentro = (u * corsie as f32).fract();
+            if (0.15..0.85).contains(&dentro) && (0.12..0.95).contains(&t) {
+                for k in 0..4 {
+                    let pos = 0.2 + 0.17 * k as f32 + 0.03 * ((c * 7 + k) % 5) as f32;
+                    let d = (t - pos).abs();
+                    if d < 0.012 {
+                        l += 170.0 * (1.0 - d / 0.012) * (0.5 + 0.5 * (((c + k) % 3) as f32 / 2.0));
+                    }
+                }
+                if t < 0.15 {
+                    l += 40.0;
+                }
+            }
+            let o = ((y * w + x) * 4) as usize;
+            let l = l.min(255.0);
+            v[o] = (l * 0.85) as u8;
+            v[o + 1] = l as u8;
+            v[o + 2] = (l * 0.9) as u8;
+            v[o + 3] = 255;
+        }
+    }
+    (w, h, v)
+}
+
 fn aspetta(app: &mut App, tema: ThemeId, out: &Path) {
     for _ in 0..100 {
         if app.banco_pronto() {
@@ -164,5 +198,30 @@ fn main() {
     app.vista_banco(BanAz::Indietro);
     app.vista_banco(BanAz::Tessera(2));
     foto(&mut app, tema, &out, "09-in-arrivo");
+    // Foto per il quaderno: il mirino (con un fotogramma finto di gel), poi la foto da preparare.
+    app.vista_banco(BanAz::Indietro);
+    app.vista_banco(BanAz::Tessera(6));
+    app.camera_permesso(false, false);
+    foto(&mut app, tema, &out, "10-foto-permesso");
+    app.camera_permesso(true, false);
+    let (gw, gh, gel) = gel_finto(360, 640);
+    app.camera_fotogramma(gw, gh, &gel);
+    foto(&mut app, tema, &out, "11-foto-mirino");
+    let png = out.join("gel.png");
+    {
+        let (w, h, rgba) = gel_finto(900, 1200);
+        let mut cache = GlyphCache::new();
+        let mut p = Painter::new(w, h, 1.0, Fonts::for_theme(tema), &mut cache);
+        if let Some(img) = cedro::ui::gfx::Image::from_rgba(w, h, &rgba) {
+            p.image(&img, 0.0, 0.0, w as f32, h as f32, 0.0, cedro::ui::gfx::Fit::Contain);
+        }
+        p.save_png(&png).unwrap();
+    }
+    app.foto_scelta(png.clone());
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    foto(&mut app, tema, &out, "_scarto");
+    foto(&mut app, tema, &out, "12-foto-fatta");
+    app.vista_banco(BanAz::Foto(FotAz::Ritaglia));
+    foto(&mut app, tema, &out, "13-foto-ritaglio");
     let _ = std::fs::remove_file(out.join("_scarto.png"));
 }
