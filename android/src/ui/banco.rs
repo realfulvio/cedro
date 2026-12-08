@@ -24,6 +24,7 @@ pub mod detta;
 pub mod ele;
 pub mod foto;
 pub mod seq;
+pub mod vet;
 
 pub(super) type Rgb = (u8, u8, u8);
 
@@ -89,6 +90,8 @@ pub enum Vista {
     Seq,
     /// Elettroforesi Agilent: traccia, gel, picchi, campioni.
     Ele,
+    /// Il visore dei vetrini a tutto schermo.
+    Vet,
     /// «Togli i nomi»: cosa fa già il telefono e cosa resta al computer.
     Ano,
     /// Una funzione del banco che arriva con il prossimo passo (lo dice, senza vicoli ciechi).
@@ -131,6 +134,8 @@ pub enum BanAz {
     Cito(cito::CitAz),
     /// L'elettroforesi: il campione da guardare.
     Ele(ele::EleAz),
+    /// Il visore dei vetrini: i suoi comandi.
+    Vet(vet::VetAz),
     /// Il dettato: i suoi comandi.
     Detta(detta::DetAz),
     /// Chiude il foglio che sale dal basso.
@@ -145,6 +150,8 @@ pub enum Dato {
     Fcs(Arc<Fcs>),
     Sanger(Arc<Sanger>),
     Corsa(Arc<Corsa>),
+    /// Il vetrino si legge nel visore, a tessere: qui non c'è niente da tenere.
+    Vet,
 }
 
 /// Il file aperto: dove sta, il nome da mostrare, e quello che se ne è letto.
@@ -169,6 +176,7 @@ pub struct Banco {
     pub cito: cito::StatoCito,
     pub seq: seq::StatoSeq,
     pub ele: ele::StatoEle,
+    pub vet: vet::StatoVet,
     pub foto: foto::StatoFoto,
     pub detta: detta::StatoDetta,
     /// L'avviso in fondo (lavoro partito, sequenza copiata), con l'istante in cui è comparso.
@@ -179,7 +187,7 @@ pub struct Banco {
 
 impl Banco {
     fn nuovo() -> Banco {
-        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), ele: Default::default(), foto: Default::default(), detta: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
+        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), ele: Default::default(), vet: Default::default(), foto: Default::default(), detta: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
     }
 
     pub fn fcs(&self) -> Option<Arc<Fcs>> {
@@ -211,6 +219,8 @@ pub fn vista_di(path: &Path) -> Option<Vista> {
         cedro::Kind::Sequenza => Some(Vista::Seq),
         // Le corse Agilent si riconoscono dal contenuto; i file chiusi dello strumento aprono la schermata che dice cosa fare.
         _ if cedro::elettroforesi::e_elettroforesi(path) || cedro::elettroforesi::nativo_chiuso(path).is_some() => Some(Vista::Ele),
+        // I vetrini digitali (SVS, NDPI, MRXS, DICOM WSI) si guardano nel visore.
+        _ if (crate::labs::laboratorio(path) || cedro::kind_of(path) == cedro::Kind::Image) && cedro::svs::is_slide(path) => Some(Vista::Vet),
         _ => None,
     }
 }
@@ -233,6 +243,7 @@ fn leggi(path: &Path, vista: Vista) -> Result<Dato, String> {
             }
             Ok(Dato::Corsa(Arc::new(c)))
         }
+        Vista::Vet => Ok(Dato::Vet),
         _ => Err(cedro::i18n::tr_string("Il banco non apre questo tipo di file.")),
     }
 }
@@ -288,8 +299,12 @@ impl App {
     /// Apre un file di laboratorio nella sua schermata (da «Condividi», dagli ultimi file o dal selettore).
     /// Vero se il file è uno di quelli del banco.
     pub fn apri_banco(&mut self, path: PathBuf, nome: String) -> bool {
+        // Dentro il visore un file di annotazioni QuPath si abbina al vetrino aperto.
+        if self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::Vet) && cedro::qupath::is_geojson(&path) {
+            return self.vet_geojson(path);
+        }
         let attesa = self.banco.as_ref().and_then(|b| b.attesa);
-        let Some(vista) = vista_di(&path).or(attesa.filter(|v| matches!(v, Vista::Cito | Vista::Seq | Vista::Ele))) else { return false };
+        let Some(vista) = vista_di(&path).or(attesa.filter(|v| matches!(v, Vista::Cito | Vista::Seq | Vista::Ele | Vista::Vet))) else { return false };
         let diretto = !self.banco.as_ref().is_some_and(|b| !b.nascosto && (b.vista == Vista::Banco || b.attesa.is_some()));
         let mut b = self.banco.take().unwrap_or_else(|| Box::new(Banco::nuovo()));
         b.vista = vista;
@@ -302,6 +317,7 @@ impl App {
         b.cito = Default::default();
         b.seq = Default::default();
         b.ele = Default::default();
+        b.vet = if vista == Vista::Vet { vet::StatoVet::apri(&path, self.sveglia.clone()) } else { Default::default() };
         let arrivo: Arc<Mutex<Option<Result<Dato, String>>>> = Arc::new(Mutex::new(None));
         let (a, p, sveglia) = (arrivo.clone(), path.clone(), self.sveglia.clone());
         // Un FCS da milioni di eventi o un vetrino non si leggono nel disegno.
@@ -348,6 +364,22 @@ impl App {
             b.cito.foglio = None;
             return true;
         }
+        if b.vista == Vista::Vet {
+            // Il foglio «Salva» si chiude, poi il riquadro dell'area, poi le schede Etichetta e Dati.
+            if b.vet.foglio {
+                b.vet.foglio = false;
+                return true;
+            }
+            if b.vet.scegli_area {
+                b.vet.scegli_area = false;
+                b.vet.area_sel = None;
+                return true;
+            }
+            if b.vet.scheda != 0 {
+                b.vet.scheda = 0;
+                return true;
+            }
+        }
         if b.vista == Vista::FotoFatta {
             // Si torna al mirino per rifare la foto; quella di prima resta solo se è già nei Lavori.
             b.vista = Vista::Foto;
@@ -362,6 +394,8 @@ impl App {
         } else if b.vista == Vista::Banco || b.diretto {
             self.banco = None;
         } else {
+            // Il visore chiuso lascia la memoria: le tessere e il thread del vetrino se ne vanno.
+            b.vet = Default::default();
             b.vista = Vista::Banco;
         }
         self.scorri = 0.0;
@@ -396,8 +430,9 @@ impl App {
                         self.banco = None;
                         return self.azione_casa(super::casa::CasaAz::Nav(6));
                     }
-                    2..=4 => {
+                    0 | 2..=4 => {
                         let v = match i {
+                            0 => Vista::Vet,
                             2 => Vista::Ele,
                             3 => Vista::Cito,
                             _ => Vista::Seq,
@@ -458,6 +493,7 @@ impl App {
             BanAz::Grafico => {}
             BanAz::Cito(c) => return self.azione_cito(c),
             BanAz::Ele(e) => return self.azione_ele(e),
+            BanAz::Vet(v) => return self.azione_vet(v),
             BanAz::Foto(f) => return self.azione_foto(f),
             BanAz::Detta(d) => return self.azione_detta(d),
             BanAz::ChiudiFoglio => b.cito.foglio = None,
@@ -516,12 +552,16 @@ impl App {
             }
             _ => return Effetto::Niente,
         };
+        self.banco_lavoro(path, nome, azione, etichetta, opts)
+    }
+
+    /// Fa partire un lavoro sul file aperto nel banco: il banco resta aperto, il lavoro va nei Lavori e un avviso lo dice.
+    pub(super) fn banco_lavoro(&mut self, path: PathBuf, nome: String, azione: &'static str, etichetta: &str, opts: cedro::Options) -> Effetto {
         let dim = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         let prima = (self.file.take(), self.kind, self.sopra, self.casa_aperta, self.scheda);
         self.file = Some(super::Archivio { path: path.clone(), nome, dim });
         self.kind = cedro::kind_of(&path);
         let e = self.avvia_con(azione, etichetta, true, Some(Box::new(opts)), Vec::new());
-        // Il banco resta aperto: il lavoro va nei Lavori, qui un avviso lo dice.
         (self.file, self.kind, self.sopra, self.casa_aperta, self.scheda) = prima;
         if let Some(b) = self.banco.as_mut() {
             b.avviso = Some((cedro::i18n::tr_string("Lavoro partito: lo trovi nei Lavori, con Apri e Condividi."), std::time::Instant::now()));
@@ -542,6 +582,7 @@ impl App {
             Vista::Cito => self.disegna_cito(p, w, h, &k),
             Vista::Seq => self.disegna_seq(p, w, h, &k),
             Vista::Ele => self.disegna_ele(p, w, h, &k),
+            Vista::Vet => self.disegna_vet(p, w, h, &k),
             Vista::Ano => self.disegna_ano(p, w, h, &k),
             Vista::Presto(i) => self.disegna_presto(p, w, h, &k, i),
             Vista::Foto => self.disegna_foto(p, w, h, &k),
@@ -567,8 +608,14 @@ impl App {
 
     /// La testata delle schermate: freccia, titolo con due parole sotto, e a destra il tasto Condividi.
     pub(super) fn testata(&mut self, p: &mut Painter, w: f32, k: &Cornice, titolo: &str, sotto: &str, condividi: bool) {
+        self.testata_con(p, w, k, titolo, sotto, condividi, 0.0);
+    }
+
+    /// Come `testata`, con `largo` punti in più tenuti liberi a destra (il pulsante «Salva» del visore).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn testata_con(&mut self, p: &mut Painter, w: f32, k: &Cornice, titolo: &str, sotto: &str, condividi: bool, largo: f32) {
         let prem = self.premuto == Some(Azione::Banco(BanAz::Indietro));
-        let destra = if condividi { 52.0 } else { 8.0 };
+        let destra = if condividi { 52.0 } else { 8.0 } + largo;
         if prem {
             p.rrect_a(4.0, 6.0, w - destra - 8.0, TESTA - 12.0, 12.0, k.hover, 0.10);
         }
@@ -893,6 +940,7 @@ impl App {
             return false;
         }
         match b.vista {
+            Vista::Vet => b.vet.giu(x, y),
             Vista::Cito if b.scheda == 0 && b.cito.foglio.is_none() => b.cito.giu(x, y, b.area),
             Vista::Seq => {
                 b.seq.giu(x);
@@ -918,6 +966,7 @@ impl App {
         let Some(b) = self.banco.as_mut() else { return false };
         let area = b.area;
         match b.vista {
+            Vista::Vet => b.vet.muovi(x, y),
             Vista::Cito => {
                 let Some(f) = b.fcs() else { return false };
                 b.cito.muovi(&f, x, y, area)
@@ -938,7 +987,7 @@ impl App {
     pub(super) fn banco_su(&mut self) -> bool {
         let Some(b) = self.banco.as_mut() else { return false };
         let a = b.cito.su();
-        let c = b.seq.su() | b.ele.su();
+        let c = b.seq.su() | b.ele.su() | b.vet.su();
         let f = self.foto_su();
         let d = self.detta_su();
         a || c || f || d
@@ -949,6 +998,10 @@ impl App {
         let (ml, mt, _, _) = self.margini;
         let (a, bb) = ((a.0 - ml, a.1 - mt), (bb.0 - ml, bb.1 - mt));
         let Some(b) = self.banco.as_mut() else { return Effetto::Niente };
+        if b.vista == Vista::Vet {
+            b.vet.pizzico(a, bb, fine);
+            return Effetto::Ridisegna;
+        }
         if b.vista == Vista::Seq {
             if let Some(s) = b.sanger() {
                 b.seq.pizzico(&s, a, bb, fine, b.area);
@@ -960,7 +1013,7 @@ impl App {
 
     /// Il banco vuole due dita (il cromatogramma).
     pub fn banco_due_dita(&self) -> bool {
-        self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::Seq && b.sanger().is_some())
+        self.banco.as_ref().is_some_and(|b| !b.nascosto && ((b.vista == Vista::Seq && b.sanger().is_some()) || (b.vista == Vista::Vet && b.vet.vuole_due_dita())))
     }
 }
 

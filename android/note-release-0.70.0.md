@@ -4,6 +4,13 @@ APK per Android (arm64, Android 8 o successivo).
 
 Arriva Cedro 4 Labs sul telefono, «da banco»: una tessera larga in Inizio apre il banco di laboratorio, con otto tessere colorate come le pagine di Labs sul computer e il caso sempre in cima.
 
+### Vetrini
+- SVS, NDPI, MRXS, VSI e DICOM WSI si aprono nel visore a tutto schermo: si sposta con un dito, si ingrandisce col pizzico o coi tasti più e meno, «Intero» torna al vetrino tutto, e la panoramica in alto a sinistra mostra dove sei. Lo stesso motore a tessere del computer, quindi anche i vetrini grandi si guardano senza caricarli tutti in memoria.
+- Sotto il vetrino l'ingrandimento e la risoluzione (µm/px) in uso, con la barra di scala che si adatta allo zoom.
+- Le annotazioni di QuPath (GeoJSON) si trovano da sole accanto al vetrino o si scelgono dal file; le classi si accendono e spengono, e un tocco su una regione dice area e perimetro misurati sul vetrino.
+- Le schede Etichetta e Dati mostrano la foto dell'etichetta e i metadati del vetrino.
+- «Salva» tiene la vista che stai guardando (JPEG o PNG a piena risoluzione), un'area disegnata con un riquadro (TIFF senza perdita), la figura con barra di scala per un articolo (PNG o PDF) o le misure delle regioni in Excel. Salvare il vetrino intero in SVS, OME-TIFF o DICOM WSI resta al computer, e il foglio lo dice.
+
 ### Citometria
 - I file FCS si aprono dal banco, da «Condividi» o da «Scegli il file»: dot plot a densità, con gli assi scelti tra i parametri del file.
 - I gate si disegnano e si spostano col dito; eventi e percentuale di ogni gate si leggono sotto il grafico e nella scheda Statistiche.

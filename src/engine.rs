@@ -1034,6 +1034,8 @@ pub struct Options {
     pub dettato: crate::dettato::Uscita,
     /// Una corsa di elettroforesi Agilent (azione «elettroforesi»): uscite, grafici, regione e soglie.
     pub elettroforesi: crate::elettroforesi::Scelte,
+    /// «Salva da questo vetrino» dal telefono (azione «vetrino_vista»): vista, area o figura con barra di scala.
+    pub vetrino_vista: crate::vetrino_vista::Scelte,
 }
 
 /// Le scelte per le pagine di un PDF e per comprimerlo.
@@ -1140,6 +1142,7 @@ impl Default for Options {
             quaderno: Default::default(),
             dettato: Default::default(),
             elettroforesi: Default::default(),
+            vetrino_vista: Default::default(),
         }
     }
 }
@@ -1830,6 +1833,9 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     }
     if action == "elettroforesi" {
         return lab_out::elettroforesi(path, &dir, opts);
+    }
+    if action == "vetrino_vista" {
+        return lab_out::vetrino_vista(path, &dir, opts);
     }
 
     if kind == Kind::Text && matches!(action, "txt" | "md" | "csv" | "xlsx" | "html" | "json" | "pdf" | "upper" | "lower") {

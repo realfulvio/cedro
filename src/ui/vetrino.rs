@@ -13,8 +13,11 @@ use crate::svs::Slide;
 
 /// Il lato di una tessera letta dal file (pixel del livello).
 pub const TESSERA: u32 = 512;
-/// Quante tessere si tengono in memoria (circa 1 MB l'una).
+/// Quante tessere si tengono in memoria (circa 1 MB l'una; sul telefono meno).
+#[cfg(not(target_os = "android"))]
 const TENUTE: usize = 120;
+#[cfg(target_os = "android")]
+const TENUTE: usize = 56;
 /// Lo zoom più grande: 2 punti dello schermo per pixel dello scanner (su un vetrino a 20× arriva a 40×;
 /// oltre sarebbe solo ingrandimento digitale, sfocato).
 pub const Z_MAX: f32 = 2.0;
@@ -238,6 +241,15 @@ pub fn livello_per(m: &Misure, z: f32, dpr: f32) -> usize {
     best
 }
 
+/// Un'immagine RGB letta dal vetrino, pronta da disegnare.
+pub fn da_rgb(rgb: &image::RgbImage) -> Option<Image> {
+    let mut rgba = Vec::with_capacity(rgb.as_raw().len() / 3 * 4);
+    for p in rgb.as_raw().chunks_exact(3) {
+        rgba.extend_from_slice(&[p[0], p[1], p[2], 255]);
+    }
+    Image::from_rgba(rgb.width(), rgb.height(), &rgba)
+}
+
 fn lavora(path: PathBuf, comune: Arc<(Mutex<Comune>, Condvar)>, wake: Arc<dyn Fn() + Send + Sync>) {
     let (m, cv) = &*comune;
     let slide = match Slide::open(&path) {
@@ -275,13 +287,7 @@ fn lavora(path: PathBuf, comune: Arc<(Mutex<Comune>, Condvar)>, wake: Arc<dyn Fn
         let (x, y) = (k.1 * TESSERA, k.2 * TESSERA);
         let img = if x < lw && y < lh {
             let (w, h) = (TESSERA.min(lw - x), TESSERA.min(lh - y));
-            slide.read_region(&path, k.0, x, y, w, h).ok().and_then(|rgb| {
-                let mut rgba = Vec::with_capacity(rgb.len() / 3 * 4);
-                for p in rgb.as_raw().chunks_exact(3) {
-                    rgba.extend_from_slice(&[p[0], p[1], p[2], 255]);
-                }
-                Image::from_rgba(w, h, &rgba)
-            })
+            slide.read_region(&path, k.0, x, y, w, h).ok().and_then(|rgb| da_rgb(&rgb))
         } else {
             None
         };

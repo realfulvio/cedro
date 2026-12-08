@@ -180,6 +180,33 @@ pub(super) fn quaderno(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
     Ok(Output { path: out, message: format!("{} · {frase}", crate::i18n::tr("Foto per il quaderno")) })
 }
 
+/// «Salva da questo vetrino» dal telefono: la vista, un'area in TIFF o la figura con la barra di scala.
+/// Le regioni di QuPath, se si vogliono, sono quelle accanto al vetrino (le classi spente stanno in `qp_classes`).
+pub(super) fn vetrino_vista(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    if !crate::svs::is_slide(path) {
+        return Err(err("serve un vetrino digitale (.svs, .ndpi, .mrxs, .vsi o DICOM WSI)"));
+    }
+    let s = &opts.vetrino_vista;
+    crate::progress::report(0.05);
+    let regioni = if s.regioni {
+        match super::svslab_out::annotazioni(path, opts) {
+            Some(r) => Some(r.map_err(err)?),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let u = crate::vetrino_vista::prepara(path, s, regioni.as_ref()).map_err(err)?;
+    crate::progress::report(0.9);
+    let out = reserve(dir, &format!("{}_{}", stem(path), u.nome), u.ext)?;
+    write_bytes(&out, &u.bytes)?;
+    let nome = nome_file(path);
+    let salvato = impronta(&u.bytes);
+    let note = vec![Nota { titolo: "Impronta del file salvato".into(), testo: crate::i18n::lit(&salvato), attenzione: false }];
+    metti_esito(Esito { strumento: crate::i18n::tr_string("Salva da questo vetrino"), origine: (nome, salvato), altri: vec![], note });
+    Ok(Output { path: out, message: format!("{} · {}", crate::i18n::tr(match u.nome { "area" => "Area del vetrino", "figura" => "Figura del vetrino", _ => "Vista del vetrino" }), u.frase) })
+}
+
 /// «Detta il referto» dal telefono: dalla bozza del dettato il Word o il testo, dall'audio registrato il FLAC.
 /// Prima della conferma il nome finisce in «_bozza».
 pub(super) fn dettato(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {

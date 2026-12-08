@@ -8,6 +8,7 @@ use cedro::ui::theme::ThemeId;
 use cedro_android::ui::banco::cito::CitAz;
 use cedro_android::ui::banco::detta::{DetAz, Fase};
 use cedro_android::ui::banco::foto::FotAz;
+use cedro_android::ui::banco::vet::VetAz;
 use cedro_android::ui::banco::BanAz;
 use cedro_android::ui::App;
 
@@ -197,6 +198,45 @@ fn tapestation_finta(d: &Path) -> PathBuf {
     p
 }
 
+/// Un vetrino (un pezzo di CMU-1) e il suo GeoJSON di QuPath, con le regioni sul tessuto: tumore, stroma, necrosi e due mitosi.
+fn vetrino_finto(d: &Path) -> (PathBuf, (u32, u32)) {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/svs/cmu1-pezzo.svs");
+    let dst = d.join("IST-04471_cute.svs");
+    std::fs::copy(&src, &dst).unwrap();
+    let s = cedro::svs::Slide::open(&dst).unwrap();
+    let (w, h) = (s.full().width as f64, s.full().height as f64);
+    let poli = |nome: &str, col: [u8; 3], pts: &[(f64, f64)]| {
+        let ring: Vec<String> = pts.iter().chain(pts.first()).map(|(x, y)| format!("[{:.1},{:.1}]", x * w, y * h)).collect();
+        format!(r#"{{"type":"Feature","geometry":{{"type":"Polygon","coordinates":[[{}]]}},"properties":{{"objectType":"annotation","classification":{{"name":"{nome}","color":[{},{},{}]}}}}}}"#, ring.join(","), col[0], col[1], col[2])
+    };
+    let punti = |nome: &str, col: [u8; 3], pts: &[(f64, f64)]| {
+        let v: Vec<String> = pts.iter().map(|(x, y)| format!("[{:.1},{:.1}]", x * w, y * h)).collect();
+        format!(r#"{{"type":"Feature","geometry":{{"type":"MultiPoint","coordinates":[{}]}},"properties":{{"objectType":"annotation","classification":{{"name":"{nome}","color":[{},{},{}]}}}}}}"#, v.join(","), col[0], col[1], col[2])
+    };
+    let g = format!(
+        r#"{{"type":"FeatureCollection","features":[{},{},{},{}]}}"#,
+        poli("Tumore", [229, 56, 74], &[(0.22, 0.30), (0.42, 0.22), (0.58, 0.33), (0.60, 0.55), (0.44, 0.70), (0.26, 0.64), (0.18, 0.48)]),
+        poli("Stroma", [47, 179, 107], &[(0.64, 0.30), (0.80, 0.28), (0.86, 0.46), (0.74, 0.60), (0.64, 0.52)]),
+        poli("Necrosi", [91, 74, 107], &[(0.34, 0.38), (0.44, 0.34), (0.50, 0.46), (0.40, 0.54), (0.32, 0.48)]),
+        punti("Mitosi", [255, 214, 10], &[(0.30, 0.44), (0.48, 0.58)]),
+    );
+    std::fs::write(d.join("IST-04471_cute.geojson"), g).unwrap();
+    (dst, (w as u32, h as u32))
+}
+
+/// Disegna finché le tessere del vetrino non sono arrivate (il visore le legge in un thread).
+fn tessere_pronte(app: &mut App, tema: ThemeId, out: &Path) {
+    for _ in 0..40 {
+        foto(app, tema, out, "_scarto");
+        let occupato = app.banco.as_ref().and_then(|b| b.vet.v.as_ref()).is_some_and(|v| v.occupato());
+        if !occupato {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(300));
+}
+
 fn aspetta(app: &mut App, tema: ThemeId, out: &Path) {
     for _ in 0..100 {
         if app.banco_pronto() {
@@ -240,6 +280,44 @@ fn main() {
     app.vista_banco(BanAz::Indietro);
     app.vista_banco(BanAz::Tessera(7));
     foto(&mut app, tema, &out, "08-togli-i-nomi");
+    app.vista_banco(BanAz::Indietro);
+    // Vetrini: il visore a tutto schermo con pizzico, panoramica, scala, annotazioni di QuPath e il foglio «Salva».
+    let (vet, (vw, vh)) = vetrino_finto(&out);
+    println!("vetrino {vw}×{vh}");
+    app.vista_banco(BanAz::Tessera(0));
+    app.apri_banco(vet.clone(), "IST-04471_cute.svs".into());
+    aspetta(&mut app, tema, &out);
+    tessere_pronte(&mut app, tema, &out);
+    foto(&mut app, tema, &out, "18-vetrino-intero");
+    for _ in 0..3 {
+        app.vista_banco(BanAz::Vet(VetAz::Piu));
+    }
+    tessere_pronte(&mut app, tema, &out);
+    foto(&mut app, tema, &out, "19-vetrino-zoom");
+    app.vista_banco(BanAz::Vet(VetAz::Intero));
+    app.vista_banco(BanAz::Vet(VetAz::Annotazioni));
+    tessere_pronte(&mut app, tema, &out);
+    foto(&mut app, tema, &out, "20-vetrino-annotazioni");
+    // Un tocco su una regione: area e perimetro.
+    let (rx, ry) = {
+        let b = app.banco.as_ref().unwrap();
+        let r = b.area;
+        (r.0 + r.2 * 0.40, r.1 + r.3 * 0.50)
+    };
+    app.tocca_giu(rx, ry);
+    app.tocca_su(rx, ry);
+    foto(&mut app, tema, &out, "21-vetrino-regione");
+    app.vista_banco(BanAz::Vet(VetAz::Classe(1)));
+    app.vista_banco(BanAz::Vet(VetAz::Salva));
+    foto(&mut app, tema, &out, "22-vetrino-salva");
+    app.vista_banco(BanAz::Vet(VetAz::Opzione(2)));
+    foto(&mut app, tema, &out, "23-vetrino-salva-figura");
+    app.vista_banco(BanAz::Vet(VetAz::Salva));
+    app.vista_banco(BanAz::Vet(VetAz::Scheda(1)));
+    foto(&mut app, tema, &out, "24-vetrino-etichetta");
+    app.vista_banco(BanAz::Vet(VetAz::Scheda(2)));
+    foto(&mut app, tema, &out, "25-vetrino-dati");
+    app.vista_banco(BanAz::Indietro);
     app.vista_banco(BanAz::Indietro);
     let ele = tapestation_finta(&out);
     app.apri_banco(ele, "2026-12-05_lib-NGS.xml".into());

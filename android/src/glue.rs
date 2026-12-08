@@ -1534,6 +1534,19 @@ fn banco_insieme(v: Vec<Condiviso>) -> Option<Condiviso> {
         }
         tutti.push((dest, c.nome.clone()));
     }
+    // Un vetrino scelto insieme al suo GeoJSON di QuPath: il vetrino è il file principale, le annotazioni gli si
+    // mettono accanto col suo nome (così le trova anche il processo lavoro).
+    if let Some(vet) = tutti.iter().find(|t| cedro::svs::is_slide(&t.0)).cloned() {
+        if let Some(g) = tutti.iter().find(|t| cedro::qupath::is_geojson(&t.0)) {
+            if let Err(e) = cedro::qupath::accanto(&vet.0, &g.0) {
+                log::warn!("annotazioni non abbinate: {e}");
+            }
+        }
+        let mut c = v.into_iter().next()?;
+        c.path = vet.0;
+        c.nome = vet.1;
+        return Some(c);
+    }
     let principali = cedro::elettroforesi::raggruppa(tutti.iter().map(|t| t.0.clone()).collect());
     let scelto = principali.iter().find(|p| cedro::elettroforesi::e_elettroforesi(p)).or(principali.first())?;
     let (path, nome) = tutti.into_iter().find(|t| &t.0 == scelto)?;
@@ -1553,7 +1566,8 @@ fn carica_file(ui: &mut App, c: &Consegne, cartella: &Path, path: PathBuf, nome:
     }
     let kind = tipo_di(&path);
     // Citometria e sequenze si guardano nel banco di Cedro 4 Labs, non nella ruota.
-    let banco = matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza) || crate::ui::banco::vista_di(&path) == Some(crate::ui::banco::Vista::Ele);
+    // Lo stesso vale per le corse Agilent e per i vetrini (SVS, NDPI, MRXS, DICOM WSI), che si guardano nel visore.
+    let banco = matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza) || crate::ui::banco::vista_di(&path).is_some();
     if banco && ui.apri_banco(path.clone(), nome.clone()) {
         ricarica_recenti(cartella.to_path_buf(), c);
         return;
