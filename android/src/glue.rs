@@ -1500,6 +1500,14 @@ fn ricevuti(ui: &mut App, c: &Consegne, cartella: &Path, v: Vec<Condiviso>) {
         ui.apri_firmato(v[0].path.clone());
         return;
     }
+    // Un vetrino condiviso insieme alle sue annotazioni QuPath: si apre il vetrino, col GeoJSON già accanto.
+    if v.len() >= 2 && v.iter().any(|c| cedro::qupath::is_geojson(&c.path)) && v.iter().any(|c| cedro::svs::is_slide(&c.path)) {
+        if let Some(scelto) = banco_insieme(v) {
+            log::info!("ricevuto vetrino con annotazioni {} ({})", scelto.nome, scelto.path.display());
+            carica_file(ui, c, cartella, scelto.path, scelto.nome, true);
+        }
+        return;
+    }
     let mut v = v.into_iter();
     let Some(primo) = v.next() else { return };
     log::info!("ricevuto {} ({})", primo.nome, primo.path.display());
@@ -1567,7 +1575,10 @@ fn carica_file(ui: &mut App, c: &Consegne, cartella: &Path, path: PathBuf, nome:
     let kind = tipo_di(&path);
     // Citometria e sequenze si guardano nel banco di Cedro 4 Labs, non nella ruota.
     // Lo stesso vale per le corse Agilent e per i vetrini (SVS, NDPI, MRXS, DICOM WSI), che si guardano nel visore.
-    let banco = matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza) || crate::ui::banco::vista_di(&path).is_some();
+    // Un file di annotazioni QuPath scelto o condiviso col visore aperto si abbina al vetrino che si sta guardando.
+    let banco = matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza)
+        || crate::ui::banco::vista_di(&path).is_some()
+        || (ui.banco_vetrino_aperto() && cedro::qupath::is_geojson(&path));
     if banco && ui.apri_banco(path.clone(), nome.clone()) {
         ricarica_recenti(cartella.to_path_buf(), c);
         return;

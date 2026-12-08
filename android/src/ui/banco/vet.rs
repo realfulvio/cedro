@@ -155,7 +155,8 @@ fn pixel_zona(m: &Misure, zona: [f64; 4]) -> u64 {
 }
 
 fn stima(m: &Misure, zona: [f64; 4], byte_px: f64) -> String {
-    format!("≈ {}", cedro::size_words((pixel_zona(m, zona) as f64 * byte_px) as u64))
+    // I vetrini hanno molto vuoto, che si comprime: la stima è un massimo, il file spesso è molto più piccolo.
+    format!("{} {}", cedro::i18n::tr_string("fino a"), cedro::size_words((pixel_zona(m, zona) as f64 * byte_px) as u64))
 }
 
 /// Il sotto-titolo della testata: «Vetrino · 40× · 0,23 µm/px».
@@ -219,6 +220,15 @@ impl StatoVet {
 
     pub fn errore(&self) -> Option<String> {
         self.v.as_ref()?.errore()
+    }
+
+    /// Qualcosa sta ancora arrivando dai thread di fondo (tessere, miniatura, annotazioni): finché dura il disegno
+    /// si rifà a ogni fotogramma, senza aspettare un tocco.
+    pub fn in_attesa(&self) -> bool {
+        let tessere = self.v.as_ref().is_some_and(|v| v.occupato());
+        let extra = self.v.is_some() && self.info.is_none();
+        let annotazioni = self.ann && self.ann_cerca && self.regioni.is_none() && self.ann_errore.is_none();
+        tessere || extra || annotazioni
     }
 
     /// Prende quello che i thread di fondo hanno finito (extra e annotazioni).
@@ -905,8 +915,10 @@ impl App {
         };
         let voci: Vec<(u8, &str, String, &str, String)> = {
             let tr = cedro::i18n::tr_string;
-            let jp = if formato == 0 { 0.35 } else { 2.2 };
-            let fg = if formato == 0 { 2.2 } else { 0.4 };
+            // Ogni voce ha il suo formato (parte dal primo): quella non scelta si stima col primo.
+            let (f_vista, f_figura) = (if opz == 0 { formato } else { 0 }, if opz == 2 { formato } else { 0 });
+            let jp = if f_vista == 0 { 0.35 } else { 2.2 };
+            let fg = if f_figura == 0 { 2.2 } else { 0.4 };
             let mut v = vec![
                 (0, ICO_IMG, tr("Questa vista"), "Quello che vedi ora, a piena risoluzione · JPEG o PNG", stima(&m, zona, jp)),
                 (1, ICO_CROP, titolo_area, "Disegna un riquadro: ritaglio TIFF senza perdita", "TIFF".to_string()),
@@ -1053,7 +1065,7 @@ impl StatoVet {
         let mut yy = cy + 4.0;
         tasto_vetro(p, hits, &mut self.sopra, (bx, yy, bw, bw), Some(ICO_PIU), "", Azione::Banco(BanAz::Vet(VetAz::Piu)), premuto == Some(Azione::Banco(BanAz::Vet(VetAz::Piu))), false);
         yy += bw + 2.0;
-        p.text(&cedro::i18n::lit(&if vs.intero { cedro::i18n::tr_string("Intero") } else { valore(&m, vs.z) }), cx, yy, cw, 20.0, if vs.intero { 10.5 } else { 11.5 }, Weight::Bold, CHIARO, Align::Center);
+        p.text(&cedro::i18n::lit(&valore(&m, vs.z)), cx, yy, cw, 20.0, 11.5, Weight::Bold, CHIARO, Align::Center);
         yy += 22.0;
         tasto_vetro(p, hits, &mut self.sopra, (bx, yy, bw, bw), Some(ICO_MENO), "", Azione::Banco(BanAz::Vet(VetAz::Meno)), premuto == Some(Azione::Banco(BanAz::Vet(VetAz::Meno))), false);
         yy += bw + 6.0;
@@ -1086,6 +1098,8 @@ impl StatoVet {
             fondo = b.1 - 8.0;
         }
         // Il suggerimento: finché si vede il vetrino intero, o mentre si disegna l'area.
+        // In modo «area» i pulsanti stanno a 90 px dal fondo: il suggerimento sale sopra di loro.
+        let y_pulsanti = area.1 + area.3 - 10.0 - 40.0 - 36.0 - 4.0;
         let suggerimento = if scegli_area {
             Some(cedro::i18n::tr_string("Trascina per disegnare il riquadro"))
         } else if vs.intero && self.bolla.is_none() {
@@ -1096,16 +1110,17 @@ impl StatoVet {
         if let Some(t) = suggerimento {
             let tw = (p.measure(&cedro::i18n::lit(&t), 11.5, Weight::Bold) + 22.0).min(area.2 - 70.0);
             let x = area.0 + (area.2 - tw) / 2.0 - 20.0;
-            p.rrect_a(x, fondo - 28.0, tw, 28.0, 14.0, SCURO, 0.78);
+            let ys = if scegli_area { y_pulsanti - 8.0 - 28.0 } else { fondo - 28.0 };
+            p.rrect_a(x, ys, tw, 28.0, 14.0, SCURO, 0.78);
             let tt = p.ellipsize(&cedro::i18n::lit(&t), 11.5, Weight::Bold, tw - 16.0);
-            p.text(&cedro::i18n::lit(&tt), x, fondo - 28.0, tw, 28.0, 11.5, Weight::Bold, BIANCO, Align::Center);
+            p.text(&cedro::i18n::lit(&tt), x, ys, tw, 28.0, 11.5, Weight::Bold, BIANCO, Align::Center);
         }
         // In modo «area»: Annulla e Salva l'area, sul vetrino in basso.
         if scegli_area {
             let pronto = self.area_sel.is_some_and(|a| a[2] - a[0] > 8.0 && a[3] - a[1] > 8.0);
             let (aw, sw) = (84.0, 142.0);
             let x = area.0 + (area.2 - aw - sw - 8.0) / 2.0 - 20.0;
-            let y = area.1 + area.3 - 10.0 - 40.0 - 36.0 - 4.0;
+            let y = y_pulsanti;
             let (b1, b2) = ((x, y, aw, 40.0), (x + aw + 8.0, y, sw, 40.0));
             p.rrect_a(b1.0, b1.1, b1.2, b1.3, 20.0, SCURO, 0.85);
             p.text("Annulla", b1.0, b1.1, b1.2, b1.3, 13.0, Weight::Bold, CHIARO, Align::Center);
@@ -1137,8 +1152,9 @@ impl StatoVet {
             hits.push((r, Azione::Banco(BanAz::Vet(VetAz::ChiudiBolla))));
             self.sopra.push(r);
         }
-        // Tutto il resto si trascina: il riquadro è del visore (il dito lo prende in `giu`).
-        hits.push((area, Azione::Banco(BanAz::Grafico)));
+        // Tutto il resto si trascina: il riquadro è del visore (il dito lo prende in `giu`). Va per PRIMO: `trova`
+        // scorre i colpi dall'ultimo, così i tasti messi sopra (zoom, area, bolla) prendono il tocco prima.
+        hits.insert(0, (area, Azione::Banco(BanAz::Grafico)));
         let _ = Z_MAX;
     }
 
@@ -1197,7 +1213,13 @@ impl App {
                 b.vet.foglio = !b.vet.foglio;
                 b.vet.bolla = None;
             }
-            VetAz::Opzione(i) => b.vet.opzione = i,
+            VetAz::Opzione(i) => {
+                // Ogni voce parte dal suo primo formato (JPEG, PNG): quello scelto per un'altra non si porta dietro.
+                if b.vet.opzione != i {
+                    b.vet.formato = 0;
+                }
+                b.vet.opzione = i;
+            }
             VetAz::Formato(i) => b.vet.formato = i.min(1),
             VetAz::AreaAnnulla => {
                 b.vet.scegli_area = false;
@@ -1392,6 +1414,72 @@ mod prove {
         a.attiva(Azione::Banco(BanAz::Vet(VetAz::Salva)));
         assert!(a.banco.as_ref().unwrap().vet.foglio);
         assert!(a.indietro_banco() && !a.banco.as_ref().unwrap().vet.foglio);
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    /// Il centro del tasto che porta quell'azione, come sta nei colpi dell'ultimo fotogramma.
+    fn centro_di(a: &App, az: VetAz) -> Option<(f32, f32)> {
+        a.colpi.iter().rev().find_map(|(f, x)| match (f, x) {
+            (Forma::R(r), Azione::Banco(BanAz::Vet(v))) if *v == az => Some((r.0 + r.2 / 2.0 + a.margini.0, r.1 + r.3 / 2.0 + a.margini.1)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn i_tasti_sopra_il_visore_prendono_il_tocco() {
+        use cedro::ui::theme::ThemeId;
+        let path = vetrino_di_prova("tasti");
+        let mut a = App::new(ThemeId::Cedro);
+        a.anim.calmo = true;
+        a.attiva(Azione::Banco(BanAz::Apri));
+        assert!(a.apri_banco(path.clone(), "caso.svs".into()));
+        aspetta_il_vetrino(&mut a);
+        let vista = |a: &App| a.banco.as_ref().unwrap().vet.vista().unwrap();
+        let tocca = |a: &mut App, az: VetAz| {
+            let (x, y) = centro_di(a, az).unwrap_or_else(|| panic!("il tasto {az:?} non c'è"));
+            // Il tasto sta sopra l'area del visore: il tocco deve essere suo, non del trascinamento.
+            assert_eq!(a.trova(x - a.margini.0, y - a.margini.1), Some(Azione::Banco(BanAz::Vet(az))), "{az:?} coperto dal visore");
+            a.tocca_giu(x, y);
+            a.tocca_su(x, y);
+            disegna(a);
+        };
+        assert!(vista(&a).intero);
+        tocca(&mut a, VetAz::Piu);
+        assert!(!vista(&a).intero, "Più ingrandisce");
+        tocca(&mut a, VetAz::Intero);
+        assert!(vista(&a).intero, "Intero torna al vetrino tutto");
+        // Modo «area»: Annulla e Salva l'area si toccano, e il suggerimento non copre i pulsanti.
+        a.attiva(Azione::Banco(BanAz::Vet(VetAz::Salva)));
+        a.attiva(Azione::Banco(BanAz::Vet(VetAz::Opzione(1))));
+        a.attiva(Azione::Banco(BanAz::Vet(VetAz::Fai)));
+        disegna(&mut a);
+        assert!(a.banco.as_ref().unwrap().vet.scegli_area);
+        tocca(&mut a, VetAz::AreaAnnulla);
+        assert!(!a.banco.as_ref().unwrap().vet.scegli_area, "Annulla chiude il modo area");
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn il_visore_chiede_fotogrammi_finche_arrivano_le_tessere() {
+        use cedro::ui::theme::ThemeId;
+        let path = vetrino_di_prova("attesa");
+        let mut a = App::new(ThemeId::Cedro);
+        a.anim.calmo = true;
+        a.attiva(Azione::Banco(BanAz::Apri));
+        assert!(a.apri_banco(path.clone(), "caso.svs".into()));
+        // Appena aperto qualcosa sta arrivando (miniatura, tessere): si ridisegna senza aspettare un tocco.
+        assert!(a.animando(), "il vetrino sta arrivando");
+        // Quando tutto è arrivato il ciclo si ferma: niente fotogrammi a vuoto.
+        let mut fermo = false;
+        for _ in 0..400 {
+            disegna(&mut a);
+            if !a.animando() {
+                fermo = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        assert!(fermo, "il visore non si ferma mai");
         std::fs::remove_dir_all(path.parent().unwrap()).ok();
     }
 

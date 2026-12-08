@@ -300,7 +300,7 @@ impl App {
     /// Vero se il file è uno di quelli del banco.
     pub fn apri_banco(&mut self, path: PathBuf, nome: String) -> bool {
         // Dentro il visore un file di annotazioni QuPath si abbina al vetrino aperto.
-        if self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::Vet) && cedro::qupath::is_geojson(&path) {
+        if self.banco_vetrino_aperto() && cedro::qupath::is_geojson(&path) {
             return self.vet_geojson(path);
         }
         let attesa = self.banco.as_ref().and_then(|b| b.attesa);
@@ -1009,6 +1009,16 @@ impl App {
             }
         }
         Effetto::Niente
+    }
+
+    /// Il visore dei vetrini è aperto (un file di annotazioni si abbina al vetrino che si guarda).
+    pub fn banco_vetrino_aperto(&self) -> bool {
+        self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::Vet)
+    }
+
+    /// Il visore dei vetrini aspetta tessere, miniatura o annotazioni: va ridisegnato a ogni fotogramma.
+    pub fn banco_in_attesa(&self) -> bool {
+        self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::Vet && b.vet.in_attesa())
     }
 
     /// Il banco vuole due dita (il cromatogramma).

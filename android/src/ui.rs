@@ -820,6 +820,10 @@ impl App {
         if std::mem::take(&mut self.pdf.ridisegna) {
             return true;
         }
+        // Le tessere del vetrino arrivano da un thread: senza questo restano sgranate finché non si tocca lo schermo.
+        if self.banco_in_attesa() {
+            return true;
+        }
         self.editor_anima()
     }
 

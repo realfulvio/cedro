@@ -313,6 +313,18 @@ fn main() {
     app.vista_banco(BanAz::Vet(VetAz::Opzione(2)));
     foto(&mut app, tema, &out, "23-vetrino-salva-figura");
     app.vista_banco(BanAz::Vet(VetAz::Salva));
+    // Un'area a piena risoluzione: il foglio si chiude e si disegna il riquadro col dito.
+    app.vista_banco(BanAz::Vet(VetAz::Salva));
+    app.vista_banco(BanAz::Vet(VetAz::Opzione(1)));
+    app.vista_banco(BanAz::Vet(VetAz::Fai));
+    let r = app.banco.as_ref().unwrap().vet.riquadro;
+    let (x0, y0) = (r.0 + r.2 * 0.25, r.1 + r.3 * 0.30);
+    app.tocca_giu(x0, y0);
+    app.tocca_muovi(x0 + 60.0, y0 + 50.0);
+    app.tocca_muovi(r.0 + r.2 * 0.60, r.1 + r.3 * 0.55);
+    app.tocca_su(r.0 + r.2 * 0.60, r.1 + r.3 * 0.55);
+    foto(&mut app, tema, &out, "26-vetrino-area");
+    app.vista_banco(BanAz::Vet(VetAz::AreaAnnulla));
     app.vista_banco(BanAz::Vet(VetAz::Scheda(1)));
     foto(&mut app, tema, &out, "24-vetrino-etichetta");
     app.vista_banco(BanAz::Vet(VetAz::Scheda(2)));
