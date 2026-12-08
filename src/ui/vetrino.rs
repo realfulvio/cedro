@@ -66,6 +66,25 @@ struct Comune {
     chiuso: bool,
 }
 
+impl Comune {
+    /// Mette una tessera letta e tiene la memoria entro `tenute`: via le meno usate di recente, ma mai quelle servite
+    /// nell'ultimo fotogramma o nel precedente. Se lo schermo ne mostra più di quante se ne tengono, la memoria cresce
+    /// di quel tanto: scacciare le tessere visibili le farebbe rileggere all'infinito (il telefono, a certi zoom,
+    /// non finiva più di disegnare e restava a colonne sgranate).
+    fn inserisci(&mut self, k: Chiave, img: Option<Image>, tenute: usize) {
+        let f = self.fotogramma;
+        self.tessere.insert(k, (img, f));
+        if self.tessere.len() > tenute {
+            let mut vecchie: Vec<(u64, Chiave)> = self.tessere.iter().filter(|(_, (_, u))| u + 1 < f).map(|(k, (_, u))| (*u, *k)).collect();
+            vecchie.sort();
+            let via = self.tessere.len() - tenute;
+            for (_, k) in vecchie.into_iter().take(via) {
+                self.tessere.remove(&k);
+            }
+        }
+    }
+}
+
 /// Dove si guarda: zoom (punti dello schermo per pixel pieno) e centro, in pixel del livello pieno.
 #[derive(Clone, Copy, Debug)]
 pub struct Vista {
@@ -134,11 +153,15 @@ impl Vetrino {
 
     /// Le tessere già lette di un livello dentro la zona (colonne e righe), senza chiederne altre.
     pub fn pronte(&self, livello: usize, cols: (u32, u32), righe: (u32, u32)) -> Vec<(Chiave, Image)> {
-        let Ok(c) = self.comune.0.lock() else { return Vec::new() };
+        let Ok(mut guard) = self.comune.0.lock() else { return Vec::new() };
+        let c = &mut *guard;
+        let f = c.fotogramma;
         let mut out = Vec::new();
         for ty in righe.0..=righe.1 {
             for tx in cols.0..=cols.1 {
-                if let Some((Some(img), _)) = c.tessere.get(&(livello, tx, ty)) {
+                // Servono come fondo mentre arrivano quelle giuste: non vanno scacciate.
+                if let Some((Some(img), u)) = c.tessere.get_mut(&(livello, tx, ty)) {
+                    *u = f;
                     out.push(((livello, tx, ty), img.clone()));
                 }
             }
@@ -293,17 +316,7 @@ fn lavora(path: PathBuf, comune: Arc<(Mutex<Comune>, Condvar)>, wake: Arc<dyn Fn
         };
         let Ok(mut c) = m.lock() else { return };
         c.in_lettura.remove(&k);
-        let f = c.fotogramma;
-        c.tessere.insert(k, (img, f));
-        if c.tessere.len() > TENUTE {
-            // Via le meno usate di recente.
-            let mut vecchie: Vec<(u64, Chiave)> = c.tessere.iter().map(|(k, (_, u))| (*u, *k)).collect();
-            vecchie.sort();
-            let via = c.tessere.len() - TENUTE;
-            for (_, k) in vecchie.into_iter().take(via) {
-                c.tessere.remove(&k);
-            }
-        }
+        c.inserisci(k, img, TENUTE);
         drop(c);
         wake();
     }
@@ -312,6 +325,27 @@ fn lavora(path: PathBuf, comune: Arc<(Mutex<Comune>, Condvar)>, wake: Arc<dyn Fn
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_memoria_non_scaccia_le_tessere_che_si_vedono() {
+        let mut c = Comune { fotogramma: 100, ..Default::default() };
+        // Lo schermo ne mostra 70 (più delle 56 che si tengono) e ce ne sono 10 vecchie.
+        for i in 0..70 {
+            c.tessere.insert((1, i, 0), (None, 100));
+        }
+        for i in 0..10 {
+            c.tessere.insert((0, i, 0), (None, 10));
+        }
+        c.inserisci((1, 70, 0), None, 56);
+        assert_eq!(c.tessere.len(), 71, "restano tutte le visibili e la nuova, vanno via le vecchie");
+        assert!((0..10).all(|i| !c.tessere.contains_key(&(0, i, 0))));
+        assert!((0..=70).all(|i| c.tessere.contains_key(&(1, i, 0))));
+        // Se lo schermo cambia, quelle non più viste tornano a poter essere scacciate.
+        c.fotogramma = 200;
+        c.inserisci((2, 0, 0), None, 56);
+        assert_eq!(c.tessere.len(), 56);
+        assert!(c.tessere.contains_key(&(2, 0, 0)));
+    }
 
     #[test]
     fn livello_giusto_per_lo_zoom() {

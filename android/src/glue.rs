@@ -1533,6 +1533,17 @@ fn banco_insieme(v: Vec<Condiviso>) -> Option<Condiviso> {
     if v.len() < 2 {
         return v.into_iter().next();
     }
+    // Un vetrino scelto insieme al suo GeoJSON di QuPath: il vetrino è il file principale e non si sposta né si copia
+    // (può pesare GB, ed è spesso solo un collegamento al file scelto), le annotazioni gli si mettono accanto col suo
+    // nome (così le trova anche il processo lavoro). Il file manager mette il GeoJSON anche per primo.
+    if let Some(i) = v.iter().position(|c| cedro::svs::is_slide(&c.path)) {
+        if let Some(g) = v.iter().find(|c| cedro::qupath::is_geojson(&c.path)) {
+            if let Err(e) = cedro::qupath::accanto(&v[i].path, &g.path) {
+                log::warn!("annotazioni non abbinate: {e}");
+            }
+        }
+        return v.into_iter().nth(i);
+    }
     let dir = v[0].path.parent()?.to_path_buf();
     let mut tutti = Vec::new();
     for c in &v {
@@ -1541,19 +1552,6 @@ fn banco_insieme(v: Vec<Condiviso>) -> Option<Condiviso> {
             continue;
         }
         tutti.push((dest, c.nome.clone()));
-    }
-    // Un vetrino scelto insieme al suo GeoJSON di QuPath: il vetrino è il file principale, le annotazioni gli si
-    // mettono accanto col suo nome (così le trova anche il processo lavoro).
-    if let Some(vet) = tutti.iter().find(|t| cedro::svs::is_slide(&t.0)).cloned() {
-        if let Some(g) = tutti.iter().find(|t| cedro::qupath::is_geojson(&t.0)) {
-            if let Err(e) = cedro::qupath::accanto(&vet.0, &g.0) {
-                log::warn!("annotazioni non abbinate: {e}");
-            }
-        }
-        let mut c = v.into_iter().next()?;
-        c.path = vet.0;
-        c.nome = vet.1;
-        return Some(c);
     }
     let principali = cedro::elettroforesi::raggruppa(tutti.iter().map(|t| t.0.clone()).collect());
     let scelto = principali.iter().find(|p| cedro::elettroforesi::e_elettroforesi(p)).or(principali.first())?;
