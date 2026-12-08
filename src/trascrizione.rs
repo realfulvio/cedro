@@ -2168,7 +2168,8 @@ impl MotoreFrasi {
     }
 
     /// Chiede la trascrizione di un WAV: le righe arrivano con `leggi`, fino a `end` o `error`.
-    pub(crate) fn manda(&mut self, wav: &Path, lang: &str, glossario: Option<&str>, beam: u8) -> Result<(), String> {
+    /// `corto`: una frase del dettato da scrivere subito (il motore del telefono accorcia l'encoder); la ripassata no.
+    pub(crate) fn manda(&mut self, wav: &Path, lang: &str, glossario: Option<&str>, beam: u8, corto: bool) -> Result<(), String> {
         let mut request = serde_json::json!({"file": wav.to_string_lossy(), "lang": lang});
         if let Some(g) = glossario.map(str::trim).filter(|g| !g.is_empty()) {
             request["glossario"] = g.into();
@@ -2177,7 +2178,9 @@ impl MotoreFrasi {
             request["beam"] = beam.into();
         }
         // Le frasi del dettato sono corte: il motore del telefono non le allunga a 30 s per l'encoder.
-        request["corto"] = true.into();
+        if corto {
+            request["corto"] = true.into();
+        }
         self.running.send(request)
     }
 

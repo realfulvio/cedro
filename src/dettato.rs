@@ -1482,6 +1482,8 @@ pub enum Evento {
     Registra(bool),
     /// Avanzamento della ripassata a Fine (fatte, totale).
     Ripassata { fatte: usize, totale: usize },
+    /// Le frasi dette e non ancora scritte (il motore non sta al passo: sul telefono succede).
+    Coda(usize),
     /// Tutto scritto e ripassato: l'audio completo.
     Finito { wav: PathBuf, secondi: f64 },
     Errore(String),
@@ -1607,11 +1609,15 @@ const PARZIALE: u32 = u32::MAX;
 /// I modelli in `trascrizione::MODELS`: «Veloce» (turbo) per scrivere, «Massima» (large-v3) per ripassare.
 #[cfg(not(target_os = "android"))]
 const MODELLO_VIVO: usize = 0;
-/// Sul telefono «Veloce» è medium: per scrivere si usa «Buona», che è lo stesso turbo del computer (il decoder a
-/// 4 strati costa poco per frase, e sbaglia la metà delle parole di medium).
+/// Sul telefono le frasi le scrive «Veloce» (medium), con l'encoder accorciato alla frase: misurato sul Mi 9T
+/// (8/12/2026) è il più pulito a quella velocità; il turbo con l'encoder corto ripete le frasi.
 #[cfg(target_os = "android")]
-const MODELLO_VIVO: usize = 1;
+const MODELLO_VIVO: usize = 0;
+#[cfg(not(target_os = "android"))]
 const MODELLO_RIPASSA: usize = 2;
+/// La ripassata sul telefono: il turbo («Buona») con la finestra intera; large-v3 costerebbe il doppio.
+#[cfg(target_os = "android")]
+const MODELLO_RIPASSA: usize = 1;
 
 /// Il modello delle frasi: quello sopra, o un altro di `trascrizione::MODELS` per le misure
 /// (`CEDRO_DETTATO_MODELLO=0`, per confrontare medium e turbo sul telefono).
@@ -1623,6 +1629,11 @@ fn modello_vivo() -> usize {
 /// (`CEDRO_DETTATO_BEAM=1`): la ripassata a Fine rilegge comunque tutto col modello grande.
 fn beam_vivo() -> u8 {
     std::env::var("CEDRO_DETTATO_BEAM").ok().and_then(|v| v.parse::<u8>().ok()).filter(|&b| (1..=8).contains(&b)).unwrap_or(5)
+}
+
+/// I secondi di audio di un WAV delle frasi.
+fn durata_wav(p: &Path) -> f64 {
+    hound::WavReader::open(p).map(|r| r.duration() as f64 / r.spec().sample_rate.max(1) as f64).unwrap_or(0.0)
 }
 
 /// I modelli che il dettato userà e che non sono ancora scaricati: (nome del modello, megabyte). Il telefono li
@@ -1676,6 +1687,12 @@ struct Lavoro {
     parziale_visibile: bool,
     ultimo_flush: Instant,
     ultima_onda: Instant,
+    /// La frase mandata al motore veloce: quando, e quanti secondi di parlato.
+    inviata: Option<(Instant, f64)>,
+    /// Secondi di calcolo e di parlato delle frasi scritte: dice se il motore sta al passo.
+    calcolo: f64,
+    parlato: f64,
+    ultima_coda: usize,
 }
 
 impl Lavoro {
@@ -1715,6 +1732,10 @@ impl Lavoro {
             parziale_visibile: false,
             ultimo_flush: Instant::now(),
             ultima_onda: Instant::now(),
+            inviata: None,
+            calcolo: 0.0,
+            parlato: 0.0,
+            ultima_coda: 0,
         }
     }
 
@@ -1815,6 +1836,17 @@ impl Lavoro {
                 self.sorgente = None;
                 (self.eventi)(Evento::Registra(false));
                 self.fine = true;
+                // Sul telefono la ripassata a Fine costa più del dettato stesso quando il motore veloce non stava al passo:
+                // si salta e le frasi restano quelle già scritte (lo stato lo dice).
+                #[cfg(target_os = "android")]
+                if self.ripassa_dopo && self.scelte.ripassata < 2 && self.parlato > 0.0 && self.calcolo > 2.0 * self.parlato {
+                    self.scelte.ripassata = 2;
+                    (self.eventi)(Evento::Stato("ripassata saltata: il telefono è troppo lento per rileggere tutto col modello grande".into()));
+                    for (id, _) in self.coda_rip.drain(..) {
+                        (self.eventi)(Evento::Definitiva { id, testo: String::new() });
+                    }
+                    self.ripassa_totale = self.ripassa_fatte;
+                }
                 if self.ripassa_dopo && self.scelte.ripassata < 2 {
                     (self.eventi)(Evento::Ripassata { fatte: self.ripassa_fatte, totale: self.ripassa_totale });
                 }
@@ -2068,6 +2100,10 @@ impl Lavoro {
                     }
                     continue;
                 }
+                if let Some((quando, durata)) = self.inviata.take() {
+                    self.calcolo += quando.elapsed().as_secs_f64();
+                    self.parlato += durata;
+                }
                 let path = self.dir.join("frasi").join(format!("f{id:05}.wav"));
                 let (t0, t1) = std::fs::read_to_string(path.with_extension("t"))
                     .ok()
@@ -2090,8 +2126,9 @@ impl Lavoro {
             }
             if v.libero() {
                 if let Some((id, path)) = self.coda_vivo.pop_front() {
-                    v.m.manda(&path, lingua, glossario.as_deref(), beam_vivo())?;
+                    v.m.manda(&path, lingua, glossario.as_deref(), beam_vivo(), true)?;
                     v.lavoro = Some((id, Vec::new()));
+                    self.inviata = Some((Instant::now(), durata_wav(&path)));
                 } else if v.m.gpu && self.registra {
                     // La frase che si sta dicendo, in grigio: solo con la scheda video (sulla CPU rallenterebbe le frasi vere).
                     if let Some(a) = self.taglio.aperta() {
@@ -2100,13 +2137,18 @@ impl Lavoro {
                             let s = self.pezzo(a, fine);
                             let p = self.dir.join("frasi").join("parziale.wav");
                             if Self::scrivi_wav(&p, &s).is_ok() {
-                                v.m.manda(&p, lingua, glossario.as_deref(), 1)?;
+                                v.m.manda(&p, lingua, glossario.as_deref(), 1, true)?;
                                 v.lavoro = Some((PARZIALE, Vec::new()));
                                 self.ultima_parziale = Instant::now();
                             }
                         }
                     }
                 }
+            }
+            let coda = self.coda_vivo.len() + usize::from(v.lavoro.as_ref().is_some_and(|(id, _)| *id != PARZIALE));
+            if coda != self.ultima_coda {
+                self.ultima_coda = coda;
+                (self.eventi)(Evento::Coda(coda));
             }
             self.vivo = Some(v);
         }
@@ -2122,7 +2164,7 @@ impl Lavoro {
             if r.libero() {
                 if let Some((id, path)) = self.coda_rip.pop_front() {
                     let beam = if self.scelte.ripassata == 0 { r.m.beam.max(8) } else { 5 };
-                    r.m.manda(&path, lingua, glossario.as_deref(), beam)?;
+                    r.m.manda(&path, lingua, glossario.as_deref(), beam, false)?;
                     r.lavoro = Some((id, Vec::new()));
                 }
             }

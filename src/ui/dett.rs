@@ -468,6 +468,7 @@ impl App {
                 }
             }
             Evento::Ripassata { fatte, totale } => d.ripassata = (fatte, totale),
+            Evento::Coda(_) => {}
             Evento::Finito { wav, secondi } => {
                 d.wav = Some(wav);
                 d.secondi = secondi;

@@ -74,6 +74,10 @@ pub struct StatoDetta {
     pub errore: Option<String>,
     /// La ripassata a Fine: fatte, totale.
     pub ripassata: (usize, usize),
+    /// Le frasi dette e non ancora scritte (il telefono non sta al passo).
+    pub coda: usize,
+    /// La ripassata è stata saltata perché il telefono è lento.
+    pub saltata: bool,
     pub secondi: f64,
     dir: Option<PathBuf>,
     wav: Option<PathBuf>,
@@ -109,6 +113,8 @@ impl Default for StatoDetta {
             stato: String::new(),
             errore: None,
             ripassata: (0, 0),
+            coda: 0,
+            saltata: false,
             secondi: 0.0,
             dir: None,
             wav: None,
@@ -211,7 +217,12 @@ impl StatoDetta {
         let ripassata_spenta = self.scelte.as_ref().is_some_and(|s| s.ripassata >= 2);
         for e in eventi {
             match e {
-                Evento::Stato(s) => self.stato = s,
+                Evento::Stato(s) => {
+                    if s.starts_with("ripassata saltata") {
+                        self.saltata = true;
+                    }
+                    self.stato = s;
+                }
                 Evento::Pronto { .. } => {
                     self.pronto = true;
                     self.stato.clear();
@@ -254,6 +265,7 @@ impl StatoDetta {
                     }
                 }
                 Evento::Ripassata { fatte, totale } => self.ripassata = (fatte, totale),
+                Evento::Coda(n) => self.coda = n,
                 Evento::Finito { wav, secondi } => {
                     self.wav = Some(wav);
                     self.secondi = secondi;
@@ -753,10 +765,14 @@ impl App {
         let t = secondi.max(0.0) as u64;
         p.text(&format!("{:02}:{:02}", t / 60, t % 60), 0.0, y, w, 40.0, 34.0, Weight::Bold, k.ink, Align::Center);
         y += 40.0;
+        let coda = b.detta.coda;
         let riga = if let Some(e) = &errore {
             e.clone()
         } else if !stato.is_empty() && !pronto && b.detta.sessione.is_some() {
             stato
+        } else if coda > 1 && matches!(fase, Fase::Registra | Fase::Pausa | Fase::Finisce) {
+            // Il telefono scrive più piano di quanto si parla: lo dice, l'audio è comunque tutto registrato.
+            format!("{} {coda} {}", cedro::i18n::tr("Registro tutto · il telefono scrive più piano:"), cedro::i18n::tr("frasi in coda"))
         } else {
             cedro::i18n::tr_string(match fase {
                 Fase::Pronto => "Tocca il microfono per cominciare",
@@ -890,6 +906,7 @@ impl App {
         let Some(b) = self.banco.as_mut() else { return };
         let (fase, secondi, ripassata, gialle, confermato, salva, uscita) =
             (b.detta.fase, b.detta.secondi, b.detta.ripassata, b.detta.da_controllare(), b.detta.confermato, b.detta.lavoro.is_some(), b.uscita.min(2));
+        let (coda, saltata) = (b.detta.coda, b.detta.saltata);
         let t = secondi.max(0.0) as u64;
         let durata = if t >= 60 { format!("{} min {} s", t / 60, t % 60) } else { format!("{t} s") };
         let sotto = format!("{} · {durata} · {}", caso.as_deref().unwrap_or(&cedro::i18n::tr_string("senza caso")), cedro::i18n::tr(if confermato { "confermato" } else { "bozza" }));
@@ -901,6 +918,8 @@ impl App {
         let avviso = if fase != Fase::Finito {
             if ripassata.1 > 0 {
                 format!("{} {} {} {}…", cedro::i18n::tr("Ripasso le frasi col modello grande:"), ripassata.0, cedro::i18n::tr("di"), ripassata.1)
+            } else if coda > 1 {
+                format!("{} {} {}", cedro::i18n::tr("Scrivo le ultime"), coda, cedro::i18n::tr("frasi: il telefono è più lento del parlato, l'audio è già tutto registrato…"))
             } else {
                 cedro::i18n::tr_string("Finisco di scrivere le ultime frasi…")
             }
@@ -912,6 +931,8 @@ impl App {
                 cedro::i18n::tr("Bozza: controlla le"),
                 cedro::i18n::tr(if gialle == 1 { "parola evidenziata (cambiata dalla ripassata) prima di confermare. Il file esce come «bozza» finché non lo fai." } else { "parole evidenziate (cambiate dalla ripassata) prima di confermare. Il file esce come «bozza» finché non lo fai." })
             )
+        } else if saltata {
+            cedro::i18n::tr_string("Bozza: il telefono era troppo lento per la ripassata col modello grande, quindi rileggi bene prima di confermare (o manda l'audio al PC). Il file esce come «bozza» finché non lo fai.")
         } else {
             cedro::i18n::tr_string("Bozza: rileggi il referto prima di confermare. Il file esce come «bozza» finché non lo fai.")
         };
