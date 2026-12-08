@@ -739,8 +739,14 @@ impl Screen {
         }
         // Cedro 4 Labs fa lo stesso: un FCS va in «Analizza citometria», un AB1 in «Leggi sequenze» e così via.
         if added > 0 && self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Home {
-            self.app.lab = if self.app.kind() == crate::engine::Kind::Text { super::model::Lab::Dati } else { super::model::Lab::Immagini };
-            self.app.lab_sync();
+            if self.app.kind() == crate::engine::Kind::Text {
+                // «Converti dati e piastre» con la sua voce (Excel): con la voce di partenza dei testi (PDF, TXT)
+                // il file finirebbe in «Converti file», dove una corsa di elettroforesi o uno ZIP non si leggono.
+                self.app.set_lab(super::model::Lab::Dati, simple);
+            } else {
+                self.app.lab = super::model::Lab::Immagini;
+                self.app.lab_sync();
+            }
         }
     }
 
@@ -1035,6 +1041,18 @@ impl Screen {
             }
             Act::Cito(a) => app.cito_act(a),
             Act::Seq(a) => app.seq_act(a),
+            Act::Elet(a) => app.elet_act(a),
+            Act::Qp(super::labdati::QpAct::Abbina) => {
+                // Il .geojson esportato da QuPath, per il vetrino in evidenza.
+                if let Some((i, _)) = app.qp_vetrino() {
+                    let vetrino = app.files[i].path.clone();
+                    if let Some(g) = plat.pick_files().into_iter().find(|p| crate::qupath::is_geojson(p)) {
+                        crate::qupath::abbina(&vetrino, &g);
+                        app.loader.request(&vetrino);
+                    }
+                }
+            }
+            Act::Qp(a) => app.qp_act(a),
             Act::LabsCercaVia => {
                 app.labs_cerca.clear();
                 self.ui.edit = Some(Field::LabsCerca);
@@ -2289,6 +2307,9 @@ impl Screen {
             Field::ImpCrediti => self.ui.imp.as_ref().map(|i| i.credits_q.clone()).unwrap_or_default(),
             Field::LabsCerca => self.app.labs_cerca.clone(),
             Field::Webinar(k) => self.app.youtube.webinar.get(k as usize).cloned().unwrap_or_default(),
+            Field::Elet(0) => self.app.elet.testo_regione.clone(),
+            Field::Elet(1) => self.app.elet.testo_verde.clone(),
+            Field::Elet(_) => self.app.elet.testo_giallo.clone(),
             Field::CasoCodice => self.app.caso_bozza.0.clone(),
             Field::DettParola => self.app.dett.correzione.clone(),
             Field::CasoNota => self.app.caso_bozza.1.clone(),
@@ -2316,6 +2337,9 @@ impl Screen {
     fn set_field_text(&mut self, field: Field, text: String) {
         match field {
             Field::LabsCerca => self.app.labs_cerca = text,
+            Field::Elet(0) => self.app.elet.testo_regione = text,
+            Field::Elet(1) => self.app.elet.testo_verde = text,
+            Field::Elet(_) => self.app.elet.testo_giallo = text,
             Field::ImpCerca => {
                 // Cambia la ricerca: la pagina riparte dall'inizio (i risultati possono essere pochi).
                 if let Some(i) = self.ui.imp.as_mut() {

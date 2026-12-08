@@ -559,6 +559,8 @@ const FORMATI: &[(&str, &str, &str, Lab)] = &[
     ("SVS", "Vetrino digitale", "Aperio, Leica", Lab::Immagini),
     ("NDPI", "Vetrino digitale", "Hamamatsu NanoZoomer", Lab::Immagini),
     ("MRXS", "Vetrino digitale", "3DHistech Pannoramic", Lab::Immagini),
+    ("DICOM WSI", "Vetrino digitale, cartella di .dcm", "Leica Aperio GT 450, Philips, 3DHistech, Hamamatsu", Lab::Immagini),
+    ("GEOJSON", "Annotazioni di un vetrino", "QuPath, anche da cellule e rilevamenti", Lab::Immagini),
     ("DICOM", "Radiografia, TAC, ecografia", "DCM, tutte le modalità", Lab::Immagini),
     ("CZI", "Microscopia", "Zeiss", Lab::Immagini),
     ("ND2", "Microscopia", "Nikon NIS-Elements", Lab::Immagini),
@@ -568,6 +570,9 @@ const FORMATI: &[(&str, &str, &str, Lab)] = &[
     ("LMD", "Citometria a flusso", "Beckman Coulter", Lab::Citometria),
     ("AB1", "Sequenziamento Sanger", "Applied Biosystems 3130, 3500, 3730, SeqStudio", Lab::Sequenze),
     ("SCF", "Sequenziamento Sanger", "Staden e programmi di analisi", Lab::Sequenze),
+    ("XML", "Elettroforesi, TapeStation", "Agilent 4150 e 4200 TapeStation: D1000, D5000, HS, RNA, gDNA", Lab::Dati),
+    ("XML", "Elettroforesi, Bioanalyzer", "Agilent 2100 Bioanalyzer: DNA, RNA Nano e Pico, small RNA", Lab::Dati),
+    ("CSV", "Elettroforesi, Fragment Analyzer", "Agilent 5200, 5300, 5400 e Femto Pulse (ProSize)", Lab::Dati),
     ("CSV", "Tabella", "lettori di piastre, qPCR, contacellule", Lab::Dati),
     ("XLSX", "Excel", "lettori di piastre, qPCR", Lab::Dati),
     ("PDF", "Referto, documento", "", Lab::Referti),
@@ -601,9 +606,10 @@ fn cerca(q: &str) -> Vec<(String, String, String, Lab)> {
     out
 }
 
-/// Le tessere delle due pagine nuove non hanno una foto: si disegna un dot plot e un cromatogramma finti.
+/// Le tessere delle pagine dei dati non hanno una foto: si disegnano un dot plot, un cromatogramma e un
+/// elettroferogramma finti.
 fn tile_dati(i: usize) -> Option<Image> {
-    static IMAGES: OnceLock<[Option<Image>; 2]> = OnceLock::new();
+    static IMAGES: OnceLock<[Option<Image>; 3]> = OnceLock::new();
     IMAGES
         .get_or_init(|| {
             let (w, h) = (480usize, 360usize);
@@ -675,7 +681,39 @@ fn tile_dati(i: usize) -> Option<Image> {
                 }
                 Image::from_rgba(w as u32, h as u32, pm.data())
             });
-            [cito, seq]
+            // L'elettroferogramma: i due marker, un picco largo d'oro, sopra la griglia chiara.
+            let elet = tiny_skia::Pixmap::new(w as u32, h as u32).and_then(|mut pm| {
+                pm.fill(tiny_skia::Color::from_rgba8(255, 255, 255, 255));
+                let base = h as f32 * 0.6;
+                let mut paint = tiny_skia::Paint::default();
+                paint.anti_alias = true;
+                paint.set_color_rgba8(0xE4, 0xDC, 0xEC, 255);
+                for k in 1..8 {
+                    let x = k as f32 * w as f32 / 8.0;
+                    if let Some(r) = tiny_skia::Rect::from_xywh(x, 18.0, 1.0, base - 18.0) {
+                        pm.fill_rect(r, &paint, tiny_skia::Transform::identity(), None);
+                    }
+                }
+                let picchi = [(0.08f32, 0.85f32, 0.012f32), (0.92, 0.75, 0.012), (0.47, 0.62, 0.09), (0.24, 0.18, 0.02)];
+                let mut pb = tiny_skia::PathBuilder::new();
+                pb.move_to(0.0, base);
+                for px in 0..w {
+                    let t = px as f32 / w as f32;
+                    let v: f32 = picchi.iter().map(|(c, a, s)| a * (-((t - c) * (t - c)) / (2.0 * s * s)).exp()).sum();
+                    pb.line_to(px as f32, base - v * (base - 26.0));
+                }
+                pb.line_to(w as f32, base);
+                pb.close();
+                if let Some(path) = pb.finish() {
+                    paint.set_color_rgba8(0xF2, 0xB6, 0x31, 80);
+                    pm.fill_path(&path, &paint, tiny_skia::FillRule::Winding, tiny_skia::Transform::identity(), None);
+                    paint.set_color_rgba8(0xA6, 0x6D, 0x00, 255);
+                    let st = tiny_skia::Stroke { width: 2.6, ..Default::default() };
+                    pm.stroke_path(&path, &paint, &st, tiny_skia::Transform::identity(), None);
+                }
+                Image::from_rgba(w as u32, h as u32, pm.data())
+            });
+            [cito, seq, elet]
         })
         .get(i)
         .cloned()
@@ -783,20 +821,21 @@ fn home(f: &mut Frame, app: &App, area: R) {
         risultati(f, app, (x, top, w, bottom - top - 8.0));
     } else {
         // Una tessera per tipo di dato (non per formato): sotto il nome, i formati che apre.
-        let tiles: [(&str, &str, Lab, (u8, usize)); 8] = [
-            ("Vetrino", "SVS · NDPI · MRXS", Lab::Immagini, (0, 0)),
-            ("Radiografia", "DICOM", Lab::Immagini, (0, 1)),
+        let tiles: [(&str, &str, Lab, (u8, usize)); 9] = [
+            ("Vetrino", "SVS · NDPI · MRXS · DICOM WSI", Lab::Immagini, (0, 0)),
             ("Microscopia", "CZI, ND2, LIF, TIFF a 16 bit", Lab::Immagini, (0, 2)),
+            ("Radiografia", "DICOM", Lab::Immagini, (0, 1)),
+            ("Piastre e strumenti", "CSV, Excel, qPCR", Lab::Dati, (0, 3)),
+            ("Elettroforesi", "TapeStation · Bioanalyzer · Fragment Analyzer", Lab::Dati, (1, 2)),
             ("Citometria", "FCS · LMD", Lab::Citometria, (1, 0)),
             ("Sequenze", "AB1 · SCF", Lab::Sequenze, (1, 1)),
-            ("Piastre e strumenti", "CSV, Excel, qPCR", Lab::Dati, (0, 3)),
             ("Referto", "PDF, Word", Lab::Referti, (0, 4)),
             ("Audio", "Dettato o riunione", Lab::Trascrivi, (0, 5)),
         ];
         let gap = 16.0;
-        let cols = 4usize;
+        let cols = 3usize;
         let tw = ((w - (cols - 1) as f32 * gap) / cols as f32).floor();
-        let th = ((bottom - top - gap - 8.0) / 2.0).clamp(110.0, 260.0).floor();
+        let th = ((bottom - top - 2.0 * gap - 8.0) / 3.0).clamp(90.0, 220.0).floor();
         for (i, (name, kinds, lab, (src, idx))) in tiles.into_iter().enumerate() {
             let (deep, _) = lab_colors(lab);
             let act = Act::LabGo(Lab::Home, kinds);
@@ -865,7 +904,9 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R) {
     // Così un FCS o una corsa Sanger: il dot plot, il cromatogramma.
     let cito = app.cito_corrente().filter(|(j, _)| Some(*j) == sel);
     let seq = app.seq_corrente().filter(|(j, _)| Some(*j) == sel);
-    let dati = strum.is_some() || cito.is_some() || seq.is_some();
+    // E una corsa di elettroforesi: l'elettroferogramma e il gel.
+    let elet = app.elet_corrente().filter(|(j, _)| Some(*j) == sel);
+    let dati = strum.is_some() || cito.is_some() || seq.is_some() || elet.is_some();
     if let Some(img) = sel.filter(|_| !dati).and_then(|i| halo(app, i)) {
         f.p.image(&img, r.0, r.1, r.2, r.3, 16.0, Fit::Cover);
         // Una pagina bianca abbaglierebbe: più il file è chiaro, più l'alone si spegne.
@@ -886,6 +927,7 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R) {
         f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.84), mix(bright, LABS_STAGE, 0.95));
     }
     match (&strum, &cito, &seq) {
+        _ if elet.is_some() => super::elettroforesi::stage(f, app, i, &elet.as_ref().unwrap().1, area),
         (Some((_, l)), _, _) => super::strumenti::stage(f, app, i, l, area),
         (_, Some((_, c)), _) => super::citometria::stage(f, app, c, area),
         (_, _, Some((_, s))) => super::sequenze::stage(f, app, s, area),
@@ -913,6 +955,9 @@ fn kind_label(app: &App, i: usize) -> &'static str {
         }
         if m.strumento.is_some() {
             return "Strumento";
+        }
+        if m.elettroforesi.is_some() {
+            return "Elettroforesi";
         }
     }
     let ext = file.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -1359,6 +1404,9 @@ fn riconosciuto_testo(app: &App) -> Option<(String, String)> {
     if let Some((_, s)) = app.seq_corrente() {
         return Some(super::sequenze::riconosciuto_testo(&s));
     }
+    if let Some((_, c)) = app.elet_corrente() {
+        return Some(super::elettroforesi::riconosciuto_testo(&c));
+    }
     let vis = app.visible();
     let i = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
     let file = &app.files[i];
@@ -1520,6 +1568,8 @@ pub(super) fn sigla(id: &str) -> Option<(&'static str, Rgb)> {
         "tiff" | "tif" => ("TIFF", (0x00, 0x72, 0xB2)),
         "svs" => ("SVS", (0xB0, 0x2E, 0x6E)),
         "ometiff" => ("OME", (0x2F, 0x5D, 0x8C)),
+        "ndpi" => ("NDPI", (0x6A, 0x3D, 0x9A)),
+        "dicomwsi" => ("DCM", (0x1F, 0x7A, 0x6B)),
         "webp" => ("WEBP", (0x2E, 0x7D, 0x6B)),
         "avif" => ("AVIF", (0x4F, 0x7D, 0x00)),
         "heic" => ("HEIC", (0x8A, 0x55, 0x2E)),
@@ -1565,6 +1615,11 @@ fn uscite_scelte(app: &App) -> Option<(&'static str, Vec<&'static str>)> {
         let s = &app.seq.scelte;
         let v: Vec<&str> = [(s.fasta, "FASTA"), (s.fastq, "FASTQ"), (s.pdf, "Cromatogramma"), (s.testo, "Testo"), (s.excel, "Excel")].into_iter().filter(|p| p.0).map(|p| p.1).collect();
         return Some(("Salva {} file in", v));
+    }
+    if app.elet_corrente().is_some() {
+        let s = &app.elet.scelte;
+        let v: Vec<&str> = [(s.excel, "Excel"), (s.pdf, "Rapporto"), (s.png, "Grafico"), (s.csv, "CSV"), (s.asm, "Allotrope")].into_iter().filter(|p| p.0).map(|p| p.1).collect();
+        return Some(("Esporta {} file in", v));
     }
     None
 }
@@ -1622,7 +1677,7 @@ fn salva_come(app: &App) -> Option<(String, bool, bool)> {
         FileState::Done if app.is_fresh_done(i) => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), false, true)),
         _ => {}
     }
-    let base = file.path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+    let base = file.base();
     let nomi: Vec<String> = if app.strum_corrente().is_some() {
         let s = app.strum_scelte_per(&file.path);
         let ext0 = file.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -1632,6 +1687,19 @@ fn salva_come(app: &App) -> Option<(String, bool, bool)> {
     } else if app.cito_corrente().is_some() {
         let s = &app.cito.scelte;
         [(s.excel, format!("{base}.xlsx")), (s.csv, format!("{base}_eventi.csv")), (s.grafico, format!("{base}_grafico.png")), (s.anonimo, format!("{base}_anonimo.fcs"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()
+    } else if app.elet_corrente().is_some() {
+        let s = app.elet_scelte();
+        // Come il motore: «corsa.xml.gz» si chiama «corsa», il CSV del segnale come la sua corsa.
+        let base = if file.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("gz")) {
+            let basso = base.to_ascii_lowercase();
+            [".xml", ".csv", ".zip"].iter().find(|e| basso.ends_with(*e)).map(|e| base[..base.len() - e.len()].to_string()).unwrap_or(base)
+        } else {
+            base
+        };
+        let base = base.strip_suffix(".csv").unwrap_or(&base).to_string();
+        let base = ["_Electropherogram", " Electropherogram", "_electropherogram"].iter().find_map(|suf| base.strip_suffix(suf)).unwrap_or(&base).to_string();
+        let png = if s.png_gel { "gel" } else { "elettroferogramma" };
+        [(s.excel, format!("{base}.xlsx")), (s.pdf, format!("{base}_rapporto.pdf")), (s.png, format!("{base}_{png}.png")), (s.csv, format!("{base}_tracce.csv")), (s.asm, format!("{base}.asm.json"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()
     } else if app.seq_corrente().is_some() {
         let s = &app.seq.scelte;
         [(s.fasta, format!("{base}.fasta")), (s.fastq, format!("{base}.fastq")), (s.pdf, format!("{base}_cromatogramma.pdf")), (s.testo, format!("{base}_sequenza.txt")), (s.excel, format!("{base}.xlsx"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()
@@ -1703,7 +1771,7 @@ fn choices(app: &App) -> Vec<&'static str> {
     let pick = |ids: &[&'static str]| ids.iter().copied().filter(|id| have(id)).collect::<Vec<_>>();
     match app.lab {
         // Per un vetrino il primo è l'SVS: ci si salva un vetrino senza farlo diventare una foto enorme.
-        Lab::Immagini => pick(&["svs", "ometiff", "jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
+        Lab::Immagini => pick(&["svs", "ometiff", "ndpi", "dicomwsi", "jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
         Lab::Anonimizza => pick(&["strip"]),
         Lab::Figura => pick(&["figure"]),
         Lab::Dati => pick(&["xlsx", "csv"]),
@@ -1795,6 +1863,8 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
         super::citometria::side_body(f, app, j, &c, body, x, w);
     } else if let Some((j, s)) = app.seq_corrente() {
         super::sequenze::side_body(f, app, j, &s, body, x, w);
+    } else if let Some((j, c)) = app.elet_corrente() {
+        super::elettroforesi::side_body(f, app, j, &c, body, x, w);
     } else {
         super::scrolled(f, body, Scroll::Inspector, |f| {
             let h = blocchi(f, app, x, body.1 + 16.0, w, deep);
@@ -1910,6 +1980,10 @@ fn blocchi(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
             let v = app.voce(id);
             let (s, c) = sigla(id).unwrap_or(("", deep));
             cy += uscita(f, x, cy, w, Segno::Sigla(s, c), v.label, v.hint, app.action == *id, false, Act::Action(id), deep);
+        }
+        // I vetrini con le annotazioni di QuPath: le uscite in più e le classi.
+        if app.lab == Lab::Immagini {
+            cy += super::qupath::blocco(f, app, x, cy, w, deep);
         }
         if !azioni.is_empty() {
             let vis = app.visible();

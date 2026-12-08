@@ -136,6 +136,16 @@ pub fn percento(n: usize, tot: usize) -> String {
 
 /// Un SVG disegnato con Figtree, ingrandito di `scala`.
 pub fn pixmap_da_svg(svg: &str, scala: f32) -> Result<resvg::tiny_skia::Pixmap, String> {
+    let tree = albero(svg)?;
+    let size = tree.size();
+    let (w, h) = ((size.width() * scala).round().max(1.0) as u32, (size.height() * scala).round().max(1.0) as u32);
+    let mut pm = resvg::tiny_skia::Pixmap::new(w, h).ok_or_else(|| "pixmap".to_string())?;
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scala, scala), &mut pm.as_mut());
+    Ok(pm)
+}
+
+/// L'SVG letto, con Figtree.
+fn albero(svg: &str) -> Result<resvg::usvg::Tree, String> {
     use resvg::usvg;
     static DB: std::sync::OnceLock<std::sync::Arc<usvg::fontdb::Database>> = std::sync::OnceLock::new();
     let db = DB
@@ -147,12 +157,38 @@ pub fn pixmap_da_svg(svg: &str, scala: f32) -> Result<resvg::tiny_skia::Pixmap, 
         })
         .clone();
     let opt = usvg::Options { fontdb: db, ..Default::default() };
-    let tree = usvg::Tree::from_str(svg, &opt).map_err(|e| e.to_string())?;
-    let size = tree.size();
-    let (w, h) = ((size.width() * scala).round().max(1.0) as u32, (size.height() * scala).round().max(1.0) as u32);
-    let mut pm = resvg::tiny_skia::Pixmap::new(w, h).ok_or_else(|| "pixmap".to_string())?;
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scala, scala), &mut pm.as_mut());
-    Ok(pm)
+    usvg::Tree::from_str(svg, &opt).map_err(|e| e.to_string())
+}
+
+/// Le scritte dell'SVG, con il riquadro che occupano nell'immagine fatta da `pixmap_da_svg` con la stessa
+/// scala: nei PDF fatti di pagine disegnate diventano testo invisibile, che si seleziona e si cerca.
+/// Le scritte girate (i titoli degli assi verticali) restano solo disegnate.
+pub fn testi_da_svg(svg: &str, scala: f32) -> Result<Vec<crate::ocr::Line>, String> {
+    fn giro(g: &resvg::usvg::Group, scala: f32, out: &mut Vec<crate::ocr::Line>) {
+        for n in g.children() {
+            match n {
+                resvg::usvg::Node::Group(g) => giro(g, scala, out),
+                resvg::usvg::Node::Text(t) => {
+                    let m = t.abs_transform();
+                    if m.kx.abs() > 0.01 || m.ky.abs() > 0.01 {
+                        continue;
+                    }
+                    let text: String = t.chunks().iter().map(|c| c.text()).collect::<Vec<_>>().join(" ");
+                    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                    let r = t.abs_bounding_box();
+                    if text.is_empty() || r.width() <= 0.0 || r.height() <= 0.0 {
+                        continue;
+                    }
+                    out.push(crate::ocr::Line { text, words: Vec::new(), x: r.x() * scala, y: r.y() * scala, w: r.width() * scala, h: r.height() * scala });
+                }
+                _ => {}
+            }
+        }
+    }
+    let tree = albero(svg)?;
+    let mut out = Vec::new();
+    giro(tree.root(), scala, &mut out);
+    Ok(out)
 }
 
 /// Un SVG trasformato in PNG, con Figtree: il doppio dei punti, così va bene anche stampato.

@@ -140,12 +140,23 @@ pub struct FileItem {
     pub percent: Option<f32>,
     /// Unire i PDF: le pagine di questo file che entrano («tutte» se vuoto), per esempio `1-3,5`.
     pub pages: String,
+    /// Il nome del vetrino, per un vetrino DICOM (una cartella di file dai nomi qualunque, «000005.dcm»):
+    /// in coda e nei nomi dei file fatti si vede questo.
+    pub vetrino: Option<String>,
 }
 
 impl FileItem {
     /// Il nome da mostrare: segnato come testo dell'utente, che la traduzione lascia com'è (vedi `i18n::lit`).
     pub fn name(&self) -> String {
+        if let Some(v) = &self.vetrino {
+            return crate::i18n::lit(&format!("{v} · DICOM WSI"));
+        }
         crate::i18n::lit(self.path.file_name().and_then(|n| n.to_str()).unwrap_or("file"))
+    }
+
+    /// Il nome dei file fatti da questo, senza estensione: quello del vetrino per un vetrino DICOM.
+    pub fn base(&self) -> String {
+        self.vetrino.clone().unwrap_or_else(|| self.path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string())
     }
 }
 
@@ -522,6 +533,10 @@ pub struct App {
     pub strum: super::strumenti::Stato,
     pub cito: super::labdati::Cito,
     pub seq: super::labdati::Seq,
+    /// «Converti dati e piastre» con le corse di elettroforesi (TapeStation, Bioanalyzer, Fragment Analyzer).
+    pub elet: super::labdati::Elet,
+    /// Le annotazioni di QuPath dei vetrini: le uscite in più e le classi spente.
+    pub qp: super::labdati::Qp,
     /// Cosa è uscito dai file di strumento già convertiti: i file in più, lo strumento, l'impronta, le note.
     pub strum_esiti: HashMap<PathBuf, engine::EsitoStrumento>,
     /// Le scelte di ogni file di strumento nel momento in cui è partito il lavoro (per sapere con che scelte è stato fatto).
@@ -645,6 +660,8 @@ impl App {
             cito: Default::default(),
             labs_cerca: String::new(),
             seq: Default::default(),
+            elet: Default::default(),
+            qp: Default::default(),
             strum_esiti: HashMap::new(),
             strum_chiavi_partenza: HashMap::new(),
             quaderno_copiato: None,
@@ -1282,6 +1299,22 @@ impl App {
             all.append(&mut defs);
             defs = all;
         }
+        // Con le annotazioni di QuPath: disegnarle sulle immagini, e come tagliare i ritagli se si fanno.
+        // Le classi e le regioni nell'OME-TIFF si scelgono nel blocco delle annotazioni.
+        if self.kind() == Kind::Image && self.activity == Activity::Convert && self.files.iter().any(|f| self.media_of(&f.path).is_some_and(|m| m.annotazioni.is_some())) {
+            let mut qp: Vec<&'static OptionDef> = conversioni::annotation_option_defs(&self.action);
+            if self.qp.uscite[1] {
+                qp.extend(conversioni::annotation_option_defs("qpritagli"));
+            }
+            let mut visti: Vec<conversioni::Opt> = defs.iter().map(|d| d.opt).collect();
+            qp.retain(|d| {
+                let nuovo = d.opt != conversioni::Opt::QpRoi && !visti.contains(&d.opt);
+                visti.push(d.opt);
+                nuovo
+            });
+            qp.append(&mut defs);
+            defs = qp;
+        }
         // Con un DICOM in coda il riquadro «DICOM» (finestra, serie, anonimizza) va in cima.
         if self.kind() == Kind::Image && self.activity == Activity::Convert && self.first_dicom().is_some() {
             let mut all = conversioni::dicom_option_defs(&self.action);
@@ -1373,6 +1406,13 @@ impl App {
         }
         // I CD e le chiavette della radiologia: al posto del DICOMDIR le sue immagini, in ordine.
         let (expanded, cd) = crate::dicom::dicomdir::espandi(expanded);
+        // I vetrini DICOM sono una cartella di file (un livello per file): in coda ne va uno per vetrino.
+        let expanded = crate::dicom::wsi::raggruppa(expanded);
+        // L'elettroforesi: il CSV del segnale accanto all'XML di TapeStation, i CSV di ProSize accanto
+        // all'elettroferogramma, si leggono insieme al loro file principale (in coda ne va uno per corsa).
+        let expanded = crate::elettroforesi::raggruppa(expanded);
+        // Le annotazioni di QuPath (.geojson) non vanno in coda: si abbinano al loro vetrino.
+        let (geo, expanded): (Vec<PathBuf>, Vec<PathBuf>) = expanded.into_iter().partition(|p| crate::qupath::is_geojson(p));
         let mut first: Option<(Kind, bool)> = None;
         let mut added = 0;
         let transcribing = self.activity == Activity::Transcribe;
@@ -1381,13 +1421,17 @@ impl App {
         for path in expanded {
             let voice_only = trascrizione::only_transcribable(&path);
             let kind = engine::kind_of(&path);
+            // Lo ZIP di export di ProSize e gli export compressi in gzip (.xml.gz, .csv.gz, come gli esempi di
+            // Agilent) sono corse di elettroforesi: stanno con i dati degli strumenti.
+            let kind = if matches!(kind, Kind::Archive | Kind::Other) && crate::elettroforesi::e_elettroforesi(&path) { Kind::Text } else { kind };
             if (kind == Kind::Other && !voice_only) || known.contains(&path) {
                 continue;
             }
             known.insert(path.clone());
             first.get_or_insert((kind, voice_only || (transcribing && trascrizione::transcribable(&path))));
             self.loader.request(&path);
-            self.files.push(FileItem { path, kind, voice_only, state: FileState::Waiting, message: "In attesa".into(), output: None, checked: true, done_key: None, percent: None, pages: String::new() });
+            let vetrino = if kind == Kind::Image { crate::dicom::wsi::nome_vetrino(&path) } else { None };
+            self.files.push(FileItem { path, kind, voice_only, state: FileState::Waiting, message: "In attesa".into(), output: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino });
             added += 1;
         }
         match first {
@@ -1413,6 +1457,10 @@ impl App {
             self.notice = Some(Notice { text: cd.frase(), error: false });
         } else {
             self.notice = None;
+        }
+        if !geo.is_empty() {
+            self.notice = None;
+            self.qp_abbina_file(&geo);
         }
         added
     }
@@ -1848,6 +1896,8 @@ impl App {
             if self.action == "pages" { self.boards.iter().filter(|(_, b)| !b.untouched()).map(|(p, b)| (p.clone(), b.kept())).collect() } else { HashMap::new() };
         // I file che sono l'export di uno strumento escono come dati dello strumento (Excel, CSV, Allotrope); gli altri come da scelta.
         let strum: HashMap<PathBuf, crate::strumenti::Scelte> = paths.iter().filter(|p| self.strum_lettura(p).is_some()).map(|p| (p.clone(), self.strum_scelte_per(p))).collect();
+        // Le corse di elettroforesi escono con le uscite dell'elettroforesi (Excel, rapporto, Allotrope…).
+        let elet: std::collections::HashSet<PathBuf> = if self.lab == Lab::Dati { paths.iter().filter(|p| self.elet_di(p)).cloned().collect() } else { Default::default() };
         self.strum_chiavi_partenza = strum.iter().map(|(p, sc)| (p.clone(), format!("{sc:?}"))).collect();
         for p in strum.keys() {
             self.strum_esiti.remove(p);
@@ -1862,6 +1912,23 @@ impl App {
         }
         opts.citometria = self.cito_scelte_comuni();
         opts.sequenze = self.seq.scelte.clone();
+        opts.elettroforesi = self.elet_scelte();
+        // Le annotazioni di QuPath: solo le classi accese; le regioni nell'OME-TIFF se si è scelto.
+        opts.qp_classes = self.qp_classi();
+        if self.action == "ometiff" {
+            opts.qp_roi = self.qp.uscite[3];
+        }
+        let qp_extra: HashMap<PathBuf, Vec<(&'static str, &'static str)>> = if self.lab == Lab::Immagini && self.kind() == Kind::Image {
+            let mut v: Vec<(&'static str, &'static str)> = Vec::new();
+            for (k, id, nome) in [(0, "qpmisure", "misure"), (1, "qpritagli", "ritagli"), (2, "qpgeojson", "GeoJSON"), (3, "ometiff", "OME-TIFF con le regioni")] {
+                if self.qp.uscite[k] && self.action != id {
+                    v.push((id, nome));
+                }
+            }
+            paths.iter().filter(|p| self.media_of(p).is_some_and(|m| m.annotazioni.is_some())).map(|p| (p.clone(), v.clone())).filter(|(_, v)| !v.is_empty()).collect()
+        } else {
+            HashMap::new()
+        };
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
         std::thread::spawn(move || {
             for path in paths {
@@ -1892,13 +1959,35 @@ impl App {
                                     action = "strumento".into();
                                     opts.strumento = sc.clone();
                                 }
+                                if elet.contains(&path) {
+                                    action = "elettroforesi".into();
+                                }
                                 if let Some(c) = cuts.get(&path) {
                                     opts.pdf_pages.plan = crate::pdfpages::Plan::Cuts(c.clone());
                                 }
                                 if let Some(list) = boards.get(&path) {
                                     opts.pdf_edit.pages = list.clone();
                                 }
-                                guarded(|| conversioni::convert_one_out(&path, &action, quality, dest.as_deref(), &opts))
+                                let mut fatto = guarded(|| conversioni::convert_one_out(&path, &action, quality, dest.as_deref(), &opts));
+                                // Le annotazioni di QuPath: misure, ritagli, GeoJSON e OME-TIFF con le regioni, dopo il file scelto.
+                                if let (Ok((_, msg)), Some(extra)) = (&mut fatto, qp_extra.get(&path)) {
+                                    let mut detti: Vec<String> = Vec::new();
+                                    for (id, nome) in extra {
+                                        if *id == action {
+                                            continue;
+                                        }
+                                        let mut o = opts.clone();
+                                        o.qp_roi = true;
+                                        match guarded(|| conversioni::convert_one_out(&path, id, quality, dest.as_deref(), &o)) {
+                                            Ok(_) => detti.push(crate::i18n::tr_string(nome)),
+                                            Err(e) => detti.push(format!("{}: {}", crate::i18n::tr_string(nome), crate::i18n::tr_string(&e))),
+                                        }
+                                    }
+                                    if !detti.is_empty() {
+                                        msg.push_str(&crate::i18n::lit(&format!(" · {} {}", crate::i18n::tr_string("QuPath:"), detti.join(", "))));
+                                    }
+                                }
+                                fatto
                             },
                         )
                     }
@@ -2391,6 +2480,8 @@ impl App {
             (crate::engine::Kind::Image, "figure") => Some(("nomefile-figura", "tiff")),
             (crate::engine::Kind::Image, "svs") => Some(("nomefile", "svs")),
             (crate::engine::Kind::Image, "ometiff") => Some(("nomefile", "ome.tiff")),
+            (crate::engine::Kind::Image, "ndpi") => Some(("nomefile", "ndpi")),
+            (crate::engine::Kind::Image, "dicomwsi") => Some(("nomefile-dicom", "dcm")),
             (crate::engine::Kind::Image, "tiles") => Some(("nomefile-tessere", "")),
             (crate::engine::Kind::Image, "mitosi") => Some(("nomefile-conta-mitotica", "jpg")),
             (crate::engine::Kind::Image, "consult") => Some(("caso-1a2b3c-consulto", "zip")),
@@ -2618,7 +2709,7 @@ mod tests {
         use super::*;
         let mut app = App::new(Arc::new(|| {}));
         let path = PathBuf::from("/non/esiste/foto.jpg");
-        app.files.push(FileItem { path, kind: Kind::Image, voice_only: false, state: FileState::Running, message: "In corso".into(), output: None, checked: true, done_key: None, percent: Some(0.4), pages: String::new() });
+        app.files.push(FileItem { path, kind: Kind::Image, voice_only: false, state: FileState::Running, message: "In corso".into(), output: None, checked: true, done_key: None, percent: Some(0.4), pages: String::new(), vetrino: None });
         app.job = Some(Job { kind: JobKind::Transcribe, total: 1, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: String::new(), targets: vec![0], part: 0.0, file_started: None });
         app.tx.send(Event::Aborted("Errore interno".into())).unwrap();
         app.tx.send(Event::JobDone).unwrap();
