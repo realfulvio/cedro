@@ -1363,7 +1363,7 @@ impl Screen {
                     }
                     return true;
                 }
-                Key::Undo | Key::Redo => return true,
+                // Ctrl+Z e Ctrl+Y mentre si scrive valgono per il testo del riquadro (vedi `Screen::field_undo`).
                 _ => return false,
             }
         }

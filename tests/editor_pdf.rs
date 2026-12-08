@@ -472,3 +472,40 @@ fn undo_redo_undo_all_and_back_are_visible_and_work() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+
+#[test]
+fn ctrl_z_inside_a_text_field_undoes_what_was_typed() {
+    use cedro::ui::core::Field;
+    use cedro::ui::pdfedact::EdField;
+    italiano();
+    let dir = cartella("campo");
+    let path = dir.join("Circolare.pdf");
+    std::fs::write(&path, fixture("circolare.pdf")).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    apri_editor(&mut s, &mut plat, &path);
+    s.act(Act::Edit(Field::Ed(EdField::TopFind)), &mut plat);
+    for c in "uno due".chars() {
+        s.text_input(&c.to_string());
+    }
+    let cerca = |s: &Screen| s.app.ed.as_ref().unwrap().find.clone();
+    assert_eq!(cerca(&s), "uno due");
+    // A parole: prima sparisce «due», poi «uno»; Ctrl+Y le rimette.
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(cerca(&s), "uno");
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(cerca(&s), "");
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(cerca(&s), "uno");
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(cerca(&s), "uno due");
+    // Cancellare tutto (Ctrl+A e Canc) è un passo solo.
+    assert!(s.key(Key::SelectAll, &mut plat));
+    assert!(s.key(Key::Delete, &mut plat));
+    assert_eq!(cerca(&s), "");
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(cerca(&s), "uno due");
+    // Il documento non è stato toccato: niente modifiche nella lista.
+    assert!(s.app.ed.as_ref().unwrap().edits.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

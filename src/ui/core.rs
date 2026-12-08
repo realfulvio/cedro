@@ -508,6 +508,16 @@ pub enum Swatch {
     New,
 }
 
+/// Annulla e ripeti dentro un campo di testo: il campo, i testi di prima (con il cursore) e quelli annullati.
+pub struct FieldHist {
+    pub field: Field,
+    pub undo: Vec<(String, usize)>,
+    pub redo: Vec<(String, usize)>,
+    /// Quando è cambiato l'ultima volta e se era una lettera sola (le lettere di fila fanno un passo solo).
+    pub at: Option<std::time::Instant>,
+    pub small: bool,
+}
+
 /// Lo stato della finestra che non è del lavoro: dove sta il mouse, cosa è aperto, quanto si è scorso.
 #[derive(Default)]
 pub struct UiState {
@@ -519,6 +529,8 @@ pub struct UiState {
     pub caret: usize,
     /// Tutto il testo del campo è selezionato.
     pub sel_all: bool,
+    /// Ctrl+Z e Ctrl+Y dentro il campo in cui si scrive: com'era il testo prima (a parole, non a lettere).
+    pub field_hist: Option<FieldHist>,
     pub scroll: HashMap<Scroll, f32>,
     pub open: HashSet<Fold>,
     /// Il cursore che si sta trascinando, con il suo riquadro.
