@@ -191,6 +191,11 @@ fn transcribe(ctx: &WhisperContext, request: &Value, threads: usize, ev: &Sender
         if let Some(prompt) = prompt.as_deref() {
             params.set_initial_prompt(prompt);
         }
+        // Le frasi del dettato dal vivo (pochi secondi): l'encoder lavora solo sulla parte con l'audio invece che sulla
+        // finestra intera di 30 s (50 colonne al secondo, più un margine). Sul telefono è il grosso del tempo.
+        if let Some(ctx) = contesto_corto(request, c1 - c0) {
+            params.set_audio_ctx(ctx);
+        }
         let (ev_s, held, off, echo, termini) = (ev.clone(), pending.clone(), offset.clone(), echo.clone(), termini.clone());
         params.set_segment_callback_safe_lossy(move |seg: whisper_rs::SegmentCallbackData| {
             // Un giro di frasi uguali dentro un pezzo si riduce a una frase sola.
@@ -231,6 +236,16 @@ fn transcribe(ctx: &WhisperContext, request: &Value, threads: usize, ev: &Sender
         }
     }
     Ok(lang)
+}
+
+/// Le colonne dell'encoder per un pezzo corto del dettato (`"corto": true`), o `None` per la finestra intera.
+/// `CEDRO_DETTATO_CTX=0` la rimette intera (per le misure).
+fn contesto_corto(request: &Value, campioni: usize) -> Option<i32> {
+    if request["corto"].as_bool() != Some(true) || std::env::var("CEDRO_DETTATO_CTX").is_ok_and(|v| v == "0") {
+        return None;
+    }
+    let colonne = (campioni as f64 / decode::RATE as f64 * 50.0).ceil() as i32 + 128;
+    (colonne < 1500).then_some(colonne)
 }
 
 /// Il parlato più lungo che whisper riceve in un pezzo: 29 s per medium e turbo, 20 s per il decoder completo di large-v3

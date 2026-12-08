@@ -79,14 +79,7 @@ impl Dettato {
 
     /// Il nome dei file: il codice del caso, oppure «Dettato» e la data.
     pub fn base(caso: Option<&str>) -> String {
-        match caso.filter(|c| !c.is_empty()) {
-            Some(c) => format!("{c}_dettato"),
-            None => {
-                let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
-                let (y, m, d) = crate::firma::asn1::civil_from_days(secs.div_euclid(86_400));
-                format!("{} {y:04}-{m:02}-{d:02}", crate::i18n::tr_string("Dettato"))
-            }
-        }
+        dettato::nome_base(caso)
     }
 
     pub fn estensioni(&self) -> Vec<&'static str> {
@@ -475,6 +468,7 @@ impl App {
                 }
             }
             Evento::Ripassata { fatte, totale } => d.ripassata = (fatte, totale),
+            Evento::Coda(_) => {}
             Evento::Finito { wav, secondi } => {
                 d.wav = Some(wav);
                 d.secondi = secondi;

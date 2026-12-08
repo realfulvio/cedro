@@ -1028,8 +1028,14 @@ pub struct Options {
     pub citometria: crate::citometria::Scelte,
     /// Una corsa Sanger (azione «sequenze»): uscite, taglio delle estremità, complemento inverso.
     pub sequenze: crate::sequenze::Scelte,
+    /// La «Foto per il quaderno» dal telefono (azione «quaderno»): giro, ritaglio, fascia con caso e data.
+    pub quaderno: crate::quaderno::Scelte,
+    /// «Detta il referto» dal telefono (azione «dettato»): il formato, il caso, la durata, bozza o confermato.
+    pub dettato: crate::dettato::Uscita,
     /// Una corsa di elettroforesi Agilent (azione «elettroforesi»): uscite, grafici, regione e soglie.
     pub elettroforesi: crate::elettroforesi::Scelte,
+    /// «Salva da questo vetrino» dal telefono (azione «vetrino_vista»): vista, area o figura con barra di scala.
+    pub vetrino_vista: crate::vetrino_vista::Scelte,
 }
 
 /// Le scelte per le pagine di un PDF e per comprimerlo.
@@ -1133,7 +1139,10 @@ impl Default for Options {
             strumento: Default::default(),
             citometria: Default::default(),
             sequenze: Default::default(),
+            quaderno: Default::default(),
+            dettato: Default::default(),
             elettroforesi: Default::default(),
+            vetrino_vista: Default::default(),
         }
     }
 }
@@ -1816,8 +1825,17 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     if action == "sequenze" {
         return lab_out::sequenze(path, &dir, opts);
     }
+    if action == "quaderno" {
+        return lab_out::quaderno(path, &dir, opts);
+    }
+    if action == "dettato" {
+        return lab_out::dettato(path, &dir, opts);
+    }
     if action == "elettroforesi" {
         return lab_out::elettroforesi(path, &dir, opts);
+    }
+    if action == "vetrino_vista" {
+        return lab_out::vetrino_vista(path, &dir, opts);
     }
 
     if kind == Kind::Text && matches!(action, "txt" | "md" | "csv" | "xlsx" | "html" | "json" | "pdf" | "upper" | "lower") {

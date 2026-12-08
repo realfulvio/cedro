@@ -32,6 +32,8 @@ pub mod nd2;
 pub mod lif;
 pub mod czi;
 pub mod figura;
+pub mod quaderno;
+pub mod vetrino_vista;
 pub mod pacchetto;
 mod nametemplate;
 pub mod caso;

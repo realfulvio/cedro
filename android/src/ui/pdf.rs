@@ -71,6 +71,8 @@ pub enum Campo {
     Editor(cedro::ui::pdfedact::EdField),
     /// La ricerca delle Impostazioni.
     CercaImp,
+    /// Registrazioni GoToWebinar: 0 nome, 1 cognome, 2 email.
+    Webinar(u8),
 }
 
 /// Quello che arriva dalla tastiera.
@@ -271,7 +273,7 @@ impl StatoPdf {
             Campo::ExcelPagine => &mut self.x_pagine,
             Campo::Filigrana => &mut self.testo_filigrana,
             Campo::PagineDi(i) => &mut self.unisci.get_mut(i)?.sel,
-            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota | Campo::Editor(_) | Campo::CercaImp => return None,
+            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota | Campo::Editor(_) | Campo::CercaImp | Campo::Webinar(_) => return None,
         })
     }
 
@@ -461,6 +463,21 @@ impl App {
             (Campo::Opzione(k), _) => {
                 self.tasto_opzione(k, t);
                 return Effetto::Ridisegna;
+            }
+            (Campo::Webinar(k), _) => {
+                let s = match k {
+                    0 => &mut self.imp.webinar_nome,
+                    1 => &mut self.imp.webinar_cognome,
+                    _ => &mut self.imp.webinar_email,
+                };
+                match t {
+                    Tasto::Canc => {
+                        s.pop();
+                    }
+                    Tasto::Car(ch) if !ch.is_control() && s.chars().count() < 120 => s.push(ch),
+                    _ => {}
+                }
+                return Effetto::SalvaImpostazioni;
             }
             (Campo::Modello, _) => {
                 if let Some(s) = self.testo_opzione(c) {

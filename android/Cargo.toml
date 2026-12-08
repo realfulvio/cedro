@@ -22,6 +22,8 @@ serde_json = "1"
 log = "0.4"
 # Già usato dal motore: riduce la composizione prima dell’IPC, senza nuovi codec.
 image = { version = "0.25", default-features = false }
+# Le tracce del cromatogramma nel banco (già nel motore, stessa versione).
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }

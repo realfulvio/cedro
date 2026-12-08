@@ -11,6 +11,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- La policy componenti distingue reti a consumo prima del download. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- «Foto per il quaderno» di Cedro 4 Labs: chiesto solo quando si apre la fotocamera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- «Detta il referto» di Cedro 4 Labs: chiesto solo quando si tocca il microfono. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:label="Cedro"

@@ -319,6 +319,21 @@ pub fn abbinate(vetrino: &Path) -> Option<PathBuf> {
     per_nome(vetrino)
 }
 
+/// Mette il GeoJSON scelto accanto al vetrino, col nome del vetrino («caso.geojson»), dove lo trova ogni processo
+/// (il processo lavoro del telefono non vede gli abbinamenti fatti a mano). Restituisce dove sta ora.
+pub fn accanto(vetrino: &Path, geojson: &Path) -> Result<PathBuf, String> {
+    if !is_geojson(geojson) {
+        return Err("non è un file di annotazioni QuPath (GeoJSON)".into());
+    }
+    let dir = vetrino.parent().ok_or("il vetrino non ha una cartella")?;
+    let dest = dir.join(format!("{}.geojson", radice(vetrino)));
+    if !stesso_file(geojson, &dest) {
+        std::fs::copy(geojson, &dest).map_err(|e| format!("annotazioni non copiate: {e}"))?;
+    }
+    abbina(vetrino, &dest);
+    Ok(dest)
+}
+
 /// Le annotazioni accanto al vetrino con il suo nome.
 fn per_nome(vetrino: &Path) -> Option<PathBuf> {
     let dir = vetrino.parent()?;

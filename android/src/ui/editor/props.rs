@@ -405,6 +405,7 @@ fn tool_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, y: f32) -> f32 {
         }
         Tool::Stamp => stamp_panel(f, ed, e, fl, y),
         Tool::Image => image_panel(f, ed, e, fl, y),
+        Tool::SelectImage => image_edit_panel(f, ed, e, fl, y),
         Tool::Rect | Tool::Ellipse => {
             let mut y = colors_block(f, e, fl, y, "Colore della linea", &INK_COLORS, ed.ink, EdAct::Ink);
             y = slider_row(f, e, fl, y, "Spessore", &format!("{} px", ed.width.round()), (ed.width - 1.0) / 15.0, EdAct::WidthSlider);
@@ -455,6 +456,7 @@ fn edit_name(e: &Edit) -> (&'static str, &'static str) {
             ShapeKind::Arrow => ("Freccia", icons::ARROW),
         },
         Edit::Image { .. } => ("Immagine", ic::IMAGE),
+        Edit::ExistingImage { .. } => ("Immagine modificata", ic::IMAGE),
         Edit::AddText { .. } => ("Testo aggiunto", icons::ADD_TEXT),
         Edit::EditText { .. } => ("Testo modificato", icons::EDIT_TEXT),
         Edit::FieldValue { .. } => ("Campo compilato", icons::FILL),
@@ -674,6 +676,37 @@ fn image_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
         solid(f, e, (fl.x, y, fl.w, 42.0), if ed.image.is_some() { "Scegli un'altra immagine…" } else { "Scegli dalla galleria…" }, 13.5, Act::Ed(EdAct::PickImage), true);
     }
     note(f, fl, y + 54.0, "L'immagine resta com'è, senza stirarsi: si ridimensiona dopo, tenendo le proporzioni.", 12.5, e.muted)
+}
+
+/// Un'immagine già nel PDF (0.65 del computer): sostituisci, elimina, posizione e misure in millimetri.
+fn image_edit_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
+    if ed.image_selected().is_none() {
+        return note(f, fl, y, "Tocca un'immagine del PDF per spostarla, ridimensionarla, sostituirla o eliminarla.", 13.0, e.muted);
+    }
+    y = label(f, e, fl, y, "Immagine selezionata");
+    if fl.vis(y, 42.0) {
+        solid(f, e, (fl.x, y, fl.w, 42.0), "Sostituisci…", 13.5, Act::Ed(EdAct::ReplaceImage), true);
+    }
+    y += 50.0;
+    if fl.vis(y, 42.0) {
+        outline(f, e, (fl.x, y, fl.w, 42.0), "Elimina", 13.5, Act::Ed(EdAct::DeleteImage), true);
+    }
+    y += 54.0;
+    for (group, title) in ["Posizione (mm)", "Dimensioni (mm)"].into_iter().enumerate() {
+        y = label(f, e, fl, y, title);
+        let half = (fl.w - 8.0) / 2.0;
+        if fl.vis(y, 67.0) {
+            for col in 0..2 {
+                let i = group * 2 + col;
+                let at = fl.x + col as f32 * (half + 8.0);
+                f.p.text(["X", "Y", "Larghezza", "Altezza"][i], at, y, half, 19.0, 12.0, SEMI, e.muted, TA::Left);
+                let field = EdField::ImageMm(i as u8);
+                input(f, e, (at, y + 22.0, half, 42.0), field, &ed.field_text(field), "", 13.0, None);
+            }
+        }
+        y += 77.0;
+    }
+    toggle_row(f, e, fl, y, "Mantieni proporzioni", "", ed.image_ratio, EdAct::ImageRatio)
 }
 
 fn fill_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {

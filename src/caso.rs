@@ -250,6 +250,18 @@ pub fn di_oggi(elenco: &[Lavoro]) -> Vec<&Lavoro> {
     v
 }
 
+/// Data e ora di adesso nel fuso del sistema, «08/12/2026 14:05»: la scritta sulle foto del quaderno.
+pub fn adesso_breve() -> String {
+    let s = crate::nametemplate::now();
+    format!("{:02}/{:02}/{:04} {:02}:{:02}", s.day, s.month, s.year, s.hour, s.minute)
+}
+
+/// Data e ora di adesso per un nome di file, «20261208_140512».
+pub fn timbro() -> String {
+    let s = crate::nametemplate::now();
+    format!("{:04}{:02}{:02}_{:02}{:02}{:02}", s.year, s.month, s.day, s.hour, s.minute, s.second)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

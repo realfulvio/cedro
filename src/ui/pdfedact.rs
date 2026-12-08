@@ -968,7 +968,7 @@ impl Screen {
         match ed.tool {
             Tool::SelectImage => {
                 let tolerance = ed.lay.borrow().pages.iter().find(|(i, _)| *i == page)
-                    .map_or(5.0, |(_, r)| 7.0 * ed.size_of(page).0 / r.2.max(1.0));
+                    .map_or(5.0, |(_, r)| if ed.dito { 22.0 } else { 7.0 } * ed.size_of(page).0 / r.2.max(1.0));
                 let handle = ed.image_selected().filter(|(i, _)| *i == page).and_then(|(_, t)| {
                     image_corners(t.rect).into_iter().find(|(_, x, y)| (p.0 - x).abs() <= tolerance && (p.1 - y).abs() <= tolerance)
                         .map(|(corner, _, _)| (t, Some(corner)))

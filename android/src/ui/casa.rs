@@ -153,6 +153,8 @@ pub fn icona_kind(k: Kind) -> &'static str {
         Kind::Audio => ic::AUDIO,
         Kind::Video => ic::VIDEO,
         Kind::Archive => I_ZIP,
+        Kind::Citometria => super::banco::ICO_CITO,
+        Kind::Sequenza => super::banco::ICO_SEQ,
         Kind::Other => ic::FILE,
     }
 }
@@ -179,6 +181,8 @@ fn plurale(k: Kind, n: usize) -> String {
         Kind::Audio => ("audio", "audio"),
         Kind::Video => ("video", "video"),
         Kind::Archive => ("archivio", "archivi"),
+        Kind::Citometria => ("file di citometria", "file di citometria"),
+        Kind::Sequenza => ("sequenza", "sequenze"),
         Kind::Other => ("file", "file"),
     };
     format!("{n} {}", if n == 1 { uno } else { molti })
@@ -566,6 +570,8 @@ impl App {
             }
             CasaAz::Guida => { self.casa.guida = true; self.sopra = None; },
             CasaAz::Nav(i) => {
+                // La barra in basso porta via dal banco: non torna fuori da sé dopo i Lavori.
+                self.banco = None;
                 self.sett.da = false;
                 self.casa_aperta = true;
                 self.labs.caso_aperto=false;
@@ -1185,6 +1191,9 @@ impl App {
         p.text("Incolla", b.0, b.1, b.2, b.3, 15.0, Weight::Semibold, pal.text, Align::Center);
         self.colpo(b, a, vista);
         y += 64.0;
+        if cedro::youtube::is_gotowebinar(self.casa.link.trim()) {
+            y += self.riquadro_webinar(p, x, y, w, vista) + 14.0;
+        }
         let col = colore_att(self.casa.att, self.scuro());
         let cw = (w - 10.0) / 2.0;
         for (k, (id, nome, sotto)) in WEB.iter().enumerate() {
@@ -1679,6 +1688,9 @@ impl App {
                 p.text("Incolla", b.0, b.1, b.2, b.3, 15.0, Weight::Semibold, pal.text, Align::Center);
                 self.colpo(b, Azione::Casa(CasaAz::Incolla), vista);
                 y += 60.0;
+                if cedro::youtube::is_gotowebinar(self.casa.link.trim()) {
+                    y += self.riquadro_webinar(p, x, y, cw, vista) + 12.0;
+                }
             }
             (_, 1) => {
                 let col = colore_att(att, scuro);

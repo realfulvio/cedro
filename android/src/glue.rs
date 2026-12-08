@@ -9,6 +9,8 @@ use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use cedro::ui::gfx::{Fonts, GlyphCache, Image, Painter};
 use cedro::ui::theme::ThemeId;
 use jni::objects::{JObject, JString, JValue};
+mod fotocamera;
+mod microfono;
 mod saf;
 mod web;
 use saf::{copia_uri, figli};
@@ -351,9 +353,9 @@ fn scegli(app: &AndroidApp, sorgente: Sorgente) -> Result<(), String> {
         let (tipo, altri): (&str, &[&str]) = match sorgente {
             Sorgente::Foto => ("image/*", &[]),
             Sorgente::Audio => ("audio/*", &[]),
-            Sorgente::Altri | Sorgente::Link => ("*/*", &[]),
+            Sorgente::Altri | Sorgente::Link | Sorgente::Banco => ("*/*", &[]),
             Sorgente::PdfAltri | Sorgente::EdPdf => ("application/pdf", &[]),
-            Sorgente::EdImmagini => ("image/*", &[]),
+            Sorgente::EdImmagini | Sorgente::BancoFoto => ("image/*", &[]),
             Sorgente::Coda | Sorgente::Cartella | Sorgente::Firmati | Sorgente::Originale => ("*/*", &[]),
             Sorgente::Documenti => (
                 "*/*",
@@ -384,7 +386,8 @@ fn scegli(app: &AndroidApp, sorgente: Sorgente) -> Result<(), String> {
             let chiave = env.new_string("android.intent.extra.MIME_TYPES").map_err(|e| e.to_string())?;
             env.call_method(&intento, "putExtra", "(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&chiave), JValue::Object(&arr)]).map_err(|e| jerr(env, e))?;
         }
-        if matches!(sorgente, Sorgente::PdfAltri | Sorgente::Coda | Sorgente::EdImmagini | Sorgente::EdPdf) {
+        // Il banco ne prende più d'uno: l'XML di TapeStation va scelto insieme al CSV del segnale.
+        if matches!(sorgente, Sorgente::PdfAltri | Sorgente::Coda | Sorgente::EdImmagini | Sorgente::EdPdf | Sorgente::Banco) {
             let k = env.new_string("android.intent.extra.ALLOW_MULTIPLE").map_err(|e| e.to_string())?;
             env.call_method(&intento, "putExtra", "(Ljava/lang/String;Z)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Bool(1)]).map_err(|e| jerr(env, e))?;
         }
@@ -1281,7 +1284,7 @@ fn web(app: &AndroidApp, c: &Consegne, id: u32, link: &Path, out: &Path, azione:
     // YouTube e i flussi a pezzi (HLS, DASH) passano dal motore del computer: yt-dlp per YouTube, i flussi Cedro li
     // scarica da sé a segmenti in parallelo e li unisce con ffmpeg (0.62 sul computer).
     #[cfg(feature = "youtube")]
-    if cedro::youtube::is_youtube_url(&link.to_string_lossy()) || cedro::youtube::is_stream_url(&link.to_string_lossy()) {
+    if cedro::youtube::is_youtube_url(&link.to_string_lossy()) || cedro::youtube::is_stream_url(&link.to_string_lossy()) || cedro::youtube::is_gotowebinar(&link.to_string_lossy()) {
         return youtube(app,c,id,&link.to_string_lossy(),out,azione,prog,scelte,opts);
     }
     let result=processo(app,c,id,link,azione,scelte.media_quality,scelte.voce,out,opts,Vec::new(),prog,Some(scelte));
@@ -1497,6 +1500,15 @@ fn ricevuti(ui: &mut App, c: &Consegne, cartella: &Path, v: Vec<Condiviso>) {
         ui.apri_firmato(v[0].path.clone());
         return;
     }
+    // Un vetrino condiviso insieme alle sue annotazioni QuPath: si apre il vetrino, col GeoJSON già accanto.
+    if v.len() >= 2 && v.iter().any(|c| cedro::qupath::is_geojson(&c.path)) && v.iter().any(|c| cedro::svs::is_slide(&c.path)) {
+        if let Some(scelto) = banco_insieme(v) {
+            log::info!("ricevuto vetrino con annotazioni {} ({})", scelto.nome, scelto.path.display());
+            carica_file(ui, c, cartella, scelto.path, scelto.nome, true);
+            ui.banco_accendi_annotazioni();
+        }
+        return;
+    }
     let mut v = v.into_iter();
     let Some(primo) = v.next() else { return };
     log::info!("ricevuto {} ({})", primo.nome, primo.path.display());
@@ -1516,6 +1528,41 @@ fn ricevuti(ui: &mut App, c: &Consegne, cartella: &Path, v: Vec<Condiviso>) {
     }
 }
 
+/// I file scelti insieme per il banco: i compagni (il CSV del segnale accanto all'XML di TapeStation, le tabelle di
+/// ProSize) si copiano nella cartella del primo, poi si apre il file principale della corsa.
+fn banco_insieme(v: Vec<Condiviso>) -> Option<Condiviso> {
+    if v.len() < 2 {
+        return v.into_iter().next();
+    }
+    // Un vetrino scelto insieme al suo GeoJSON di QuPath: il vetrino è il file principale e non si sposta né si copia
+    // (può pesare GB, ed è spesso solo un collegamento al file scelto), le annotazioni gli si mettono accanto col suo
+    // nome (così le trova anche il processo lavoro). Il file manager mette il GeoJSON anche per primo.
+    if let Some(i) = v.iter().position(|c| cedro::svs::is_slide(&c.path)) {
+        if let Some(g) = v.iter().find(|c| cedro::qupath::is_geojson(&c.path)) {
+            if let Err(e) = cedro::qupath::accanto(&v[i].path, &g.path) {
+                log::warn!("annotazioni non abbinate: {e}");
+            }
+        }
+        return v.into_iter().nth(i);
+    }
+    let dir = v[0].path.parent()?.to_path_buf();
+    let mut tutti = Vec::new();
+    for c in &v {
+        let dest = dir.join(c.path.file_name()?);
+        if dest != c.path && std::fs::copy(&c.path, &dest).is_err() {
+            continue;
+        }
+        tutti.push((dest, c.nome.clone()));
+    }
+    let principali = cedro::elettroforesi::raggruppa(tutti.iter().map(|t| t.0.clone()).collect());
+    let scelto = principali.iter().find(|p| cedro::elettroforesi::e_elettroforesi(p)).or(principali.first())?;
+    let (path, nome) = tutti.into_iter().find(|t| &t.0 == scelto)?;
+    let mut c = v.into_iter().next()?;
+    c.path = path;
+    c.nome = nome;
+    Some(c)
+}
+
 /// Mette un file nell'interfaccia e prepara, in un thread, l'anteprima (foto, prima pagina o onda).
 fn carica_file(ui: &mut App, c: &Consegne, cartella: &Path, path: PathBuf, nome: String, da_condivisione: bool) {
     if crate::ui::e_link(&path) {
@@ -1525,6 +1572,16 @@ fn carica_file(ui: &mut App, c: &Consegne, cartella: &Path, path: PathBuf, nome:
         return;
     }
     let kind = tipo_di(&path);
+    // Citometria e sequenze si guardano nel banco di Cedro 4 Labs, non nella ruota.
+    // Lo stesso vale per le corse Agilent e per i vetrini (SVS, NDPI, MRXS, DICOM WSI), che si guardano nel visore.
+    // Un file di annotazioni QuPath scelto o condiviso col visore aperto si abbina al vetrino che si sta guardando.
+    let banco = matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza)
+        || crate::ui::banco::vista_di(&path).is_some()
+        || (ui.banco_vetrino_aperto() && cedro::qupath::is_geojson(&path));
+    if banco && ui.apri_banco(path.clone(), nome.clone()) {
+        ricarica_recenti(cartella.to_path_buf(), c);
+        return;
+    }
     if matches!(kind,cedro::Kind::Audio|cedro::Kind::Video) { prepara_onda(c,path.clone()); }
     ui.imposta_file(file_di(&path, nome.clone()), kind, da_condivisione);
     if crate::labs::laboratorio(&path) && kind==cedro::Kind::Image {
@@ -1789,6 +1846,10 @@ fn android_main(app: AndroidApp) {
     let mut tentativi = 0;
 
     let cartella = dati.join("condivisi");
+    // Gli scatti della foto per il quaderno, prima di diventare il lavoro «quaderno».
+    let cartella_foto = dati.join("foto-quaderno");
+    let mut camera = fotocamera::Camera::default();
+    let mut microfono = microfono::Microfono::default();
     let file_scelta=dati.join("scelta-in-attesa.json");
     let pending=match crate::picker::Attesa::leggi(&file_scelta) {
         Ok(p)=>p,
@@ -1872,6 +1933,12 @@ fn android_main(app: AndroidApp) {
             Duration::from_millis(if servizio_attivo { 500 } else { 1000 })
         } else if animando {
             Duration::from_millis(16).saturating_sub(ultimo_disegno.elapsed())
+        } else if camera.aperta {
+            // Il mirino della foto per il quaderno: un fotogramma ogni 33 ms basta.
+            Duration::from_millis(33).saturating_sub(ultimo_disegno.elapsed())
+        } else if ui.detta_vivo() {
+            // Si detta: il tempo e l'onda (un volume ogni 50 ms) vanno avanti da soli.
+            Duration::from_millis(50).saturating_sub(ultimo_disegno.elapsed())
         } else if progresso_sporco {
             RITMO_PROGRESSO.saturating_sub(ultimo_disegno.elapsed()).min(Duration::from_millis(150))
         } else {
@@ -1895,7 +1962,7 @@ fn android_main(app: AndroidApp) {
                         sporco = true;
                         leggi_insets = true;
                     }
-                    MainEvent::Pause => {ui.pausa_audio();sporco=true;},
+                    MainEvent::Pause => {ui.pausa_audio();ui.detta_app_dietro();camera=fotocamera::Camera::default();sporco=true;},
                     MainEvent::Destroy => esci = true,
                     _ => {}
                 }
@@ -1919,6 +1986,12 @@ fn android_main(app: AndroidApp) {
                                 eff = ui.editor_pizzico((x, y), (b.x() / scala, b.y() / scala), false);
                             } else if ui.editor_aperto() && matches!(m.action(), MotionAction::PointerUp) {
                                 eff = ui.editor_pizzico((x, y), (x, y), true);
+                            } else if ui.banco_due_dita() && m.pointer_count() >= 2 && matches!(m.action(), MotionAction::Move | MotionAction::PointerDown) {
+                                // Nel banco due dita allargano il cromatogramma.
+                                let b = m.pointer_at_index(1);
+                                eff = ui.banco_pizzico((x, y), (b.x() / scala, b.y() / scala), false);
+                            } else if ui.banco_due_dita() && matches!(m.action(), MotionAction::PointerUp) {
+                                eff = ui.banco_pizzico((x, y), (x, y), true);
                             } else { match m.action() {
                                 MotionAction::Down => eff = ui.tocca_giu(x, y),
                                 MotionAction::Move => eff = ui.tocca_muovi(x, y),
@@ -1986,6 +2059,14 @@ fn android_main(app: AndroidApp) {
         }) {effetti.extend(ui.azioni_accessibili(&commands,scala));}
         // L'editor PDF: le pagine disegnate dal thread di fondo, i file salvati da consegnare, la chiusura.
         effetti.extend(ui.editor_poll());
+        // Il banco di Cedro 4 Labs: il menu Condividi dopo la foto salvata, e la fotocamera del quaderno.
+        effetti.extend(ui.banco_poll());
+        if fotocamera::segui(&app, &mut ui, &mut camera, &cartella_foto) {
+            sporco = true;
+        }
+        if microfono::segui(&app, &mut ui, &mut microfono) || ui.detta_vivo() {
+            sporco = true;
+        }
         // Annulla o Salva nelle Impostazioni: si ricorda tutto quello che una sezione può aver cambiato.
         let effetti: Vec<Effetto> = effetti.into_iter().flat_map(|e| match e {
             Effetto::SalvaTutto => vec![Effetto::SalvaTema(ui.tema), Effetto::SalvaLingua(ui.lingua), Effetto::SalvaCaratteri(ui.grandi), Effetto::SalvaImpostazioni, Effetto::SalvaRete],
@@ -2256,6 +2337,26 @@ fn android_main(app: AndroidApp) {
                 }
                 Some(Ok(v)) if sorgente == Sorgente::Originale => {
                     let _=v;
+                    sporco = true;
+                }
+                Some(Ok(v)) if sorgente == Sorgente::Banco => {
+                    // Il banco aspettava un FCS, un AB1 o una corsa Agilent: si apre nella sua schermata. I file
+                    // scelti insieme (XML e CSV di TapeStation) finiscono nella stessa cartella, come sul computer.
+                    let con_annotazioni = v.len() >= 2 && v.iter().any(|c| cedro::qupath::is_geojson(&c.path));
+                    if let Some(c) = banco_insieme(v) {
+                        log::info!("banco: scelto {} ({})", c.nome, c.path.display());
+                        if !ui.apri_banco(c.path.clone(), c.nome.clone()) {
+                            carica_file(&mut ui, &consegne, &cartella, c.path, c.nome, false);
+                        } else if con_annotazioni {
+                            ui.banco_accendi_annotazioni();
+                        }
+                    }
+                    sporco = true;
+                }
+                Some(Ok(v)) if sorgente == Sorgente::BancoFoto => {
+                    if let Some(c) = v.into_iter().next() {
+                        ui.foto_scelta(c.path);
+                    }
                     sporco = true;
                 }
                 Some(Ok(v)) if sorgente == Sorgente::PdfAltri => {

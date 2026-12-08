@@ -83,7 +83,7 @@ pub(super) fn citometria(path: &Path, dir: &Path, opts: &Options) -> CedroResult
 /// Una corsa Sanger: FASTA, FASTQ, il cromatogramma in PDF, il riassunto in testo e la qualità in Excel.
 pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
     let sc = &opts.sequenze;
-    if !(sc.fasta || sc.fastq || sc.pdf || sc.testo || sc.excel) {
+    if !(sc.fasta || sc.fastq || sc.pdf || sc.testo || sc.excel || sc.png) {
         return Err(err("scegli almeno un'uscita"));
     }
     let b = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
@@ -103,6 +103,7 @@ pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
     let pd = if sc.pdf { Some(reserve(dir, &format!("{base}_cromatogramma"), "pdf")?) } else { None };
     let tx = if sc.testo { Some(reserve(dir, &format!("{base}_sequenza"), "txt")?) } else { None };
     let xl = if sc.excel { Some(reserve(dir, &base, "xlsx")?) } else { None };
+    let pn = if sc.png { Some(reserve(dir, &format!("{base}_cromatogramma"), "png")?) } else { None };
     let sha = impronta(&b);
     let nome = nome_file(path);
     let mut scritti: Vec<PathBuf> = Vec::new();
@@ -143,12 +144,98 @@ pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
         scritti.push(p.clone());
         parti.push("Excel");
     }
+    if let Some(p) = &pn {
+        write_bytes(p, &crate::sequenze::uscite::png(&s, sc, &nome).map_err(err)?)?;
+        scritti.push(p.clone());
+        parti.push("PNG");
+    }
     let Some(primo) = scritti.first().cloned() else { return Err(err(note.first().map(|n| n.testo.clone()).unwrap_or_else(|| "niente da scrivere".into()))) };
     let (p, _) = crate::sequenze::prepara(&s, sc);
     let strumento = [s.formato.clone(), s.strumento.clone()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
     metti_esito(Esito { strumento, origine: (nome, sha), altri: scritti[1..].to_vec(), note });
     let message = format!("{} basi → {}", p.len(), parti.join(" + "));
     Ok(Output { path: primo, message })
+}
+
+/// La «Foto per il quaderno» dal telefono: girata, ritagliata, con caso e data, senza dati nascosti.
+pub(super) fn quaderno(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    let s = &opts.quaderno;
+    let b = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
+    crate::progress::report(0.1);
+    let sha = impronta(&b);
+    drop(b);
+    let (jpeg, frase) = crate::quaderno::prepara(path, s).map_err(err)?;
+    crate::progress::report(0.8);
+    let tipo: String = s.tipo.chars().filter(|c| c.is_alphanumeric()).take(20).collect();
+    let base = if tipo.is_empty() { stem(path) } else { format!("{}_{tipo}", stem(path)) };
+    let out = reserve(dir, &base, "jpg")?;
+    write_bytes(&out, &jpeg)?;
+    let nome = nome_file(path);
+    let mut note = Vec::new();
+    if !s.scritta.trim().is_empty() {
+        note.push(Nota { titolo: "Sulla foto".into(), testo: crate::i18n::lit(s.scritta.trim()), attenzione: false });
+    }
+    note.push(Nota { titolo: "Impronta della foto salvata".into(), testo: crate::i18n::lit(&impronta(&jpeg)), attenzione: false });
+    metti_esito(Esito { strumento: crate::i18n::tr_string("Foto per il quaderno"), origine: (nome, sha), altri: vec![], note });
+    Ok(Output { path: out, message: format!("{} · {frase}", crate::i18n::tr("Foto per il quaderno")) })
+}
+
+/// «Salva da questo vetrino» dal telefono: la vista, un'area in TIFF o la figura con la barra di scala.
+/// Le regioni di QuPath, se si vogliono, sono quelle accanto al vetrino (le classi spente stanno in `qp_classes`).
+pub(super) fn vetrino_vista(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    if !crate::svs::is_slide(path) {
+        return Err(err("serve un vetrino digitale (.svs, .ndpi, .mrxs, .vsi o DICOM WSI)"));
+    }
+    let s = &opts.vetrino_vista;
+    crate::progress::report(0.05);
+    let regioni = if s.regioni {
+        match super::svslab_out::annotazioni(path, opts) {
+            Some(r) => Some(r.map_err(err)?),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let u = crate::vetrino_vista::prepara(path, s, regioni.as_ref()).map_err(err)?;
+    crate::progress::report(0.9);
+    let out = reserve(dir, &format!("{}_{}", stem(path), u.nome), u.ext)?;
+    write_bytes(&out, &u.bytes)?;
+    let nome = nome_file(path);
+    let salvato = impronta(&u.bytes);
+    let note = vec![Nota { titolo: "Impronta del file salvato".into(), testo: crate::i18n::lit(&salvato), attenzione: false }];
+    metti_esito(Esito { strumento: crate::i18n::tr_string("Salva da questo vetrino"), origine: (nome, salvato), altri: vec![], note });
+    Ok(Output { path: out, message: format!("{} · {}", crate::i18n::tr(match u.nome { "area" => "Area del vetrino", "figura" => "Figura del vetrino", _ => "Vista del vetrino" }), u.frase) })
+}
+
+/// «Detta il referto» dal telefono: dalla bozza del dettato il Word o il testo, dall'audio registrato il FLAC.
+/// Prima della conferma il nome finisce in «_bozza».
+pub(super) fn dettato(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    let u = &opts.dettato;
+    let mut base = crate::dettato::nome_base(u.caso.as_deref());
+    if u.bozza {
+        base.push_str("_bozza");
+    }
+    crate::progress::report(0.1);
+    let (out, cosa) = if u.formato == 2 {
+        let out = reserve(dir, &base, "flac")?;
+        crate::audio::to_flac(path, &out, opts).map_err(err)?;
+        (out, "audio FLAC")
+    } else {
+        let b = crate::dettato::uscita_bytes(path, u).map_err(err)?;
+        let (ext, cosa) = if u.formato == 1 { ("txt", "testo") } else { ("docx", "Word") };
+        let out = reserve(dir, &base, ext)?;
+        write_bytes(&out, &b)?;
+        (out, cosa)
+    };
+    crate::progress::report(0.9);
+    let salvato = std::fs::read(&out).map(|b| impronta(&b)).unwrap_or_default();
+    let mut note = Vec::new();
+    if u.bozza {
+        note.push(Nota { titolo: "Bozza".into(), testo: crate::i18n::tr_string("Il referto non è ancora confermato: rileggilo prima di mandarlo."), attenzione: true });
+    }
+    note.push(Nota { titolo: "Impronta del file salvato".into(), testo: crate::i18n::lit(&salvato), attenzione: false });
+    metti_esito(Esito { strumento: crate::i18n::tr_string("Detta il referto"), origine: (nome_file(&out), salvato), altri: vec![], note });
+    Ok(Output { path: out, message: format!("{} · {}", crate::i18n::tr("Referto dettato"), crate::i18n::tr(cosa)) })
 }
 
 /// Una corsa di elettroforesi Agilent (TapeStation, Bioanalyzer, Fragment Analyzer): l'Excel, il rapporto

@@ -403,6 +403,29 @@ impl Image {
         sum as f32 / n.max(1) as f32 / 255.0
     }
 
+    /// L'immagine girata di `quarti` quarti di giro in senso orario (la «Foto per il quaderno» del telefono).
+    pub fn girata(&self, quarti: u8) -> Option<Image> {
+        let (w, h) = (self.w, self.h);
+        let q = quarti % 4;
+        if q == 0 {
+            return Some(self.clone());
+        }
+        let (nw, nh) = if q == 2 { (w, h) } else { (h, w) };
+        let src = self.pixmap.data();
+        let mut pm = Pixmap::new(nw, nh)?;
+        for (i, d) in pm.data_mut().chunks_exact_mut(4).enumerate() {
+            let (u, v) = (i as u32 % nw, i as u32 / nw);
+            let (sx, sy) = match q {
+                1 => (v, h - 1 - u),
+                2 => (w - 1 - u, h - 1 - v),
+                _ => (w - 1 - v, u),
+            };
+            let o = ((sy * w + sx) * 4) as usize;
+            d.copy_from_slice(&src[o..o + 4]);
+        }
+        Some(Image { w: nw, h: nh, pixmap: Arc::new(pm) })
+    }
+
     pub fn tiny(&self, w: u32, h: u32) -> Option<Image> {
         let (sw, sh) = (self.w.max(1), self.h.max(1));
         let src = self.pixmap.data();

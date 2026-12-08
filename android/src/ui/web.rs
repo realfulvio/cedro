@@ -2,6 +2,10 @@
 use super::*;
 use super::casa::telefono::altezza_a;
 
+/// L'altezza fissa del riquadro GoToWebinar (la nota sta in tre righe al massimo): il pannello
+/// del telefono la conta prima di disegnare.
+pub(super) const ALTEZZA_WEBINAR:f32=34.0+10.0+3.0*20.0+8.0+52.0+10.0+52.0+14.0;
+
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum WebAz {Rete(u8),Altezza(u32),Audio(u32),Formato(&'static str),Opzione(u8),Sottotitoli(u32),Svuota}
 impl App {
@@ -32,6 +36,27 @@ impl App {
             WebAz::Opzione(n)=>{let w=&mut self.web;let v=match n{0=>&mut w.thumbnail,1=>&mut w.chapters,2=>&mut w.metadata,3=>&mut w.split_chapters,4=>&mut w.skip_sponsors,5=>&mut w.normalize,6=>&mut w.playlist,_=>&mut w.skip_existing};*v = !*v;},
         }
         Effetto::Ridisegna
+    }
+    /// Registrazioni GoToWebinar: nome, cognome ed email che l'organizzatore chiede per aprirle
+    /// (come sul computer, e negli stessi campi delle impostazioni). Restituisce l'altezza.
+    pub(super) fn riquadro_webinar(&mut self,p:&mut Painter,x:f32,y:f32,w:f32,vista:R)->f32{
+        let pal=self.pal();let head=34.0;
+        let nota="L'organizzatore chiede chi sei per aprire la registrazione: questi dati li riceve lui. Cedro li ricorda.";
+        let h=ALTEZZA_WEBINAR;
+        p.rrect(x,y,w,h,14.0,Some(pal.surface),Some((pal.border,1.5)));
+        p.push_clip(x,y,w,head);p.rrect(x,y,w,h,14.0,Some(pal.alt),Some((pal.border,1.5)));p.pop_clip();
+        p.circle(x+16.0,y+head/2.0,4.0,Some(casa::colore_att(casa::Att::Web,self.scuro())),None);
+        p.text(&cedro::i18n::tr("Registrazioni GoToWebinar").to_uppercase(),x+28.0,y,w-40.0,head,12.5,Weight::Bold,pal.muted,Align::Left);
+        p.line(x,y+head,x+w,y+head,pal.border,1.0);
+        let mut cy=y+head+10.0;
+        p.text_wrap(nota,x+14.0,cy,w-28.0,14.0,Weight::Regular,pal.muted,20.0,3);cy+=3.0*20.0+8.0;
+        let half=((w-28.0-8.0)/2.0).floor();
+        let (nome,cognome,email)=(self.imp.webinar_nome.clone(),self.imp.webinar_cognome.clone(),self.imp.webinar_email.clone());
+        self.campo_testo(p,(x+14.0,cy,half,52.0),Campo::Webinar(0),&nome,"Nome","",false,vista);
+        self.campo_testo(p,(x+14.0+half+8.0,cy,w-28.0-half-8.0,52.0),Campo::Webinar(1),&cognome,"Cognome","",false,vista);
+        cy+=62.0;
+        self.campo_testo(p,(x+14.0,cy,w-28.0,52.0),Campo::Webinar(2),&email,"Email","",false,vista);
+        h
     }
     // Helper di disegno: geometria, stato e bersaglio restano espliciti come negli altri controlli UI.
     #[allow(clippy::too_many_arguments)]
@@ -134,6 +159,23 @@ mod tests {
         app.casa.link="https://youtu.be/test".into();
         let Effetto::Converti{azione,..}=app.azione_casa(super::super::casa::CasaAz::Vai) else{panic!()};
         assert_eq!(azione,if cfg!(feature="youtube"){"web-video"}else{"web-altra-app"});
+    }
+    #[test]
+    fn un_link_gotowebinar_chiede_nome_cognome_ed_email(){
+        use cedro::ui::gfx::{Fonts,GlyphCache};
+        let mut app=App::new(ThemeId::Cedro);app.vai_casa();app.vista_nav(4);app.anim.calmo=true;
+        let mut cache=GlyphCache::new();
+        let campi=|app:&App|app.colpi.iter().filter(|(_,az)|matches!(az,Azione::Campo(Campo::Webinar(_)))).count();
+        app.casa.link="https://example.org/video.mp4".into();
+        let mut p=Painter::new(360,900,1.0,Fonts::for_theme(app.tema),&mut cache);app.disegna(&mut p,360.0,900.0);
+        assert_eq!(campi(&app),0,"il riquadro compare solo con i link GoToWebinar");
+        app.casa.link="https://register.gotowebinar.com/recording/4084886197783011336".into();
+        let mut p=Painter::new(360,900,1.0,Fonts::for_theme(app.tema),&mut cache);app.disegna(&mut p,360.0,900.0);
+        assert_eq!(campi(&app),3,"mancano nome, cognome o email");
+        if let Ok(d)=std::env::var("CEDRO_SCHERMATE"){p.save_png(&std::path::PathBuf::from(d).join("web-gotowebinar.png")).unwrap();}
+        app.campo=Some(Campo::Webinar(2));
+        for c in "a@b.it".chars(){assert!(matches!(app.tasto(super::super::Tasto::Car(c)),Effetto::SalvaImpostazioni));}
+        assert_eq!(app.imp.webinar_email,"a@b.it");
     }
     #[test]
     fn recupero_batch_con_mtime_riscritto_e_ricevuta_pronta(){

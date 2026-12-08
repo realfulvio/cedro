@@ -182,6 +182,8 @@ pub struct Scelte {
     pub pdf: bool,
     pub testo: bool,
     pub excel: bool,
+    /// La prima pagina del cromatogramma in PNG (il telefono la offre al posto del PDF).
+    pub png: bool,
     /// Taglia le estremità sotto Q20.
     pub taglia: bool,
     pub inverso: bool,
@@ -189,7 +191,7 @@ pub struct Scelte {
 
 impl Default for Scelte {
     fn default() -> Scelte {
-        Scelte { fasta: true, fastq: false, pdf: false, testo: false, excel: false, taglia: true, inverso: false }
+        Scelte { fasta: true, fastq: false, pdf: false, testo: false, excel: false, png: false, taglia: true, inverso: false }
     }
 }
 
