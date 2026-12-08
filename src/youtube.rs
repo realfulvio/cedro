@@ -103,15 +103,7 @@ pub fn is_video_url(text: &str) -> bool {
 /// Una registrazione GoToWebinar: Cedro la apre da sé (yt-dlp non la conosce) e chiede nome,
 /// cognome ed email da dare all'organizzatore.
 pub fn is_gotowebinar(text: &str) -> bool {
-    #[cfg(not(target_os = "android"))]
-    {
-        gotowebinar::link(text).is_some()
-    }
-    #[cfg(target_os = "android")]
-    {
-        let _ = text;
-        false
-    }
+    gotowebinar::link(text).is_some()
 }
 
 /// Un flusso a segmenti (HLS `.m3u8`, DASH `.mpd`) che Cedro scarica da sé, senza yt-dlp.
@@ -1179,14 +1171,9 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
         emit(Event::Log(format!("Link {} di {}: {url}", index + 1, r.urls.len())));
         emit(Event::Progress { index, total: r.urls.len(), percent: 0.0, label: "Preparo il download".into() });
         // Le registrazioni GoToWebinar: Cedro chiede a GoTo dov'è il video, poi lo scarica come un link diretto.
-        #[cfg_attr(target_os = "android", allow(unused_mut))]
         let mut url: &str = url;
-        // Sul telefono GoToWebinar non c'è: senza la variabile il compilatore non saprebbe il suo tipo.
-        #[cfg(not(target_os = "android"))]
         let webinar;
-        #[cfg_attr(target_os = "android", allow(unused_mut))]
         let mut nome: Option<(&str, &str)> = None;
-        #[cfg(not(target_os = "android"))]
         if let Some(link) = gotowebinar::link(url) {
             emit(Event::Log("Registrazione GoToWebinar: chiedo a GoTo dov'è il video".into()));
             match gotowebinar::risolvi(&link, &gotowebinar::Identita::dalle_impostazioni()) {
@@ -1437,7 +1424,6 @@ mod range;
 
 mod nativo;
 
-#[cfg(not(target_os = "android"))]
 mod gotowebinar;
 
 /// Su Android i programmi non si possono eseguire dalla cartella dell'app: Python (che fa girare

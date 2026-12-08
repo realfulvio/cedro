@@ -617,7 +617,7 @@ impl App {
         let testa = PP + 30.0 + GAP;
         match c.att {
             Att::Tras => testa + RIGA + GAP + RIGA + if completa { GAP + RIGA } else { 0.0 } + GAP + CTA_H + PP,
-            Att::Yt | Att::Web => testa + 44.0 + GAP + FMT_H + if completa && c.web == 3 { GAP + RIGA } else { 0.0 } + GAP + CTA_H + PP,
+            Att::Yt | Att::Web => testa + 44.0 + GAP + if cedro::youtube::is_gotowebinar(c.link.trim()) { super::super::web::ALTEZZA_WEBINAR + GAP } else { 0.0 } + FMT_H + if completa && c.web == 3 { GAP + RIGA } else { 0.0 } + GAP + CTA_H + PP,
             _ if self.strum_mostrato().is_some() => testa + self.altezza_strum(FMT_H, RIGA, GAP) + RIGA + GAP + CTA_H + PP,
             _ => {
                 let (v, _) = self.formati_visibili();
@@ -679,6 +679,9 @@ impl App {
                 p.text("Incolla", b.0 + 26.0, b.1, b.2 - 28.0, b.3, 13.0, Weight::Bold, q.ink, Align::Center);
                 self.colpo(b, a, vista);
                 cy += 44.0 + GAP;
+                if cedro::youtube::is_gotowebinar(self.casa.link.trim()) {
+                    cy += self.riquadro_webinar(p, ix, cy, iw, vista) + GAP;
+                }
                 let cw = (iw - 3.0 * 6.0) / 4.0;
                 for (k, (id, nome, _)) in WEB.iter().enumerate() {
                     let on = self.casa.web == k;

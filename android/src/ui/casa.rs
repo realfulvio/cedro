@@ -1191,6 +1191,9 @@ impl App {
         p.text("Incolla", b.0, b.1, b.2, b.3, 15.0, Weight::Semibold, pal.text, Align::Center);
         self.colpo(b, a, vista);
         y += 64.0;
+        if cedro::youtube::is_gotowebinar(self.casa.link.trim()) {
+            y += self.riquadro_webinar(p, x, y, w, vista) + 14.0;
+        }
         let col = colore_att(self.casa.att, self.scuro());
         let cw = (w - 10.0) / 2.0;
         for (k, (id, nome, sotto)) in WEB.iter().enumerate() {
@@ -1685,6 +1688,9 @@ impl App {
                 p.text("Incolla", b.0, b.1, b.2, b.3, 15.0, Weight::Semibold, pal.text, Align::Center);
                 self.colpo(b, Azione::Casa(CasaAz::Incolla), vista);
                 y += 60.0;
+                if cedro::youtube::is_gotowebinar(self.casa.link.trim()) {
+                    y += self.riquadro_webinar(p, x, y, cw, vista) + 12.0;
+                }
             }
             (_, 1) => {
                 let col = colore_att(att, scuro);

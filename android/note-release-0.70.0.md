@@ -20,9 +20,13 @@ Arriva Cedro 4 Labs sul telefono, «da banco»: una tessera larga in Inizio apre
 
 ### Detta il referto
 - La dettatura dal vivo col microfono del telefono: il tempo, l'onda e il foglio che si riempie nelle sezioni del referto mentre parli, con i comandi a voce («a capo», «sezione diagnosi», «punto»).
-- Le frasi le scrive large-v3-turbo; a Fine la ripassata con large-v3 rilegge tutto e segna in giallo le parole cambiate, da controllare.
+- Sul telefono le frasi le scrive whisper medium (solo sulla frase, non su 30 s); a Fine la ripassata con large-v3-turbo rilegge tutto e segna in giallo le parole cambiate, da controllare.
+- Se il telefono scrive più piano di quanto parli, registra tutto lo stesso e mostra quante frasi sono in coda; sui telefoni lenti la ripassata a Fine viene saltata e lo dice.
 - Il referto esce in Word, testo o audio FLAC, nel caso e con l'impronta SHA-256; finché non lo confermi il file ha «bozza» nel nome.
 - Il permesso del microfono si chiede solo al primo tocco; mentre detti lo schermo resta acceso.
 
 ### Togli i nomi
 - Dal banco: cosa fa già il telefono (foto, PDF, Word) e cosa resta al computer (vetrini, DICOM, FCS).
+
+### Video dal web
+- Le registrazioni GoToWebinar (register.gotowebinar.com/recording/… e i link delle email di follow-up) si scaricano anche dal telefono: con questi link compare il riquadro per nome, cognome ed email da dare all'organizzatore, e Cedro li ricorda.
