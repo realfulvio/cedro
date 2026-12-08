@@ -1613,11 +1613,17 @@ const MODELLO_VIVO: usize = 0;
 const MODELLO_VIVO: usize = 1;
 const MODELLO_RIPASSA: usize = 2;
 
+/// Il modello delle frasi: quello sopra, o un altro di `trascrizione::MODELS` per le misure
+/// (`CEDRO_DETTATO_MODELLO=0`, per confrontare medium e turbo sul telefono).
+fn modello_vivo() -> usize {
+    std::env::var("CEDRO_DETTATO_MODELLO").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&i| i < crate::trascrizione::MODELS.len()).unwrap_or(MODELLO_VIVO)
+}
+
 /// I modelli che il dettato userà e che non sono ancora scaricati: (nome del modello, megabyte). Il telefono li
 /// mostra prima di cominciare, perché si scaricano una volta sola ma pesano.
 pub fn da_scaricare(scelte: &Scelte) -> Vec<(String, u32)> {
-    let mut v = vec![MODELLO_VIVO];
-    if scelte.ripassata < 2 && MODELLO_RIPASSA != MODELLO_VIVO {
+    let mut v = vec![modello_vivo()];
+    if scelte.ripassata < 2 && MODELLO_RIPASSA != modello_vivo() {
         v.push(MODELLO_RIPASSA);
     }
     v.into_iter()
@@ -1733,7 +1739,7 @@ impl Lavoro {
     fn gira(&mut self, rx: &Receiver<Ordine>) -> Result<(), String> {
         self.apri_wav()?;
         let gpu = crate::settings::read_settings();
-        self.vivo_rx = Some(accendi_in_thread(MODELLO_VIVO, gpu.gpu, gpu.avx512, self.cancel.clone(), self.stato_tx.clone()));
+        self.vivo_rx = Some(accendi_in_thread(modello_vivo(), gpu.gpu, gpu.avx512, self.cancel.clone(), self.stato_tx.clone()));
         loop {
             // Ordini dalla finestra.
             loop {
@@ -1782,7 +1788,7 @@ impl Lavoro {
                 }
                 if self.vivo.is_none() && self.vivo_rx.is_none() {
                     let s = crate::settings::read_settings();
-                    self.vivo_rx = Some(accendi_in_thread(MODELLO_VIVO, s.gpu, s.avx512, self.cancel.clone(), self.stato_tx.clone()));
+                    self.vivo_rx = Some(accendi_in_thread(modello_vivo(), s.gpu, s.avx512, self.cancel.clone(), self.stato_tx.clone()));
                 }
                 self.fine = false;
                 self.avvia_sorgente()?;
