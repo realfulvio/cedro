@@ -1619,6 +1619,12 @@ fn modello_vivo() -> usize {
     std::env::var("CEDRO_DETTATO_MODELLO").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&i| i < crate::trascrizione::MODELS.len()).unwrap_or(MODELLO_VIVO)
 }
 
+/// Le ipotesi del modello delle frasi: 5 come per i file; sul telefono si possono provare meno ipotesi
+/// (`CEDRO_DETTATO_BEAM=1`): la ripassata a Fine rilegge comunque tutto col modello grande.
+fn beam_vivo() -> u8 {
+    std::env::var("CEDRO_DETTATO_BEAM").ok().and_then(|v| v.parse::<u8>().ok()).filter(|&b| (1..=8).contains(&b)).unwrap_or(5)
+}
+
 /// I modelli che il dettato userà e che non sono ancora scaricati: (nome del modello, megabyte). Il telefono li
 /// mostra prima di cominciare, perché si scaricano una volta sola ma pesano.
 pub fn da_scaricare(scelte: &Scelte) -> Vec<(String, u32)> {
@@ -2084,7 +2090,7 @@ impl Lavoro {
             }
             if v.libero() {
                 if let Some((id, path)) = self.coda_vivo.pop_front() {
-                    v.m.manda(&path, lingua, glossario.as_deref(), 5)?;
+                    v.m.manda(&path, lingua, glossario.as_deref(), beam_vivo())?;
                     v.lavoro = Some((id, Vec::new()));
                 } else if v.m.gpu && self.registra {
                     // La frase che si sta dicendo, in grigio: solo con la scheda video (sulla CPU rallenterebbe le frasi vere).

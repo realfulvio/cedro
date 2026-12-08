@@ -2176,6 +2176,8 @@ impl MotoreFrasi {
         if beam != 5 {
             request["beam"] = beam.into();
         }
+        // Le frasi del dettato sono corte: il motore del telefono non le allunga a 30 s per l'encoder.
+        request["corto"] = true.into();
         self.running.send(request)
     }
 
