@@ -51,6 +51,8 @@ pub const MODELLI: &[Modello] = &[
 
 pub const LINGUE: &[(&str, &str)] = &[("Italiano", "it"), ("English", "en"), ("Automatica", "auto")];
 pub const RIPASSATE: &[&str] = &["Massima", "Buona", "Nessuna"];
+/// La voce «Nessuna» di `RIPASSATE`: è la scelta preimpostata.
+pub const RIPASSATA_NESSUNA: usize = 2;
 /// Tutte le raccolte usano il dizionario di Cedro (anatomia patologica, veterinaria, laboratorio e biologia
 /// molecolare insieme): la scelta dice quale si vuole, «Nessuno» lo spegne.
 pub const TERMINI: &[&str] = &["Anatomia patologica", "Veterinaria", "Biotech e ricerca", "Nessuno"];
@@ -79,7 +81,8 @@ impl Default for Scelte {
         Scelte {
             lingua: 0,
             termini: 0,
-            ripassata: 0,
+            // «Nessuna»: resta il testo scritto mentre parli; la ripassata col modello grande si sceglie.
+            ripassata: RIPASSATA_NESSUNA,
             modello: 0,
             comandi: true,
             cursore: true,
@@ -109,13 +112,16 @@ impl Scelte {
 
     fn a_testo(&self) -> String {
         format!(
-            "lingua={}\ntermini={}\nripassata={}\nmodello={}\ncomandi={}\ncursore={}\npausa_auto={}\nmicrofono={}\nword={}\ntesto={}\naudio={}\nformato_audio={}\n",
+            "lingua={}\ntermini={}\nripassata={}\nmodello={}\ncomandi={}\ncursore={}\npausa_auto={}\nmicrofono={}\nword={}\ntesto={}\naudio={}\nformato_audio={}\nripassata_v=2\n",
             self.lingua, self.termini, self.ripassata, self.modello, self.comandi, self.cursore, self.pausa_auto, self.microfono, self.word, self.testo, self.audio, self.formato_audio
         )
     }
 
     fn da_testo(t: &str) -> Scelte {
         let mut s = Scelte::default();
+        // Le scelte salvate dalla 0.69/0.70 scrivevano «Massima» anche a chi non l'aveva mai toccata (era la
+        // preimpostata): senza il segno `ripassata_v` non si sa se fosse una scelta, quindi si riparte da «Nessuna».
+        let mut versione_ripassata = 0;
         for riga in t.lines() {
             let Some((k, v)) = riga.split_once('=') else { continue };
             let n = |max: usize, d: usize| v.trim().parse::<usize>().ok().filter(|n| *n < max).unwrap_or(d);
@@ -123,7 +129,8 @@ impl Scelte {
             match k.trim() {
                 "lingua" => s.lingua = n(LINGUE.len(), 0),
                 "termini" => s.termini = n(TERMINI.len(), 0),
-                "ripassata" => s.ripassata = n(RIPASSATE.len(), 0),
+                "ripassata" => s.ripassata = n(RIPASSATE.len(), RIPASSATA_NESSUNA),
+                "ripassata_v" => versione_ripassata = n(10, 0),
                 "modello" => s.modello = n(MODELLI.len(), 0),
                 "comandi" => s.comandi = b,
                 "cursore" => s.cursore = b,
@@ -135,6 +142,9 @@ impl Scelte {
                 "formato_audio" => s.formato_audio = n(FORMATI_AUDIO.len(), 0),
                 _ => {}
             }
+        }
+        if versione_ripassata < 2 {
+            s.ripassata = RIPASSATA_NESSUNA;
         }
         if !(s.word || s.testo || s.audio) {
             s.word = true;
@@ -2429,6 +2439,13 @@ mod tests {
     fn le_scelte_si_rileggono() {
         let s = Scelte { lingua: 2, ripassata: 1, modello: 2, comandi: false, microfono: "USB Mic (Rode)".into(), testo: true, formato_audio: 2, ..Scelte::default() };
         assert_eq!(Scelte::da_testo(&s.a_testo()), s);
+        // La ripassata preimpostata è «Nessuna»; una scelta fatta col segno nuovo si ricorda.
+        assert_eq!(Scelte::default().ripassata, RIPASSATA_NESSUNA);
+        assert_eq!(RIPASSATE[RIPASSATA_NESSUNA], "Nessuna");
+        assert_eq!(Scelte::da_testo("").ripassata, RIPASSATA_NESSUNA);
+        assert_eq!(Scelte::da_testo(&Scelte { ripassata: 0, ..Scelte::default() }.a_testo()).ripassata, 0);
+        // Le scelte salvate dalla 0.69/0.70 (senza segno) ripartono da «Nessuna», anche se dicevano «Massima».
+        assert_eq!(Scelte::da_testo("lingua=0\nripassata=0\nmodello=0\n").ripassata, RIPASSATA_NESSUNA);
         // Niente uscite scelte: almeno Word.
         assert!(Scelte::da_testo("word=false\naudio=false\ntesto=false").word);
         let mie = vec![MiaParola { sbagliata: "x".into(), giusta: "Ki-67".into() }];
