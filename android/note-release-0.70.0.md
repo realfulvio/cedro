@@ -35,3 +35,6 @@ Arriva Cedro 4 Labs sul telefono, «da banco»: una tessera larga in Inizio apre
 
 ### Video dal web
 - Le registrazioni GoToWebinar (register.gotowebinar.com/recording/… e i link delle email di follow-up) si scaricano anche dal telefono: con questi link compare il riquadro per nome, cognome ed email da dare all'organizzatore, e Cedro li ricorda.
+
+### PDF
+- Nell'editor, «Sposta immagine» prende le immagini già nel PDF: si spostano col dito, si ridimensionano tirando un angolo, si sostituiscono o si eliminano.

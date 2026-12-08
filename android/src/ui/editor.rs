@@ -192,6 +192,7 @@ fn nome_strumento(t: Tool) -> &'static str {
         Tool::OcrRun => "Riconosci",
         Tool::OcrFix => "Correggi",
         Tool::Area => "Area",
+        Tool::SelectImage => "Sposta immagine",
         _ => t.label(),
     }
 }
@@ -212,6 +213,7 @@ fn suggerimento(t: Tool) -> &'static str {
         Tool::Pen => "Disegna col dito. Due dita spostano la pagina.",
         Tool::Stamp => "Tocca la pagina dove mettere il timbro.",
         Tool::Image => "Tocca la pagina dove mettere l'immagine.",
+        Tool::SelectImage => "Tocca un'immagine del PDF: trascinala per spostarla, tira un angolo per ridimensionarla.",
         Tool::Rect | Tool::Ellipse => "Trascina per disegnare la forma.",
         Tool::Line => "Trascina per disegnare la linea.",
         Tool::Arrow => "Trascina per disegnare la freccia.",
@@ -233,7 +235,7 @@ fn suggerimento(t: Tool) -> &'static str {
 fn trascina(t: Tool) -> bool {
     matches!(
         t,
-        Tool::Select | Tool::Highlight | Tool::Underline | Tool::Strike | Tool::SelectText | Tool::Pen | Tool::Rect | Tool::Ellipse | Tool::Line | Tool::Arrow | Tool::AddText | Tool::Area | Tool::Stamp | Tool::Image | Tool::NewText | Tool::NewCheck | Tool::NewRadio | Tool::NewList | Tool::NewSign
+        Tool::Select | Tool::Highlight | Tool::Underline | Tool::Strike | Tool::SelectText | Tool::Pen | Tool::Rect | Tool::Ellipse | Tool::Line | Tool::Arrow | Tool::AddText | Tool::Area | Tool::Stamp | Tool::Image | Tool::SelectImage | Tool::NewText | Tool::NewCheck | Tool::NewRadio | Tool::NewList | Tool::NewSign
     )
 }
 
@@ -251,6 +253,7 @@ impl App {
         if let Some(ed) = s.app.ed.as_mut() {
             // Sul telefono tutti i comandi sono visibili (font, allineamento, maiuscole…).
             ed.complete = true;
+            ed.dito = true;
         }
         self.campo = None;
         self.editor = Some(Box::new(Editor {

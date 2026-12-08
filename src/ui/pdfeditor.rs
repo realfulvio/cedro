@@ -409,6 +409,8 @@ pub struct PdfEd {
     pub left: u8,
     /// Il pannello delle proprietà: tutto (`true`) o solo l'essenziale.
     pub complete: bool,
+    /// Si usa col dito (telefono): le maniglie si prendono più larghe.
+    pub dito: bool,
     /// L'elenco dei commenti mostra solo quelli della pagina in vista.
     pub only_page: bool,
     /// Lo zoom scelto (pixel per punto, 0 = largo quanto la zona) e le pagine una accanto all'altra.
@@ -509,6 +511,7 @@ impl PdfEd {
             tool: Tool::EditText,
             left: 0,
             complete: true,
+            dito: false,
             only_page: false,
             zoom: 0.0,
             two: false,
