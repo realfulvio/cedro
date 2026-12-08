@@ -1016,6 +1016,13 @@ impl App {
         self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::Vet)
     }
 
+    /// Il vetrino è arrivato insieme al suo GeoJSON: le regioni si vedono subito, senza il tocco su «Annotazioni».
+    pub fn banco_accendi_annotazioni(&mut self) {
+        if let Some(b) = self.banco.as_mut().filter(|b| !b.nascosto && b.vista == Vista::Vet) {
+            b.vet.ann = true;
+        }
+    }
+
     /// Il visore dei vetrini aspetta tessere, miniatura o annotazioni: va ridisegnato a ogni fotogramma.
     pub fn banco_in_attesa(&self) -> bool {
         self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::Vet && b.vet.in_attesa())

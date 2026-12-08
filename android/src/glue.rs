@@ -1505,6 +1505,7 @@ fn ricevuti(ui: &mut App, c: &Consegne, cartella: &Path, v: Vec<Condiviso>) {
         if let Some(scelto) = banco_insieme(v) {
             log::info!("ricevuto vetrino con annotazioni {} ({})", scelto.nome, scelto.path.display());
             carica_file(ui, c, cartella, scelto.path, scelto.nome, true);
+            ui.banco_accendi_annotazioni();
         }
         return;
     }
@@ -2341,10 +2342,13 @@ fn android_main(app: AndroidApp) {
                 Some(Ok(v)) if sorgente == Sorgente::Banco => {
                     // Il banco aspettava un FCS, un AB1 o una corsa Agilent: si apre nella sua schermata. I file
                     // scelti insieme (XML e CSV di TapeStation) finiscono nella stessa cartella, come sul computer.
+                    let con_annotazioni = v.len() >= 2 && v.iter().any(|c| cedro::qupath::is_geojson(&c.path));
                     if let Some(c) = banco_insieme(v) {
                         log::info!("banco: scelto {} ({})", c.nome, c.path.display());
                         if !ui.apri_banco(c.path.clone(), c.nome.clone()) {
                             carica_file(&mut ui, &consegne, &cartella, c.path, c.nome, false);
+                        } else if con_annotazioni {
+                            ui.banco_accendi_annotazioni();
                         }
                     }
                     sporco = true;

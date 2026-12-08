@@ -139,19 +139,31 @@ fn virgola(v: f64, cifre: usize) -> String {
     format!("{v:.cifre$}").replace('.', ",")
 }
 
-/// Quanti pixel avrebbe in uscita la zona (pixel del livello pieno), dal livello in cui sta nel limite del motore.
-fn pixel_zona(m: &Misure, zona: [f64; 4]) -> u64 {
+/// Quanti pixel avrebbe in uscita la zona (pixel del livello pieno) e di quanto il motore la riduce: dal primo livello
+/// in cui sta nel limite (1 = a piena risoluzione, 4 = a un quarto, cioè un 20× esce a 5×).
+fn livello_zona(m: &Misure, zona: [f64; 4]) -> (u64, f64) {
     let (w0, _) = m.pieno();
     let (dx, dy) = ((zona[2] - zona[0]).max(1.0), (zona[3] - zona[1]).max(1.0));
-    let mut px = 0;
+    let (mut px, mut rid) = (0, 1.0);
     for (lw, _) in &m.livelli {
         let r = w0 as f64 / (*lw).max(1) as f64;
         px = ((dx / r) * (dy / r)) as u64;
+        rid = r;
         if px <= vv::MAX_PIXEL {
             break;
         }
     }
-    px
+    (px, rid)
+}
+
+fn pixel_zona(m: &Misure, zona: [f64; 4]) -> u64 {
+    livello_zona(m, zona).0
+}
+
+/// L'ingrandimento a cui esce l'area: quello del vetrino diviso per la riduzione (se si sa).
+fn ingr_area(m: &Misure, zona: [f64; 4]) -> Option<(String, bool)> {
+    let (_, rid) = livello_zona(m, zona);
+    m.ingr0().map(|i| (virgola((i as f64 / rid).max(0.1), if (i as f64 / rid).fract().abs() < 0.05 || i as f64 / rid >= 10.0 { 0 } else { 1 }), rid > 1.05))
 }
 
 fn stima(m: &Misure, zona: [f64; 4], byte_px: f64) -> String {
@@ -909,9 +921,17 @@ impl App {
         self.colpi.push((Forma::R((-ml, -mt, w + ml + mr, h + mt + mb)), Azione::Banco(BanAz::Vet(VetAz::Salva))));
         let x = 14.0;
         let iw = w - 28.0;
-        let titolo_area = match &ingr {
-            Some(i) => format!("{} {i}×", cedro::i18n::tr("Un'area a")),
-            None => cedro::i18n::tr_string("Un'area a piena risoluzione"),
+        // Se l'area disegnata è troppo grossa per uscire a piena risoluzione, la voce dice a quanto esce davvero.
+        let area_ridotta = b.vet.area_sel.and_then(|a| ingr_area(&m, a)).filter(|(_, ridotta)| *ridotta);
+        let titolo_area = match (&area_ridotta, &ingr) {
+            (Some((i, _)), _) => format!("{} {i}×", cedro::i18n::tr("Un'area a")),
+            (None, Some(i)) => format!("{} {i}×", cedro::i18n::tr("Un'area a")),
+            (None, None) => cedro::i18n::tr_string("Un'area a piena risoluzione"),
+        };
+        let sotto_area = if area_ridotta.is_some() {
+            "Il riquadro è grande: a piena risoluzione non sta nel telefono, esce ridotto · TIFF"
+        } else {
+            "Disegna un riquadro: ritaglio TIFF senza perdita"
         };
         let voci: Vec<(u8, &str, String, &str, String)> = {
             let tr = cedro::i18n::tr_string;
@@ -921,7 +941,7 @@ impl App {
             let fg = if f_figura == 0 { 2.2 } else { 0.4 };
             let mut v = vec![
                 (0, ICO_IMG, tr("Questa vista"), "Quello che vedi ora, a piena risoluzione · JPEG o PNG", stima(&m, zona, jp)),
-                (1, ICO_CROP, titolo_area, "Disegna un riquadro: ritaglio TIFF senza perdita", "TIFF".to_string()),
+                (1, ICO_CROP, titolo_area, sotto_area, "TIFF".to_string()),
                 (2, ICO_FIG, tr("Figura con barra di scala"), "Per articolo o presentazione · PNG o PDF", stima(&m, zona, fg)),
             ];
             if ann_ok {
@@ -1100,8 +1120,12 @@ impl StatoVet {
         // Il suggerimento: finché si vede il vetrino intero, o mentre si disegna l'area.
         // In modo «area» i pulsanti stanno a 90 px dal fondo: il suggerimento sale sopra di loro.
         let y_pulsanti = area.1 + area.3 - 10.0 - 40.0 - 36.0 - 4.0;
+        let ridotta = if scegli_area { self.area_sel.and_then(|a| ingr_area(&m, a)).filter(|(_, r)| *r) } else { None };
         let suggerimento = if scegli_area {
-            Some(cedro::i18n::tr_string("Trascina per disegnare il riquadro"))
+            Some(match (&ridotta, m.ingr0()) {
+                (Some((i, _)), Some(i0)) => format!("{} {i}×: {} {}× {}", cedro::i18n::tr("Esce a"), cedro::i18n::tr("a"), virgola(i0 as f64, 0), cedro::i18n::tr("non ci sta")),
+                _ => cedro::i18n::tr_string("Trascina per disegnare il riquadro"),
+            })
         } else if vs.intero && self.bolla.is_none() {
             Some(cedro::i18n::tr_string("Due dita per ingrandire · un dito per spostare"))
         } else {
@@ -1305,6 +1329,14 @@ mod prove {
         assert!(riga_sotto(&misure()).ends_with(" · 40× · 0,23 µm/px"), "{}", riga_sotto(&misure()));
         assert_eq!(valore(&misure(), 0.5), "20×");
         assert_eq!(valore(&misure(), 0.0625), "2,5×");
+    }
+
+    #[test]
+    fn l_area_troppo_grossa_dice_a_quanto_esce() {
+        let m = misure();
+        // Un riquadro piccolo esce a piena risoluzione (40×), uno enorme scende di livello e lo dice.
+        assert_eq!(ingr_area(&m, [100.0, 100.0, 900.0, 700.0]), Some(("40".to_string(), false)));
+        assert_eq!(ingr_area(&m, [0.0, 0.0, 40000.0, 30000.0]), Some(("2,5".to_string(), true)));
     }
 
     #[test]
