@@ -11,6 +11,7 @@ pub mod dizionario;
 pub mod jpeg12;
 pub mod jpegls;
 pub mod pixel;
+pub mod wsi;
 
 use std::io::Read;
 
@@ -405,6 +406,70 @@ impl DicomFile {
         Ok(DicomFile { meta, body, syntax, ts })
     }
 
+    /// Solo l'intestazione e gli elementi prima dei pixel, per i file troppo grandi da leggere interi
+    /// (i vetrini DICOM arrivano a decine di GB). `bytes` è l'inizio del file (`intero` se è tutto):
+    /// ritorna il file senza i pixel e la posizione del tag dei pixel, o `None` se l'inizio non basta
+    /// (si riprova con più byte). Un file senza pixel o compresso (deflated) è un errore.
+    pub(crate) fn read_until_pixels(bytes: &[u8], intero: bool) -> Result<Option<(DicomFile, usize)>, String> {
+        let (mut pos, preamble) = if bytes.get(128..132) == Some(b"DICM") { (132, true) } else { (0, false) };
+        let mut meta = Vec::new();
+        if bytes.get(pos..pos + 2) == Some(&[0x02, 0x00]) {
+            let mut r = Reader { b: bytes, pos, syntax: Syntax::ExplicitLE };
+            while r.pos + 8 <= bytes.len() && r.peek_tag().is_some_and(|t| t >> 16 == 0x0002) {
+                match r.one(bytes.len(), 0) {
+                    Ok(Step::El(e)) => meta.push(e),
+                    Ok(Step::ItemEnd) => break,
+                    Ok(Step::Skip) => {}
+                    Err(_) if !intero => return Ok(None),
+                    Err(e) => return Err(e),
+                }
+            }
+            pos = r.pos;
+        } else if preamble {
+            return Err("intestazione DICOM non valida".into());
+        }
+        let ts = meta.iter().find(|e| e.tag == tag(0x0002, 0x0010)).map(|e| text(e.bytes())).unwrap_or_default();
+        let syntax = match ts.as_str() {
+            TS_IMPLICIT => Syntax::ImplicitLE,
+            TS_BIG => Syntax::ExplicitBE,
+            TS_DEFLATED => return Err("DICOM compresso (deflated): non si legge a pezzi".into()),
+            "" => {
+                let h = bytes.get(pos..pos + 8).ok_or("file DICOM vuoto")?;
+                if h[4].is_ascii_uppercase() && h[5].is_ascii_uppercase() {
+                    Syntax::ExplicitLE
+                } else {
+                    Syntax::ImplicitLE
+                }
+            }
+            _ => Syntax::ExplicitLE,
+        };
+        let mut r = Reader { b: bytes, pos, syntax };
+        let mut body = Vec::new();
+        while r.pos + 8 <= bytes.len() {
+            if r.peek_tag() == Some(PIXEL_DATA) {
+                let ts = if ts.is_empty() { syntax_uid(syntax).to_string() } else { ts };
+                return Ok(Some((DicomFile { meta, body, syntax, ts }, r.pos)));
+            }
+            match r.one(bytes.len(), 0) {
+                Ok(Step::El(e)) => body.push(e),
+                Ok(Step::ItemEnd) => break,
+                Ok(Step::Skip) => {}
+                Err(_) if !intero => return Ok(None),
+                Err(e) => return Err(e),
+            }
+        }
+        if intero {
+            Err("il file DICOM non ha pixel".into())
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Un numero intero senza segno (US, UL, SL) nell'ordine dei byte del file.
+    pub fn u32(&self, t: u32) -> Option<u32> {
+        uint(self.get(t)?, self.syntax)
+    }
+
     pub fn open(path: &std::path::Path) -> Result<DicomFile, String> {
         let bytes = crate::input_file::read(path).map_err(|e| e.to_string())?;
         DicomFile::read(&bytes)
@@ -541,6 +606,16 @@ fn set_meta(meta: &mut Vec<Element>, t: u32, v: Vec<u8>) {
     match meta.iter_mut().find(|e| e.tag == t) {
         Some(e) => e.value = Value::Bytes(v),
         None => meta.push(Element { tag: t, vr: *b"UI", value: Value::Bytes(v) }),
+    }
+}
+
+/// Un numero intero di un elemento (US a 2 byte, UL o SL a 4) nell'ordine dei byte di `s`.
+pub fn uint(e: &Element, s: Syntax) -> Option<u32> {
+    let b = e.bytes();
+    match b.len() {
+        2 => Some(if s.big() { u16::from_be_bytes([b[0], b[1]]) } else { u16::from_le_bytes([b[0], b[1]]) } as u32),
+        n if n >= 4 => Some(if s.big() { u32::from_be_bytes([b[0], b[1], b[2], b[3]]) } else { u32::from_le_bytes([b[0], b[1], b[2], b[3]]) }),
+        _ => None,
     }
 }
 

@@ -4076,5 +4076,176 @@ dettato o riunione	dictation or meeting
 Detta ora	Dictate now
 PDF in Word	PDF to Word
 Arriva solo silenzio: controlla che Windows lasci usare il microfono alle app (Impostazioni > Privacy > Microfono) o scegli un altro microfono.	Only silence is coming in: check that Windows lets apps use the microphone (Settings > Privacy > Microphone) or choose another microphone.
+Elettroforesi	Electrophoresis
+Elettroferogramma	Electropherogram
+Gel	Gel
+Picchi	Peaks
+Campioni	Samples
+Le annotazioni di QuPath vanno con un vetrino: aggiungi prima il vetrino, poi il .geojson.	QuPath annotations go with a slide: add the slide first, then the .geojson.
+OME-TIFF con le regioni	OME-TIFF with the regions
+Il file non ha campioni.	The file has no samples.
+Il file ha solo le tabelle dei picchi: la traccia è in un altro file (per TapeStation il CSV «_Electropherogram» accanto all'XML).	The file only has the peak tables: the trace is in another file (for TapeStation, the "_Electropherogram" CSV next to the XML).
+Senza la traccia del segnale il gel non si può disegnare.	Without the signal trace the gel can't be drawn.
+Sovrapponi tutti	Overlay all
+clic su una corsia per vederla	click a lane to see it
+i picchi trovati dal software Agilent, come sono nel file	the peaks found by the Agilent software, as they are in the file
+Da – a	From – to
+Conc.	Conc.
+Molarità	Molarity
+marker inferiore	lower marker
+marker superiore	upper marker
+dimero degli adattatori	adapter dimer
+Il software non ha trovato picchi in questo campione.	The software found no peaks in this sample.
+Regione	Region
+XML + CSV del segnale, letti insieme	XML + signal CSV, read together
+XML senza il CSV del segnale	XML without the signal CSV
+export XML di 2100 Expert	2100 Expert XML export
+CSV di ProSize	ProSize CSV
+CSV di ProSize letti insieme	ProSize CSVs read together
+e ladder	and ladder
+il gel, come lo vedi	the gel, as you see it
+l'elettroferogramma, come lo vedi	the electropherogram, as you see it
+Campioni, Picchi, Regioni, Tracce, Strumento	Samples, Peaks, Regions, Traces, Instrument
+Rapporto	Report
+una pagina per campione: traccia, picchi, qualità	one page per sample: trace, peaks, quality
+CSV lungo	Long CSV
+un punto della traccia per riga	one trace point per row
+.asm.json, per LIMS e archivi	.asm.json, for LIMS and archives
+Grafici	Charts
+Distanza sul gel	Distance on the gel
+Tempo di migrazione	Migration time
+Asse orizzontale	Horizontal axis
+Campioni nel PDF	Samples in the PDF
+Uno per pagina	One per page
+Mostra i marker	Show the markers
+marker inferiore e superiore del kit	the kit's lower and upper markers
+Gel accanto alla traccia	Gel next to the trace
+la corsia del campione e il ladder	the sample's lane and the ladder
+per esempio 200–700 bp: concentrazione e molarità della regione, calcolate da Cedro sulla traccia	for example 200–700 bp: region concentration and molarity, calculated by Cedro from the trace
+Scrivi due dimensioni, per esempio 200–700: così la regione non si usa.	Type two sizes, for example 200–700: as it is, the region is not used.
+Soglie	Thresholds
+verde da	green from
+giallo da	yellow from
+Segna i campioni sotto soglia	Flag samples below threshold
+in rosso nel rapporto e in Excel	in red in the report and in Excel
+Avvisa se c'è il dimero degli adattatori	Warn about adapter dimer
+picco tra 120 e 150 bp sopra il 5 %	peak between 120 and 150 bp above 5 %
+Vetrino digitale, cartella di .dcm	Digital slide, folder of .dcm files
+Annotazioni di un vetrino	Slide annotations
+QuPath, anche da cellule e rilevamenti	QuPath, also cells and detections
+Elettroforesi, TapeStation	Electrophoresis, TapeStation
+Elettroforesi, Bioanalyzer	Electrophoresis, Bioanalyzer
+Elettroforesi, Fragment Analyzer	Electrophoresis, Fragment Analyzer
+Agilent 4150 e 4200 TapeStation: D1000, D5000, HS, RNA, gDNA	Agilent 4150 and 4200 TapeStation: D1000, D5000, HS, RNA, gDNA
+Agilent 2100 Bioanalyzer: DNA, RNA Nano e Pico, small RNA	Agilent 2100 Bioanalyzer: DNA, RNA Nano and Pico, small RNA
+Agilent 5200, 5300, 5400 e Femto Pulse (ProSize)	Agilent 5200, 5300, 5400 and Femto Pulse (ProSize)
+Abbina	Pair
+Hai le annotazioni di QuPath?	Do you have QuPath annotations?
+Trascina il .geojson: misure, ritagli e GeoJSON di ritorno	Drag the .geojson in: measurements, crops and GeoJSON back
+Con le annotazioni di QuPath	With the QuPath annotations
+Misure delle regioni	Region measurements
+classe, area, perimetro, numero di mitosi	class, area, perimeter, number of mitoses
+Ritagli delle regioni	Region crops
+un file per regione, a piena risoluzione	one file per region, at full resolution
+GeoJSON per QuPath	GeoJSON for QuPath
+di nuovo in QuPath sul vetrino salvato	back into QuPath on the saved slide
+Dentro l'OME-TIFF	Inside the OME-TIFF
+come regioni OME: le aprono QuPath e Fiji	as OME regions: QuPath and Fiji open them
+Classi	Classes
+abbinato a mano	paired by hand
+abbinato per nome al vetrino	paired with the slide by name
+Non usarle	Don't use them
+per il PACS di patologia: QuPath, Slim	for the pathology PACS: QuPath, Slim
+Disegnale sulle immagini salvate	Draw them on the saved images
+Contorni colorati per classe, su JPEG, PNG e PDF	Outlines coloured by class, on JPEG, PNG and PDF
+Ritagli	Crops
+Fuori dal contorno il ritaglio diventa bianco	Outside the outline the crop turns white
+Solo dentro il contorno	Only inside the outline
+Regioni dentro l'OME-TIFF	Regions inside the OME-TIFF
+Come ROI OME: le aprono QuPath e Fiji	As OME ROIs: QuPath and Fiji open them
+non è un vetrino DICOM (VL Whole Slide Microscopy)	not a DICOM slide (VL Whole Slide Microscopy)
+la serie non ha livelli del vetrino (solo etichetta o foto)	the series has no slide levels (only label or photo)
+Nell'XML manca il chip.	The chip is missing from the XML.
+Le corse di proteine del Bioanalyzer non si leggono: Cedro legge DNA e RNA.	Bioanalyzer protein runs can't be read: Cedro reads DNA and RNA.
+Nell'XML mancano i campioni.	The samples are missing from the XML.
+Nell'XML non ci sono campioni con dati.	There are no samples with data in the XML.
+Nell'XML non ci sono campioni.	There are no samples in the XML.
+Campione senza marker per allineare il tempo, lasciato nel tempo dello strumento:	Sample without markers to align the time, left in instrument time:
+Nel chip non c'è un ladder leggibile: la traccia resta nel tempo, senza dimensioni.	The chip has no readable ladder: the trace stays in time, without sizes.
+(export XML di 2100 Expert; il .xad nativo non si legge: in Expert «File › Export › XML»)	(2100 Expert XML export; the native .xad can't be read: in Expert "File › Export › XML")
+Indice di qualità	Quality index
+come calcolato da 2100 Expert	as calculated by 2100 Expert
+dal file	from the file
+Data corsa	Run date
+calcolata da Cedro sulla traccia	calculated by Cedro from the trace
+non calcolabile: mancano i marker o la traccia	can't be calculated: markers or trace missing
+RNA degradato	degraded RNA
+DNA frammentato	fragmented DNA
+sotto	below
+Il file .xad di 2100 Expert è chiuso: in 2100 Expert apri la corsa e scegli «File › Export», formato XML; poi porta qui l'XML.	The 2100 Expert .xad file is closed: in 2100 Expert open the run and choose "File › Export", XML format; then bring the XML here.
+Il file di TapeStation Analysis è chiuso: in TapeStation Analysis scegli «File › Export Data», spunta XML ed Electropherogram (CSV); poi porta qui l'XML con il CSV accanto.	The TapeStation Analysis file is closed: in TapeStation Analysis choose "File › Export Data", tick XML and Electropherogram (CSV); then bring the XML here with the CSV next to it.
+Manca il file principale della corsa accanto a questo.	The run's main file is missing next to this one.
+Non è un export di TapeStation, Bioanalyzer o Fragment Analyzer.	Not a TapeStation, Bioanalyzer or Fragment Analyzer export.
+Nello ZIP non c'è l'elettroferogramma di ProSize (… Electropherogram.csv).	The ZIP has no ProSize electropherogram (… Electropherogram.csv).
+L'elettroferogramma nello ZIP non si legge.	The electropherogram in the ZIP can't be read.
+L'elettroferogramma è esportato in dimensioni: in ProSize esportalo con i tempi («Time (sec)»), insieme alle altre tabelle.	The electropherogram was exported in sizes: in ProSize export it with times ("Time (sec)"), together with the other tables.
+Non è un elettroferogramma di ProSize.	Not a ProSize electropherogram.
+L'elettroferogramma non ha campioni.	The electropherogram has no samples.
+La tabella dei picchi non è nel formato «Alternate» di ProSize: esportala così per avere i picchi.	The peak table isn't in ProSize's "Alternate" format: export it that way to get the peaks.
+Manca la tabella dei picchi di ProSize («… Peak Table.csv») accanto all'elettroferogramma.	The ProSize peak table ("… Peak Table.csv") is missing next to the electropherogram.
+Manca la calibrazione del ladder («… Size Calibration.csv»): la traccia resta nel tempo, senza dimensioni.	The ladder calibration ("… Size Calibration.csv") is missing: the trace stays in time, without sizes.
+File letti insieme	Files read together
+come calcolato da ProSize	as calculated by ProSize
+ZIP di ProSize	ProSize ZIP
+Il CSV del segnale è vuoto.	The signal CSV is empty.
+Temperatura dell'elettroforesi	Electrophoresis temperature
+Il CSV sembra «allineato»: per le dimensioni giuste esporta il segnale non allineato.	The CSV looks "aligned": for correct sizes export the unaligned signal.
+Manca il CSV del segnale accanto all'XML (…_Electropherogram.csv): ci sono le tabelle ma non la traccia. In TapeStation Analysis esportalo insieme all'XML.	The signal CSV is missing next to the XML (…_Electropherogram.csv): the tables are there but not the trace. In TapeStation Analysis export it together with the XML.
+come calcolato da TapeStation Analysis	as calculated by TapeStation Analysis
+Nome nel software	Name in the software
+Nella corsa non c'è un ladder leggibile: la traccia resta in distanza, senza dimensioni.	The run has no readable ladder: the trace stays in distance, without sizes.
+Corsie senza marker, rimaste senza dimensioni:	Lanes without markers, left without sizes:
+Concentrazione	Concentration
+calcolata da Cedro	calculated by Cedro
+Conc. della regione	Region conc.
+Molarità della regione	Region molarity
+Dimensione media	Average size
+Avvisi	Warnings
+Osservazioni del software	Software observations
+Regioni	Regions
+Origine	Source
+Tracce	Traces
+Impronta SHA-256 del file	File SHA-256 fingerprint
+Unità	Units
+Regione scelta	Chosen region
+calcolata da Cedro sulla traccia: dimensione dal ladder, concentrazione dai marker del campione	calculated by Cedro from the trace: size from the ladder, concentration from the sample's markers
+Letto con	Read with
+tempo [s]	time [s]
+distanza (0-1)	distance (0-1)
+Tempo [s]	Time [s]
+Distanza	Distance
+Fluorescenza	Fluorescence
+Tempo di migrazione [s]	Migration time [s]
+Fluorescenza [FU]	Fluorescence [FU]
+altre righe nell'Excel	more rows in the Excel file
+valori del software Agilent; le regioni scelte a mano sono calcolate da Cedro	values from the Agilent software; regions chosen by hand are calculated by Cedro
+Conc. regione	Region conc.
+Picchi trovati dal software Agilent	Peaks found by the Agilent software
+Osservazioni	Observations
+Il controllo dello schema non è passato:	The schema check did not pass:
+Allotrope non salvato	Allotrope not saved
+serve un vetrino digitale (.svs, .ndpi, .mrxs, .vsi o DICOM WSI)	a digital slide is needed (.svs, .ndpi, .mrxs, .vsi or DICOM WSI)
+nessuna annotazione di QuPath per questo vetrino: metti in coda il suo .geojson	no QuPath annotations for this slide: add its .geojson to the queue
+le annotazioni di QuPath sono vuote (o nessuna delle classi scelte)	the QuPath annotations are empty (or none of the chosen classes)
+nessuna regione con un'area da ritagliare (solo punti o linee)	no region with an area to crop (only points or lines)
+non è un GeoJSON	not a GeoJSON
+Kit	Kit
+Software	Software
+Marker	Marker
+Ladder	Ladder
+Area	Area
+Da	From
 NDPI (Hamamatsu)	NDPI (Hamamatsu)
 vetrino a livelli: NDP.view, QuPath	pyramidal slide: NDP.view, QuPath
+SVS · NDPI · MRXS · DICOM WSI	SVS · NDPI · MRXS · DICOM WSI
+TapeStation · Bioanalyzer · Fragment Analyzer	TapeStation · Bioanalyzer · Fragment Analyzer

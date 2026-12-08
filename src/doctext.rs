@@ -889,8 +889,12 @@ mod block_tests {
     use crate::pdfdoc::DocBlock;
 
     fn dir() -> std::path::PathBuf {
+        // Le prove girano in parallelo: con l'ora sola due cartelle possono avere lo stesso nome, e la prima
+        // che finisce cancella quella dell'altra.
+        static CONTA: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let d = std::env::temp_dir().join(format!("cedro-blocks-{n}"));
+        let c = CONTA.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let d = std::env::temp_dir().join(format!("cedro-blocks-{n}-{c}"));
         fs::create_dir_all(&d).unwrap();
         d
     }
