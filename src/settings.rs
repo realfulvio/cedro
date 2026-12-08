@@ -67,6 +67,12 @@ pub struct Settings {
     /// Cedro 4 Labs: larghezza della barra e del pannello di destra (0 = quella di base).
     pub lab_rail_w: u16,
     pub lab_side_w: u16,
+    /// Cedro 4 Labs: barra delle pagine sempre aperta, pannello delle opzioni agganciato o ridotto,
+    /// e dove l'ha messo l'utente («x,y,l,a», vuoto = in alto a destra).
+    pub lab_pin: bool,
+    pub lab_dock: bool,
+    pub lab_pmin: bool,
+    pub lab_float: String,
     /// Lingua dell'interfaccia: `auto` (quella del sistema), `it` o `en`.
     pub language: String,
     /// Firma digitale: il doppio clic sui file firmati (.p7m, .p7s, .m7m, .tsd, .tsr, .p7e) apre il visualizzatore.
@@ -139,6 +145,10 @@ impl Default for Settings {
             rail_small: false,
             lab_rail_w: 0,
             lab_side_w: 0,
+            lab_pin: false,
+            lab_dock: false,
+            lab_pmin: false,
+            lab_float: String::new(),
             language: "auto".into(),
             firma_assoc: true,
             firma_pdf: false,
@@ -279,6 +289,10 @@ impl Settings {
                 "rail_small" => s.rail_small = flag(value).unwrap_or(s.rail_small),
                 "lab_rail_w" => s.lab_rail_w = value.parse::<u16>().unwrap_or(0).min(2000),
                 "lab_side_w" => s.lab_side_w = value.parse::<u16>().unwrap_or(0).min(2000),
+                "lab_pin" => s.lab_pin = flag(value).unwrap_or(s.lab_pin),
+                "lab_dock" => s.lab_dock = flag(value).unwrap_or(s.lab_dock),
+                "lab_pmin" => s.lab_pmin = flag(value).unwrap_or(s.lab_pmin),
+                "lab_float" => s.lab_float = value.chars().filter(|c| c.is_ascii_digit() || matches!(c, ',' | '-' | '.')).take(40).collect(),
                 "language" if crate::i18n::is_setting(value) => s.language = value.to_string(),
                 "ocr_lang" if matches!(value, "auto" | "it" | "en") => s.ocr_lang = value.to_string(),
                 "ocr_max" => {
@@ -331,6 +345,10 @@ impl Settings {
             ("rail_small", b(self.rail_small).into()),
             ("lab_rail_w", self.lab_rail_w.to_string()),
             ("lab_side_w", self.lab_side_w.to_string()),
+            ("lab_pin", b(self.lab_pin).into()),
+            ("lab_dock", b(self.lab_dock).into()),
+            ("lab_pmin", b(self.lab_pmin).into()),
+            ("lab_float", self.lab_float.clone()),
             ("language", self.language.clone()),
             ("firma_assoc", b(self.firma_assoc).into()),
             ("firma_pdf", b(self.firma_pdf).into()),

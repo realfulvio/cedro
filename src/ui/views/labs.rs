@@ -9,13 +9,13 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use super::*;
-use crate::ui::core::Scroll;
+use crate::ui::core::{Scroll, UiState};
 use crate::ui::gfx::{Fit, Image, Rgb};
 use crate::ui::model::{FileState, Lab};
 use crate::ui::theme::{lab_colors, LABS_FRAME, LABS_FRAME_HI, LABS_INK, LABS_LEAF, LABS_LINE, LABS_MUTED, LABS_STAGE};
 use crate::ui::voci;
 
-const TOP: f32 = 64.0;
+pub(crate) const TOP: f32 = 64.0;
 /// La barra delle pagine: larga di base, e i limiti entro cui si trascina il suo bordo.
 const RAIL: f32 = 276.0;
 pub(crate) const RAIL_MIN: f32 = 64.0;
@@ -23,12 +23,34 @@ pub(crate) const RAIL_MAX: f32 = 400.0;
 /// Sotto questa larghezza la barra mostra solo le icone (con il nome quando ci si passa sopra).
 pub(crate) const RAIL_ICONS: f32 = 150.0;
 
-/// La larghezza della barra delle pagine: quella scelta trascinando il bordo, o ridotta a sole icone.
-fn rail_w(f: &Frame) -> f32 {
-    if f.ui.rail_small {
-        RAIL_MIN
+/// Non fissata, la barra mostra solo le icone e si apre sopra l'immagine quando il mouse ci si ferma un attimo.
+pub(crate) const RAIL_OPEN: f32 = 296.0;
+/// Quanto il mouse resta sulla barra a icone prima che si apra (passandoci sopra per sbaglio non si apre).
+pub(crate) const RAIL_DELAY: std::time::Duration = std::time::Duration::from_millis(140);
+
+/// Quanto la barra occupa a sinistra (il centro parte da qui): fissata, la larghezza scelta trascinando il
+/// bordo; altrimenti le sole icone (aperta, la barra passa sopra l'immagine senza spostarla).
+pub(crate) fn rail_base(ui: &UiState) -> f32 {
+    if ui.lab_solo {
+        0.0
+    } else if ui.lab_pin {
+        ui.lab_rail_w.unwrap_or(RAIL).clamp(RAIL_MIN, RAIL_MAX)
     } else {
-        f.ui.lab_rail_w.unwrap_or(RAIL).clamp(RAIL_MIN, RAIL_MAX)
+        RAIL_MIN
+    }
+}
+
+/// La barra a icone aperta sopra l'immagine, col mouse sopra.
+pub(crate) fn rail_open(ui: &UiState) -> bool {
+    !ui.lab_pin && !ui.lab_solo && ui.lab_rail_hover.is_some_and(|t| t.elapsed() >= RAIL_DELAY)
+}
+
+/// La larghezza con cui si disegna la barra adesso.
+fn rail_w(f: &Frame) -> f32 {
+    if rail_open(f.ui) {
+        RAIL_OPEN
+    } else {
+        rail_base(f.ui)
     }
 }
 
@@ -57,19 +79,28 @@ fn grip(f: &mut Frame, r: R, act: Act) {
     f.p.rrect(r.0 + r.2 / 2.0 - 2.0, r.1 + r.3 / 2.0 - 28.0, 4.0, 56.0, 2.0, Some(c), None);
     f.hit_kind(r, act, crate::ui::core::HitKind::Slider);
 }
-const STRIP: f32 = 96.0;
 /// La riga di stato in fondo alla finestra.
-const STATUS: f32 = 32.0;
+pub(crate) const STATUS: f32 = 32.0;
 /// L'elenco dei file sotto l'anteprima: intestazione, righe, quante righe al massimo prima di scorrere.
 const LIST_HEAD: f32 = 68.0;
 pub const LIST_ROW: f32 = 34.0;
-const LIST_ROWS: usize = 5;
 const WHITE: Rgb = (255, 255, 255);
 
-const OPT_LABS: OptStyle = OptStyle { label: 15.0, note: 14.0, control_h: 40.0, gap: 16.0, visible: 0, switch_w: 40.0, switch_h: 24.0, riga: true };
+// Le opzioni del pannello, asciutte: righe basse, levette piccole, testi a 13,5.
+const OPT_LABS: OptStyle = OptStyle { label: 13.5, note: 12.0, control_h: 32.0, gap: 10.0, visible: 0, switch_w: 32.0, switch_h: 18.0, riga: true };
 
 // Le icone della barra: disegni grandi e letterali (il microscopio, la piastra con i pozzetti, il dot plot,
 // la doppia elica…), su una griglia di 24.
+/// «Tieni aperta» (la puntina) e «Solo icone» (le frecce che chiudono la barra).
+const ICON_FISSA: &str = "M9 3.5h6 M10 3.5v6l-3 3.5h10l-3-3.5v-6 M12 13v7.5";
+const ICON_SOLO_ICONE: &str = "M11 7l-5 5 5 5M18 7l-5 5 5 5";
+/// I pulsanti della barra del pannello: riduci, apri, aggancia, stacca; «Opzioni» e «Solo l'immagine».
+const ICON_RIDUCI: &str = "M5 12h14";
+const ICON_APRI: &str = "M6 14l6-6 6 6";
+const ICON_AGGANCIA: &str = "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z M14 4v16 M16.5 9h2M16.5 12h2";
+const ICON_STACCA: &str = "M5 7h9a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-9a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2z M10 3h11v11";
+const ICON_OPZIONI: &str = "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12 M14 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M8 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z";
+const ICON_SOLO: &str = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
 const ICON_HOME: &str = "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z";
 const ICON_MICROSCOPIO: &str = "M5 21h14 M8 21a7 7 0 0 0 8-11 M9.5 3.5l4.5 2.2-3.2 6.6-4.5-2.2z M7.5 17h6";
 const ICON_ANONIMO: &str = "M8.4 8a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0z M5 20.5c0-4.2 3-6.3 7-6.3s7 2.1 7 6.3 M3.5 3.5l17 17";
@@ -182,6 +213,25 @@ fn frame(f: &mut Frame, app: &App) {
     let cx = 64.0 + cw + 8.0 + f.measure("4 Labs", 22.0, BOLD) + 22.0;
     campione_field(f, app, cx, left - 14.0 - jobs_w - 12.0 - cx);
 
+}
+
+/// La barra delle pagine. Fissata è la colonna di sempre; altrimenti sole icone, e col mouse sopra si apre
+/// sopra l'immagine (con l'ombra), senza spostarla: si disegna per ultima.
+fn rail(f: &mut Frame, app: &App) {
+    if f.ui.lab_solo {
+        return;
+    }
+    let open = rail_open(f.ui);
+    if open {
+        let h = f.h - TOP - STATUS;
+        f.p.shadow(0.0, TOP, RAIL_OPEN, h, 0.0, 26.0, 0.55, 8.0);
+        f.p.rrect_vgrad(0.0, TOP, RAIL_OPEN, h, 0.0, mix(LABS_FRAME_HI, LABS_FRAME, 0.35), LABS_FRAME);
+        f.p.fill(RAIL_OPEN - 1.0, TOP, 1.0, h, LABS_LINE);
+        f.hit((0.0, TOP, RAIL_OPEN, h), Act::Nothing);
+    } else if !f.ui.lab_pin && f.ui.lab_rail_hover.is_some() {
+        // Il mouse è appena arrivato sulle icone: fra un attimo la barra si apre.
+        f.animating = true;
+    }
     // Le voci si stringono un poco se la finestra è bassa: tutte restano visibili, sopra i pulsanti in fondo.
     let voci = (1 + Lab::LAB.len() + Lab::STANDARD.len()) as f32;
     let room = f.h - PAD - STATUS - 132.0 - (TOP + 4.0) - 2.0 * 38.0 - 6.0;
@@ -201,21 +251,25 @@ fn frame(f: &mut Frame, app: &App) {
         rail_item(f, y, step, lab, lab.name(), app.lab == lab, Act::Lab(lab));
         y += step;
     }
-    // Il bordo della barra si trascina: da sole icone fino a larga.
+    // Fissata, il bordo della barra si trascina: da sole icone fino a larga.
     let rw = rail_w(f);
-    grip(f, (rw - 7.0, TOP + 4.0, 14.0, f.h - TOP - STATUS - 8.0), Act::LabRailGrip);
+    if f.ui.lab_pin {
+        grip(f, (rw - 7.0, TOP + 4.0, 14.0, f.h - TOP - STATUS - 8.0), Act::LabRailGrip);
+    }
     let small = rail_icons(f);
-    let (toggle_label, toggle_icon) = rail_toggle(small);
-    let items = [(toggle_label, toggle_icon, Act::RailToggle), ("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)];
+    let (toggle_label, toggle_icon) = if f.ui.lab_pin { ("Solo icone", ICON_SOLO_ICONE) } else { ("Tieni aperta", ICON_FISSA) };
+    let items = [(toggle_label, toggle_icon, Act::LabRailPin), ("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)];
     for (k, (label, icon, act)) in items.into_iter().enumerate() {
-        let r = (12.0, f.h - PAD - STATUS - 132.0 + k as f32 * 44.0, rail_w(f) - 24.0, 40.0);
+        let r = (12.0, f.h - PAD - STATUS - 132.0 + k as f32 * 44.0, rw - 24.0, 40.0);
         let t = f.hover_t(&act, true);
         if t > 0.01 {
             f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, WHITE, 0.07 * t);
         }
         if small {
             f.icon(icon, r.0 + (r.2 - 22.0) / 2.0, r.1 + 9.0, 22.0, LABS_MUTED);
-            rail_tip(f, r, &act, label);
+            if f.ui.lab_pin {
+                rail_tip(f, r, &act, label);
+            }
         } else {
             f.icon(icon, r.0 + 14.0, r.1 + 9.0, 22.0, LABS_MUTED);
             f.p.text(label, r.0 + 50.0, r.1, r.2 - 56.0, r.3, 16.0, SANS, LABS_MUTED, Align::Left);
@@ -454,7 +508,9 @@ fn rail_item(f: &mut Frame, y: f32, step: f32, lab: Lab, label: &str, on: bool, 
     let is = ts * 26.0 / 37.0;
     f.icon(lab_icon(lab), tx + (ts - is) / 2.0, ty + (ts - is) / 2.0, is, WHITE);
     if small {
-        rail_tip(f, r, &act, label);
+        if f.ui.lab_pin {
+            rail_tip(f, r, &act, label);
+        }
         f.focus_ring(r, 12.0, &act);
         f.hit(r, act);
         return;
@@ -482,33 +538,288 @@ fn rail_item(f: &mut Frame, y: f32, step: f32, lab: Lab, label: &str, on: bool, 
 pub fn draw(f: &mut Frame, app: &App) {
     frame(f, app);
     status_bar(f, app);
-    let rail = rail_w(f);
-    let area = (rail, TOP, f.w - rail - PAD, f.h - TOP - PAD - STATUS);
+    // Senza barra («Solo l'immagine») il centro lascia lo stesso margine anche a sinistra.
+    let base = rail_base(f.ui).max(PAD);
+    let area = (base, TOP, f.w - base - PAD, f.h - TOP - PAD - STATUS);
+    GEOM.with(|g| g.set(Geom { centro: area, ..Geom::default() }));
     if app.lavori_aperti {
         lavori_page(f, app, area);
+    } else {
+        match app.lab {
+            Lab::Home if app.files.is_empty() => home(f, app, area),
+            // «Detta dal vivo»: il foglio e il suo pannello, a colonne come prima (il bordo si trascina).
+            Lab::Trascrivi if app.dett.vivo => {
+                let side = side_w(f, area.2);
+                let stage = (area.0, area.1, area.2 - side - PAD, area.3);
+                let panel = (area.0 + area.2 - side, area.1, side, area.3);
+                super::dettato::draw(f, app, stage, panel);
+                grip(f, (stage.0 + stage.2 - 2.0, area.1 + 8.0, PAD + 4.0, area.3 - 16.0), Act::LabSideGrip);
+            }
+            Lab::Referti | Lab::Trascrivi => page(f, app, area),
+            _ => spazio(f, app, area),
+        }
+    }
+    rail(f, app);
+}
+
+// ---- Più spazio all'immagine: il file prende tutto il centro e i comandi galleggiano sopra ----
+
+/// La barra in cima al pannello delle opzioni (si prende per spostarlo).
+pub(crate) const BAR: f32 = 36.0;
+/// Il pannello fluttuante: quanto si allarga al massimo, quanto è basso al minimo, e ridotto al pulsante.
+pub(crate) const FLOAT_W_MAX: f32 = 720.0;
+pub(crate) const FLOAT_H_MIN: f32 = 200.0;
+const MINI_H: f32 = BAR + 66.0;
+/// Vicino a un bordo il pannello ci si attacca.
+pub(crate) const AGGANCIO: f32 = 18.0;
+
+/// Le misure dell'ultimo fotogramma che servono al mouse: il centro, il pannello, il vetrino e la panoramica.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) struct Geom {
+    pub centro: R,
+    pub pannello: Option<R>,
+    pub mappa: Option<R>,
+}
+
+thread_local! {
+    static GEOM: std::cell::Cell<Geom> = std::cell::Cell::new(Geom::default());
+}
+
+pub(crate) fn geom() -> Geom {
+    GEOM.with(|g| g.get())
+}
+
+pub(super) fn geom_mappa(r: R) {
+    geom_set(|g| g.mappa = Some(r));
+}
+
+fn geom_set(fun: impl FnOnce(&mut Geom)) {
+    GEOM.with(|g| {
+        let mut v = g.get();
+        fun(&mut v);
+        g.set(v);
+    });
+}
+
+/// «x,y,l,a» delle Impostazioni → la posizione del pannello (vuoto o rovinato = al suo posto).
+pub(crate) fn float_da_testo(s: &str) -> Option<(f32, f32, f32, f32)> {
+    let v: Vec<f32> = s.split(',').filter_map(|t| t.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).collect();
+    match v[..] {
+        [x, y, w, h] => Some((x, y, w, h.max(0.0))),
+        _ => None,
+    }
+}
+
+pub(crate) fn float_in_testo(v: Option<(f32, f32, f32, f32)>) -> String {
+    v.map(|(x, y, w, h)| format!("{},{},{},{}", x.round(), y.round(), w.round(), h.round())).unwrap_or_default()
+}
+
+/// Dove sta il pannello fluttuante dentro il centro `c`: al suo posto (in alto a destra, alto fin giù) o
+/// dove lo si è portato, sempre tutto dentro.
+pub(crate) fn fluttua(ui: &UiState, c: R) -> R {
+    let wmax = FLOAT_W_MAX.min(c.2 - 2.0 * PAD).max(SIDE_MIN);
+    let (fx, fy, fw, fh) = ui.lab_float.unwrap_or((f32::NAN, PAD, SIDE, 0.0));
+    let w = fw.clamp(SIDE_MIN, wmax);
+    let x = if fx.is_nan() { c.2 - PAD - w } else { fx }.clamp(PAD.min(c.2 - w), (c.2 - PAD - w).max(PAD));
+    let basso = if ui.lab_pmin { MINI_H } else { FLOAT_H_MIN };
+    let y = fy.clamp(PAD.min(c.3 - basso), (c.3 - PAD - basso).max(PAD));
+    let full = (c.3 - PAD - y).max(basso);
+    let h = if ui.lab_pmin { MINI_H } else if fh <= 0.0 { full } else { fh.clamp(FLOAT_H_MIN.min(full), full) };
+    (c.0 + x, c.1 + y, w, h)
+}
+
+/// Il centro con il file e, sopra, i comandi: il pannello (fluttuante o agganciato), la pillola in alto a
+/// sinistra, i file in coda in basso.
+fn spazio(f: &mut Frame, app: &App, area: R) {
+    let home = app.lab == Lab::Home;
+    let solo = f.ui.lab_solo;
+    if f.ui.lab_dock && !solo {
+        // Agganciato: la colonna di sempre a destra, con la sua barra in cima.
+        let side = side_w(f, area.2);
+        let stage = (area.0, area.1, area.2 - side - PAD, area.3);
+        let panel = (area.0 + area.2 - side, area.1, side, area.3);
+        geom_set(|g| g.pannello = Some(panel));
+        stage_draw(f, app, stage, None);
+        pannello(f, app, panel, home);
+        grip(f, (stage.0 + stage.2 - 2.0, area.1 + 8.0, PAD + 4.0, area.3 - 16.0), Act::LabSideGrip);
         return;
     }
-    let side = side_w(f, area.2);
-    let stage = (area.0, area.1, area.2 - side - PAD, area.3);
-    let panel = (area.0 + area.2 - side, area.1, side, area.3);
-    match app.lab {
-        Lab::Home if app.files.is_empty() => home(f, app, area),
-        Lab::Home => {
-            stage_draw(f, app, stage);
-            file_card(f, app, panel);
+    let panel = (!solo && !f.ui.lab_phide).then(|| fluttua(f.ui, area));
+    geom_set(|g| g.pannello = panel);
+    stage_draw(f, app, area, panel);
+    if solo {
+        return;
+    }
+    match panel {
+        Some(r) => pannello(f, app, r, home),
+        None => riapri(f, app, area, home),
+    }
+}
+
+/// Il pannello con la sua barra: «Opzioni» e il file, e i pulsanti riduci, aggancia, rimetti com'era, nascondi.
+fn pannello(f: &mut Frame, app: &App, r: R, home: bool) {
+    let pal = f.pal;
+    let (deep, bright) = colors(app);
+    let float = !f.ui.lab_dock;
+    let mini = f.ui.lab_pmin;
+    let preso = f.ui.drag.as_ref().is_some_and(|d| matches!(d.0, Act::LabPanMove | Act::LabPanSize(_)));
+    if float {
+        f.p.shadow(r.0, r.1, r.2, r.3, 16.0, if preso { 28.0 } else { 20.0 }, if preso { 0.6 } else { 0.42 }, 10.0);
+    }
+    // Sotto tutto il pannello niente arriva all'immagine (né il trascinamento né la rotella).
+    f.hit(r, Act::Nothing);
+    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+    // La barra: un velo del colore della pagina, i puntini da prendere, il nome.
+    f.p.push_clip(r.0, r.1, r.2, BAR);
+    f.p.rrect_vgrad(r.0, r.1, r.2, BAR + 16.0, 16.0, mix(bright, WHITE, 0.7), mix(bright, WHITE, 0.84));
+    f.p.pop_clip();
+    f.p.fill(r.0, r.1 + BAR - 1.0, r.2, 1.0, pal.border);
+    let ink = mix(deep, (0, 0, 0), 0.3);
+    let tasti: [(&str, &str, Act); 4] = [
+        (if mini { ICON_APRI } else { ICON_RIDUCI }, if mini { "Apri tutto il pannello" } else { "Riduci: resta solo il pulsante" }, Act::LabPanMin),
+        (if float { ICON_AGGANCIA } else { ICON_STACCA }, if float { "Aggancia a destra, come colonna" } else { "Stacca: il pannello galleggia sopra l'immagine" }, Act::LabPanDock),
+        (ic::REFRESH, "Rimetti com'era: in alto a destra, misura di partenza", Act::LabPanReset),
+        (ic::CLOSE, "Nascondi il pannello (si riapre con «Opzioni» o col tasto O)", Act::LabPanHide),
+    ];
+    let mut bx = r.0 + r.2 - 6.0;
+    let mut tips = Vec::new();
+    for (icon, tip, act) in tasti.into_iter().rev() {
+        bx -= 28.0;
+        let b = (bx, r.1 + 4.0, 28.0, 28.0);
+        let t = f.hover_t(&act, true);
+        if t > 0.01 {
+            f.p.shadow(b.0, b.1, b.2, b.3, 8.0, 3.0, 0.12 * t, 1.0);
+            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, WHITE, t);
         }
-        Lab::Trascrivi if app.dett.vivo => super::dettato::draw(f, app, stage, panel),
-        Lab::Referti | Lab::Trascrivi => page(f, app, area),
-        _ => {
-            stage_draw(f, app, stage);
-            side_panel(f, app, panel);
+        f.icon(icon, b.0 + 6.0, b.1 + 6.0, 16.0, pal.text);
+        f.focus_ring(b, 8.0, &act);
+        tips.push((b, act.clone(), tip));
+        f.hit(b, act);
+    }
+    let gx = r.0 + 10.0;
+    for (dx, dy) in [(0.0, 0.0), (6.0, 0.0), (0.0, 6.0), (6.0, 6.0), (0.0, 12.0), (6.0, 12.0)] {
+        f.p.disc_a(gx + 3.0 + dx, r.1 + 12.0 + dy, 1.6, ink, 0.8);
+    }
+    f.p.text("Opzioni", gx + 18.0, r.1, 80.0, BAR, 14.5, BOLD, ink, Align::Left);
+    let ow = f.measure("Opzioni", 14.5, BOLD);
+    let vis = app.visible();
+    let nome = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied()).and_then(|i| app.files[i].path.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let nx = gx + 18.0 + ow + 8.0;
+    let nw = bx - 6.0 - nx;
+    if nw > 30.0 && !nome.is_empty() {
+        let n = crate::i18n::lit(&f.p.ellipsize(&crate::i18n::lit(&nome), 13.0, SEMI, nw));
+        f.p.text(&n, nx, r.1, nw, BAR, 13.0, SEMI, pal.muted, Align::Left);
+    }
+    // La barra si prende per spostare il pannello (fluttuante); il doppio clic lo riduce o lo riapre.
+    f.hit_kind((r.0, r.1, bx - r.0 - 2.0, BAR), if float { Act::LabPanMove } else { Act::LabPanMin }, if float { crate::ui::core::HitKind::Slider } else { crate::ui::core::HitKind::Button });
+    let body = (r.0, r.1 + BAR, r.2, r.3 - BAR);
+    if mini {
+        let go = (r.0 + 12.0, body.1 + 10.0, r.2 - 24.0, 46.0);
+        if home {
+            mini_home(f, app, go);
+        } else {
+            go_button(f, app, go, deep);
+        }
+    } else if home {
+        file_card(f, app, body);
+    } else {
+        side_panel(f, app, body);
+    }
+    // I bordi da prendere per allargare e allungare: sinistra, destra, sotto e i due angoli in basso.
+    if float && !mini {
+        let k = crate::ui::core::HitKind::Slider;
+        let (x0, y0, w, h) = r;
+        // Larghi: metà dentro e metà fuori dal bordo, così non si manca di un pixel (e fuori non si prende
+        // l'immagine sotto per sbaglio).
+        let (fuori, dentro, ang) = (11.0, 8.0, 22.0);
+        let spes = fuori + dentro;
+        for (zona, lati) in [
+            ((x0 - fuori, y0 + 16.0, spes, h - 16.0 - ang), 1u8),
+            ((x0 + w - dentro, y0 + 16.0, spes, h - 16.0 - ang), 2),
+            ((x0 + ang, y0 + h - dentro, w - 2.0 * ang, spes), 4),
+            ((x0 - fuori, y0 + h - ang, ang + fuori, ang + fuori), 5),
+            ((x0 + w - ang, y0 + h - ang, ang + fuori, ang + fuori), 6),
+        ] {
+            let act = Act::LabPanSize(lati);
+            let caldo = f.hovered(&act) || f.ui.drag.as_ref().is_some_and(|d| d.0 == act);
+            if caldo {
+                match lati {
+                    1 => f.p.rrect(x0 + 2.0, y0 + h * 0.4, 4.0, h * 0.2, 2.0, Some(deep), None),
+                    2 => f.p.rrect(x0 + w - 6.0, y0 + h * 0.4, 4.0, h * 0.2, 2.0, Some(deep), None),
+                    4 => f.p.rrect(x0 + w * 0.4, y0 + h - 6.0, w * 0.2, 4.0, 2.0, Some(deep), None),
+                    _ => {}
+                }
+            }
+            f.hit_kind(zona, act, k);
+        }
+        // Il segno nell'angolo in basso a destra.
+        let c = mix(deep, (0xBB, 0xBB, 0xBB), 0.45);
+        f.p.fill(x0 + w - 7.0, y0 + h - 14.0, 2.5, 9.0, c);
+        f.p.fill(x0 + w - 14.0, y0 + h - 7.0, 9.5, 2.5, c);
+    }
+    if float {
+        f.p.rrect_line(r.0, r.1, r.2, r.3, 16.0, if preso { bright } else { WHITE }, if preso { 2.0 } else { 1.0 }, if preso { 1.0 } else { 0.5 }, None);
+    }
+    for (b, act, tip) in tips {
+        if f.hovered(&act) {
+            f.tip = Some((b, tip.to_string()));
         }
     }
-    // Il bordo del pannello, tra il file e i comandi: si trascina per dare più spazio all'uno o agli altri.
-    let pagina_intera = matches!(app.lab, Lab::Referti) || (app.lab == Lab::Trascrivi && !app.dett.vivo);
-    if !(app.lab == Lab::Home && app.files.is_empty()) && !pagina_intera {
-        grip(f, (stage.0 + stage.2 - 2.0, area.1 + 8.0, PAD + 4.0, area.3 - 16.0), Act::LabSideGrip);
+}
+
+/// Ridotto, in «Inizio» con un file: invece del pulsante, la prima cosa da fare con quel file.
+fn mini_home(f: &mut Frame, app: &App, r: R) {
+    let pal = f.pal;
+    let n = app.visible().len();
+    let t = if n == 1 { tt("1 file in coda: scegli che cosa farne") } else { tt(&format!("{n} file in coda: scegli che cosa farne")) };
+    f.p.text(&t, r.0, r.1, r.2, r.3, 14.0, SEMI, pal.muted, Align::Center);
+}
+
+/// Il pannello nascosto: in alto a destra «Opzioni» (tasto O) per riaprirlo e, sotto, il pulsante del lavoro.
+fn riapri(f: &mut Frame, app: &App, area: R, home: bool) {
+    let pal = f.pal;
+    let label = "Opzioni";
+    let lw = f.measure(label, 15.0, BOLD);
+    let w = lw + 92.0;
+    let b = (area.0 + area.2 - PAD - w, area.1 + PAD, w, 44.0);
+    let act = Act::LabPanShow;
+    let t = f.hover_t(&act, true);
+    f.p.shadow(b.0, b.1, b.2, b.3, 14.0, 16.0 + 4.0 * t, 0.6, 8.0);
+    f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 14.0, WHITE, (0xEF, 0xEA, 0xF5));
+    f.p.rrect_line(b.0, b.1, b.2, b.3, 14.0, WHITE, 1.0, 0.6, None);
+    f.icon(ICON_OPZIONI, b.0 + 14.0, b.1 + 12.0, 20.0, pal.text);
+    f.p.text(label, b.0 + 42.0, b.1, lw + 4.0, b.3, 15.0, BOLD, pal.text, Align::Left);
+    tasto(f, "O", b.0 + 42.0 + lw + 10.0, b.1 + 12.0, true);
+    f.focus_ring(b, 14.0, &act);
+    f.hit(b, act);
+    if !home && !app.visible().is_empty() {
+        let (deep, _) = colors(app);
+        let gw = (f.measure(&go_label_labs(app), 16.0, BOLD) + 80.0).clamp(220.0, 420.0);
+        go_button(f, app, (area.0 + area.2 - PAD - gw, b.1 + b.3 + 8.0, gw, 46.0), deep);
     }
+}
+
+/// Il tasto da premere, disegnato come un tastino: «Tab», «O».
+fn tasto(f: &mut Frame, k: &str, x: f32, y: f32, chiaro: bool) -> f32 {
+    let w = f.measure(&crate::i18n::lit(k), 11.0, BOLD) + 12.0;
+    if chiaro {
+        f.p.rrect(x, y, w, 20.0, 5.0, Some((0xE4, 0xDC, 0xEE)), Some(((0xCF, 0xC4, 0xDC), 1.0)));
+        f.p.text(&crate::i18n::lit(k), x, y, w, 20.0, 11.0, BOLD, f.pal.text, Align::Center);
+    } else {
+        f.p.rrect_a(x, y + 1.0, w, 20.0, 5.0, (0, 0, 0), 0.4);
+        f.p.rrect_a(x, y, w, 20.0, 5.0, WHITE, 0.14);
+        f.p.rrect_line(x, y, w, 20.0, 5.0, WHITE, 1.0, 0.2, None);
+        f.p.text(&crate::i18n::lit(k), x, y, w, 20.0, 11.0, BOLD, LABS_INK, Align::Center);
+    }
+    w
+}
+
+/// Una pillola scura che galleggia sopra l'immagine (sfocatura finta: scuro quasi pieno, filo chiaro in alto).
+pub(super) fn pillola(f: &mut Frame, r: R, raggio: f32) {
+    f.p.shadow(r.0, r.1, r.2, r.3, raggio, 18.0, 0.5, 8.0);
+    f.p.rrect_a(r.0, r.1, r.2, r.3, raggio, (22, 15, 30), 0.88);
+    f.p.rrect_line(r.0, r.1, r.2, r.3, raggio, WHITE, 1.0, 0.1, None);
+    f.hit(r, Act::Nothing);
 }
 
 /// «Firma e manda referti» e «Trascrivi e riassumi»: le pagine di Cedro su una scheda chiara.
@@ -895,9 +1206,66 @@ fn home(f: &mut Frame, app: &App, area: R) {
 }
 
 /// Il centro: il file scelto, grande, sopra l'alone dei suoi colori; sotto, la striscia dei file in coda.
-pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R) {
+/// La parte del centro che il pannello non copre (per i dati e i documenti, che non si spostano a mano).
+fn libera(r: R, panel: Option<R>) -> R {
+    let Some(p) = panel else { return r };
+    // Un pannello basso (ridotto al pulsante) non toglie posto: ci si passa sotto.
+    if p.3 < r.3 * 0.45 {
+        return r;
+    }
+    // Solo un pannello appoggiato a un lato toglie quel lato; portato in mezzo galleggia sopra l'immagine,
+    // che resta intera sotto (altrimenti «Intero» la rimpicciolirebbe nella striscia accanto).
+    let destra = p.0 + p.2 >= r.0 + r.2 - PAD - 8.0;
+    let sinistra = p.0 <= r.0 + PAD + 8.0;
+    let l = if destra {
+        (r.0, r.1, p.0 - PAD - r.0, r.3)
+    } else if sinistra {
+        (p.0 + p.2 + PAD, r.1, r.0 + r.2 - p.0 - p.2 - PAD, r.3)
+    } else {
+        return r;
+    };
+    if l.2 < 260.0 {
+        r
+    } else {
+        l
+    }
+}
+
+/// Dove sta una striscia alta `h` a partire da `y` (l'elenco in basso, la pillola in alto) con il pannello
+/// sopra: se lo tocca, a sinistra o a destra del pannello se lì ci sta (almeno `min` punti), altrimenti larga
+/// tutto e il pannello le passa sopra. Restituisce x e larghezza.
+fn accanto(r: R, panel: Option<R>, y: f32, h: f32, min: f32) -> (f32, f32) {
+    let tutta = (r.0 + PAD, r.2 - 2.0 * PAD);
+    let Some(p) = panel else { return tutta };
+    if p.1 >= y + h || p.1 + p.3 <= y {
+        return tutta;
+    }
+    let sx = p.0 - PAD - (r.0 + PAD);
+    let dx = r.0 + r.2 - PAD - (p.0 + p.2 + PAD);
+    if sx >= min {
+        (r.0 + PAD, sx)
+    } else if dx >= min {
+        (p.0 + p.2 + PAD, dx)
+    } else {
+        tutta
+    }
+}
+
+/// L'altezza dell'elenco fluttuante: l'intestazione e fino a quattro righe, poi scorre.
+fn lista_h(n: usize, avail: f32) -> f32 {
+    (LIST_HEAD + LIST_ROW * n.clamp(1, 4) as f32 + 10.0).min((avail * 0.42).max(LIST_HEAD + LIST_ROW + 10.0))
+}
+
+/// La striscia delle miniature, fluttuante.
+const STRIP_F: f32 = 62.0;
+
+/// Il centro: il file grande quanto c'è posto, e sopra di lui (fluttuanti) la pillola con il nome e «Solo
+/// l'immagine», la panoramica del vetrino e i file in coda in basso a sinistra. `panel` è il pannello che
+/// galleggia sopra (i file in coda e i dati si tengono alla sua sinistra).
+pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
     let vis = app.visible();
     let sel = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied());
+    let solo = f.ui.lab_solo;
     f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(LABS_STAGE), None);
     // Il file di uno strumento (lettore di piastre, qPCR…) non ha un'immagine: si vede la sua piastra.
     let strum = app.strum_corrente().filter(|(j, _)| Some(*j) == sel);
@@ -907,6 +1275,7 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R) {
     // E una corsa di elettroforesi: l'elettroferogramma e il gel.
     let elet = app.elet_corrente().filter(|(j, _)| Some(*j) == sel);
     let dati = strum.is_some() || cito.is_some() || seq.is_some() || elet.is_some();
+    let free = libera(r, panel);
     if let Some(img) = sel.filter(|_| !dati).and_then(|i| halo(app, i)) {
         f.p.image(&img, r.0, r.1, r.2, r.3, 16.0, Fit::Cover);
         // Una pagina bianca abbaglierebbe: più il file è chiaro, più l'alone si spegne.
@@ -916,28 +1285,109 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R) {
         // Senza file il fondo prende appena il colore della pagina, invece di restare un buco nero.
         let (_, bright) = colors(app);
         f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.84), mix(bright, LABS_STAGE, 0.95));
-        empty(f, app, (r.0 + 28.0, r.1 + 28.0, r.2 - 56.0, r.3 - 56.0));
+        empty(f, app, (free.0 + 28.0, free.1 + 28.0, free.2 - 56.0, free.3 - 56.0));
         return;
     };
-    // Sotto l'anteprima i file: elenco a tabella (come in Esplora file) o la striscia di miniature.
-    let low = if app.lab_miniature { STRIP } else { list_h(vis.len(), r.3) };
-    let area = (r.0 + 18.0, r.1 + 18.0, r.2 - 36.0, r.3 - 18.0 - low);
+    // In basso i file in coda: elenco a tabella (come in Esplora file) o la striscia di miniature.
+    let low = if solo {
+        0.0
+    } else if app.lab_miniature {
+        STRIP_F
+    } else {
+        lista_h(vis.len(), r.3)
+    };
+    // Sopra la pillola con il nome, sotto i file in coda: in mezzo il file.
+    let top = if solo { 12.0 } else { 56.0 };
+    let bottom = if solo { 12.0 } else { low + 24.0 };
+    let area = (free.0 + 18.0, r.1 + top, free.2 - 36.0, r.3 - top - bottom);
     if dati {
         let (_, bright) = colors(app);
         f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.84), mix(bright, LABS_STAGE, 0.95));
     }
+    let vetro = !dati && app.vetrino.as_ref().is_some_and(|v| v.path == app.files[i].path && v.misure().is_some());
     match (&strum, &cito, &seq) {
         _ if elet.is_some() => super::elettroforesi::stage(f, app, i, &elet.as_ref().unwrap().1, area),
         (Some((_, l)), _, _) => super::strumenti::stage(f, app, i, l, area),
         (_, Some((_, c)), _) => super::citometria::stage(f, app, c, area),
         (_, _, Some((_, s))) => super::sequenze::stage(f, app, s, area),
+        // Il vetrino prende tutto il centro, da bordo a bordo: si sposta e si ingrandisce a mano.
+        _ if vetro => {
+            if let Some(v) = &app.vetrino {
+                // «Intero» e il centro dello zoom stanno nella parte che il pannello e l'elenco non coprono.
+                let giu = if solo { 0.0 } else { low + PAD };
+                let zona = (free.0 + PAD, r.1 + PAD, free.2 - 2.0 * PAD, r.3 - 2.0 * PAD - giu);
+                super::vetrino::vetro(f, app, i, v, r, zona);
+            }
+        }
         _ => viewer(f, app, i, area),
     }
-    if app.lab_miniature {
-        strip(f, app, (r.0, r.1 + r.3 - STRIP, r.2, STRIP), &vis, i);
+    let ly = r.1 + r.3 - PAD - low;
+    // L'elenco ha intestazione e colonne: sotto i 600 punti non si legge più, meglio largo sotto il pannello.
+    let (lx, lw) = accanto(r, panel, ly, low, if app.lab_miniature { 300.0 } else { 600.0 });
+    let lista = (lx, ly, lw, low);
+    if vetro {
+        if let Some(v) = &app.vetrino {
+            let (mx, _) = accanto(r, panel, r.1 + 56.0, 280.0, 260.0);
+            super::vetrino::sopra(f, app, i, v, r, mx - PAD + 12.0, if solo { r.1 + r.3 - PAD } else { lista.1 - 10.0 });
+        }
     } else {
-        file_table(f, app, (r.0, r.1 + r.3 - low, r.2, low), &vis, i);
+        geom_set(|g| g.mappa = None);
     }
+    let (px, pw) = accanto(r, panel, r.1 + PAD, 38.0, 260.0);
+    pillola_nome(f, app, i, (px, r.1 + PAD, pw), vetro);
+    if solo {
+        return;
+    }
+    if app.lab_miniature {
+        pillola(f, lista, 14.0);
+        strip(f, app, lista, &vis, i);
+    } else {
+        f.p.shadow(lista.0, lista.1, lista.2, lista.3, 16.0, 18.0, 0.5, 8.0);
+        f.hit(lista, Act::Nothing);
+        file_table(f, app, lista, &vis, i);
+    }
+}
+
+/// In alto a sinistra, sopra il file: che file è e «Solo l'immagine» (Tab), o «Torna ai pannelli».
+fn pillola_nome(f: &mut Frame, app: &App, i: usize, r: (f32, f32, f32), vetro: bool) {
+    let (x, y, max_w) = r;
+    let h = 38.0;
+    let solo = f.ui.lab_solo;
+    let foto = vetro || app.files[i].kind == Kind::Image;
+    let label = if solo { "Torna ai pannelli" } else if foto { "Solo l'immagine" } else { "Solo l'anteprima" };
+    let lw = f.measure(label, 13.0, BOLD);
+    let kw = f.measure(&crate::i18n::lit("Tab"), 11.0, BOLD) + 12.0;
+    let bw = 12.0 + 17.0 + 7.0 + lw + 8.0 + kw + 6.0;
+    let kind = tt(if vetro { "Vetrino" } else { kind_label(app, i) });
+    let kwid = f.measure(&kind, 12.5, BOLD) + 16.0;
+    let nome = app.files[i].path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let room = (max_w - bw - kwid - 28.0).min(300.0);
+    let nome = if solo || room < 60.0 { String::new() } else { f.p.ellipsize(&crate::i18n::lit(&nome), 13.5, SEMI, room) };
+    let nw = if nome.is_empty() { 0.0 } else { f.measure(&crate::i18n::lit(&nome), 13.5, SEMI) + 12.0 };
+    let show_kind = !solo && room >= 60.0;
+    let w = 5.0 + if show_kind { kwid + 6.0 + nw } else { 0.0 } + bw + 5.0;
+    pillola(f, (x, y, w, h), h / 2.0);
+    let mut cx = x + 5.0;
+    if show_kind {
+        let (deep, bright) = colors(app);
+        f.p.rrect_vgrad(cx, y + 6.0, kwid, h - 12.0, (h - 12.0) / 2.0, bright, deep);
+        f.p.text(&kind, cx, y + 6.0, kwid, h - 12.0, 12.5, BOLD, WHITE, Align::Center);
+        cx += kwid + 6.0;
+        if nw > 0.0 {
+            f.p.text(&crate::i18n::lit(&nome), cx, y, nw, h, 13.5, SEMI, LABS_INK, Align::Left);
+            cx += nw;
+        }
+    }
+    let b = (cx, y + 5.0, bw, h - 10.0);
+    let act = Act::LabSolo;
+    let t = f.hover_t(&act, true);
+    f.p.rrect_a(b.0, b.1, b.2, b.3, b.3 / 2.0, WHITE, 0.07 + 0.08 * t);
+    f.p.rrect_line(b.0, b.1, b.2, b.3, b.3 / 2.0, WHITE, 1.0, 0.18, None);
+    f.icon(ICON_SOLO, b.0 + 12.0, b.1 + (b.3 - 17.0) / 2.0, 17.0, LABS_INK);
+    f.p.text(label, b.0 + 36.0, b.1, lw + 4.0, b.3, 13.0, BOLD, LABS_INK, Align::Left);
+    tasto(f, "Tab", b.0 + 36.0 + lw + 8.0, b.1 + (b.3 - 20.0) / 2.0, false);
+    f.focus_ring(b, b.3 / 2.0, &act);
+    f.hit(b, act);
 }
 
 /// Il tipo del file nella colonna «Tipo»: per il laboratorio prima di tutto (vetrino, DICOM, strumento).
@@ -976,13 +1426,6 @@ fn kind_label(app: &App, i: usize) -> &'static str {
         Kind::Sequenza => "Sequenza",
         Kind::Other => "Altro",
     }
-}
-
-/// L'altezza dell'elenco dei file: l'intestazione e fino a `LIST_ROWS` righe, poi scorre.
-/// Con la finestra alta (o massimizzata) l'elenco si allunga fino a un terzo dello spazio.
-fn list_h(n: usize, avail: f32) -> f32 {
-    let fit = ((avail * 0.36 - LIST_HEAD - 10.0) / LIST_ROW).floor().max(0.0) as usize;
-    LIST_HEAD + LIST_ROW * n.clamp(1, LIST_ROWS.max(fit)) as f32 + 10.0
 }
 
 /// «Elenco | Miniature»: come vedere i file in coda. Restituisce la x a sinistra del selettore.
@@ -1031,7 +1474,7 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
         f.hit((x - 7.0, y - 7.0, 32.0, 32.0), act);
     };
     cb(f, x0 + 2.0, hy + 6.0, all, Act::CheckAll);
-    let head = if vis.len() == 1 { tt(&format!("{n_on} scelto su 1")) } else { tt(&format!("{n_on} scelti su {}", vis.len())) };
+    let head = if vis.len() == 1 { tt(&format!("{n_on} scelto su 1")) } else if n_on == 1 { tt(&format!("{n_on} scelto su {}", vis.len())) } else { tt(&format!("{n_on} scelti su {}", vis.len())) };
     f.p.text("File", x0 + 32.0, hy, 60.0, 30.0, 15.0, BOLD, LABS_INK, Align::Left);
     let fw = f.measure("File", 15.0, BOLD);
     f.p.text(&head, x0 + 32.0 + fw + 10.0, hy, 160.0, 30.0, 13.5, SANS, LABS_MUTED, Align::Left);
@@ -1255,7 +1698,10 @@ pub(super) fn viewer(f: &mut Frame, app: &App, i: usize, area: R) {
 /// tutte compaiono le frecce per passare al file prima e dopo.
 fn strip(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
     let (_, bright) = colors(app);
-    let (tw_max, th_max, gap) = (88.0f32, 60.0f32, 10.0f32);
+    // Fluttuante la striscia è più bassa: miniature più piccole, stesso disegno.
+    let th_max = (r.3 - 20.0).clamp(36.0, 60.0);
+    let tw_max = (th_max * 88.0 / 60.0).round();
+    let gap = if th_max < 50.0 { 6.0 } else { 10.0 };
     let th = th_max;
     let y = r.1 + (r.3 - th) / 2.0;
     let count = if vis.len() == 1 { "1 file".to_string() } else { format!("{} file", vis.len()) };
@@ -1422,17 +1868,18 @@ fn riconosciuto_testo(app: &App) -> Option<(String, String)> {
 fn panel_head(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
     let pal = f.pal;
     let (deep, bright) = colors(app);
-    f.p.rrect_vgrad(x, y, 32.0, 32.0, 9.0, bright, deep);
-    f.icon(lab_icon(app.lab), x + 6.0, y + 6.0, 20.0, WHITE);
-    f.text(app.lab.name(), x + 44.0, y, w - 44.0, 32.0, 20.0, BOLD, pal.text);
-    let mut h = 40.0;
+    f.p.shadow(x, y + 2.0, 24.0, 24.0, 7.0, 3.0, 0.18, 1.0);
+    f.p.rrect_vgrad(x, y + 2.0, 24.0, 24.0, 7.0, bright, deep);
+    f.icon(lab_icon(app.lab), x + 4.5, y + 6.5, 15.0, WHITE);
+    f.text(app.lab.name(), x + 32.0, y, w - 32.0, 28.0, 16.0, BOLD, pal.text);
+    let mut h = 32.0;
     if let Some((titolo, riga)) = riconosciuto_testo(app) {
-        f.p.disc_a(x + 10.0, y + h + 11.0, 9.0, deep, 1.0);
-        f.icon(ic::CHECK, x + 3.5, y + h + 4.5, 13.0, WHITE);
-        f.text(&titolo, x + 26.0, y + h, w - 26.0, 22.0, 15.0, BOLD, pal.text);
-        h += 23.0;
+        f.p.disc_a(x + 7.0, y + h + 9.0, 7.0, deep, 1.0);
+        f.icon(ic::CHECK, x + 2.0, y + h + 4.0, 10.0, WHITE);
+        f.text(&titolo, x + 20.0, y + h, w - 20.0, 18.0, 13.0, BOLD, pal.text);
+        h += 19.0;
         if !riga.is_empty() {
-            h += f.para(&riga, x + 26.0, y + h, w - 26.0, 13.5, SANS, pal.muted, 1.3, 2) + 2.0;
+            h += f.para(&riga, x + 20.0, y + h, w - 20.0, 12.0, SANS, pal.muted, 1.3, 2) + 1.0;
         }
     }
     let vis = app.visible();
@@ -1445,27 +1892,27 @@ fn panel_head(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
         1 => crate::i18n::lit(&format!("{} · {size}", crate::i18n::tr_string("1 file scelto"))),
         n => crate::i18n::lit(&format!("{} · {size}", crate::i18n::tr_string(&format!("{n} file scelti")))),
     };
-    f.text(&sub, x, y + h + 2.0, w, 22.0, 14.0, SANS, pal.muted);
-    h + 28.0
+    f.text(&sub, x, y + h + 1.0, w, 18.0, 12.5, SANS, pal.muted);
+    h + 24.0
 }
 
 /// Il titolo di un blocco del pannello: il numero nel cerchio del colore della pagina, il nome, a destra una nota.
 pub(super) fn sezione(f: &mut Frame, n: u32, titolo: &str, nota: &str, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
     let pal = f.pal;
-    f.p.disc_a(x + 12.0, y + 14.0, 12.0, deep, 1.0);
-    f.p.text(&crate::i18n::lit(&n.to_string()), x, y + 2.0, 24.0, 24.0, 13.5, BOLD, WHITE, Align::Center);
-    let nw = if nota.is_empty() { 0.0 } else { f.measure(nota, 13.5, SEMI) + 12.0 };
-    f.text(titolo, x + 34.0, y, w - 34.0 - nw, 28.0, 17.0, BOLD, pal.text);
+    f.p.circle(x + 9.5, y + 11.0, 9.5, Some(deep), None);
+    f.p.text(&crate::i18n::lit(&n.to_string()), x, y + 1.5, 19.0, 19.0, 11.0, BOLD, WHITE, Align::Center);
+    let nw = if nota.is_empty() { 0.0 } else { f.measure(nota, 12.0, SEMI) + 10.0 };
+    f.text(titolo, x + 27.0, y, w - 27.0 - nw, 22.0, 14.5, BOLD, pal.text);
     if !nota.is_empty() {
-        f.text_r(nota, (x, y, w, 28.0), 13.5, SEMI, pal.muted);
+        f.text_r(nota, (x, y, w, 22.0), 12.0, SEMI, pal.muted);
     }
-    40.0
+    30.0
 }
 
 /// Il nome di un gruppo di regolazioni, nel colore della pagina.
 pub(super) fn gruppo(f: &mut Frame, titolo: &str, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
-    f.text(titolo, x, y, w, 22.0, 14.0, BOLD, mix(deep, (0, 0, 0), 0.2));
-    28.0
+    f.text(titolo, x, y, w, 18.0, 12.0, BOLD, mix(deep, (0, 0, 0), 0.2));
+    22.0
 }
 
 /// Il segno a sinistra di una riga «Trasforma in»: la sigla del formato su un tassello colorato,
@@ -1479,80 +1926,86 @@ pub(super) enum Segno<'a> {
 /// o il pallino (una sola). Restituisce l'altezza usata, spazio sotto compreso.
 pub(super) fn uscita(f: &mut Frame, x: f32, y: f32, w: f32, segno: Segno, label: &str, hint: &str, on: bool, multi: bool, act: Act, deep: Rgb) -> f32 {
     let pal = f.pal;
-    let (tx, tw) = (x + 74.0, w - 74.0 - 40.0);
-    // Le altezze vere dei testi (anche con i caratteri grandi): la scheda cresce quanto serve.
-    let lab_h = f.p.wrap_height(label, 15.5, SEMI, tw, 15.5 * 1.25, 2);
-    let lr = f.p.wrap_lines(label, 15.5, SEMI, tw, 2).len().max(1);
-    let hint_h = if hint.is_empty() { 0.0 } else { f.p.wrap_height(hint, 13.5, SANS, tw, 13.5 * 1.3, 2) };
-    let h = (10.0 + lab_h + if hint.is_empty() { 0.0 } else { 2.0 + hint_h } + 10.0).max(48.0);
+    // Una riga sola: la sigla, il nome e, se c'è posto, la nota accanto (accorciata con i puntini).
+    let h = 34.0;
     let t = f.hover_t(&act, !on);
     if on {
-        f.p.rrect(x, y, w, h, 11.0, Some(mix(deep, pal.surface, 0.9)), Some((deep, 1.5)));
+        f.p.rrect(x, y, w, h, 9.0, Some(mix(deep, pal.surface, 0.9)), Some((deep, 1.5)));
     } else {
-        f.p.rrect(x, y, w, h, 11.0, Some(pal.surface), Some((mix(pal.border, deep, 0.5 * t), 1.5)));
+        f.p.rrect(x, y, w, h, 9.0, Some(pal.surface), Some((mix(pal.border, deep, 0.5 * t), 1.5)));
     }
     match segno {
         Segno::Sigla(s, c) => {
             let s = crate::i18n::lit(s);
-            f.p.rrect(x + 10.0, y + (h - 24.0) / 2.0, 54.0, 24.0, 6.0, Some(c), None);
-            let size = if s.chars().count() > 4 { 10.5 } else { 11.5 };
-            f.p.text(&s, x + 10.0, y + (h - 24.0) / 2.0, 54.0, 24.0, size, BOLD, WHITE, Align::Center);
+            let (bx, by) = (x + 8.0, y + (h - 20.0) / 2.0);
+            f.p.rrect_vgrad(bx, by, 44.0, 20.0, 5.0, mix(c, WHITE, 0.12), c);
+            let size = if s.chars().count() > 4 { 9.5 } else { 10.0 };
+            f.p.text(&s, bx, by, 44.0, 20.0, size, BOLD, WHITE, Align::Center);
         }
-        Segno::Voce(v) => f.voce_tile(x + 22.0, y + (h - 30.0) / 2.0, 30.0, v),
+        Segno::Voce(v) => f.voce_tile(x + 19.0, y + (h - 22.0) / 2.0, 22.0, v),
     }
-    if hint.is_empty() && lr == 1 {
-        f.text(label, tx, y, tw, h, 15.5, SEMI, pal.text);
+    let (tx, tw) = (x + 60.0, w - 60.0 - 30.0);
+    let lw = f.measure(label, 14.0, SEMI);
+    if lw >= tw || hint.is_empty() {
+        let l = f.p.ellipsize(label, 14.0, SEMI, tw);
+        f.text(&crate::i18n::lit(&l), tx, y, tw, h, 14.0, SEMI, pal.text);
     } else {
-        let ty = y + (h - lab_h - if hint.is_empty() { 0.0 } else { 2.0 + hint_h }) / 2.0;
-        f.para(label, tx, ty, tw, 15.5, SEMI, pal.text, 1.25, 2);
-        if !hint.is_empty() {
-            f.para(hint, tx, ty + lab_h + 2.0, tw, 13.5, SANS, pal.muted, 1.3, 2);
+        f.text(label, tx, y, lw + 4.0, h, 14.0, SEMI, pal.text);
+        let hw = tw - lw - 8.0;
+        if hw > 30.0 {
+            let n = f.p.ellipsize(hint, 12.0, SANS, hw);
+            f.text(&crate::i18n::lit(&n), tx + lw + 8.0, y + 1.0, hw, h, 12.0, SANS, pal.muted);
         }
     }
-    let (mx, my) = (x + w - 32.0, y + (h - 20.0) / 2.0);
+    let (mx, my) = (x + w - 24.0, y + (h - 16.0) / 2.0);
     if multi {
         if on {
-            f.p.rrect(mx, my, 20.0, 20.0, 5.0, Some(deep), None);
-            f.icon(ic::CHECK, mx + 2.0, my + 2.0, 16.0, WHITE);
+            f.p.rrect(mx, my, 16.0, 16.0, 5.0, Some(deep), None);
+            f.icon(ic::CHECK, mx + 2.0, my + 2.0, 12.0, WHITE);
         } else {
-            f.p.rrect(mx, my, 20.0, 20.0, 5.0, Some(pal.surface), Some((mix(pal.border, pal.muted, 0.5), 2.0)));
+            f.p.rrect(mx, my, 16.0, 16.0, 5.0, Some(pal.surface), Some((mix(pal.border, pal.muted, 0.5), 2.0)));
         }
     } else if on {
-        f.p.circle(mx + 10.0, my + 10.0, 10.0, Some(deep), None);
-        f.p.circle(mx + 10.0, my + 10.0, 4.0, Some(WHITE), None);
+        f.p.circle(mx + 8.0, my + 8.0, 8.0, Some(deep), None);
+        f.p.circle(mx + 8.0, my + 8.0, 3.0, Some(WHITE), None);
     } else {
-        f.p.circle(mx + 10.0, my + 10.0, 9.0, Some(pal.surface), Some((mix(pal.border, pal.muted, 0.5), 2.0)));
+        f.p.circle(mx + 8.0, my + 8.0, 7.0, Some(pal.surface), Some((mix(pal.border, pal.muted, 0.5), 2.0)));
     }
-    f.focus_ring((x, y, w, h), 11.0, &act);
+    f.focus_ring((x, y, w, h), 9.0, &act);
+    let sopra = f.hovered(&act);
     f.hit((x, y, w, h), act);
-    h + 6.0
+    // Il nome intero e la nota, sotto il mouse, quando nella riga non ci stanno.
+    if sopra && (lw >= tw || f.measure(hint, 12.0, SANS) > tw - lw - 8.0) && !hint.is_empty() {
+        f.tip = Some(((x + w - 4.0, y, 4.0, h), format!("{} · {}", crate::i18n::tr_string(label), crate::i18n::tr_string(hint))));
+    }
+    h + 4.0
 }
 
 /// Una regolazione sì/no: la levetta a sinistra, il nome e la nota accanto. Tutta la riga si clicca.
 pub(super) fn interruttore(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, hint: &str, on: bool, act: Act, deep: Rgb) -> f32 {
     let pal = f.pal;
-    let (tx, tw) = (x + 52.0, w - 52.0);
-    let nh = if hint.is_empty() { 0.0 } else { f.para(hint, tx, y + 24.0, tw, 13.5, SANS, pal.muted, 1.35, 3) };
-    f.text(label, tx, y - 1.0, tw, 24.0, 15.0, SEMI, pal.text);
-    let h = 24.0 + nh;
+    let (tx, tw) = (x + 42.0, w - 42.0);
+    let nh = if hint.is_empty() { 0.0 } else { f.para(hint, tx, y + 19.0, tw, 12.0, SANS, pal.muted, 1.3, 3) };
+    f.text(label, tx, y - 1.0, tw, 20.0, 13.5, SEMI, pal.text);
+    let h = 20.0 + nh;
     f.hit((x - 4.0, y - 4.0, w + 8.0, h + 6.0), act.clone());
-    f.switch(x, y, 40.0, 24.0, on, act, Some(deep));
-    h + 12.0
+    f.switch(x, y + 1.0, 32.0, 18.0, on, act, Some(deep));
+    h + 8.0
 }
 
 /// Una regolazione a scelte: il nome a sinistra e le scelte accanto, o sotto se non ci stanno.
 pub(super) fn riga_scelte(f: &mut Frame, x: f32, y: f32, w: f32, label: &str, voci: &[(&str, bool, Act)]) -> f32 {
     let pal = f.pal;
-    let col = (w * 0.4).round();
-    let entra = voci.iter().all(|(l, _, _)| f.measure(l, 14.5, SEMI) + 18.0 <= (w - col) / voci.len() as f32);
+    let col = (w * 0.34).round().max(84.0);
+    let entra = voci.iter().all(|(l, _, _)| f.measure(l, 13.0, SEMI) + 16.0 <= (w - col) / voci.len() as f32);
     if entra {
-        f.text(label, x, y, col - 8.0, 38.0, 15.0, SEMI, pal.text);
-        super::strumenti::segmento(f, (x + col, y, w - col, 38.0), voci);
-        48.0
+        f.text(label, x, y, col - 8.0, 32.0, 13.5, SEMI, pal.text);
+        super::strumenti::segmento(f, (x + col, y, w - col, 32.0), voci);
+        40.0
     } else {
-        f.text(label, x, y, w, 24.0, 15.0, SEMI, pal.text);
-        super::strumenti::segmento(f, (x, y + 28.0, w, 38.0), voci);
-        76.0
+        f.text(label, x, y, w, 20.0, 13.5, SEMI, pal.text);
+        super::strumenti::segmento(f, (x, y + 22.0, w, 32.0), voci);
+        62.0
     }
 }
 
@@ -1671,6 +2124,11 @@ pub(crate) fn go_label_labs(app: &App) -> String {
 fn salva_come(app: &App) -> Option<(String, bool, bool)> {
     let vis = app.visible();
     let i = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied())?;
+    // Se il file evidenziato non è tra quelli spuntati, il nome d'esempio è del primo che si convertirà.
+    let presi = app.targets();
+    let todo: Vec<usize> = presi.iter().copied().filter(|&j| !app.is_fresh_done(j)).collect();
+    let dati = app.strum_corrente().is_some() || app.cito_corrente().is_some() || app.seq_corrente().is_some() || app.elet_corrente().is_some();
+    let i = if dati || presi.is_empty() || presi.contains(&i) { i } else { todo.first().or(presi.first()).copied().unwrap_or(i) };
     let file = &app.files[i];
     match file.state {
         FileState::Failed => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), true, false)),
@@ -1847,14 +2305,18 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
 fn side_panel(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
     let (deep, _) = colors(app);
+    // Sotto la barra «Opzioni» il pannello è piatto in alto (la barra ha già gli angoli tondi).
     f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
-    let (x, w) = (r.0 + 24.0, r.2 - 48.0);
-    let mut y = r.1 + 20.0;
+    f.p.fill(r.0, r.1, r.2, 16.0, pal.surface);
+    let (x, w) = (r.0 + 14.0, r.2 - 28.0);
+    let mut y = r.1 + 10.0;
     y += panel_head(f, app, x, y, w);
     f.hline(r.0 + 1.0, y, r.2 - 2.0);
     // A lavoro finito, sotto l'esito, il testo del lavoro da incollare nel quaderno di laboratorio.
     let quaderno = app.lavoro_appena && app.finished() && !app.lavori.is_empty();
-    let foot_h = if quaderno { FOOT + 52.0 } else { FOOT };
+    // Con l'avviso («Fatto: 1 file.») il piede si allunga di una riga: così non copre «Salva come…».
+    // A lavoro finito sotto il pulsante c'è anche «Ricomincia» (e magari il pulsante del quaderno): il piede cresce.
+    let foot_h = FOOT + if app.finished() && !app.busy() { 24.0 } else { 0.0 } + if quaderno { 44.0 } else { 0.0 } + if app.notice.is_some() { AVVISO } else { 0.0 };
     let foot_y = r.1 + r.3 - foot_h;
     let body = (r.0 + 1.0, y + 1.0, r.2 - 2.0, foot_y - y - 1.0);
     if let Some((j, l)) = app.strum_corrente() {
@@ -1867,15 +2329,17 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
         super::elettroforesi::side_body(f, app, j, &c, body, x, w);
     } else {
         super::scrolled(f, body, Scroll::Inspector, |f| {
-            let h = blocchi(f, app, x, body.1 + 16.0, w, deep);
-            h + 16.0 + 18.0
+            let h = blocchi(f, app, x, body.1 + 10.0, w, deep);
+            h + 10.0 + 12.0
         });
     }
     piede(f, app, r, foot_y, x, w, deep, quaderno);
 }
 
 /// L'altezza del piede del pannello: «Salva in» e «Se c'è già», il pulsante, la riga sotto.
-const FOOT: f32 = 228.0;
+const FOOT: f32 = 150.0;
+/// La riga in più del piede quando c'è l'avviso.
+const AVVISO: f32 = 38.0;
 
 /// Il piede fermo del pannello: dove salva e che cosa fa se il file c'è già, il pulsante, e sotto come si
 /// chiamerà quello che esce (o l'esito, o l'avviso).
@@ -1883,38 +2347,44 @@ const FOOT: f32 = 228.0;
 fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb, quaderno: bool) {
     let pal = f.pal;
     f.hline(r.0 + 1.0, foot_y, r.2 - 2.0);
-    let mut fy = foot_y + 14.0;
-    // «Salva in» e «Se c'è già» su due righe: il nome a sinistra, il menu largo accanto (si legge tutto).
-    let col = 104.0f32.min((w * 0.34).round());
-    f.icon(ic::FOLDER, x, fy + 11.0, 16.0, pal.muted);
-    f.text("Salva in", x + 22.0, fy, col - 22.0, 38.0, 14.0, SEMI, pal.muted);
-    super::dest_select(f, app, (x + col, fy, w - col, 38.0), 14.5);
-    fy += 44.0;
-    f.text("Se c'è già", x, fy, col, 38.0, 14.0, SEMI, pal.muted);
-    super::exists_select(f, app, (x + col, fy, w - col, 38.0), 14.5);
-    fy += 52.0;
-    let go = (x, fy, w, 58.0);
+    let mut fy = foot_y + 9.0;
+    // «Salva in» e «Se c'è già» affiancati: il nome piccolo sopra, il menu sotto (si legge tutto).
+    // «Se c'è già» ha parole corte: gli basta la più lunga; il resto va a «Salva in» (la cartella è lunga).
+    let corta = ["Aggiungi -2", "Sostituisci", "Salta", "Chiedi"].iter().map(|t| f.measure(t, 12.5, SANS)).fold(0.0f32, f32::max) + 56.0;
+    let ew = corta.clamp(96.0, ((w - 8.0) / 2.0).floor());
+    let half = (w - 8.0 - ew).floor();
+    f.icon(ic::FOLDER, x, fy + 1.0, 12.0, pal.muted);
+    f.text("Salva in", x + 16.0, fy - 1.0, half - 16.0, 15.0, 11.5, SEMI, pal.muted);
+    f.text("Se c'è già", x + half + 8.0, fy - 1.0, ew, 15.0, 11.5, SEMI, pal.muted);
+    fy += 16.0;
+    super::dest_select(f, app, (x, fy, half, 32.0), 12.5);
+    super::exists_select(f, app, (x + half + 8.0, fy, ew, 32.0), 12.5);
+    fy += 40.0;
+    let go = (x, fy, w, 44.0);
     go_button(f, app, go, deep);
-    let sotto = go.1 + go.3 + 10.0;
-    if !super::notice(f, app, (x - 6.0, sotto, w + 12.0, 44.0), 14.0) {
+    let mut sotto = go.1 + go.3 + 6.0;
+    if super::notice(f, app, (x - 6.0, sotto, w + 12.0, AVVISO - 4.0), 13.0) {
+        sotto += AVVISO;
+    }
+    {
         if app.busy() {
-            super::go_extras(f, app, (go.0, go.1, go.2, go.3 + 4.0), false);
+            super::go_extras(f, app, (go.0, sotto - 6.0 - go.3, go.2, go.3 + 4.0), false);
         } else {
-            let mut righe = 2;
+            let mut righe = 1;
             if app.finished() {
                 // A lavoro finito sotto c'è anche «Ricomincia»: l'esito sta su una riga.
                 righe = 1;
-                super::go_extras(f, app, (go.0, go.1, go.2, go.3 + 26.0), false);
+                super::go_extras(f, app, (go.0, sotto - 6.0 - go.3, go.2, go.3 + 22.0), false);
             }
             if let Some((testo, err, ok)) = salva_come(app) {
                 let c = if err { pal.bad } else if ok { pal.ok } else { pal.muted };
-                f.para(&testo, x, sotto + 2.0, w, 13.5, SANS, c, 1.3, righe);
+                f.para(&testo, x, sotto + 1.0, w, 12.0, SANS, c, 1.3, righe + if err { 1 } else { 0 });
             }
         }
     }
     if quaderno {
         let label = if app.lavoro_appena_copiato { "Copiato" } else { "Copia per il quaderno" };
-        f.button((x, go.1 + go.3 + 62.0, w, 42.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 15.0, Act::QuadernoUltimo);
+        f.button((x, sotto + 58.0, w, 36.0), label, Some(if app.lavoro_appena_copiato { ic::CHECK } else { ic::COPY }), 13.5, Act::QuadernoUltimo);
     }
 }
 
@@ -1989,7 +2459,7 @@ fn blocchi(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
             let vis = app.visible();
             let sel = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied());
             let slide = sel.and_then(|i| app.media_of(&app.files[i].path)).is_some_and(|m| m.slide.is_some());
-            cy += 6.0 + gruppo(f, if slide { "Oppure, per il vetrino" } else { "Oppure" }, x, cy + 6.0, w, deep);
+            cy += 4.0 + gruppo(f, if slide { "Oppure, per il vetrino" } else { "Oppure" }, x, cy + 4.0, w, deep);
             for id in &azioni {
                 let v = app.voce(id);
                 cy += uscita(f, x, cy, w, Segno::Voce(&v), v.label, v.hint, app.action == *id, false, Act::Action(id), deep);
@@ -1997,16 +2467,16 @@ fn blocchi(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
         }
         // Tutte le altre voci del motore per questo file restano nel menu completo; se è scelta una di
         // quelle, il menu la mostra con il suo nome.
-        let r = (x, cy + 4.0, w, 44.0);
+        let r = (x, cy + 2.0, w, 34.0);
         if ids.iter().any(|id| app.action == *id) {
-            f.select(r, "Altri formati e strumenti", Some(ic::MENU), 15.0, Act::FormatMenu);
+            f.select(r, "Altri formati e strumenti", Some(ic::MENU), 13.5, Act::FormatMenu);
         } else {
             let title = super::action_title(app, false);
-            f.select_voce(r, &title, app.action_voce(), 15.0, Act::FormatMenu);
+            f.select_voce(r, &title, app.action_voce(), 13.5, Act::FormatMenu);
         }
-        cy += 4.0 + 44.0 + 6.0;
+        cy += 2.0 + 34.0 + 4.0;
     }
-    cy += 18.0;
+    cy += 12.0;
     // 2 · Regola: le opzioni vere del motore per la voce scelta, a righe.
     cy += sezione(f, 2, "Regola", &nota_regola(app), x, cy, w, deep);
     if modi && app.pdf_mode() == crate::ui::model::PdfMode::Pages {
@@ -2019,15 +2489,40 @@ fn blocchi(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, deep: Rgb) -> f32 {
     // 3 · Altre azioni: le pagine vicine che hanno senso per questo file.
     let altre = altre_azioni(app);
     if !altre.is_empty() {
-        cy += 8.0;
+        cy += 6.0;
         cy += sezione(f, 3, "Altre azioni", "", x, cy, w, deep);
         for (lab, id, hint) in altre {
             let v = app.voce(id);
-            choice_row(f, (x, cy, w, 60.0), &v, lab.name(), hint, false, Act::Lab(lab), lab_colors(lab).0);
-            cy += 68.0;
+            cy += altra(f, (x, cy, w), &v, lab, hint);
         }
     }
     cy - y
+}
+
+/// Una riga di «Altre azioni»: la piastrella della pagina, il nome e, accanto, che cosa fa. Una riga sola.
+fn altra(f: &mut Frame, r: (f32, f32, f32), voce: &voci::Voce, lab: Lab, hint: &str) -> f32 {
+    let pal = f.pal;
+    let (x, y, w) = r;
+    let h = 36.0;
+    let act = Act::Lab(lab);
+    let (deep, bright) = lab_colors(lab);
+    let t = f.hover_t(&act, true);
+    f.p.rrect(x, y, w, h, 9.0, Some(pal.surface), Some((mix(pal.border, deep, 0.55 * t), 1.5)));
+    let _ = voce;
+    f.p.rrect_vgrad(x + 6.0, y + 5.0, 26.0, 26.0, 7.0, bright, deep);
+    f.icon(lab_icon(lab), x + 11.5, y + 10.5, 15.0, WHITE);
+    let name = lab.name();
+    let tw = w - 48.0;
+    let lw = f.measure(name, 13.5, SEMI).min(tw);
+    f.text(name, x + 40.0, y, lw + 4.0, h, 13.5, SEMI, pal.text);
+    let hw = tw - lw - 8.0;
+    if hw > 30.0 && !hint.is_empty() {
+        let n = f.p.ellipsize(hint, 12.0, SANS, hw);
+        f.text(&crate::i18n::lit(&n), x + 40.0 + lw + 8.0, y + 1.0, hw, h, 12.0, SANS, pal.muted);
+    }
+    f.focus_ring((x, y, w, h), 9.0, &act);
+    f.hit((x, y, w, h), act);
+    h + 4.0
 }
 
 /// «Inizio» con un file: che cosa ci si può fare, e in quale pagina.

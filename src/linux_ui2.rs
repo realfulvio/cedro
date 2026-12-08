@@ -310,6 +310,11 @@ fn open_surface(app: &Application, surface: Surface) {
                     Cursor::Arrow => "default",
                     Cursor::Hand => "pointer",
                     Cursor::Text => "text",
+                    Cursor::ResizeEW => "ew-resize",
+                    Cursor::ResizeNS => "ns-resize",
+                    Cursor::ResizeNESW => "nesw-resize",
+                    Cursor::ResizeNWSE => "nwse-resize",
+                    Cursor::Move => "move",
                 };
                 area2.set_cursor_from_name(Some(name));
             }

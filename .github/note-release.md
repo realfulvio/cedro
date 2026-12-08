@@ -18,6 +18,14 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 - **Niente limite dei 65.535 pixel**: anche i vetrini più grandi di così escono in un file solo.
 - **Scrive a flusso**: la memoria resta bassa anche coi vetrini da decine di gigabyte, con la barra di avanzamento.
 
+**Cedro 4 Labs dà tutto lo spazio all'immagine.**
+
+- **L'immagine va da bordo a bordo.** La barra delle pagine resta a icone e si apre passandoci sopra col mouse («Tieni aperta» la fissa come prima).
+- **Il pannello delle opzioni galleggia** in alto a destra: si sposta dalla barra «Opzioni», si allarga e si allunga dai bordi e dagli angoli, si riduce al solo pulsante, si aggancia come colonna, si nasconde (tasto **O**) e torna com'era. Posizione e misure restano.
+- **Voci più compatte**: i formati su una riga, «Salva in» e «Se c'è già» affiancati.
+- **Tab** mostra solo l'immagine, **Esc** torna ai pannelli.
+- **I vetrini con lo zoom vero**: le tessere si leggono mentre ti sposti, panoramica in alto a sinistra col riquadro rosso, 5× 10× 20× 40×, rotella, trascinamento, doppio clic e barra di scala in µm/mm.
+
 **Cedro 4 Labs apre i vetrini DICOM, usa le annotazioni di QuPath e legge le elettroforesi Agilent.**
 
 - **Vetrini DICOM WSI**: una cartella di .dcm (Leica Aperio GT 450, Philips, 3DHistech, Hamamatsu) si apre come un vetrino solo, col suo nome, e va in tutte le uscite dei vetrini. Nuova uscita **«DICOM WSI»** per mandare i vetrini al PACS di patologia (QuPath, Slim).

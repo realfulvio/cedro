@@ -837,7 +837,8 @@ pub(super) fn segmento(f: &mut Frame, r: R, voci: &[(&str, bool, Act)]) {
         }
         let hot = !*on && f.hovered(act);
         // Se la scritta non ci sta, si stringe un po' invece di toccare il bordo.
-        let size = [14.5f32, 13.5, 12.5].into_iter().find(|&sz| f.measure(label, sz, SEMI) <= b.2 - 14.0).unwrap_or(12.0);
+        let top = if r.3 < 34.0 { 13.0f32 } else { 14.5 };
+        let size = [top, top - 1.0, top - 2.0].into_iter().find(|&sz| f.measure(label, sz, SEMI) <= b.2 - 14.0).unwrap_or(top - 2.5);
         f.text_c(label, b, size, SEMI, if *on || hot { pal.text } else { pal.muted });
         f.focus_ring(b, 8.0, act);
         f.hit(b, act.clone());

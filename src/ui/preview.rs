@@ -252,7 +252,8 @@ fn rows_pages(mut rows: Vec<Vec<String>>, text: &str) -> Pages {
     let mut widths = vec![30.0f32; cols];
     for (i, r) in rows.iter().take(200).enumerate() {
         for (c, cell) in r.iter().enumerate() {
-            let w = measure(cell.trim(), SIZE, if i == 0 { Weight::Semibold } else { Weight::Regular }) + 2.0 * PAD;
+            // Un po' di respiro in più: a schermo il testo esce appena più largo della misura (intestazioni attaccate).
+            let w = measure(cell.trim(), SIZE, if i == 0 { Weight::Semibold } else { Weight::Regular }) * 1.08 + 2.0 * PAD + 2.0;
             widths[c] = widths[c].max(w.min(180.0));
         }
     }

@@ -228,6 +228,25 @@ pub enum Act {
     /// Cedro 4 Labs: i bordi trascinabili della barra delle pagine e del pannello di destra.
     LabRailGrip,
     LabSideGrip,
+    /// Cedro 4 Labs, il pannello delle opzioni che galleggia sopra l'immagine: la barra da cui si sposta,
+    /// un bordo da cui si allarga o si allunga (1 sinistra, 2 destra, 4 sotto, sommati negli angoli),
+    /// i pulsanti della barra (riduci, aggancia, rimetti com'era, nascondi) e «Opzioni» che lo riapre.
+    LabPanMove,
+    LabPanSize(u8),
+    LabPanMin,
+    LabPanDock,
+    LabPanReset,
+    LabPanHide,
+    LabPanShow,
+    /// La barra delle pagine resta aperta (come prima) o torna a sole icone che si aprono col mouse.
+    LabRailPin,
+    /// Solo l'immagine: via barra, pannello e file in coda (tasto Tab), e ritorno.
+    LabSolo,
+    /// Il vetrino: si trascina per spostarsi, la panoramica per saltare, i pulsanti dello zoom.
+    VetPan,
+    VetMappa,
+    VetZoom(i8),
+    VetMag(u8),
     /// «Trascrivi e riassumi»: la scheda «Da un file audio» (false) o «Detta dal vivo» (true).
     DettTab(bool),
     /// «Detta ora» (Inizio) e «Detta il referto» (Firma e manda referti): la scheda nuova, già aperta.
@@ -536,6 +555,27 @@ pub struct UiState {
     pub calm: bool,
     /// La pagina delle Impostazioni (None = mai aperta o chiusa senza modifiche).
     pub imp: Option<Box<super::impostazioni::Imp>>,
+    /// Dove sta il mouse adesso (unità logiche).
+    pub mouse: (f32, f32),
+    /// Altezza dell'ultimo fotogramma disegnato, in unità logiche.
+    pub frame_h: f32,
+    /// Cedro 4 Labs: la barra delle pagine resta aperta come colonna (altrimenti sole icone che si aprono col mouse).
+    pub lab_pin: bool,
+    /// Da quando il mouse è sulla barra a icone: dopo un attimo si apre sopra l'immagine.
+    pub lab_rail_hover: Option<std::time::Instant>,
+    /// Il pannello delle opzioni: x e y dall'angolo in alto a sinistra del centro, larghezza, altezza
+    /// (0 = fino in fondo). None = al suo posto di partenza, in alto a destra.
+    pub lab_float: Option<(f32, f32, f32, f32)>,
+    /// Il pannello agganciato a destra come colonna, ridotto al solo pulsante, nascosto.
+    pub lab_dock: bool,
+    pub lab_pmin: bool,
+    pub lab_phide: bool,
+    /// Solo l'immagine: barra, pannello e file in coda nascosti.
+    pub lab_solo: bool,
+    /// Dove si è preso il pannello (o un suo bordo, o il vetrino): il punto del mouse e com'era allora.
+    pub lab_grab: Option<((f32, f32), (f32, f32, f32, f32))>,
+    /// L'ultimo clic sulla barra del pannello o sul vetrino, per riconoscere il doppio clic.
+    pub lab_click: Option<(Act, std::time::Instant)>,
 }
 
 impl UiState {
