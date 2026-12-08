@@ -153,6 +153,50 @@ fn gel_finto(w: u32, h: u32) -> (u32, u32, Vec<u8>) {
     (w, h, v)
 }
 
+/// Una corsa TapeStation Genomic DNA finta: l'XML (ladder e cinque campioni con il DIN) e il CSV del segnale.
+fn tapestation_finta(d: &Path) -> PathBuf {
+    let ladder: [(f64, f64); 7] = [(100.0, 0.86), (250.0, 0.72), (400.0, 0.64), (1000.0, 0.52), (3000.0, 0.40), (10000.0, 0.30), (48500.0, 0.21)];
+    let gauss = |x: f64, c: f64, a: f64, l: f64| a * (-((x - c) / l).powi(2) / 2.0).exp();
+    let picco = |size: f64, dist: f64, conc: f64, oss: &str| {
+        format!(
+            "<Peak><Area>1.0</Area><CalibratedQuantity>{conc}</CalibratedQuantity><Comment></Comment><FromMW>{}</FromMW><FromPercent>{:.1}</FromPercent><Height>500</Height><Molarity>1</Molarity><Size>{size}</Size><Observations>{oss}</Observations><PercentOfTotal>-</PercentOfTotal><RunDistance>{:.1}</RunDistance><ToMW>{}</ToMW><ToPercent>{:.1}</ToPercent></Peak>",
+            size * 0.9, (dist - 0.015) * 100.0, dist * 100.0, size * 1.1, (dist + 0.015) * 100.0
+        )
+    };
+    let mut lad = String::new();
+    for (k, &(s, x)) in ladder.iter().enumerate() {
+        lad += &picco(s, x, 5.0, if k == 0 { "Lower Marker" } else { "" });
+    }
+    // Campioni: pozzetto, nome, DIN, dove sta il DNA (distanza) e quanto è sparso (i degradati in basso).
+    let campioni = [("B1", "gDNA-biobanca", 8.4, 0.235, 0.012), ("C1", "gDNA-22/11", 7.9, 0.25, 0.02), ("D1", "gDNA-24/11", 6.2, 0.33, 0.05), ("E1", "gDNA-vecchio", 3.8, 0.52, 0.09), ("F1", "gDNA-27/11", 7.2, 0.27, 0.03)];
+    let mut xml = String::from("\u{feff}<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<File><FileInformation><FileName>C:\\lib-NGS.gDNA</FileName><Assay>Genomic DNA</Assay><RunEndDate>05-Dec-2026 10:12 AM</RunEndDate></FileInformation><ScreenTapes><ScreenTape><ScreenTapeID>T1</ScreenTapeID><Environment><InstrumentSerialNumber>DE0001</InstrumentSerialNumber><AnalysisVersion>5.1</AnalysisVersion></Environment></ScreenTape></ScreenTapes><Assay><Units><ConcentrationUnit>ng/µl</ConcentrationUnit><MolarityUnit>nmol/l</MolarityUnit><MolecularWeightUnit>bp</MolecularWeightUnit></Units></Assay><Samples>");
+    xml += &format!("<Sample><WellNumber>A1</WellNumber><Comment>Ladder</Comment><Observations>Ladder</Observations><Peaks>{lad}</Peaks></Sample>");
+    for &(w, n, din, x, _) in &campioni {
+        let dim = ladder.windows(2).find(|p| x <= p[0].1 && x >= p[1].1).map(|p| p[0].0 + (p[1].0 - p[0].0) * (p[0].1 - x) / (p[0].1 - p[1].1)).unwrap_or(10000.0).round();
+        xml += &format!("<Sample><WellNumber>{w}</WellNumber><Comment>{n}</Comment><Concentration>38.4</Concentration><Observations></Observations><DIN>{din}</DIN><Peaks>{}{}</Peaks></Sample>", picco(100.0, 0.86, 5.0, "Lower Marker"), picco(dim, x, 38.4, ""));
+    }
+    xml += "</Samples></File>";
+    let p = d.join("2026-12-05_lib-NGS.xml");
+    std::fs::write(&p, xml).unwrap();
+    let n = 1200;
+    let mut csv = String::from("A1: Ladder");
+    for &(w, nm, ..) in &campioni {
+        csv += &format!(",{w}: {nm}");
+    }
+    csv += "\n";
+    for i in 0..n {
+        let x = (n - i) as f64 / n as f64;
+        let mut riga = vec![ladder.iter().map(|&(_, c)| gauss(x, c, 300.0, 0.004)).sum::<f64>()];
+        for &(_, _, _, c, l) in &campioni {
+            riga.push(gauss(x, 0.86, 260.0, 0.004) + gauss(x, c, 420.0, l) + if l > 0.04 { gauss(x, c + 0.12, 120.0, l * 1.5) } else { 0.0 });
+        }
+        csv += &riga.iter().map(|v| format!("{v:.3}")).collect::<Vec<_>>().join(",");
+        csv += "\n";
+    }
+    std::fs::write(d.join("2026-12-05_lib-NGS_Electropherogram.csv"), csv).unwrap();
+    p
+}
+
 fn aspetta(app: &mut App, tema: ThemeId, out: &Path) {
     for _ in 0..100 {
         if app.banco_pronto() {
@@ -197,8 +241,18 @@ fn main() {
     app.vista_banco(BanAz::Tessera(7));
     foto(&mut app, tema, &out, "08-togli-i-nomi");
     app.vista_banco(BanAz::Indietro);
-    app.vista_banco(BanAz::Tessera(2));
-    foto(&mut app, tema, &out, "09-in-arrivo");
+    let ele = tapestation_finta(&out);
+    app.apri_banco(ele, "2026-12-05_lib-NGS.xml".into());
+    aspetta(&mut app, tema, &out);
+    foto(&mut app, tema, &out, "09-elettroforesi-traccia");
+    for (k, nome) in [(1u8, "09b-elettroforesi-gel"), (2, "09c-elettroforesi-picchi"), (3, "09d-elettroforesi-campioni")] {
+        app.vista_banco(BanAz::Scheda(k));
+        foto(&mut app, tema, &out, nome);
+    }
+    app.vista_banco(BanAz::Ele(cedro_android::ui::banco::ele::EleAz::Campione(4)));
+    app.vista_banco(BanAz::Scheda(0));
+    app.vista_banco(BanAz::Uscita(1));
+    foto(&mut app, tema, &out, "09e-elettroforesi-degradato");
     // Foto per il quaderno: il mirino (con un fotogramma finto di gel), poi la foto da preparare.
     app.vista_banco(BanAz::Indietro);
     app.vista_banco(BanAz::Tessera(6));

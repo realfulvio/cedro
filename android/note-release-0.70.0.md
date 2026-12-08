@@ -13,6 +13,11 @@ Arriva Cedro 4 Labs sul telefono, «da banco»: una tessera larga in Inizio apre
 - Le corse Sanger AB1 e SCF: cromatogramma a colori che scorre con un dito e si allarga con due, le estremità di bassa qualità tagliate da sole (sotto Q20), con qualità media e basi buone.
 - Esporta FASTA, FASTQ o il cromatogramma in PNG, oppure copia la sequenza negli appunti.
 
+### Elettroforesi
+- Le corse Agilent si aprono nel banco: TapeStation (XML con il CSV del segnale, da scegliere insieme), Bioanalyzer (XML) e Fragment Analyzer (CSV o ZIP di ProSize), riconosciute dal contenuto del file.
+- Quattro schede: la traccia del campione con i marker (si cambia campione col dito), il gel virtuale con le corsie da toccare, i picchi e i campioni con DIN/RIN colorati e gli avvisi.
+- Si esporta in Excel, rapporto PDF o PNG (traccia o gel), con l'impronta nei Lavori.
+
 ### Foto per il quaderno
 - La fotocamera dentro Cedro, con il riquadro per il gel, la piastra o il vetrino; oppure una foto dalla galleria.
 - La foto si raddrizza e si ritaglia col dito, con caso, data e ora scritti sull'immagine; la posizione GPS e gli altri dati nascosti si tolgono.

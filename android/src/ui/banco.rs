@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use cedro::citometria::Fcs;
+use cedro::elettroforesi::Corsa;
 use cedro::sequenze::Sanger;
 use cedro::ui::gfx::{Align, Painter, Weight};
 use cedro::ui::theme::mix;
@@ -20,6 +21,7 @@ use super::{App, Azione, Effetto, Forma, Scheda, Sorgente, R};
 
 pub mod cito;
 pub mod detta;
+pub mod ele;
 pub mod foto;
 pub mod seq;
 
@@ -85,6 +87,8 @@ pub enum Vista {
     Banco,
     Cito,
     Seq,
+    /// Elettroforesi Agilent: traccia, gel, picchi, campioni.
+    Ele,
     /// «Togli i nomi»: cosa fa già il telefono e cosa resta al computer.
     Ano,
     /// Una funzione del banco che arriva con il prossimo passo (lo dice, senza vicoli ciechi).
@@ -125,6 +129,8 @@ pub enum BanAz {
     Foto(foto::FotAz),
     /// La citometria: i suoi comandi.
     Cito(cito::CitAz),
+    /// L'elettroforesi: il campione da guardare.
+    Ele(ele::EleAz),
     /// Il dettato: i suoi comandi.
     Detta(detta::DetAz),
     /// Chiude il foglio che sale dal basso.
@@ -138,6 +144,7 @@ pub enum BanAz {
 pub enum Dato {
     Fcs(Arc<Fcs>),
     Sanger(Arc<Sanger>),
+    Corsa(Arc<Corsa>),
 }
 
 /// Il file aperto: dove sta, il nome da mostrare, e quello che se ne è letto.
@@ -161,6 +168,7 @@ pub struct Banco {
     pub uscita: u8,
     pub cito: cito::StatoCito,
     pub seq: seq::StatoSeq,
+    pub ele: ele::StatoEle,
     pub foto: foto::StatoFoto,
     pub detta: detta::StatoDetta,
     /// L'avviso in fondo (lavoro partito, sequenza copiata), con l'istante in cui è comparso.
@@ -171,12 +179,19 @@ pub struct Banco {
 
 impl Banco {
     fn nuovo() -> Banco {
-        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), foto: Default::default(), detta: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
+        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), ele: Default::default(), foto: Default::default(), detta: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
     }
 
     pub fn fcs(&self) -> Option<Arc<Fcs>> {
         match self.aperto.as_ref()?.dato.as_ref()? {
             Ok(Dato::Fcs(f)) => Some(f.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn corsa(&self) -> Option<Arc<Corsa>> {
+        match self.aperto.as_ref()?.dato.as_ref()? {
+            Ok(Dato::Corsa(c)) => Some(c.clone()),
             _ => None,
         }
     }
@@ -194,6 +209,8 @@ pub fn vista_di(path: &Path) -> Option<Vista> {
     match cedro::kind_of(path) {
         cedro::Kind::Citometria => Some(Vista::Cito),
         cedro::Kind::Sequenza => Some(Vista::Seq),
+        // Le corse Agilent si riconoscono dal contenuto; i file chiusi dello strumento aprono la schermata che dice cosa fare.
+        _ if cedro::elettroforesi::e_elettroforesi(path) || cedro::elettroforesi::nativo_chiuso(path).is_some() => Some(Vista::Ele),
         _ => None,
     }
 }
@@ -208,6 +225,13 @@ fn leggi(path: &Path, vista: Vista) -> Result<Dato, String> {
                 return Err(cedro::i18n::tr_string("Il file non ha basi lette."));
             }
             Ok(Dato::Sanger(Arc::new(s)))
+        }
+        Vista::Ele => {
+            let c = cedro::elettroforesi::leggi(path)?;
+            if c.campioni.is_empty() {
+                return Err(cedro::i18n::tr_string("Il file non ha campioni."));
+            }
+            Ok(Dato::Corsa(Arc::new(c)))
         }
         _ => Err(cedro::i18n::tr_string("Il banco non apre questo tipo di file.")),
     }
@@ -265,7 +289,7 @@ impl App {
     /// Vero se il file è uno di quelli del banco.
     pub fn apri_banco(&mut self, path: PathBuf, nome: String) -> bool {
         let attesa = self.banco.as_ref().and_then(|b| b.attesa);
-        let Some(vista) = vista_di(&path).or(attesa.filter(|v| matches!(v, Vista::Cito | Vista::Seq))) else { return false };
+        let Some(vista) = vista_di(&path).or(attesa.filter(|v| matches!(v, Vista::Cito | Vista::Seq | Vista::Ele))) else { return false };
         let diretto = !self.banco.as_ref().is_some_and(|b| !b.nascosto && (b.vista == Vista::Banco || b.attesa.is_some()));
         let mut b = self.banco.take().unwrap_or_else(|| Box::new(Banco::nuovo()));
         b.vista = vista;
@@ -277,6 +301,7 @@ impl App {
         b.avviso = None;
         b.cito = Default::default();
         b.seq = Default::default();
+        b.ele = Default::default();
         let arrivo: Arc<Mutex<Option<Result<Dato, String>>>> = Arc::new(Mutex::new(None));
         let (a, p, sveglia) = (arrivo.clone(), path.clone(), self.sveglia.clone());
         // Un FCS da milioni di eventi o un vetrino non si leggono nel disegno.
@@ -306,6 +331,9 @@ impl App {
             }
             if let Some(s) = b.sanger() {
                 b.seq.prepara(&s);
+            }
+            if let Some(c) = b.corsa() {
+                b.ele.prepara(&c);
             }
         }
     }
@@ -368,8 +396,12 @@ impl App {
                         self.banco = None;
                         return self.azione_casa(super::casa::CasaAz::Nav(6));
                     }
-                    3 | 4 => {
-                        let v = if i == 3 { Vista::Cito } else { Vista::Seq };
+                    2..=4 => {
+                        let v = match i {
+                            2 => Vista::Ele,
+                            3 => Vista::Cito,
+                            _ => Vista::Seq,
+                        };
                         let gia = b.aperto.as_ref().is_some_and(|a| vista_di(&a.path) == Some(v));
                         if gia {
                             b.vista = v;
@@ -419,11 +451,13 @@ impl App {
             BanAz::Scheda(k) => {
                 b.scheda = k;
                 b.cito.foglio = None;
+                b.ele.scorri = 0.0;
             }
             BanAz::Uscita(k) => b.uscita = k,
             BanAz::Vai => return self.banco_vai(),
             BanAz::Grafico => {}
             BanAz::Cito(c) => return self.azione_cito(c),
+            BanAz::Ele(e) => return self.azione_ele(e),
             BanAz::Foto(f) => return self.azione_foto(f),
             BanAz::Detta(d) => return self.azione_detta(d),
             BanAz::ChiudiFoglio => b.cito.foglio = None,
@@ -467,6 +501,19 @@ impl App {
                 let et = ["Sequenza in FASTA", "Sequenza in FASTQ", "Cromatogramma in PNG"][b.uscita.min(2) as usize];
                 ("sequenze", et, cedro::Options { sequenze: sc, ..Default::default() })
             }
+            Vista::Ele => {
+                if b.corsa().is_none() {
+                    return Effetto::Niente;
+                }
+                let sc = b.ele.scelte(b.uscita, b.scheda);
+                let et = match b.uscita {
+                    0 => "Campioni in Excel",
+                    1 => "Rapporto in PDF",
+                    _ if b.scheda == 1 => "Gel in PNG",
+                    _ => "Traccia in PNG",
+                };
+                ("elettroforesi", et, cedro::Options { elettroforesi: sc, ..Default::default() })
+            }
             _ => return Effetto::Niente,
         };
         let dim = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
@@ -494,6 +541,7 @@ impl App {
             Vista::Banco => self.disegna_banco(p, w, h, &k),
             Vista::Cito => self.disegna_cito(p, w, h, &k),
             Vista::Seq => self.disegna_seq(p, w, h, &k),
+            Vista::Ele => self.disegna_ele(p, w, h, &k),
             Vista::Ano => self.disegna_ano(p, w, h, &k),
             Vista::Presto(i) => self.disegna_presto(p, w, h, &k, i),
             Vista::Foto => self.disegna_foto(p, w, h, &k),
@@ -850,6 +898,12 @@ impl App {
                 b.seq.giu(x);
                 true
             }
+            // Sulla traccia si cambia campione; sulle tabelle si scorre, ma una riga toccata senza muovere il
+            // dito resta un tocco; il gel lascia i tocchi alle corsie.
+            Vista::Ele if b.scheda != 1 && b.corsa().is_some() => {
+                b.ele.giu(x, y);
+                b.scheda == 0
+            }
             _ => false,
         }
     }
@@ -872,6 +926,11 @@ impl App {
                 let Some(s) = b.sanger() else { return false };
                 b.seq.muovi(&s, x, area)
             }
+            Vista::Ele => {
+                let Some(c) = b.corsa() else { return false };
+                let scheda = b.scheda;
+                b.ele.muovi(&c, scheda, x, y)
+            }
             _ => false,
         }
     }
@@ -879,7 +938,7 @@ impl App {
     pub(super) fn banco_su(&mut self) -> bool {
         let Some(b) = self.banco.as_mut() else { return false };
         let a = b.cito.su();
-        let c = b.seq.su();
+        let c = b.seq.su() | b.ele.su();
         let f = self.foto_su();
         let d = self.detta_su();
         a || c || f || d

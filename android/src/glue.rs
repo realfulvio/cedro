@@ -386,7 +386,8 @@ fn scegli(app: &AndroidApp, sorgente: Sorgente) -> Result<(), String> {
             let chiave = env.new_string("android.intent.extra.MIME_TYPES").map_err(|e| e.to_string())?;
             env.call_method(&intento, "putExtra", "(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&chiave), JValue::Object(&arr)]).map_err(|e| jerr(env, e))?;
         }
-        if matches!(sorgente, Sorgente::PdfAltri | Sorgente::Coda | Sorgente::EdImmagini | Sorgente::EdPdf) {
+        // Il banco ne prende più d'uno: l'XML di TapeStation va scelto insieme al CSV del segnale.
+        if matches!(sorgente, Sorgente::PdfAltri | Sorgente::Coda | Sorgente::EdImmagini | Sorgente::EdPdf | Sorgente::Banco) {
             let k = env.new_string("android.intent.extra.ALLOW_MULTIPLE").map_err(|e| e.to_string())?;
             env.call_method(&intento, "putExtra", "(Ljava/lang/String;Z)Landroid/content/Intent;", &[JValue::Object(&k), JValue::Bool(1)]).map_err(|e| jerr(env, e))?;
         }
@@ -1518,6 +1519,30 @@ fn ricevuti(ui: &mut App, c: &Consegne, cartella: &Path, v: Vec<Condiviso>) {
     }
 }
 
+/// I file scelti insieme per il banco: i compagni (il CSV del segnale accanto all'XML di TapeStation, le tabelle di
+/// ProSize) si copiano nella cartella del primo, poi si apre il file principale della corsa.
+fn banco_insieme(v: Vec<Condiviso>) -> Option<Condiviso> {
+    if v.len() < 2 {
+        return v.into_iter().next();
+    }
+    let dir = v[0].path.parent()?.to_path_buf();
+    let mut tutti = Vec::new();
+    for c in &v {
+        let dest = dir.join(c.path.file_name()?);
+        if dest != c.path && std::fs::copy(&c.path, &dest).is_err() {
+            continue;
+        }
+        tutti.push((dest, c.nome.clone()));
+    }
+    let principali = cedro::elettroforesi::raggruppa(tutti.iter().map(|t| t.0.clone()).collect());
+    let scelto = principali.iter().find(|p| cedro::elettroforesi::e_elettroforesi(p)).or(principali.first())?;
+    let (path, nome) = tutti.into_iter().find(|t| &t.0 == scelto)?;
+    let mut c = v.into_iter().next()?;
+    c.path = path;
+    c.nome = nome;
+    Some(c)
+}
+
 /// Mette un file nell'interfaccia e prepara, in un thread, l'anteprima (foto, prima pagina o onda).
 fn carica_file(ui: &mut App, c: &Consegne, cartella: &Path, path: PathBuf, nome: String, da_condivisione: bool) {
     if crate::ui::e_link(&path) {
@@ -1528,7 +1553,8 @@ fn carica_file(ui: &mut App, c: &Consegne, cartella: &Path, path: PathBuf, nome:
     }
     let kind = tipo_di(&path);
     // Citometria e sequenze si guardano nel banco di Cedro 4 Labs, non nella ruota.
-    if matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza) && ui.apri_banco(path.clone(), nome.clone()) {
+    let banco = matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza) || crate::ui::banco::vista_di(&path) == Some(crate::ui::banco::Vista::Ele);
+    if banco && ui.apri_banco(path.clone(), nome.clone()) {
         ricarica_recenti(cartella.to_path_buf(), c);
         return;
     }
@@ -2290,8 +2316,9 @@ fn android_main(app: AndroidApp) {
                     sporco = true;
                 }
                 Some(Ok(v)) if sorgente == Sorgente::Banco => {
-                    // Il banco aspettava un FCS o un AB1: si apre nella sua schermata.
-                    if let Some(c) = v.into_iter().next() {
+                    // Il banco aspettava un FCS, un AB1 o una corsa Agilent: si apre nella sua schermata. I file
+                    // scelti insieme (XML e CSV di TapeStation) finiscono nella stessa cartella, come sul computer.
+                    if let Some(c) = banco_insieme(v) {
                         log::info!("banco: scelto {} ({})", c.nome, c.path.display());
                         if !ui.apri_banco(c.path.clone(), c.nome.clone()) {
                             carica_file(&mut ui, &consegne, &cartella, c.path, c.nome, false);
