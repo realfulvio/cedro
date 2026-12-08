@@ -3947,6 +3947,22 @@ vetrino a livelli, leggero: QuPath, ImageScope	lâmina piramidal, leve: QuPath, 
 OME-TIFF a livelli	OME-TIFF piramidal
 vetrino aperto: QuPath, OMERO, Fiji	formato aberto: QuPath, OMERO, Fiji
 Salva come vetrino SVS	Guardar como lâmina SVS
+# Labs, più spazio all'immagine (pannello che galleggia, barra a icone, vetrino con lo zoom)
+Tieni aperta	Manter aberta
+Solo icone	Só ícones
+Apri tutto il pannello	Abrir todo o painel
+Riduci: resta solo il pulsante	Reduzir: fica só o botão
+Aggancia a destra, come colonna	Encaixar à direita, como coluna
+Stacca: il pannello galleggia sopra l'immagine	Soltar: o painel flutua sobre a imagem
+Rimetti com'era: in alto a destra, misura di partenza	Repor: em cima à direita, tamanho inicial
+Nascondi il pannello (si riapre con «Opzioni» o col tasto O)	Ocultar o painel (reabre com «Opções» ou com a tecla O)
+1 file in coda: scegli che cosa farne	1 arquivo na fila: escolha o que fazer com ele
+{} file in coda: scegli che cosa farne	{} arquivos na fila: escolha o que fazer com eles
+Solo l'immagine	Só a imagem
+Torna ai pannelli	Voltar aos painéis
+Intero	Inteiro
+{#} scelto su {#}	{} de {} escolhido
+Solo l'anteprima	Só a pré-visualização
 microfono predefinito	microfone predefinido
 Da un file audio	De um ficheiro de áudio
 Detta dal vivo	Ditado ao vivo

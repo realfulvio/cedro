@@ -12,6 +12,7 @@ use super::model::{Activity, App, Lab, Notice, AUDIO_FORMATS, SUBTITLES, VIDEO_F
 use super::pdfedact::EdField;
 use super::strumenti::StrumAct;
 use super::theme::ThemeId;
+use super::vetrino::Vetrino;
 use super::views;
 use crate::conversioni::{self, Control, CATEGORIES, EXISTS_CHOICES};
 use crate::trascrizione;
@@ -53,6 +54,12 @@ pub enum Cursor {
     Arrow,
     Hand,
     Text,
+    /// Le frecce per allargare (←→), allungare (↑↓) e gli angoli (↙↗, ↖↘); la croce per spostare.
+    ResizeEW,
+    ResizeNS,
+    ResizeNESW,
+    ResizeNWSE,
+    Move,
 }
 
 /// I tasti che contano.
@@ -127,6 +134,10 @@ impl Screen {
                 rail_small: s.rail_small,
                 lab_rail_w: (s.lab_rail_w > 0).then_some(s.lab_rail_w as f32),
                 lab_side_w: (s.lab_side_w > 0).then_some(s.lab_side_w as f32),
+                lab_pin: s.lab_pin,
+                lab_dock: s.lab_dock,
+                lab_pmin: s.lab_pmin,
+                lab_float: views::labs::float_da_testo(&s.lab_float),
                 ..UiState::default()
             },
             theme,
@@ -169,8 +180,12 @@ impl Screen {
         self.app.simple_view = self.simple && self.theme != ThemeId::CedroLabs;
         if self.theme == ThemeId::CedroLabs {
             self.app.lab_sync();
+            self.app.vetrino_sync();
         } else if self.theme.is_cedro() {
             self.app.cedro_sync();
+        }
+        if self.theme != ThemeId::CedroLabs {
+            self.app.vetrino = None;
         }
         if self.app.activity == Activity::Firma && self.surface == Surface::Main {
             super::firma::watch_recent(self.app.wake.clone());
@@ -196,6 +211,7 @@ impl Screen {
         let painter = Painter::new(w, h, scale, fonts, &mut self.cache);
         let ms = self.started.elapsed().as_millis() as u64;
         self.ui.frame_w = w as f32 / scale;
+        self.ui.frame_h = h as f32 / scale;
         let mut f = Frame {
             p: painter,
             hits: Vec::new(),
@@ -397,16 +413,37 @@ impl Screen {
     }
 
     pub fn cursor_at(&self, x: f32, y: f32) -> Cursor {
+        // Mentre si trascina un bordo il puntatore resta quello del bordo, anche se esce dalla sua striscia.
+        if let Some(d) = &self.ui.drag {
+            if let Some(c) = Self::cursor_of(&d.0) {
+                return c;
+            }
+        }
         match self.hit_at(x, y) {
             Some(h) if h.kind == HitKind::Text => Cursor::Text,
             Some(h) if h.act == Act::Nothing => Cursor::Arrow,
-            Some(_) => Cursor::Hand,
+            Some(h) => Self::cursor_of(&h.act).unwrap_or(Cursor::Hand),
             None => Cursor::Arrow,
         }
     }
 
+    /// Il puntatore dei bordi e delle maniglie: dice che cosa succede trascinando.
+    fn cursor_of(act: &Act) -> Option<Cursor> {
+        Some(match act {
+            Act::SideGrip | Act::LabRailGrip | Act::LabSideGrip => Cursor::ResizeEW,
+            Act::LabPanSize(1 | 2) => Cursor::ResizeEW,
+            Act::LabPanSize(4) => Cursor::ResizeNS,
+            Act::LabPanSize(5) => Cursor::ResizeNESW,
+            Act::LabPanSize(_) => Cursor::ResizeNWSE,
+            Act::LabPanMove => Cursor::Move,
+            _ => return None,
+        })
+    }
+
     /// Il mouse si muove: vero se cambia qualcosa da ridisegnare.
     pub fn pointer_move(&mut self, x: f32, y: f32) -> bool {
+        self.ui.mouse = (x, y);
+        let barra = self.lab_rail_hover(x, y);
         if let Some((act, r)) = self.ui.drag.clone() {
             if matches!(act, Act::RowDrag(..) | Act::PageDrag(..)) {
                 self.ui.drag_y.1 = y;
@@ -440,6 +477,10 @@ impl Screen {
                 }
                 return true;
             }
+            if matches!(act, Act::LabPanMove | Act::LabPanSize(_) | Act::VetPan | Act::VetMappa) {
+                self.lab_trascina(&act, x, y);
+                return true;
+            }
             self.slide(&act, r, x);
             return true;
         }
@@ -466,7 +507,145 @@ impl Screen {
             self.ui.hover = hover;
             return true;
         }
-        moved || sopra_cambiato
+        moved || sopra_cambiato || barra
+    }
+
+    /// Cedro 4 Labs: il mouse sulla barra a icone (si apre dopo un attimo) o fuori (si chiude). Vero se cambia.
+    fn lab_rail_hover(&mut self, x: f32, y: f32) -> bool {
+        use views::labs::{RAIL_MIN, RAIL_OPEN, STATUS, TOP};
+        let ferma = self.theme != ThemeId::CedroLabs || self.ui.lab_pin || self.ui.lab_solo || self.ui.drag.is_some() || self.ui.menu.is_some();
+        if ferma {
+            return self.ui.lab_rail_hover.take().is_some();
+        }
+        let w = if views::labs::rail_open(&self.ui) { RAIL_OPEN } else { RAIL_MIN };
+        let dentro = x >= 0.0 && x < w && y >= TOP && y <= self.ui.frame_h - STATUS;
+        match (dentro, self.ui.lab_rail_hover.is_some()) {
+            (true, false) => {
+                self.ui.lab_rail_hover = Some(Instant::now());
+                true
+            }
+            (false, true) => {
+                self.ui.lab_rail_hover = None;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Cedro 4 Labs: il pannello che si sposta o si allarga, il vetrino che si trascina, la panoramica.
+    fn lab_trascina(&mut self, act: &Act, x: f32, y: f32) {
+        use views::labs::{AGGANCIO, FLOAT_H_MIN, FLOAT_W_MAX, PAD, SIDE_MIN};
+        if *act == Act::VetMappa {
+            self.vet_mappa(x, y);
+            return;
+        }
+        let Some(((x0, y0), (a, b, c, d))) = self.ui.lab_grab else { return };
+        let (dx, dy) = (x - x0, y - y0);
+        let cen = views::labs::geom().centro;
+        let alto = self.ui.lab_float.map(|v| v.3).unwrap_or(0.0);
+        match act {
+            Act::VetPan => {
+                if let Some(v) = &self.app.vetrino {
+                    v.centra(a - dx / c.max(1e-6), b - dy / c.max(1e-6));
+                }
+            }
+            Act::LabPanMove => {
+                let (mut nx, mut ny) = (a + dx, b + dy);
+                let destra = cen.2 - PAD - c;
+                if (nx - PAD).abs() < AGGANCIO {
+                    nx = PAD;
+                }
+                if (nx - destra).abs() < AGGANCIO {
+                    nx = destra;
+                }
+                if (ny - PAD).abs() < AGGANCIO {
+                    ny = PAD;
+                }
+                self.ui.lab_float = Some((nx, ny, c, alto));
+            }
+            Act::LabPanSize(k) => {
+                let (mut nx, mut nw, mut nh) = (a, c, alto);
+                if k & 1 != 0 {
+                    nw = (c - dx).clamp(SIDE_MIN, FLOAT_W_MAX);
+                    nx = a + c - nw;
+                }
+                if k & 2 != 0 {
+                    nw = (c + dx).clamp(SIDE_MIN, FLOAT_W_MAX);
+                }
+                if k & 4 != 0 {
+                    nh = (d + dy).max(FLOAT_H_MIN);
+                    // Tirato fino in fondo torna «alto fin giù» e segue la finestra.
+                    if b + nh >= cen.3 - PAD - 4.0 {
+                        nh = 0.0;
+                    }
+                }
+                self.ui.lab_float = Some((nx, b, nw, nh));
+            }
+            _ => {}
+        }
+    }
+
+    /// Un clic (o un trascinamento) sulla panoramica: si guarda quel punto del vetrino.
+    fn vet_mappa(&mut self, x: f32, y: f32) {
+        let Some(r) = views::labs::geom().mappa else { return };
+        let Some(v) = &self.app.vetrino else { return };
+        let Some(m) = v.misure() else { return };
+        let (w0, h0) = m.pieno();
+        if r.2 <= 0.0 || r.3 <= 0.0 {
+            return;
+        }
+        let fx = ((x - r.0) / r.2).clamp(0.0, 1.0);
+        let fy = ((y - r.1) / r.3).clamp(0.0, 1.0);
+        let intero = v.vista.borrow().intero;
+        if intero {
+            // Da intero, un clic sulla panoramica ingrandisce lì (a 4 volte), come un doppio clic.
+            let z = Vetrino::intero(&m, v.vista.borrow().zona) * 4.0;
+            v.zoom(z);
+        }
+        v.centra(fx * w0, fy * h0);
+    }
+
+    /// Salva come sta il pannello di Labs (agganciato, ridotto, dove e quanto è grande) e la barra.
+    fn lab_salva(&self) {
+        let mut st = crate::read_settings();
+        st.lab_pin = self.ui.lab_pin;
+        st.lab_dock = self.ui.lab_dock;
+        st.lab_pmin = self.ui.lab_pmin;
+        st.lab_float = views::labs::float_in_testo(self.ui.lab_float);
+        st.lab_side_w = self.ui.lab_side_w.map(|w| w.round().clamp(0.0, 2000.0) as u16).unwrap_or(0);
+        let _ = crate::write_settings(&st);
+    }
+
+    /// I tasti di Labs senza un campo aperto: + e − lo zoom del vetrino, O il pannello delle opzioni.
+    fn lab_tasto(&mut self, s: &str) -> bool {
+        if self.theme != ThemeId::CedroLabs || !self.lab_spazio() {
+            return false;
+        }
+        match s {
+            "+" | "=" | "-" | "−" => {
+                let Some(v) = &self.app.vetrino else { return false };
+                let r = v.vista.borrow().zona;
+                let k = if matches!(s, "+" | "=") { 1.5 } else { 1.0 / 1.5 };
+                v.zoom_a(k, r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
+                true
+            }
+            "o" | "O" => {
+                self.ui.lab_solo = false;
+                if self.ui.lab_dock {
+                    self.ui.lab_dock = false;
+                    self.ui.lab_phide = true;
+                } else {
+                    self.ui.lab_phide = !self.ui.lab_phide;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Vero se in Labs si vede un file al centro con i comandi sopra (non Inizio vuoto, Referti, Trascrivi, Lavori).
+    fn lab_spazio(&self) -> bool {
+        !self.app.lavori_aperti && !self.app.caso_aperto && !matches!(self.app.lab, Lab::Referti | Lab::Trascrivi) && !(self.app.lab == Lab::Home && self.app.files.is_empty()) && !self.app.visible().is_empty()
     }
 
     /// Il pozzetto (riga, colonna) sotto il punto, dentro il riquadro dei pozzetti della piastra mostrata.
@@ -483,7 +662,7 @@ impl Screen {
     }
 
     pub fn pointer_leave(&mut self) -> bool {
-        let changed = self.ui.hover.is_some();
+        let changed = self.ui.hover.is_some() || self.ui.lab_rail_hover.take().is_some();
         self.ui.hover = None;
         changed
     }
@@ -517,6 +696,21 @@ impl Screen {
             }
             self.ui.side_click = Some(Instant::now());
         }
+        // Doppio clic sulla barra del pannello di Labs (lo riduce o lo riapre) o sul vetrino (ingrandisce lì).
+        if let Some((a @ (Act::LabPanMove | Act::VetPan), ..)) = &hit {
+            let doppio = self.ui.lab_click.take().is_some_and(|(b, t)| b == *a && t.elapsed() < std::time::Duration::from_millis(450));
+            if doppio {
+                if *a == Act::LabPanMove {
+                    self.ui.lab_pmin = !self.ui.lab_pmin;
+                    self.lab_salva();
+                } else if let Some(v) = &self.app.vetrino {
+                    v.zoom_a(2.0, x, y);
+                }
+                self.ui.pressed = None;
+                return;
+            }
+            self.ui.lab_click = Some((a.clone(), Instant::now()));
+        }
         if let Some((act, HitKind::Slider, r)) = hit {
             self.ui.drag = Some((act.clone(), r));
             if matches!(act, Act::RowDrag(..) | Act::PageDrag(..)) {
@@ -530,6 +724,18 @@ impl Screen {
                 // Il bordo segue il mouse da dove lo si è preso: premere non lo sposta, e il doppio clic resta sul bordo.
                 let bordo = if act == Act::LabRailGrip { r.0 + 7.0 } else { r.0 + 2.0 + views::labs::PAD };
                 self.ui.drag_x = (x, bordo);
+            } else if matches!(act, Act::LabPanMove | Act::LabPanSize(_)) {
+                let g = views::labs::geom();
+                if let Some(p) = g.pannello {
+                    self.ui.lab_grab = Some(((x, y), (p.0 - g.centro.0, p.1 - g.centro.1, p.2, p.3)));
+                }
+            } else if act == Act::VetPan {
+                if let Some(v) = &self.app.vetrino {
+                    let vi = *v.vista.borrow();
+                    self.ui.lab_grab = Some(((x, y), (vi.cx, vi.cy, vi.z, 0.0)));
+                }
+            } else if act == Act::VetMappa {
+                self.vet_mappa(x, y);
             } else if let Act::Ed(a) = &act {
                 self.ed_drag(a, r, x, y, super::pdfedact::Phase::Down);
             } else if act == Act::Strum(super::strumenti::StrumAct::Piastra) {
@@ -608,6 +814,10 @@ impl Screen {
                     self.app.review_seek(frac);
                 }
             }
+            if matches!(act, Act::LabPanMove | Act::LabPanSize(_)) && self.ui.lab_grab.is_some() {
+                self.lab_salva();
+            }
+            self.ui.lab_grab = None;
             self.ui.pressed = None;
             return;
         }
@@ -664,6 +874,13 @@ impl Screen {
     pub fn wheel(&mut self, x: f32, y: f32, dy: f32) -> bool {
         if self.ui.menu.is_some() {
             return false;
+        }
+        // Sul vetrino di Labs la rotella ingrandisce dove sta il mouse (uno scatto = un quarto in più).
+        if self.hit_at(x, y).is_some_and(|h| h.act == Act::VetPan) {
+            if let Some(v) = &self.app.vetrino {
+                v.zoom_a((-dy / 180.0).exp2(), x, y);
+                return true;
+            }
         }
         // Nella pagina delle Impostazioni la zona che scorre più piccola sotto il puntatore vince: l'elenco
         // dei componenti sta dentro la pagina (che si registra dopo, quando sa quanto è alta).
@@ -1149,7 +1366,7 @@ impl Screen {
                     app.cuts.clear();
                 }
             }
-            Act::OptSlider(_) | Act::Quality | Act::MediaSeek | Act::MediaVolume | Act::SideGrip | Act::LabRailGrip | Act::LabSideGrip | Act::LogScroll | Act::ReviewSeek => {}
+            Act::OptSlider(_) | Act::Quality | Act::MediaSeek | Act::MediaVolume | Act::SideGrip | Act::LabRailGrip | Act::LabSideGrip | Act::LabPanMove | Act::LabPanSize(_) | Act::VetPan | Act::VetMappa | Act::LogScroll | Act::ReviewSeek => {}
             Act::MediaSkip(d) => app.media_skip(d),
             Act::MediaPhrase(d) => app.media_phrase(d),
             Act::MediaSpeed(k) => app.set_play_speed(k),
@@ -1579,6 +1796,52 @@ impl Screen {
                 let mut s = crate::read_settings();
                 s.rail_small = self.ui.rail_small;
                 let _ = crate::write_settings(&s);
+            }
+            Act::LabRailPin => {
+                self.ui.lab_pin = !self.ui.lab_pin;
+                self.ui.lab_rail_hover = None;
+                self.lab_salva();
+            }
+            Act::LabSolo => {
+                self.ui.lab_solo = !self.ui.lab_solo;
+                self.ui.lab_rail_hover = None;
+            }
+            Act::LabPanMin => {
+                self.ui.lab_pmin = !self.ui.lab_pmin;
+                self.lab_salva();
+            }
+            Act::LabPanDock => {
+                self.ui.lab_dock = !self.ui.lab_dock;
+                self.ui.lab_pmin = false;
+                self.lab_salva();
+            }
+            Act::LabPanReset => {
+                self.ui.lab_float = None;
+                self.ui.lab_side_w = None;
+                self.ui.lab_pmin = false;
+                self.ui.lab_dock = false;
+                self.ui.lab_phide = false;
+                self.lab_salva();
+            }
+            Act::LabPanHide => self.ui.lab_phide = true,
+            Act::LabPanShow => {
+                self.ui.lab_phide = false;
+                self.ui.lab_solo = false;
+            }
+            Act::VetZoom(d) => {
+                if let Some(v) = &self.app.vetrino {
+                    let r = v.vista.borrow().zona;
+                    v.zoom_a(if d > 0 { 1.5 } else { 1.0 / 1.5 }, r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
+                }
+            }
+            Act::VetMag(k) => {
+                if let Some(v) = &self.app.vetrino {
+                    if let Some(m) = v.misure() {
+                        if let Some((_, z)) = views::vetrino_preset(&m).get(k as usize) {
+                            v.zoom(*z);
+                        }
+                    }
+                }
             }
             Act::OpenGuide => plat.open_guide(),
             Act::OpenSettings => {
@@ -2483,6 +2746,9 @@ impl Screen {
 
     /// Un testo scritto (o incollato) nel campo con il cursore.
     pub fn text_input(&mut self, s: &str) {
+        if self.ui.edit.is_none() && self.lab_tasto(s) {
+            return;
+        }
         // Su Linux lo Spazio arriva come testo: senza un campo aperto, in Labs spunta la riga dell'elenco.
         if self.ui.edit.is_none() && s == " " {
             self.lab_list_key(Key::Space);
@@ -2508,6 +2774,8 @@ impl Screen {
 
     /// Un tasto. Vero se è stato usato.
     pub fn key(&mut self, key: Key, plat: &mut dyn Platform) -> bool {
+        // Tab che chiude un campo passa al comando dopo: non fa sparire i pannelli di Labs.
+        let da_campo = self.ui.edit.is_some();
         // Con un menu aperto (anche quello di un campo) le frecce e Esc vanno al menu.
         if let Some(m) = self.ui.menu.as_mut() {
             match key {
@@ -2655,6 +2923,9 @@ impl Screen {
                 if self.ui.menu.take().is_some() {
                     return true;
                 }
+                if self.theme == ThemeId::CedroLabs && std::mem::take(&mut self.ui.lab_solo) {
+                    return true;
+                }
                 if self.app.ask.is_some() {
                     self.app.answer(crate::engine::ExistsChoice::KeepBoth);
                     return true;
@@ -2669,6 +2940,12 @@ impl Screen {
                     return true;
                 }
                 false
+            }
+            // In Labs, con un file al centro e senza un comando scelto da tastiera, Tab = solo l'immagine (e ritorno).
+            Key::Tab if !da_campo && self.theme == ThemeId::CedroLabs && self.ui.focus_act.is_none() && self.lab_spazio() => {
+                self.ui.lab_solo = !self.ui.lab_solo;
+                self.ui.lab_rail_hover = None;
+                true
             }
             Key::Tab | Key::ShiftTab => {
                 let n = self.focusables.len();
