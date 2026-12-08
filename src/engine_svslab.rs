@@ -6,7 +6,7 @@ use std::path::Path;
 use super::{err, reserve, stem, CedroResult, Options, Output};
 
 /// Le voci che valgono solo per i vetrini.
-pub const SOLO_VETRINI: &[&str] = &["svs", "ometiff", "tiles", "mitosi", "consult"];
+pub const SOLO_VETRINI: &[&str] = &["svs", "ometiff", "ndpi", "tiles", "mitosi", "consult"];
 
 /// `None` se `action` non è una voce dei vetrini (per «strip» solo se il file è un vetrino).
 pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Options) -> Option<CedroResult<Output>> {
@@ -32,6 +32,19 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
             let con: Vec<&str> = [(f.etichetta, "etichetta"), (f.macro_, "foto del vetrino")].iter().filter(|c| c.0).map(|c| c.1).collect();
             if !con.is_empty() {
                 message.push_str(&format!(" · con {}", con.join(" e ")));
+            }
+            Ok(Output { path: out, message })
+        }
+        "ndpi" => {
+            // Il vetrino riscritto come Hamamatsu NanoZoomer: un JPEG a intervalli per livello, anche oltre 65.535 pixel.
+            let s = crate::svs::Slide::open(path).map_err(err)?;
+            let out = reserve(dir, &super::templated_stem(&stem(path)), "ndpi")?;
+            let scelte = crate::ndpi_scrivi::Scelte { qualita: quality.max(90), macro_: opts.slide_macro };
+            let f = crate::ndpi_scrivi::scrivi(&s, path, &out, scelte, &report).map_err(err)?;
+            let (w, h) = f.livelli[0];
+            let mut message = format!("NDPI Hamamatsu {w}×{h}, {} livelli, {}", f.livelli.len(), super::size_words(f.byte));
+            if f.macro_ {
+                message.push_str(" · con foto del vetrino");
             }
             Ok(Output { path: out, message })
         }
@@ -134,11 +147,15 @@ mod prove {
         assert!(crate::svs::is_slide(&out.path));
         let out = perform_with(&src, "ometiff", 82, None, &Options::default()).unwrap();
         assert!(out.path.to_string_lossy().ends_with(".ome.tiff") && out.message.starts_with("OME-TIFF"), "{}", out.message);
+        let out = perform_with(&src, "ndpi", 82, None, &Options::default()).unwrap();
+        assert!(out.path.extension().is_some_and(|e| e == "ndpi") && out.message.starts_with("NDPI Hamamatsu"), "{}", out.message);
+        assert!(crate::svs::Slide::open(&out.path).is_ok_and(|s| s.vendor == crate::svs::Vendor::Hamamatsu), "{}", out.path.display());
         // Un'immagine qualsiasi non è un vetrino.
         let png = d.join("foto.png");
         image::RgbImage::new(4, 4).save(&png).unwrap();
         assert!(perform_with(&png, "mitosi", 80, None, &Options::default()).err().is_some_and(|e| e.0.contains("vetrino")));
         assert!(perform_with(&png, "svs", 80, None, &Options::default()).err().is_some_and(|e| e.0.contains("vetrino")));
+        assert!(perform_with(&png, "ndpi", 80, None, &Options::default()).err().is_some_and(|e| e.0.contains("vetrino")));
         let _ = std::fs::remove_dir_all(&d);
     }
     #[test]

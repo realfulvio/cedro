@@ -2391,6 +2391,7 @@ impl App {
             (crate::engine::Kind::Image, "figure") => Some(("nomefile-figura", "tiff")),
             (crate::engine::Kind::Image, "svs") => Some(("nomefile", "svs")),
             (crate::engine::Kind::Image, "ometiff") => Some(("nomefile", "ome.tiff")),
+            (crate::engine::Kind::Image, "ndpi") => Some(("nomefile", "ndpi")),
             (crate::engine::Kind::Image, "tiles") => Some(("nomefile-tessere", "")),
             (crate::engine::Kind::Image, "mitosi") => Some(("nomefile-conta-mitotica", "jpg")),
             (crate::engine::Kind::Image, "consult") => Some(("caso-1a2b3c-consulto", "zip")),

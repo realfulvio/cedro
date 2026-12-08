@@ -1520,6 +1520,7 @@ pub(super) fn sigla(id: &str) -> Option<(&'static str, Rgb)> {
         "tiff" | "tif" => ("TIFF", (0x00, 0x72, 0xB2)),
         "svs" => ("SVS", (0xB0, 0x2E, 0x6E)),
         "ometiff" => ("OME", (0x2F, 0x5D, 0x8C)),
+        "ndpi" => ("NDPI", (0x6A, 0x3D, 0x9A)),
         "webp" => ("WEBP", (0x2E, 0x7D, 0x6B)),
         "avif" => ("AVIF", (0x4F, 0x7D, 0x00)),
         "heic" => ("HEIC", (0x8A, 0x55, 0x2E)),
@@ -1703,7 +1704,7 @@ fn choices(app: &App) -> Vec<&'static str> {
     let pick = |ids: &[&'static str]| ids.iter().copied().filter(|id| have(id)).collect::<Vec<_>>();
     match app.lab {
         // Per un vetrino il primo è l'SVS: ci si salva un vetrino senza farlo diventare una foto enorme.
-        Lab::Immagini => pick(&["svs", "ometiff", "jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
+        Lab::Immagini => pick(&["svs", "ometiff", "ndpi", "jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
         Lab::Anonimizza => pick(&["strip"]),
         Lab::Figura => pick(&["figure"]),
         Lab::Dati => pick(&["xlsx", "csv"]),
