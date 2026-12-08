@@ -464,6 +464,12 @@ Scarico Cedro {}…	Cedro {} wird heruntergeladen…
 Aggiornamento non riuscito: {}	Update fehlgeschlagen: {}
 Aggiornamento non riuscito: il lavoro si è interrotto.	Update fehlgeschlagen: Der Vorgang wurde unterbrochen.
 {} Cedro si riapre.	{} Cedro wird neu geöffnet.
+c'è già un aggiornamento in corso	es läuft bereits ein Update
+Scarico l'aggiornamento: {#} di {#} MB	Update wird heruntergeladen: {} von {} MB
+Scarico l'aggiornamento: {#} MB	Update wird heruntergeladen: {} MB
+Scarico l'aggiornamento…	Update wird heruntergeladen…
+Installo l'aggiornamento…	Update wird installiert…
+Scarico Cedro {}: su una rete lenta ci vuole qualche minuto, Cedro si riapre da solo quando è pronto.	Cedro {} wird heruntergeladen: bei langsamer Verbindung dauert das einige Minuten, Cedro öffnet sich von selbst neu, wenn es fertig ist.
 Una conversione è ancora in corso: aspetta che finisca.	Es läuft noch eine Konvertierung: Warte, bis sie fertig ist.
 Scegli i file	Dateien wählen
 Tutti i file	Alle Dateien

@@ -1567,6 +1567,9 @@ impl Pane<'_, '_, '_> {
     fn check_now(&mut self, right: f32, cy: f32) {
         let col = self.col;
         let state = self.imp.check.lock().map(|c| c.clone()).unwrap_or(Controllo::Fermo);
+        // Mentre scarica e installa: il pulsante resta fermo e accanto si vede a che punto è.
+        let scarico = crate::update::avanzamento();
+        let state = if scarico.is_some() { Controllo::InCorso } else { state };
         let (label, act) = match &state {
             Controllo::Nuova(_) if hooks().is_some() => ("Aggiorna", ImpAct::Update),
             _ => ("Controlla ora", ImpAct::CheckNow),
@@ -1581,7 +1584,7 @@ impl Pane<'_, '_, '_> {
         }
         let (text, c): (String, Rgb) = match &state {
             Controllo::Fermo => return,
-            Controllo::InCorso => ("Controllo…".into(), col.dim),
+            Controllo::InCorso => (scarico.unwrap_or_else(|| "Controllo…".into()), col.dim),
             Controllo::Ultima => (format!("Hai già l'ultima versione ({}).", crate::update::CURRENT), MINT),
             Controllo::Nuova(v) => (format!("C'è la versione {v}"), hex(0xFFD98A)),
             Controllo::Errore => ("Non riesco a controllare adesso".into(), CORAL),
