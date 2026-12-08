@@ -1283,6 +1283,9 @@ impl Screen {
             Act::PagesExtract(i) => self.app.pages_extract(i),
             Act::PagesAll(i) => self.app.page_select_all(i),
             Act::PagesReset(i) => self.app.pages_reset(i),
+            Act::UndoHere(back) => {
+                self.app.undo_here(back);
+            }
             Act::PagesFileMenu => {
                 let vis = self.app.visible();
                 let items = vis.iter().map(|&i| (self.app.files[i].name(), Act::Select(i))).collect();
@@ -1408,6 +1411,11 @@ impl Screen {
             Act::ReviewUndo => {
                 if let Some(r) = app.review.as_mut() {
                     r.undo();
+                }
+            }
+            Act::ReviewRedo => {
+                if let Some(r) = app.review.as_mut() {
+                    r.redo();
                 }
             }
             Act::ReviewDelete(i) => {
@@ -2973,6 +2981,12 @@ impl Screen {
             }
         }
         if key == Key::Escape && self.imp_escape() {
+            return true;
+        }
+        // Ctrl+Z e Ctrl+Y fuori dai campi: come le frecce in alto a destra, per quel che si vede (Rivedi, le
+        // pagine, i gate, l'elenco dei file).
+        if matches!(key, Key::Undo | Key::Redo) && self.ui.edit.is_none() {
+            self.app.undo_here(key == Key::Undo);
             return true;
         }
         if self.lab_list_key(key) {

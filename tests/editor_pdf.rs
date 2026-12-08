@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use cedro::pdfmod::{self, apply, Edit, FieldKind, MarkKind, Rect, SaveOpts};
 use cedro::ui::core::{Act, Scroll};
-use cedro::ui::model::PdfMode;
+use cedro::ui::model::{PdfMode, UndoWhere};
 use cedro::ui::pdfedact::EdAct;
 use cedro::ui::pdfeditor::{EdTab, PdfEd};
 use cedro::ui::screen::{Key, Platform, Screen, Surface};
@@ -507,5 +507,79 @@ fn ctrl_z_inside_a_text_field_undoes_what_was_typed() {
     assert_eq!(cerca(&s), "uno due");
     // Il documento non è stato toccato: niente modifiche nella lista.
     assert!(s.app.ed.as_ref().unwrap().edits.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pages_mode_has_undo_and_redo() {
+    italiano();
+    let dir = cartella("pagine-annulla");
+    let path = dir.join("Circolare.pdf");
+    std::fs::write(&path, fixture("circolare.pdf")).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    s.drop_files(vec![path.clone()]);
+    assert!(aspetta(&mut s, 20, |s| s.app.files.iter().any(|f| f.path == path)), "il file non è stato preso");
+    s.act(Act::PdfMode(PdfMode::Pages), &mut plat);
+    assert!(aspetta(&mut s, 30, |s| s.app.board(0).is_some()), "le pagine non si leggono");
+    assert!(!s.app.pages_can(0, true), "all'inizio non c'è niente da annullare");
+    s.app.page_click(0, 0);
+    s.act(Act::PagesRotate(0, 1), &mut plat);
+    s.act(Act::PagesRemove(0), &mut plat);
+    assert!(s.app.board(0).unwrap().pages[0].2);
+    // Le frecce in alto a destra si vedono e valgono per le pagine.
+    let _ = s.render(1536, 1024, 1.0);
+    let (_, sopra) = s.button_of(&Act::UndoHere(true)).expect("la freccia «Annulla» si vede in alto");
+    assert_eq!(sopra, Act::UndoHere(true));
+    assert_eq!(s.app.undo_where(true), Some(UndoWhere::Pages(0)));
+    // Annulla: la pagina torna; ancora: torna dritta; Ripeti e Ctrl+Y rifanno.
+    s.act(Act::UndoHere(true), &mut plat);
+    assert!(!s.app.board(0).unwrap().pages[0].2);
+    assert_eq!(s.app.board(0).unwrap().pages[0].1, 90);
+    assert!(s.key(Key::Undo, &mut plat));
+    assert!(s.app.board(0).unwrap().untouched());
+    s.act(Act::UndoHere(false), &mut plat);
+    assert_eq!(s.app.board(0).unwrap().pages[0].1, 90);
+    assert!(s.key(Key::Redo, &mut plat));
+    assert!(s.app.board(0).unwrap().pages[0].2);
+    // Anche «Torna alle pagine com'erano» si annulla.
+    s.act(Act::PagesReset(0), &mut plat);
+    assert!(s.app.board(0).unwrap().untouched());
+    s.act(Act::UndoHere(true), &mut plat);
+    assert!(s.app.board(0).unwrap().pages[0].2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_arrows_bring_back_a_removed_file_in_every_theme() {
+    italiano();
+    let dir = cartella("frecce-file");
+    let a = dir.join("Uno.pdf");
+    let b = dir.join("Due.pdf");
+    std::fs::write(&a, fixture("circolare.pdf")).unwrap();
+    std::fs::write(&b, fixture("circolare.pdf")).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    s.drop_files(vec![a.clone(), b.clone()]);
+    assert!(aspetta(&mut s, 20, |s| s.app.files.len() == 2), "i file non sono stati presi");
+    // Le frecce stanno in alto a destra in tutti i temi.
+    for theme in cedro::ui::theme::THEMES {
+        s.request_appearance(theme, false);
+        let _ = s.render(1536, 1024, 1.0);
+        let (r, _) = s.button_of(&Act::UndoHere(true)).unwrap_or_else(|| panic!("niente freccia «Annulla» nel tema {theme:?}"));
+        assert!(r.1 < 70.0 && r.0 > 900.0, "la freccia del tema {theme:?} non è in alto a destra: {r:?}");
+    }
+    // Togliere un file si annulla e si ripete; anche aggiungerlo si annulla.
+    s.act(Act::Remove(0), &mut plat);
+    assert_eq!(s.app.files.len(), 1);
+    assert_eq!(s.app.undo_where(true), Some(UndoWhere::Files));
+    s.act(Act::UndoHere(true), &mut plat);
+    assert_eq!(s.app.files.iter().map(|f| f.path.clone()).collect::<Vec<_>>(), vec![a.clone(), b.clone()]);
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(s.app.files.len(), 1);
+    assert!(s.key(Key::Undo, &mut plat));
+    assert!(s.key(Key::Undo, &mut plat));
+    assert!(s.app.files.is_empty(), "un passo ancora indietro: i file aggiunti se ne vanno");
+    assert_eq!(s.app.undo_where(true), None);
     let _ = std::fs::remove_dir_all(&dir);
 }

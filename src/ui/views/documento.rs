@@ -50,10 +50,12 @@ fn top_bar(f: &mut Frame, app: &App, simple: bool) -> bool {
         f.icon(icon, cx, 10.0, 28.0, pal.text);
         f.hit((cx - 8.0, 4.0, 44.0, 40.0), act);
     }
+    // Annulla e Ripeti, prima della guida: per quel che si vede (come Ctrl+Z e Ctrl+Y).
+    let ax = super::undo_arrows(f, app, gx - 46.0 - 14.0, 24.0, pal.text, pal.alt);
     if simple && app.activity == Activity::Convert {
         // Si stringe, fino a un minimo, se le schede (coi caratteri più grandi) arrivano vicino agli strumenti;
         // se nemmeno così ci sta (finestra stretta) non copre le schede: va nel piede, che in Semplificata è libero.
-        let end = gx - 46.0 - 16.0;
+        let end = ax - 12.0;
         let room = end - (x + 6.0);
         if room < 240.0 {
             return false;

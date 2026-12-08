@@ -443,6 +443,19 @@ pub enum Event {
     Dettato(crate::dettato::Evento),
 }
 
+/// Dove vanno le frecce Annulla e Ripeti in alto a destra (vedi `App::undo_where`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum UndoWhere {
+    /// «Rivedi» la trascrizione: frasi, correzioni, voci.
+    Review,
+    /// I gate della citometria.
+    Gate,
+    /// «Pagine» del PDF sul banco (`usize`: il file).
+    Pages(usize),
+    /// L'elenco dei file: tolti o aggiunti.
+    Files,
+}
+
 /// Cosa fa la scheda PDF: converte, unisce, divide, cambia le pagine o comprime.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PdfMode {
@@ -576,6 +589,10 @@ pub struct App {
     pub simple_view: bool,
     /// «Pagine»: le pagine di ogni PDF come le si è sistemate.
     pub boards: HashMap<PathBuf, Board>,
+    /// «Pagine»: per ogni file le sistemazioni di prima (annulla) e quelle annullate (ripeti).
+    pub boards_hist: HashMap<PathBuf, (Vec<Board>, Vec<Board>)>,
+    /// L'elenco dei file com'era prima di togliere o aggiungere (annulla) e quelli annullati (ripeti).
+    pub files_hist: (Vec<Vec<FileItem>>, Vec<Vec<FileItem>>),
     /// «Pagine»: la pagina (posto tra quelle che restano, da 0) dell'anteprima con numeri e filigrana.
     pub stamp_page: usize,
     /// «Pagine»: l'anteprima con numeri e filigrana (chiave chiesta, ultima immagine arrivata).
@@ -688,6 +705,8 @@ impl App {
             cedro_pdf_action: None,
             simple_view: false,
             boards: HashMap::new(),
+            boards_hist: HashMap::new(),
+            files_hist: (Vec::new(), Vec::new()),
             stamp_page: 0,
             stamp_view: (String::new(), None),
             estimates: HashMap::new(),
@@ -1126,10 +1145,124 @@ impl App {
         b.sel = if b.sel.len() == b.pages.len() { Vec::new() } else { (0..b.pages.len()).collect() };
     }
 
+    /// Prima di cambiare le pagine del file `i`: com'erano, per «Annulla» (e il «Ripeti» si svuota).
+    fn board_save(&mut self, i: usize) {
+        let Some(b) = self.board(i) else { return };
+        let Some(path) = self.files.get(i).map(|f| f.path.clone()) else { return };
+        let (undo, redo) = self.boards_hist.entry(path).or_default();
+        if undo.last() != Some(&b) {
+            undo.push(b);
+            if undo.len() > 200 {
+                undo.remove(0);
+            }
+        }
+        redo.clear();
+    }
+
+    /// «Pagine»: si può annullare (`back`) o ripetere qualcosa sul file `i`?
+    pub fn pages_can(&self, i: usize, back: bool) -> bool {
+        self.files.get(i).and_then(|f| self.boards_hist.get(&f.path)).is_some_and(|(u, r)| if back { !u.is_empty() } else { !r.is_empty() })
+    }
+
+    /// «Pagine»: Annulla (`back`) o Ripeti l'ultima cosa fatta sulle pagine del file `i`.
+    pub fn pages_undo(&mut self, i: usize, back: bool) {
+        if self.busy() {
+            return;
+        }
+        let Some(now) = self.board(i) else { return };
+        let Some(path) = self.files.get(i).map(|f| f.path.clone()) else { return };
+        let Some((undo, redo)) = self.boards_hist.get_mut(&path) else { return };
+        let (from, to) = if back { (undo, redo) } else { (redo, undo) };
+        let Some(b) = from.pop() else { return };
+        to.push(now);
+        self.boards.insert(path, b);
+    }
+
+    /// Prima di togliere o aggiungere file: l'elenco com'era, per «Annulla» (e il «Ripeti» si svuota).
+    fn files_save(&mut self) {
+        let (undo, redo) = &mut self.files_hist;
+        undo.push(self.files.clone());
+        if undo.len() > 100 {
+            undo.remove(0);
+        }
+        redo.clear();
+    }
+
+    /// Rimette l'elenco `list`: i file che ci sono ancora restano come sono adesso (fatti, in errore…), quelli
+    /// che tornano si rileggono.
+    fn files_restore(&mut self, list: Vec<FileItem>) {
+        let mut now: HashMap<PathBuf, FileItem> = self.files.drain(..).map(|f| (f.path.clone(), f)).collect();
+        let sel = self.selected;
+        for f in list {
+            match now.remove(&f.path) {
+                Some(cur) => self.files.push(cur),
+                None => {
+                    self.media_asked.remove(&f.path);
+                    self.loader.request(&f.path);
+                    self.files.push(f);
+                }
+            }
+        }
+        self.selected = sel.filter(|&s| self.visible().contains(&s)).or(self.visible().first().copied());
+        self.prune_media();
+    }
+
+    /// Dove vanno le frecce in alto a destra (e Ctrl+Z, Ctrl+Y fuori dai campi): la schermata che si vede, se c'è
+    /// qualcosa da annullare (`back`) o da ripetere; se no l'elenco dei file. `None`: niente da fare.
+    pub fn undo_where(&self, back: bool) -> Option<UndoWhere> {
+        if let Some(r) = &self.review {
+            return (if back { r.can_undo() } else { r.can_redo() }).then_some(UndoWhere::Review);
+        }
+        if self.busy() {
+            return None;
+        }
+        if self.cito_corrente().is_some() {
+            let st = if back { &self.cito.storia.0 } else { &self.cito.storia.1 };
+            if !st.is_empty() {
+                return Some(UndoWhere::Gate);
+            }
+        }
+        if self.activity == Activity::Convert && self.kind() == Kind::Pdf && self.pdf_mode() == PdfMode::Pages {
+            if let Some(i) = super::views::split_file(self).filter(|&i| self.pages_can(i, back)) {
+                return Some(UndoWhere::Pages(i));
+            }
+        }
+        let st = if back { &self.files_hist.0 } else { &self.files_hist.1 };
+        (!st.is_empty()).then_some(UndoWhere::Files)
+    }
+
+    /// Annulla (`back`) o ripeti l'ultima cosa fatta in quel che si vede (vedi `undo_where`). Ritorna se ha fatto.
+    pub fn undo_here(&mut self, back: bool) -> bool {
+        let Some(at) = self.undo_where(back) else { return false };
+        match at {
+            UndoWhere::Review => {
+                if let Some(r) = self.review.as_mut() {
+                    if back {
+                        r.undo();
+                    } else {
+                        r.redo();
+                    }
+                }
+            }
+            UndoWhere::Gate => self.cito_act(super::labdati::CitoAct::Annulla(back)),
+            UndoWhere::Pages(i) => self.pages_undo(i, back),
+            UndoWhere::Files => {
+                let (from, to) = if back { (&mut self.files_hist.0, &mut self.files_hist.1) } else { (&mut self.files_hist.1, &mut self.files_hist.0) };
+                let Some(list) = from.pop() else { return false };
+                to.push(self.files.clone());
+                self.files_restore(list);
+            }
+        }
+        true
+    }
+
     /// Gira le pagine scelte di 90° (`dir` 1 orario, -1 antiorario).
     pub fn pages_rotate(&mut self, i: usize, dir: i32) {
         if self.busy() {
             return;
+        }
+        if self.board(i).is_some_and(|b| !b.sel.is_empty()) {
+            self.board_save(i);
         }
         let Some(b) = self.board_mut(i) else { return };
         for &s in &b.sel {
@@ -1143,6 +1276,9 @@ impl App {
     pub fn pages_remove(&mut self, i: usize) {
         if self.busy() {
             return;
+        }
+        if self.board(i).is_some_and(|b| !b.sel.is_empty()) {
+            self.board_save(i);
         }
         let Some(b) = self.board_mut(i) else { return };
         let all_gone = !b.sel.is_empty() && b.sel.iter().all(|&s| b.pages.get(s).is_some_and(|p| p.2));
@@ -1171,6 +1307,8 @@ impl App {
             return;
         }
         let to = to.min(n - 1);
+        self.board_save(i);
+        let Some(b) = self.board_mut(i) else { return };
         let chosen: Vec<(u32, i32, bool)> = b.sel.iter().map(|&s| b.pages[s]).collect();
         let moved = b.pages.remove(from);
         b.pages.insert(to, moved);
@@ -1179,6 +1317,9 @@ impl App {
 
     /// Torna alle pagine com'erano.
     pub fn pages_reset(&mut self, i: usize) {
+        if self.board(i).is_some_and(|b| !b.untouched()) {
+            self.board_save(i);
+        }
         if let Some(path) = self.files.get(i).map(|f| f.path.clone()) {
             self.boards.remove(&path);
         }
@@ -1436,6 +1577,7 @@ impl App {
         let transcribing = self.activity == Activity::Transcribe;
         // I doppioni si cercano in un insieme: con migliaia di file il confronto uno a uno pesa.
         let mut known: std::collections::HashSet<PathBuf> = self.files.iter().map(|f| f.path.clone()).collect();
+        let before = self.files.len();
         for path in expanded {
             let voice_only = trascrizione::only_transcribable(&path);
             let kind = engine::kind_of(&path);
@@ -1451,6 +1593,15 @@ impl App {
             let vetrino = if kind == Kind::Image { crate::dicom::wsi::nome_vetrino(&path) } else { None };
             self.files.push(FileItem { path, kind, voice_only, state: FileState::Waiting, message: "In attesa".into(), output: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino });
             added += 1;
+        }
+        // Aggiungere si annulla come togliere: la freccia indietro li ritoglie.
+        if added > 0 {
+            let (undo, redo) = &mut self.files_hist;
+            undo.push(self.files[..before].to_vec());
+            if undo.len() > 100 {
+                undo.remove(0);
+            }
+            redo.clear();
         }
         match first {
             Some((_, true)) => self.activity = Activity::Transcribe,
@@ -1485,6 +1636,7 @@ impl App {
 
     pub fn remove(&mut self, index: usize) {
         if index < self.files.len() && !self.busy() {
+            self.files_save();
             self.files.remove(index);
             self.selected = match self.selected {
                 Some(s) if s == index => self.visible().first().copied(),
@@ -1510,6 +1662,10 @@ impl App {
             return;
         }
         let visible = self.visible();
+        if visible.is_empty() {
+            return;
+        }
+        self.files_save();
         let any = visible.iter().any(|&i| self.files[i].checked);
         let mut keep = Vec::new();
         for (i, f) in self.files.drain(..).enumerate() {

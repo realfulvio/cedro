@@ -46,6 +46,7 @@ pub struct Review {
     pub follow: bool,
     pub format: usize,
     undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
     /// I nomi delle voci (vuoto: la trascrizione è senza voci).
     pub names: Vec<String>,
     /// Scrivere chi parla nel file salvato.
@@ -92,6 +93,7 @@ impl Review {
             follow: true,
             format: 0,
             undo: Vec::new(),
+            redo: Vec::new(),
             names,
             write_voices: true,
             tab: 0,
@@ -302,25 +304,48 @@ impl Review {
         Some(std::iter::once(primo).chain(tutti).find(|i| self.is_open(*i)).unwrap_or(primo))
     }
 
+    fn snapshot(&self) -> Snapshot {
+        (self.rows.iter().map(|r| (r.text.clone(), r.removed, r.speaker)).collect(), self.names.clone())
+    }
+
     pub fn push_undo(&mut self) {
-        self.undo.push((self.rows.iter().map(|r| (r.text.clone(), r.removed, r.speaker)).collect(), self.names.clone()));
+        self.undo.push(self.snapshot());
         if self.undo.len() > 200 {
             self.undo.remove(0);
         }
+        self.redo.clear();
     }
 
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
 
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    fn restore(&mut self, (rows, names): Snapshot) {
+        for (r, (text, removed, speaker)) in self.rows.iter_mut().zip(rows) {
+            r.text = text;
+            r.removed = removed;
+            r.speaker = speaker;
+        }
+        self.names = names;
+    }
+
     pub fn undo(&mut self) {
-        if let Some((rows, names)) = self.undo.pop() {
-            for (r, (text, removed, speaker)) in self.rows.iter_mut().zip(rows) {
-                r.text = text;
-                r.removed = removed;
-                r.speaker = speaker;
-            }
-            self.names = names;
+        if let Some(prev) = self.undo.pop() {
+            let now = self.snapshot();
+            self.redo.push(now);
+            self.restore(prev);
+        }
+    }
+
+    pub fn redo(&mut self) {
+        if let Some(next) = self.redo.pop() {
+            let now = self.snapshot();
+            self.undo.push(now);
+            self.restore(next);
         }
     }
 
@@ -632,6 +657,14 @@ mod tests {
         assert_eq!(r.live_voices(), [0, 1, 2]);
         assert_eq!((r.name(0).as_str(), r.names.len()), ("Interlocutore 1", 3));
         assert_eq!(r.voice_sample(2), Some(2));
+        // Ripeti rimette il nome e l'unione; una modifica nuova svuota il «ripeti».
+        assert!(r.can_redo());
+        r.redo();
+        assert_eq!(r.live_voices(), [0, 1, 3]);
+        assert_eq!(r.name(0), "Sindaco");
+        r.undo();
+        r.push_undo();
+        assert!(!r.can_redo());
     }
 
     #[test]

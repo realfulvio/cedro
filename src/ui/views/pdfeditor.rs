@@ -277,8 +277,8 @@ pub(super) fn input(f: &mut Frame, e: E, r: R, field: EdField, text: &str, place
 /// Le icone a linea (24×24) delle schede e degli strumenti.
 pub mod icons {
     pub const BACK: &str = "M6 3h8l4 4v14H6zM14 3v4h4";
-    pub const UNDO: &str = "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11";
-    pub const REDO: &str = "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13";
+    pub const UNDO: &str = crate::ui::core::UNDO_ICON;
+    pub const REDO: &str = crate::ui::core::REDO_ICON;
     /// «Annulla tutto»: la freccia che gira all'indietro attorno alle lancette (si torna a com'era).
     pub const UNDO_ALL: &str = "M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5M12 8v4l3 2";
     pub const BACK_ARROW: &str = "M19 12H5M11 6l-6 6 6 6";
@@ -470,8 +470,7 @@ pub(super) fn head_bg(f: &mut Frame, r: R) {
 fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
     // A destra: annulla, ripeti, annulla tutto, cerca (il campo incavato). Si misurano prima: se lo spazio non
     // basta, prima spariscono le scorciatoie, poi le scritte (restano le frecce).
-    let undo_l = undo_label();
-    let redo_l = redo_label();
+    let (undo_l, redo_l) = crate::ui::core::undo_words();
     let cmds = [
         (icons::UNDO, undo_l.as_str(), "Ctrl+Z", EdAct::Undo, !ed.undo.is_empty()),
         (icons::REDO, redo_l.as_str(), "Ctrl+Y", EdAct::Redo, !ed.redo.is_empty()),
@@ -524,24 +523,6 @@ fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
         rx -= w;
         cmd(f, e, (rx, r.1 + 7.0, w, 32.0), icon, label, keys, Act::Ed(act.clone()), *enabled, level);
         rx -= 4.0;
-    }
-}
-
-/// «Annulla» come comando (indietro di un passo): in italiano la parola di sempre, nelle altre lingue «Undo» e non
-/// «Cancel» (che è la traduzione di «Annulla» dei pulsanti delle domande).
-fn undo_label() -> String {
-    if crate::i18n::lang() == crate::i18n::Lang::It {
-        "Annulla".into()
-    } else {
-        crate::i18n::lit(&crate::i18n::tr("Annulla l'ultima cosa fatta"))
-    }
-}
-
-fn redo_label() -> String {
-    if crate::i18n::lang() == crate::i18n::Lang::It {
-        "Ripeti".into()
-    } else {
-        crate::i18n::lit(&crate::i18n::tr("Ripeti quel che hai annullato"))
     }
 }
 

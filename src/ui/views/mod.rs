@@ -145,6 +145,37 @@ fn draw_tip(f: &mut Frame) {
     f.p.text(&label, x + 12.0, y, w - 18.0, h, size, SEMI, (0xF4, 0xEF, 0xFA), Align::Left);
 }
 
+/// Le due frecce in alto a destra, Annulla e Ripeti (come Ctrl+Z e Ctrl+Y): valgono per quel che si vede (vedi
+/// `App::undo_where`), grigie quando non c'è niente da fare. `right` è il bordo destro, `cy` il centro;
+/// `ink` il colore delle frecce, `hover` quello del cerchio sotto il mouse. Ritorna il bordo sinistro.
+pub(super) fn undo_arrows(f: &mut Frame, app: &App, right: f32, cy: f32, ink: super::gfx::Rgb, hover: super::gfx::Rgb) -> f32 {
+    let (d, gap, isz) = (40.0, 2.0, 24.0);
+    let (undo_w, redo_w) = super::core::undo_words();
+    let items = [(true, super::core::UNDO_ICON, undo_w, "Ctrl+Z"), (false, super::core::REDO_ICON, redo_w, "Ctrl+Y")];
+    let mut x = right - 2.0 * d - gap;
+    let left = x;
+    for (back, icon, word, keys) in items {
+        let act = Act::UndoHere(back);
+        let on = app.undo_where(back).is_some();
+        let r = (x, cy - d / 2.0, d, d);
+        let t = f.hover_t(&act, on);
+        if t > 0.01 {
+            f.p.disc_a(x + d / 2.0, cy, d / 2.0, hover, 0.9 * t);
+        }
+        let c = if on { ink } else { mix(ink, hover, 0.62) };
+        f.icon(icon, x + (d - isz) / 2.0, cy - isz / 2.0, isz, c);
+        if f.hovered(&act) {
+            f.tip = Some((r, crate::i18n::lit(&format!("{} · {}", word, crate::i18n::tr(keys)))));
+        }
+        if on {
+            f.focus_ring(r, d / 2.0, &act);
+            f.hit(r, act);
+        }
+        x += d + gap;
+    }
+    left
+}
+
 /// La cornice dei temi Cedro (barra di sinistra, titolo), per le pagine che ci stanno dentro.
 pub fn cedro_frame(f: &mut Frame, app: &App) {
     cedro::frame(f, app);

@@ -280,7 +280,9 @@ pub(super) fn frame(f: &mut Frame, app: &App) {
     f.p.symbol(22.0, 16.0, 28.0);
     f.p.text("Cedro", 58.0, 14.0, 140.0, 32.0, 21.0, BOLD, t.ink, Align::Left);
     f.window_controls(f.w, 0.0, 48.0, t.ink, t.frame_hi);
-    status_line(f, app, t, true, 30.0);
+    let right = status_line(f, app, t, true, 30.0).unwrap_or(f.w - 3.0 * 46.0 - 24.0);
+    // Annulla e Ripeti, prima della riga di stato: per quel che si vede (come Ctrl+Z e Ctrl+Y).
+    super::undo_arrows(f, app, right - 14.0, 30.0, t.ink, mix(t.frame_hi, t.ink, 0.12));
     let mut y = TOP + 4.0;
     for lab in Lab::CEDRO {
         rail_item(f, app, t, y, lab);

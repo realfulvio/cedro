@@ -141,6 +141,8 @@ pub enum CitoAct {
     Compensa,
     /// Escono solo gli eventi del gate che si guarda.
     SoloGate(bool),
+    /// Annulla (`true`) o ripeti l'ultimo gate disegnato o tolto.
+    Annulla(bool),
 }
 
 /// I comandi della pagina delle sequenze.
@@ -167,11 +169,13 @@ pub struct Cito {
     pub mostra: Option<usize>,
     /// Il rettangolo che si sta disegnando: da dove si è partiti a dove si è, in valori veri.
     pub trascina: Option<((f64, f64), (f64, f64))>,
+    /// Annulla e ripeti dei gate: com'erano prima (e quale si guardava) e quelli annullati.
+    pub storia: (Vec<(Vec<Gate>, Option<usize>)>, Vec<(Vec<Gate>, Option<usize>)>),
 }
 
 impl Default for Cito {
     fn default() -> Cito {
-        Cito { scelte: citometria::Scelte::default(), vista: VistaCito::Dot, hist: String::new(), mostra: None, trascina: None }
+        Cito { scelte: citometria::Scelte::default(), vista: VistaCito::Dot, hist: String::new(), mostra: None, trascina: None, storia: (Vec::new(), Vec::new()) }
     }
 }
 
@@ -527,7 +531,18 @@ impl App {
             y1: a.1.max(b.1),
             dentro: self.cito.mostra,
         };
+        self.cito_salva();
         self.cito.scelte.gate.push(g);
+    }
+
+    /// Prima di cambiare i gate: com'erano, per «Annulla» (il «Ripeti» si svuota).
+    fn cito_salva(&mut self) {
+        let c = &mut self.cito;
+        c.storia.0.push((c.scelte.gate.clone(), c.mostra));
+        if c.storia.0.len() > 200 {
+            c.storia.0.remove(0);
+        }
+        c.storia.1.clear();
     }
 
     pub fn cito_act(&mut self, a: CitoAct) {
@@ -574,6 +589,7 @@ impl App {
                 if g >= self.cito.scelte.gate.len() {
                     return;
                 }
+                self.cito_salva();
                 // Con lui vanno via i gate disegnati dentro di lui; gli altri si rinumerano.
                 let mut via = vec![false; self.cito.scelte.gate.len()];
                 via[g] = true;
@@ -610,6 +626,14 @@ impl App {
             }
             CitoAct::Compensa => self.cito.scelte.compensa = !self.cito.scelte.compensa,
             CitoAct::SoloGate(on) => self.cito.scelte.solo_gate = on,
+            CitoAct::Annulla(back) => {
+                let c = &mut self.cito;
+                let (from, to) = if back { (&mut c.storia.0, &mut c.storia.1) } else { (&mut c.storia.1, &mut c.storia.0) };
+                if let Some((gate, mostra)) = from.pop() {
+                    to.push((std::mem::replace(&mut c.scelte.gate, gate), c.mostra));
+                    c.mostra = mostra.filter(|&m| m < c.scelte.gate.len());
+                }
+            }
         }
     }
 
