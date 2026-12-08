@@ -87,6 +87,8 @@ pub struct Premium {
     pub ocr_busy: Option<(usize, usize)>,
     pub ocr_done: Option<usize>,
     pub unsure: Vec<Unsure>,
+    /// Le parole incerte dell'OCR tolto con annulla: tornano se l'OCR torna (ripeti, o annulla di «Annulla tutto»).
+    pub unsure_off: Vec<Unsure>,
     /// Le scansioni trovate (e quanto sono storte) per la versione `.0`.
     pub scans: Option<(u64, Vec<(usize, f32)>)>,
     pub scans_asked: u64,
@@ -146,6 +148,7 @@ impl Default for Premium {
             ocr_busy: None,
             ocr_done: None,
             unsure: Vec::new(),
+            unsure_off: Vec::new(),
             scans: None,
             scans_asked: u64::MAX,
             borders: true,
@@ -302,13 +305,11 @@ impl PdfEd {
             }
         }
         // Le parole incerte seguono le loro pagine (le copie no: si controllano sull'originale).
-        let mut unsure = Vec::new();
-        for u in &self.pr.unsure {
-            if let Some(j) = origin.iter().position(|o| *o == Some(u.page)) {
-                unsure.push(Unsure { page: j, ..u.clone() });
-            }
-        }
-        self.pr.unsure = unsure;
+        let follow = |list: &[Unsure]| -> Vec<Unsure> {
+            list.iter().filter_map(|u| origin.iter().position(|o| *o == Some(u.page)).map(|j| Unsure { page: j, ..u.clone() })).collect()
+        };
+        self.pr.unsure = follow(&self.pr.unsure);
+        self.pr.unsure_off = follow(&self.pr.unsure_off);
         self.selected_image = None;
         self.commit(out);
         self.sync_plan();
@@ -477,6 +478,43 @@ impl PdfEd {
     }
 
     /// Le parole incerte ancora da controllare.
+    /// Dopo ogni versione (anche annulla e ripeti): restano nell'elenco solo le parole incerte che l'OCR ha ancora
+    /// nel file, col testo che hanno adesso; le altre si mettono da parte e tornano se torna l'OCR.
+    pub(super) fn sync_unsure(&mut self) {
+        if self.pr.unsure.is_empty() && self.pr.unsure_off.is_empty() {
+            return;
+        }
+        let now = |u: &Unsure| -> Option<String> {
+            self.edits.iter().find_map(|e| match e {
+                Edit::OcrText { page, words, .. } if *page == u.page => words.iter().find(|w| w.0 == u.rect).map(|w| w.1.clone()),
+                _ => None,
+            })
+        };
+        let mut all = std::mem::take(&mut self.pr.unsure);
+        all.append(&mut self.pr.unsure_off);
+        let (mut on, mut off): (Vec<Unsure>, Vec<Unsure>) = (Vec::new(), Vec::new());
+        for mut u in all {
+            // La stessa parola due volte (l'OCR rifatto sulla pagina): vale la prima, cioè la più nuova.
+            if on.iter().chain(off.iter()).any(|o: &Unsure| o.page == u.page && o.rect == u.rect) {
+                continue;
+            }
+            match now(&u) {
+                Some(text) => {
+                    if text != u.read {
+                        // La correzione è stata annullata (o ripetuta): la parola torna com'è nel file.
+                        u.ok = u.ok && text == u.fix.trim();
+                        u.fix = text.clone();
+                        u.read = text;
+                    }
+                    on.push(u);
+                }
+                None => off.push(u),
+            }
+        }
+        self.pr.unsure = on;
+        self.pr.unsure_off = off;
+    }
+
     pub fn unsure_left(&self) -> usize {
         self.pr.unsure.iter().filter(|u| !u.ok).count()
     }
@@ -633,5 +671,54 @@ mod tests {
         assert_eq!(e.unsaved(), 0);
         e.redo();
         assert!(e.unsaved() > 0);
+    }
+
+    #[test]
+    fn uncertain_words_follow_undo_and_redo() {
+        use super::super::pdfedwork::OcrWord;
+        let mut e = ed(2);
+        let w = |x: f32, t: &str, sure: f32| OcrWord { rect: Rect::new(x, 10.0, 40.0, 12.0), text: t.into(), sure };
+        e.put_ocr(vec![(0, vec![w(10.0, "Comune", 95.0), w(60.0, "Bondcno", 40.0)])]);
+        assert_eq!(e.unsure_left(), 1);
+        // Correggere la parola è una modifica: annulla la rimette com'era e la riporta fra quelle da controllare.
+        e.pr.unsure[0].fix = "Bondeno".into();
+        e.fix_unsure(0);
+        assert_eq!(e.unsure_left(), 0);
+        e.undo();
+        assert_eq!(e.unsure_left(), 1);
+        assert_eq!(e.pr.unsure[0].read, "Bondcno");
+        // Annullato l'OCR, le parole incerte spariscono (e il numero sulla scheda); ripeti le riporta.
+        e.undo();
+        assert!(e.edits.is_empty());
+        assert_eq!(e.unsure_left(), 0);
+        e.redo();
+        assert_eq!(e.unsure_left(), 1);
+        // «Annulla tutto» e poi Ctrl+Z: tornano anche loro.
+        e.undo_all();
+        assert_eq!(e.unsure_left(), 0);
+        assert_eq!(e.unsaved(), 0);
+        e.undo();
+        assert_eq!(e.unsure_left(), 1);
+        // L'OCR rifatto sulla stessa pagina non le raddoppia.
+        e.undo();
+        e.put_ocr(vec![(0, vec![w(60.0, "Bondcno", 40.0)])]);
+        assert_eq!(e.pr.unsure.len() + e.pr.unsure_off.len(), 1);
+    }
+
+    #[test]
+    fn undo_all_brings_back_the_pages_as_they_were() {
+        let mut e = ed(3);
+        e.rotate_pages(&[1], 1);
+        e.delete_pages(&[0]);
+        e.sync_plan();
+        assert_eq!(e.page_count(), 2);
+        assert_eq!(e.undo_all(), 1);
+        e.sync_plan();
+        assert_eq!(e.page_count(), 3);
+        assert!(e.plan().is_none());
+        assert_eq!(e.unsaved(), 0);
+        e.undo();
+        e.sync_plan();
+        assert_eq!(e.page_count(), 2);
     }
 }

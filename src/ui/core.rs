@@ -316,6 +316,9 @@ pub enum Act {
     PagesAll(usize),
     /// «Pagine»: torna alle pagine com'erano.
     PagesReset(usize),
+    /// Le frecce in alto a destra (e Ctrl+Z, Ctrl+Y fuori dai campi): annulla (`true`) o ripeti l'ultima cosa
+    /// fatta in quel che si vede (vedi `App::undo_where`).
+    UndoHere(bool),
     /// «Pagine»: l'elenco dei PDF per scegliere quello sul banco.
     PagesFileMenu,
     /// «Pagine» con numeri o filigrana: la pagina della striscia da vedere in grande (file, posto).
@@ -338,6 +341,7 @@ pub enum Act {
     ReviewFixAll,
     ReviewStep(i32),
     ReviewUndo,
+    ReviewRedo,
     ReviewDelete(usize),
     ReviewFollow,
     ReviewOnly,
@@ -508,6 +512,30 @@ pub enum Swatch {
     New,
 }
 
+/// Annulla e ripeti dentro un campo di testo: il campo, i testi di prima (con il cursore) e quelli annullati.
+pub struct FieldHist {
+    pub field: Field,
+    pub undo: Vec<(String, usize)>,
+    pub redo: Vec<(String, usize)>,
+    /// Quando è cambiato l'ultima volta e se era una lettera sola (le lettere di fila fanno un passo solo).
+    pub at: Option<std::time::Instant>,
+    pub small: bool,
+}
+
+/// Le frecce di Annulla e Ripeti (24×24), le stesse dell'editor dei PDF.
+pub const UNDO_ICON: &str = "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11";
+pub const REDO_ICON: &str = "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13";
+
+/// «Annulla» e «Ripeti» come comandi. In italiano le parole di sempre; nelle altre lingue «Undo» e non «Cancel»
+/// (che è la traduzione di «Annulla» dei pulsanti delle domande): si traduce un'altra chiave e si lascia com'è.
+pub fn undo_words() -> (String, String) {
+    if crate::i18n::lang() == crate::i18n::Lang::It {
+        ("Annulla".into(), "Ripeti".into())
+    } else {
+        (crate::i18n::lit(&crate::i18n::tr("Annulla l'ultima cosa fatta")), crate::i18n::lit(&crate::i18n::tr("Ripeti quel che hai annullato")))
+    }
+}
+
 /// Lo stato della finestra che non è del lavoro: dove sta il mouse, cosa è aperto, quanto si è scorso.
 #[derive(Default)]
 pub struct UiState {
@@ -519,6 +547,8 @@ pub struct UiState {
     pub caret: usize,
     /// Tutto il testo del campo è selezionato.
     pub sel_all: bool,
+    /// Ctrl+Z e Ctrl+Y dentro il campo in cui si scrive: com'era il testo prima (a parole, non a lettere).
+    pub field_hist: Option<FieldHist>,
     pub scroll: HashMap<Scroll, f32>,
     pub open: HashSet<Fold>,
     /// Il cursore che si sta trascinando, con il suo riquadro.

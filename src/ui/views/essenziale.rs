@@ -16,6 +16,8 @@ fn nav(f: &mut Frame, app: &App) {
     f.caption((0.0, 0.0, f.w, TOP));
     f.brand(26.0, 15.0, 26.0, 18.0, 12.0, None);
     f.window_controls(f.w, 0.0, 48.0, pal.text, pal.alt);
+    // Annulla e Ripeti, accanto ai pulsanti della finestra: per quel che si vede (come Ctrl+Z e Ctrl+Y).
+    super::undo_arrows(f, app, f.w - 3.0 * 46.0 - 16.0, 26.0, pal.text, pal.alt);
     // Le attività stanno ogni 64: il riquadro della scelta scivola da una all'altra.
     let ys = [78.0, 142.0, 206.0, 270.0, 334.0];
     let acts = f.theme.activities();

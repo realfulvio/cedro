@@ -54,6 +54,8 @@ pub enum EdAct {
     Tool(Tool),
     Undo,
     Redo,
+    /// «Annulla tutto»: il file torna com'era all'apertura (un passo solo, Ctrl+Z lo rimette).
+    UndoAll,
     Left(u8),
     /// La pagina `i` sullo schermo (si trascina).
     Page(usize),
@@ -466,6 +468,17 @@ impl Screen {
             }
             EdAct::Undo => self.app.ed.as_mut().expect("editor").undo(),
             EdAct::Redo => self.app.ed.as_mut().expect("editor").redo(),
+            EdAct::UndoAll => {
+                let n = self.app.ed.as_mut().expect("editor").undo_all();
+                if n > 0 {
+                    let text = if n == 1 {
+                        "Tolta la modifica: il PDF è tornato com'era. Ctrl+Z la rimette.".to_string()
+                    } else {
+                        format!("Tolte tutte le {n} modifiche: il PDF è tornato com'era. Ctrl+Z le rimette.")
+                    };
+                    self.ed_notice(&text, false);
+                }
+            }
             EdAct::Left(n) => self.app.ed.as_mut().expect("editor").left = n,
             EdAct::Thumb(p) => self.app.ed.as_ref().expect("editor").goto(p, 0.0),
             EdAct::Prev | EdAct::Next => {
@@ -1350,7 +1363,7 @@ impl Screen {
                     }
                     return true;
                 }
-                Key::Undo | Key::Redo => return true,
+                // Ctrl+Z e Ctrl+Y mentre si scrive valgono per il testo del riquadro (vedi `Screen::field_undo`).
                 _ => return false,
             }
         }
@@ -1409,6 +1422,7 @@ impl Screen {
                 true
             }
             Key::Redo => {
+                self.ed_sync();
                 if let Some(ed) = self.app.ed.as_mut() {
                     ed.redo();
                 }

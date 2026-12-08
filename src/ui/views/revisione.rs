@@ -72,6 +72,8 @@ pub fn draw(f: &mut Frame, app: &App) {
     f.caption((0.0, 0.0, f.w, 56.0));
     f.brand(26.0, 15.0, 26.0, 18.0, 12.0, None);
     f.window_controls(f.w, 0.0, 48.0, pal.text, pal.alt);
+    // Annulla e Ripeti di quel che si cambia qui (frasi, correzioni, voci), come Ctrl+Z e Ctrl+Y.
+    super::undo_arrows(f, app, f.w - 3.0 * 46.0 - 16.0, 26.0, pal.text, pal.alt);
     let (x0, w) = (28.0, f.w - 56.0);
     let y0 = 72.0;
     // Intestazione: il ritorno, il nome, il conto.
@@ -391,10 +393,10 @@ fn checks(f: &mut Frame, rv: &Review, r: R, mut y: f32, bottom: f32, title: bool
         f.text_r(&rv.open_count().to_string(), (cx + cw - 80.0, y, 80.0, 30.0), 17.0, SEMI, if rv.open_count() > 0 { pal.bad } else { pal.ok });
         y += 38.0;
     }
-    let bw = (cw - 20.0) / 3.0;
+    let bw = (cw - 10.0) / 2.0;
     f.button((cx, y, bw, 38.0), "Prima", Some(ic::ARROW_LEFT), 14.5, Act::ReviewStep(-1));
     f.button((cx + bw + 10.0, y, bw, 38.0), "Dopo", Some(ic::ARROW_RIGHT), 14.5, Act::ReviewStep(1));
-    f.button((cx + 2.0 * (bw + 10.0), y, bw, 38.0), "Ripristina", None, 14.5, if rv.can_undo() { Act::ReviewUndo } else { Act::Nothing });
+    // Annulla e Ripeti (frasi, correzioni, voci) sono le frecce in alto a destra, come Ctrl+Z e Ctrl+Y.
     y += 48.0;
     let fixable = rv.flags.iter().enumerate().any(|(i, fl)| matches!(fl.kind, Kind::Repeat | Kind::Loop) && rv.is_open(i));
     f.primary((cx, y, cw, 42.0), "Sistema tutte le ripetizioni", Some(ic::CHECK), 15.5, Act::ReviewFixAll, fixable);

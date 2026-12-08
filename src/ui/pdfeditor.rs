@@ -608,7 +608,8 @@ impl PdfEd {
 
     /// Quante modifiche non sono ancora salvate.
     pub fn unsaved(&self) -> usize {
-        if self.dirty && self.clean_at != Some(self.undo.len()) {
+        // Senza modifiche il file è com'era: non c'è niente da perdere uscendo.
+        if self.dirty && !self.edits.is_empty() && self.clean_at != Some(self.undo.len()) {
             self.edits.len().abs_diff(self.saved_len).max(1)
         } else {
             0
@@ -651,6 +652,22 @@ impl PdfEd {
             marks.retain(|(p, r)| self.edits.iter().any(|e| matches!(e, Edit::Redact { page, rect, applied: false } if page == p && rect == r)));
             true
         });
+        self.sync_unsure();
+    }
+
+    /// «Annulla tutto»: torna al file com'era all'apertura, in un passo solo (Ctrl+Z rimette tutto). Dice quante
+    /// modifiche ha tolto.
+    pub fn undo_all(&mut self) -> usize {
+        if self.edits.is_empty() {
+            return 0;
+        }
+        let n = self.edits.len();
+        self.sel = None;
+        self.selected_image = None;
+        self.sel_file = None;
+        self.pr.psel.clear();
+        self.commit(Vec::new());
+        n
     }
 
     pub fn undo(&mut self) {

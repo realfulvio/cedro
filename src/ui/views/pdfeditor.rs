@@ -277,8 +277,11 @@ pub(super) fn input(f: &mut Frame, e: E, r: R, field: EdField, text: &str, place
 /// Le icone a linea (24×24) delle schede e degli strumenti.
 pub mod icons {
     pub const BACK: &str = "M6 3h8l4 4v14H6zM14 3v4h4";
-    pub const UNDO: &str = "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11";
-    pub const REDO: &str = "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13";
+    pub const UNDO: &str = crate::ui::core::UNDO_ICON;
+    pub const REDO: &str = crate::ui::core::REDO_ICON;
+    /// «Annulla tutto»: la freccia che gira all'indietro attorno alle lancette (si torna a com'era).
+    pub const UNDO_ALL: &str = "M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5M12 8v4l3 2";
+    pub const BACK_ARROW: &str = "M19 12H5M11 6l-6 6 6 6";
     pub const EDIT_TEXT: &str = "M5 4h7M8.5 4v14M5 18h7M16 21l4-4-2-2-4 4v2z";
     pub const ADD_TEXT: &str = "M4 4h16v16H4zM9 9h6M12 9v7";
     pub const FIND: &str = "M4 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0zM15 15l6 6";
@@ -465,13 +468,30 @@ pub(super) fn head_bg(f: &mut Frame, r: R) {
 // La riga in alto
 
 fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
-    // «PDF / Modifica ⌄»: torna alla scheda PDF o passa a un altro modo.
+    // A destra: annulla, ripeti, annulla tutto, cerca (il campo incavato). Si misurano prima: se lo spazio non
+    // basta, prima spariscono le scorciatoie, poi le scritte (restano le frecce).
+    let (undo_l, redo_l) = crate::ui::core::undo_words();
+    let cmds = [
+        (icons::UNDO, undo_l.as_str(), "Ctrl+Z", EdAct::Undo, !ed.undo.is_empty()),
+        (icons::REDO, redo_l.as_str(), "Ctrl+Y", EdAct::Redo, !ed.redo.is_empty()),
+        (icons::UNDO_ALL, "Annulla tutto", "", EdAct::UndoAll, !ed.edits.is_empty()),
+    ];
+    let back_w = cmd_width(f, "Torna al PDF", "", 2);
+    let (pdf_w, edit_w) = (f.measure("PDF", 14.0, SANS), f.measure("Modifica", 14.0, BOLD));
+    let crumb_w = 9.0 + 17.0 + 7.0 + pdf_w + 14.0 + edit_w + 7.0 + 15.0 + 9.0;
+    let left_end = r.0 + 8.0 + back_w + 6.0 + crumb_w + 12.0;
+    let find_w = 214.0f32.min((r.2 * 0.18).max(150.0));
+    let room = r.0 + r.2 - 10.0 - find_w - 14.0 - left_end;
+    let level = (0u8..3).rev().find(|&lv| cmds.iter().map(|c| cmd_width(f, c.1, c.2, lv) + 4.0).sum::<f32>() + 14.0 <= room).unwrap_or(0);
+
+    // A sinistra: «← Torna al PDF» esce dalla modifica (se ci sono modifiche non salvate chiede prima).
     let x = r.0 + 8.0;
+    cmd(f, e, (x, r.1 + 7.0, back_w, 32.0), icons::BACK_ARROW, "Torna al PDF", "", Act::Ed(EdAct::Leave(None)), true, 2);
+    // «PDF / Modifica ⌄»: passa a un altro modo della scheda PDF.
+    let x = x + back_w + 6.0;
     let act = Act::Ed(EdAct::LeaveMenu);
     let open = f.ui.menu.as_ref().is_some_and(|m| m.items.first().is_some_and(|i| i.1 == Act::Ed(EdAct::Leave(None))));
-    let (pdf_w, edit_w) = (f.measure("PDF", 14.0, SANS), f.measure("Modifica", 14.0, BOLD));
-    let bw = 9.0 + 17.0 + 7.0 + pdf_w + 14.0 + edit_w + 7.0 + 15.0 + 9.0;
-    let br = (x, r.1 + 7.0, bw, 32.0);
+    let br = (x, r.1 + 7.0, crumb_w, 32.0);
     ghost(f, br, 7.0, act, open, true);
     let cy = r.1 + r.3 / 2.0;
     f.icon(icons::BACK, x + 9.0, cy - 8.5, 17.0, (0xE9, 0xE3, 0xF2));
@@ -483,10 +503,8 @@ fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
     f.p.text("Modifica", tx, br.1, edit_w + 2.0, br.3, 14.0, BOLD, WHITE, TA::Left);
     tx += edit_w + 7.0;
     f.icon(ic::CHEVRON_DOWN, tx, cy - 7.5, 15.0, (0xE9, 0xE3, 0xF2));
-    let left_end = x + bw + 12.0;
-    // A destra: annulla, ripeti, cerca (il campo incavato).
+
     let mut rx = r.0 + r.2 - 10.0;
-    let find_w = 214.0f32.min((rx - left_end - 90.0).max(120.0));
     rx -= find_w;
     let fr = (rx, r.1 + 7.0, find_w, 32.0);
     f.p.rrect_vgrad(fr.0, fr.1, fr.2, fr.3, 7.0, mix(e.e1, (0, 0, 0), 0.28), mix(e.e1, (0, 0, 0), 0.14));
@@ -496,18 +514,63 @@ fn top_bar(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
     if !hits.is_empty() {
         f.p.text(&hits, fr.0 + fr.2 - 34.0, fr.1, 28.0, fr.3, 12.5, BOLD, e.acc, TA::Right);
     }
+    // Il filo che separa la ricerca dai comandi.
     rx -= 8.0;
-    for (icon, act, enabled) in [(icons::REDO, EdAct::Redo, !ed.redo.is_empty()), (icons::UNDO, EdAct::Undo, !ed.undo.is_empty())] {
-        rx -= 34.0;
-        let br = (rx, r.1 + 6.0, 34.0, 34.0);
-        let act = Act::Ed(act);
-        ghost(f, br, 7.0, act, false, enabled);
-        if enabled {
-            f.p.icon_vgrad(icon, rx + 8.5, br.1 + 8.5, 17.0, WHITE, ICON_LOW, 1.8);
-        } else {
-            f.icon(icon, rx + 8.5, br.1 + 8.5, 17.0, mix(e.e1, WHITE, 0.25));
+    f.p.fill(rx, cy - 11.0, 1.0, 22.0, mix(e.e1, WHITE, 0.12));
+    rx -= 6.0;
+    for (icon, label, keys, act, enabled) in cmds.iter().rev() {
+        let w = cmd_width(f, label, keys, level);
+        rx -= w;
+        cmd(f, e, (rx, r.1 + 7.0, w, 32.0), icon, label, keys, Act::Ed(act.clone()), *enabled, level);
+        rx -= 4.0;
+    }
+}
+
+/// Quanto è largo un comando della riga in alto: `level` 2 = freccia, scritta e scorciatoia; 1 = senza
+/// scorciatoia; 0 = la sola freccia.
+fn cmd_width(f: &mut Frame, label: &str, keys: &str, level: u8) -> f32 {
+    match level {
+        0 => 34.0,
+        _ => {
+            let kw = if level >= 2 && !keys.is_empty() { 8.0 + f.measure(keys, 11.5, SEMI) } else { 0.0 };
+            11.0 + 17.0 + 7.0 + f.measure(label, 13.5, SEMI) + kw + 13.0
         }
-        rx -= 2.0;
+    }
+}
+
+/// Un comando della riga in alto in rilievo leggero: la freccia luminosa, la scritta e la scorciatoia in piccolo.
+/// Spento si vede lo stesso (grigio), così si sa che c'è.
+#[allow(clippy::too_many_arguments)]
+fn cmd(f: &mut Frame, e: E, r: R, icon: &str, label: &str, keys: &str, act: Act, enabled: bool, level: u8) {
+    let t = f.hover_t(&act, enabled);
+    let press = f.press_t(&act, enabled);
+    let rr = Frame::pressed_rect(r, press);
+    if enabled {
+        f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 7.0, mix(e.e1, WHITE, 0.13 + 0.07 * t), mix(e.e1, WHITE, 0.05 + 0.05 * t));
+        f.p.rrect(rr.0, rr.1, rr.2, rr.3, 7.0, None, Some((mix(e.e1, WHITE, 0.20 + 0.10 * t), 1.0)));
+        f.p.fill_a(rr.0 + 6.0, rr.1 + 1.0, rr.2 - 12.0, 1.0, WHITE, 0.16);
+    } else {
+        f.p.rrect(rr.0, rr.1, rr.2, rr.3, 7.0, None, Some((mix(e.e1, WHITE, 0.09), 1.0)));
+    }
+    let iy = rr.1 + (rr.3 - 17.0) / 2.0;
+    let ix = if level == 0 { rr.0 + (rr.2 - 17.0) / 2.0 } else { rr.0 + 11.0 };
+    if enabled {
+        f.p.icon_vgrad(icon, ix, iy, 17.0, WHITE, ICON_LOW, 1.8);
+    } else {
+        f.icon(icon, ix, iy, 17.0, mix(e.e1, WHITE, 0.30));
+    }
+    if level > 0 {
+        let lx = ix + 17.0 + 7.0;
+        let lw = f.measure(label, 13.5, SEMI);
+        f.p.text(label, lx, rr.1, lw + 2.0, rr.3, 13.5, SEMI, if enabled { WHITE } else { mix(e.e1, WHITE, 0.38) }, TA::Left);
+        if level >= 2 && !keys.is_empty() {
+            let kw = f.measure(keys, 11.5, SEMI);
+            f.p.text(keys, lx + lw + 8.0, rr.1 + 0.5, kw + 2.0, rr.3, 11.5, SEMI, if enabled { (0xB2, 0xA7, 0xC2) } else { mix(e.e1, WHITE, 0.28) }, TA::Left);
+        }
+    }
+    if enabled {
+        f.focus_ring(r, 7.0, &act);
+        f.hit(r, act);
     }
 }
 

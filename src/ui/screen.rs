@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::core::{inside, Act, Field, Fold, Frame, HitKind, LinkFlag, LinkMenu, Menu, Scroll, Swatch, UiState, NEW_VOICE, R};
+use super::core::{inside, Act, Field, FieldHist, Fold, Frame, HitKind, LinkFlag, LinkMenu, Menu, Scroll, Swatch, UiState, NEW_VOICE, R};
 use super::gfx::{Fonts, GlyphCache, Painter};
 use super::model::{Activity, App, Lab, Notice, AUDIO_FORMATS, SUBTITLES, VIDEO_FORMATS};
 use super::pdfedact::EdField;
@@ -1283,6 +1283,9 @@ impl Screen {
             Act::PagesExtract(i) => self.app.pages_extract(i),
             Act::PagesAll(i) => self.app.page_select_all(i),
             Act::PagesReset(i) => self.app.pages_reset(i),
+            Act::UndoHere(back) => {
+                self.app.undo_here(back);
+            }
             Act::PagesFileMenu => {
                 let vis = self.app.visible();
                 let items = vis.iter().map(|&i| (self.app.files[i].name(), Act::Select(i))).collect();
@@ -1408,6 +1411,11 @@ impl Screen {
             Act::ReviewUndo => {
                 if let Some(r) = app.review.as_mut() {
                     r.undo();
+                }
+            }
+            Act::ReviewRedo => {
+                if let Some(r) = app.review.as_mut() {
+                    r.redo();
                 }
             }
             Act::ReviewDelete(i) => {
@@ -2597,7 +2605,62 @@ impl Screen {
         }
     }
 
+    /// Cambia il testo di un campo e, se è quello in cui si scrive, si ricorda com'era (per Ctrl+Z).
     fn set_field_text(&mut self, field: Field, text: String) {
+        if self.ui.edit == Some(field) {
+            let old = self.field_text(field);
+            if old != text {
+                self.remember_field(field, old, &text);
+            }
+        }
+        self.set_field_text_raw(field, text);
+    }
+
+    /// Un passo per Ctrl+Z: le lettere scritte (o cancellate) di fila fanno un passo solo, fino a uno spazio o a una
+    /// pausa; incollare, svuotare o cambiare più lettere insieme è un passo a sé.
+    fn remember_field(&mut self, field: Field, old: String, new: &str) {
+        let (a, b) = (old.chars().count(), new.chars().count());
+        let small = a.abs_diff(b) == 1;
+        let space = |t: &str| t.chars().filter(|c| c.is_whitespace() || matches!(c, '.' | ',' | ';' | ':' | '!' | '?')).count();
+        let boundary = b > a && space(new) > space(&old);
+        let caret = self.ui.caret.min(a);
+        let h = self.ui.field_hist.get_or_insert_with(|| FieldHist { field, undo: Vec::new(), redo: Vec::new(), at: None, small: false });
+        if h.field != field {
+            *h = FieldHist { field, undo: Vec::new(), redo: Vec::new(), at: None, small: false };
+        }
+        let recent = h.at.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1200));
+        if !(small && h.small && recent && !boundary) || h.undo.is_empty() {
+            h.undo.push((old, caret));
+            if h.undo.len() > 200 {
+                h.undo.remove(0);
+            }
+        }
+        h.redo.clear();
+        h.at = Some(Instant::now());
+        h.small = small;
+    }
+
+    /// Ctrl+Z (`back`) o Ctrl+Y nel campo in cui si scrive. Vero se c'era qualcosa da annullare o ripetere.
+    fn field_undo(&mut self, field: Field, back: bool) -> bool {
+        let now = self.field_text(field);
+        let Some(h) = self.ui.field_hist.as_mut().filter(|h| h.field == field) else { return false };
+        let Some((text, caret)) = (if back { h.undo.pop() } else { h.redo.pop() }) else { return false };
+        let here = (now, self.ui.caret);
+        if back {
+            h.redo.push(here);
+        } else {
+            h.undo.push(here);
+        }
+        h.at = None;
+        h.small = false;
+        let len = text.chars().count();
+        self.set_field_text_raw(field, text);
+        self.ui.caret = caret.min(len);
+        self.ui.sel_all = false;
+        true
+    }
+
+    fn set_field_text_raw(&mut self, field: Field, text: String) {
         match field {
             Field::LabsCerca => self.app.labs_cerca = text,
             Field::Elet(0) => self.app.elet.testo_regione = text,
@@ -2870,6 +2933,11 @@ impl Screen {
                     self.ui.sel_all = true;
                     return true;
                 }
+                // Dentro un campo Ctrl+Z e Ctrl+Y valgono per quel che si è scritto lì.
+                Key::Undo | Key::Redo => {
+                    self.field_undo(field, key == Key::Undo);
+                    return true;
+                }
                 Key::Enter => {
                     self.ui.edit = None;
                     if let Field::Link(web) = field {
@@ -2913,6 +2981,12 @@ impl Screen {
             }
         }
         if key == Key::Escape && self.imp_escape() {
+            return true;
+        }
+        // Ctrl+Z e Ctrl+Y fuori dai campi: come le frecce in alto a destra, per quel che si vede (Rivedi, le
+        // pagine, i gate, l'elenco dei file).
+        if matches!(key, Key::Undo | Key::Redo) && self.ui.edit.is_none() {
+            self.app.undo_here(key == Key::Undo);
             return true;
         }
         if self.lab_list_key(key) {

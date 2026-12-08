@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use cedro::ui::core::Act;
 use cedro::ui::labdati::{CitoAct, EsceCito, EsceSeq, SeqAct, VistaCito, VistaSeq};
 use cedro::ui::model::{FileState, Lab};
-use cedro::ui::screen::{Platform, Screen, Surface};
+use cedro::ui::screen::{Key, Platform, Screen, Surface};
 use cedro::ui::theme::ThemeId;
 
 mod labdati_finti;
@@ -174,6 +174,19 @@ fn citometria_si_guarda_si_gatea_e_si_converte() {
     s.act(Act::Cito(CitoAct::TogliGate(0)), &mut plat);
     assert!(s.app.cito.scelte.gate.is_empty());
     assert_eq!(s.app.cito.mostra, None);
+    // Annulla li rimette tutti e due (e si torna a guardare quello di prima); Ctrl+Y li ritoglie.
+    let _ = s.render(1536, 1024, 1.0);
+    let (_, sopra) = s.button_of(&Act::UndoHere(true)).expect("la freccia «Annulla» si vede in alto");
+    assert_eq!(sopra, Act::UndoHere(true));
+    s.act(Act::UndoHere(true), &mut plat);
+    assert_eq!(s.app.cito.scelte.gate.len(), 2);
+    assert_eq!(s.app.cito.mostra, Some(1));
+    assert!(s.key(Key::Redo, &mut plat));
+    assert!(s.app.cito.scelte.gate.is_empty());
+    assert!(s.key(Key::Undo, &mut plat));
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(s.app.cito.scelte.gate.len(), 1, "un passo indietro ancora: sparisce il gate dentro P1");
+    foto(&mut s, "cito-annulla");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

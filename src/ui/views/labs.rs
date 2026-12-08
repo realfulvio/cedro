@@ -210,8 +210,10 @@ fn frame(f: &mut Frame, app: &App) {
     };
     // Il caso su cui si lavora e l'elenco dei lavori di oggi.
     let jobs_w = lavori_button(f, app, left - 14.0);
+    // Annulla e Ripeti, prima di «Lavori»: per quel che si vede (come Ctrl+Z e Ctrl+Y).
+    let ax = super::undo_arrows(f, app, left - 14.0 - jobs_w - 10.0, 32.0, LABS_INK, mix(LABS_FRAME_HI, WHITE, 0.10));
     let cx = 64.0 + cw + 8.0 + f.measure("4 Labs", 22.0, BOLD) + 22.0;
-    campione_field(f, app, cx, left - 14.0 - jobs_w - 12.0 - cx);
+    campione_field(f, app, cx, ax - 12.0 - cx);
 
 }
 

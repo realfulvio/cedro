@@ -21,7 +21,7 @@ pub fn draw_full(f: &mut Frame, app: &App) {
     frame(f, app, true);
 }
 
-fn header(f: &mut Frame, full: bool, x: f32, w: f32) {
+fn header(f: &mut Frame, app: &App, full: bool, x: f32, w: f32) {
     let pal = f.pal;
     f.p.clear(pal.bg);
     f.caption((0.0, 0.0, f.w, 62.0));
@@ -46,6 +46,8 @@ fn header(f: &mut Frame, full: bool, x: f32, w: f32) {
     }
     f.icon(ic::SETTINGS, right - 26.0, 19.0, 24.0, pal.text);
     f.hit((right - 38.0, 10.0, 40.0, 40.0), gear);
+    // Annulla e Ripeti, prima delle impostazioni: per quel che si vede (come Ctrl+Z e Ctrl+Y).
+    super::undo_arrows(f, app, right - 44.0, 31.0, pal.text, pal.alt);
 }
 
 /// Una scheda a due, tre o quattro segmenti: ogni voce ha il colore della sua attività (l'icona),
@@ -84,7 +86,7 @@ fn frame(f: &mut Frame, app: &App, full: bool) {
     let simple = f.simple;
     let cw = (f.w - 2.0 * MARGIN).min(COL_MAX);
     let x = (f.w - cw) / 2.0;
-    header(f, full, if full { x } else { MARGIN }, if full { cw } else { f.w - 2.0 * MARGIN });
+    header(f, app, full, if full { x } else { MARGIN }, if full { cw } else { f.w - 2.0 * MARGIN });
     let mut y = 66.0;
     if full {
         let tabs: Vec<(&str, &str, Act, bool, Activity)> = Activity::ALL.iter().map(|a| (a.name(), a.icon(), Act::Activity(*a), app.activity == *a, *a)).collect();

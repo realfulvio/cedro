@@ -8,10 +8,10 @@ use std::time::{Duration, Instant};
 
 use cedro::pdfmod::{self, apply, Edit, FieldKind, MarkKind, Rect, SaveOpts};
 use cedro::ui::core::{Act, Scroll};
-use cedro::ui::model::PdfMode;
+use cedro::ui::model::{PdfMode, UndoWhere};
 use cedro::ui::pdfedact::EdAct;
 use cedro::ui::pdfeditor::{EdTab, PdfEd};
-use cedro::ui::screen::{Platform, Screen, Surface};
+use cedro::ui::screen::{Key, Platform, Screen, Surface};
 use cedro::ui::theme::ThemeId;
 
 struct Finta {
@@ -404,5 +404,182 @@ fn new_text_starts_black_and_the_ink_stays_red_for_marks() {
     let ed = s.app.ed.as_ref().unwrap();
     assert_eq!(ed.text_ink, cedro::ui::pdfeditor::INK_COLORS[1]);
     assert_eq!(ed.ink, cedro::ui::pdfeditor::INK_COLORS[2]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn undo_redo_undo_all_and_back_are_visible_and_work() {
+    italiano();
+    let dir = cartella("annulla");
+    let path = dir.join("Circolare.pdf");
+    let originale = fixture("circolare.pdf");
+    std::fs::write(&path, &originale).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    apri_editor(&mut s, &mut plat, &path);
+
+    // I comandi stanno in alto e prendono il clic anche spenti si vedono (senza modifiche annulla non risponde).
+    let _ = s.render(1536, 1024, 1.0);
+    assert!(s.button_of(&Act::Ed(EdAct::Undo)).is_none(), "senza modifiche «Annulla» è spento");
+    let (r, top) = s.button_of(&Act::Ed(EdAct::Leave(None))).expect("«Torna al PDF» si vede");
+    assert_eq!(top, Act::Ed(EdAct::Leave(None)));
+    assert!(r.1 < 120.0, "«Torna al PDF» sta nella riga in alto: {r:?}");
+
+    {
+        let ed = s.app.ed.as_mut().unwrap();
+        ed.push(Edit::Note { page: 0, x: 440.0, y: 90.0, text: "Uno".into(), color: [250, 210, 60] });
+        ed.push(Edit::Stamp { page: 0, rect: Rect::new(330.0, 700.0, 150.0, 40.0), label: "APPROVATO".into(), color: [40, 170, 90] });
+        ed.push(Edit::Redact { page: 0, rect: Rect::new(10.0, 10.0, 80.0, 20.0), applied: false });
+    }
+    for (w, h) in [(1536u32, 1024u32), (1100, 760), (900, 620)] {
+        let _ = s.render(w, h, 1.0);
+        for act in [EdAct::Undo, EdAct::UndoAll, EdAct::Leave(None), EdAct::LeaveMenu] {
+            let (r, top) = s.button_of(&Act::Ed(act.clone())).unwrap_or_else(|| panic!("{act:?} non si vede a {w}×{h}"));
+            assert_eq!(top, Act::Ed(act.clone()), "{act:?} coperto a {w}×{h}");
+            assert!(r.0 >= 0.0 && r.0 + r.2 <= w as f32, "{act:?} fuori dalla finestra a {w}×{h}: {r:?}");
+        }
+    }
+    let _ = s.render(1536, 1024, 1.0);
+
+    // Il pulsante «Annulla» toglie l'ultima, «Ripeti» la rimette; anche Ctrl+Z e Ctrl+Y.
+    s.act(Act::Ed(EdAct::Undo), &mut plat);
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 2);
+    s.act(Act::Ed(EdAct::Redo), &mut plat);
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 3);
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 2);
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 3);
+
+    // «Annulla tutto»: il file torna com'era e non c'è niente da salvare; Ctrl+Z rimette tutto in un passo.
+    s.act(Act::Ed(EdAct::UndoAll), &mut plat);
+    {
+        let ed = s.app.ed.as_ref().unwrap();
+        assert!(ed.edits.is_empty());
+        assert_eq!(ed.unsaved(), 0);
+        assert!(ed.status().ends_with("nessuna modifica"), "{}", ed.status());
+    }
+    assert!(s.app.notice.as_ref().is_some_and(|n| n.text.contains("Ctrl+Z")), "dice come rimetterle");
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 3);
+    assert_eq!(s.app.ed.as_ref().unwrap().unsaved(), 3);
+    s.act(Act::Ed(EdAct::UndoAll), &mut plat);
+
+    // Senza modifiche «Torna al PDF» esce subito, senza domande, e il file non si tocca.
+    s.act(Act::Ed(EdAct::Leave(None)), &mut plat);
+    assert!(s.app.ed.is_none(), "doveva tornare alla scheda PDF");
+    assert_eq!(std::fs::read(&path).unwrap(), originale);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+
+#[test]
+fn ctrl_z_inside_a_text_field_undoes_what_was_typed() {
+    use cedro::ui::core::Field;
+    use cedro::ui::pdfedact::EdField;
+    italiano();
+    let dir = cartella("campo");
+    let path = dir.join("Circolare.pdf");
+    std::fs::write(&path, fixture("circolare.pdf")).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    apri_editor(&mut s, &mut plat, &path);
+    s.act(Act::Edit(Field::Ed(EdField::TopFind)), &mut plat);
+    for c in "uno due".chars() {
+        s.text_input(&c.to_string());
+    }
+    let cerca = |s: &Screen| s.app.ed.as_ref().unwrap().find.clone();
+    assert_eq!(cerca(&s), "uno due");
+    // A parole: prima sparisce «due», poi «uno»; Ctrl+Y le rimette.
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(cerca(&s), "uno");
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(cerca(&s), "");
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(cerca(&s), "uno");
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(cerca(&s), "uno due");
+    // Cancellare tutto (Ctrl+A e Canc) è un passo solo.
+    assert!(s.key(Key::SelectAll, &mut plat));
+    assert!(s.key(Key::Delete, &mut plat));
+    assert_eq!(cerca(&s), "");
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(cerca(&s), "uno due");
+    // Il documento non è stato toccato: niente modifiche nella lista.
+    assert!(s.app.ed.as_ref().unwrap().edits.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pages_mode_has_undo_and_redo() {
+    italiano();
+    let dir = cartella("pagine-annulla");
+    let path = dir.join("Circolare.pdf");
+    std::fs::write(&path, fixture("circolare.pdf")).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    s.drop_files(vec![path.clone()]);
+    assert!(aspetta(&mut s, 20, |s| s.app.files.iter().any(|f| f.path == path)), "il file non è stato preso");
+    s.act(Act::PdfMode(PdfMode::Pages), &mut plat);
+    assert!(aspetta(&mut s, 30, |s| s.app.board(0).is_some()), "le pagine non si leggono");
+    assert!(!s.app.pages_can(0, true), "all'inizio non c'è niente da annullare");
+    s.app.page_click(0, 0);
+    s.act(Act::PagesRotate(0, 1), &mut plat);
+    s.act(Act::PagesRemove(0), &mut plat);
+    assert!(s.app.board(0).unwrap().pages[0].2);
+    // Le frecce in alto a destra si vedono e valgono per le pagine.
+    let _ = s.render(1536, 1024, 1.0);
+    let (_, sopra) = s.button_of(&Act::UndoHere(true)).expect("la freccia «Annulla» si vede in alto");
+    assert_eq!(sopra, Act::UndoHere(true));
+    assert_eq!(s.app.undo_where(true), Some(UndoWhere::Pages(0)));
+    // Annulla: la pagina torna; ancora: torna dritta; Ripeti e Ctrl+Y rifanno.
+    s.act(Act::UndoHere(true), &mut plat);
+    assert!(!s.app.board(0).unwrap().pages[0].2);
+    assert_eq!(s.app.board(0).unwrap().pages[0].1, 90);
+    assert!(s.key(Key::Undo, &mut plat));
+    assert!(s.app.board(0).unwrap().untouched());
+    s.act(Act::UndoHere(false), &mut plat);
+    assert_eq!(s.app.board(0).unwrap().pages[0].1, 90);
+    assert!(s.key(Key::Redo, &mut plat));
+    assert!(s.app.board(0).unwrap().pages[0].2);
+    // Anche «Torna alle pagine com'erano» si annulla.
+    s.act(Act::PagesReset(0), &mut plat);
+    assert!(s.app.board(0).unwrap().untouched());
+    s.act(Act::UndoHere(true), &mut plat);
+    assert!(s.app.board(0).unwrap().pages[0].2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_arrows_bring_back_a_removed_file_in_every_theme() {
+    italiano();
+    let dir = cartella("frecce-file");
+    let a = dir.join("Uno.pdf");
+    let b = dir.join("Due.pdf");
+    std::fs::write(&a, fixture("circolare.pdf")).unwrap();
+    std::fs::write(&b, fixture("circolare.pdf")).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    s.drop_files(vec![a.clone(), b.clone()]);
+    assert!(aspetta(&mut s, 20, |s| s.app.files.len() == 2), "i file non sono stati presi");
+    // Le frecce stanno in alto a destra in tutti i temi.
+    for theme in cedro::ui::theme::THEMES {
+        s.request_appearance(theme, false);
+        let _ = s.render(1536, 1024, 1.0);
+        let (r, _) = s.button_of(&Act::UndoHere(true)).unwrap_or_else(|| panic!("niente freccia «Annulla» nel tema {theme:?}"));
+        assert!(r.1 < 70.0 && r.0 > 900.0, "la freccia del tema {theme:?} non è in alto a destra: {r:?}");
+    }
+    // Togliere un file si annulla e si ripete; anche aggiungerlo si annulla.
+    s.act(Act::Remove(0), &mut plat);
+    assert_eq!(s.app.files.len(), 1);
+    assert_eq!(s.app.undo_where(true), Some(UndoWhere::Files));
+    s.act(Act::UndoHere(true), &mut plat);
+    assert_eq!(s.app.files.iter().map(|f| f.path.clone()).collect::<Vec<_>>(), vec![a.clone(), b.clone()]);
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(s.app.files.len(), 1);
+    assert!(s.key(Key::Undo, &mut plat));
+    assert!(s.key(Key::Undo, &mut plat));
+    assert!(s.app.files.is_empty(), "un passo ancora indietro: i file aggiunti se ne vanno");
+    assert_eq!(s.app.undo_where(true), None);
     let _ = std::fs::remove_dir_all(&dir);
 }

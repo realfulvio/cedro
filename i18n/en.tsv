@@ -2793,6 +2793,14 @@ Cerca e oscura	Search and redact
 Dati nascosti	Hidden data
 Cerca nel PDF	Search the PDF
 Torna alla scheda PDF	Back to the PDF tab
+Torna al PDF	Back to PDF
+Ctrl+Z	Ctrl+Z
+Ctrl+Y	Ctrl+Y
+Annulla l'ultima cosa fatta	Undo
+Ripeti quel che hai annullato	Redo
+Annulla tutto	Undo all
+Tolta la modifica: il PDF è tornato com'era. Ctrl+Z la rimette.	Change removed: the PDF is back as it was. Ctrl+Z puts it back.
+Tolte tutte le {#} modifiche: il PDF è tornato com'era. Ctrl+Z le rimette.	All {} changes removed: the PDF is back as it was. Ctrl+Z puts them back.
 Proprietà	Properties
 Clic su una cosa aggiunta per spostarla, cambiarla o toglierla.	Click something you added to move, change or remove it.
 Clic su un paragrafo e scrivi: il testo cambia dentro il file.	Click a paragraph and type: the text changes inside the file.
