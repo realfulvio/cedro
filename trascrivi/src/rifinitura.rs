@@ -20,12 +20,27 @@ sarcoma dei tessuti molli, fibrosarcoma, adenoma perianale, istiocitoma, lipoma,
 invasione linfovascolare, conta mitotica 14 in 2,37 mm², anisocariosi, pleomorfismo nucleare, necrosi, Ki-67, \
 immunoistochimica, agoaspirato, citologia, linfonodo regionale.";
 
-/// Il glossario chiesto: «veterinaria» diventa la raccolta pronta, le altre parole restano come sono.
+/// I termini dei referti di anatomia patologica umana, per la dettatura dal vivo di Cedro 4 Labs.
+const ANATOMIA: &str = "Referto istologico: carcinoma duttale infiltrante G2 secondo Nottingham, carcinoma squamocellulare, \
+adenocarcinoma, Gleason 3+4, leiomiosarcoma di grado 2 secondo FNCLCC, melanoma con spessore di Breslow, linfoma diffuso \
+a grandi cellule B. Si contano 4 mitosi su 10 HPF, Ki-67 circa il 15%, pleomorfismo nucleare, necrosi, invasione \
+perineurale e linfovascolare, margini di resezione indenni, linfonodo sentinella. Immunoistochimica: citocheratine, \
+CD34, S100, desmina, recettori per estrogeni e progesterone, HER2.";
+
+/// Il glossario chiesto: «veterinaria» e «anatomia» diventano le raccolte pronte, le altre parole restano come sono.
 fn glossario(g: &str) -> String {
     g.split(',')
         .map(str::trim)
         .filter(|t| !t.is_empty())
-        .map(|t| if t.eq_ignore_ascii_case("veterinaria") { VETERINARIA.to_string() } else { t.to_string() })
+        .map(|t| {
+            if t.eq_ignore_ascii_case("veterinaria") {
+                VETERINARIA.to_string()
+            } else if t.eq_ignore_ascii_case("anatomia") {
+                ANATOMIA.to_string()
+            } else {
+                t.to_string()
+            }
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }

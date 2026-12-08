@@ -69,6 +69,8 @@ pub enum Field {
     LabsCerca,
     /// Video dal web, registrazioni GoToWebinar: 0 nome, 1 cognome, 2 email.
     Webinar(u8),
+    /// «Detta dal vivo»: la parola da correggere.
+    DettParola,
 }
 
 /// Le parti che si aprono e si chiudono («Altre opzioni»…).
@@ -85,6 +87,8 @@ pub enum Fold {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Scroll {
     Queue,
+    /// Cedro 4 Labs, «Detta dal vivo»: il foglio (in pausa si scorre a mano).
+    Dettato,
     Inspector,
     Links,
     Log,
@@ -241,6 +245,45 @@ pub enum Act {
     VetMappa,
     VetZoom(i8),
     VetMag(u8),
+    /// «Trascrivi e riassumi»: la scheda «Da un file audio» (false) o «Detta dal vivo» (true).
+    DettTab(bool),
+    /// «Detta ora» (Inizio) e «Detta il referto» (Firma e manda referti): la scheda nuova, già aperta.
+    DettaOra(bool),
+    DettRegistra,
+    DettPausa,
+    DettFine,
+    /// Il pulsante grande del pannello: «Finisci e salva», «Salva».
+    DettVai,
+    DettNuovo,
+    DettRiprendi,
+    DettButta,
+    /// Clic su una parola del foglio (frase, parola) e la finestrella per correggerla.
+    DettParola(u32, usize),
+    DettCorreggi,
+    DettRicorda,
+    DettChiudiParola,
+    DettSezione(usize),
+    DettUscita(u8),
+    DettLingua(usize),
+    DettRipassata(usize),
+    DettFormatoAudio(usize),
+    DettTerminiMenu,
+    DettTermini(usize),
+    DettModelloMenu,
+    DettModello(usize),
+    DettMicMenu,
+    DettMic(usize),
+    DettProva,
+    DettComandi,
+    DettCursore,
+    DettPausaAuto,
+    DettDestMenu,
+    DettDestPredefinita,
+    /// «Altre azioni»: 1 firma, 2 riassumi, 3 togli i nomi.
+    DettManda(u8),
+    DettApri,
+    /// «Le mie parole»: toglie una parola.
+    DettDimentica(usize),
     /// La barra di scorrimento del testo che si trascrive (si trascina).
     LogScroll,
     CompactTab(u8),

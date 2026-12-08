@@ -547,6 +547,14 @@ pub fn draw(f: &mut Frame, app: &App) {
     } else {
         match app.lab {
             Lab::Home if app.files.is_empty() => home(f, app, area),
+            // «Detta dal vivo»: il foglio e il suo pannello, a colonne come prima (il bordo si trascina).
+            Lab::Trascrivi if app.dett.vivo => {
+                let side = side_w(f, area.2);
+                let stage = (area.0, area.1, area.2 - side - PAD, area.3);
+                let panel = (area.0 + area.2 - side, area.1, side, area.3);
+                super::dettato::draw(f, app, stage, panel);
+                grip(f, (stage.0 + stage.2 - 2.0, area.1 + 8.0, PAD + 4.0, area.3 - 16.0), Act::LabSideGrip);
+            }
             Lab::Referti | Lab::Trascrivi => page(f, app, area),
             _ => spazio(f, app, area),
         }
@@ -825,6 +833,17 @@ fn page(f: &mut Frame, app: &App, area: R) {
         f.text("Anche:", x, r.1, 70.0, 40.0, 15.0, SEMI, pal.muted);
         x += f.measure("Anche:", 15.0, SEMI) + 14.0;
         // Le scorciatoie per radiografie e vetrini solo se in coda c'è un DICOM o un vetrino.
+        // Il referto si può anche dettare: apre «Detta dal vivo», e il Word torna qui da firmare.
+        let dw = f.measure("Detta il referto", 15.0, SEMI) + 60.0;
+        let (deep, bright) = lab_colors(Lab::Trascrivi);
+        let act = Act::DettaOra(true);
+        let t = f.hover_t(&act, true);
+        f.p.rrect_vgrad(x, r.1, dw, 40.0, 10.0, mix(bright, WHITE, 0.1 * t), deep);
+        f.icon(ICON_MICROFONO, x + 14.0, r.1 + 10.0, 20.0, WHITE);
+        f.text("Detta il referto", x + 42.0, r.1, dw - 46.0, 40.0, 15.0, SEMI, WHITE);
+        f.focus_ring((x, r.1, dw, 40.0), 10.0, &act);
+        f.hit((x, r.1, dw, 40.0), act);
+        x += dw + 10.0;
         let scorciatoie = [("Radiografie per il proprietario", Lab::Immagini, "rx"), ("Pacchetto per un consulto", Lab::Immagini, "consult"), ("PDF in Word", Lab::Pdf, "docx")];
         let (dicom, vetrini) = (app.first_dicom().is_some(), app.first_slide().is_some());
         for (label, lab, id) in scorciatoie.into_iter().filter(|(_, _, id)| match *id {
@@ -839,6 +858,9 @@ fn page(f: &mut Frame, app: &App, area: R) {
         r = (r.0, r.1 + 56.0, r.2, r.3 - 56.0);
         firma_page(f, app, r, f.simple);
     } else {
+        // Le due schede: «Da un file audio» (com'è sempre stata) e «Detta dal vivo».
+        super::dettato::schede(f, app, r.0, r.1, false);
+        r = (r.0, r.1 + 56.0, r.2, r.3 - 56.0);
         transcribe_page(f, app, r, f.simple);
     }
 }
@@ -1115,6 +1137,19 @@ fn home(f: &mut Frame, app: &App, area: R) {
             f.p.text(kinds, tx + 18.0, ty + th - 34.0, tw - 36.0, 22.0, 14.5, SEMI, WHITE, Align::Left);
             f.focus_ring((tx, ty, tw, th), 16.0, &act);
             f.hit((tx, ty, tw, th), act);
+            // L'audio si può anche dettare ora, dal microfono.
+            if lab == Lab::Trascrivi {
+                let dact = Act::DettaOra(false);
+                let bw = f.measure("Detta ora", 14.5, BOLD) + 48.0;
+                let b = (tx + tw - bw - 12.0, ty + 12.0, bw, 36.0);
+                let dt = f.hover_t(&dact, true);
+                f.p.shadow(b.0, b.1, b.2, b.3, 18.0, 8.0, 0.4, 3.0);
+                f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 18.0, mix((0xFF, 0x6B, 0x6B), WHITE, 0.1 * dt), (0xC6, 0x28, 0x28));
+                f.p.circle(b.0 + 20.0, b.1 + 18.0, 6.0, Some(WHITE), None);
+                f.p.text("Detta ora", b.0 + 34.0, b.1, bw - 38.0, b.3, 14.5, BOLD, WHITE, Align::Left);
+                f.focus_ring(b, 18.0, &dact);
+                f.hit(b, dact);
+            }
         }
     }
     let by = bottom + 8.0;
@@ -1938,6 +1973,7 @@ pub(super) fn sigla(id: &str) -> Option<(&'static str, Rgb)> {
         "tiff" | "tif" => ("TIFF", (0x00, 0x72, 0xB2)),
         "svs" => ("SVS", (0xB0, 0x2E, 0x6E)),
         "ometiff" => ("OME", (0x2F, 0x5D, 0x8C)),
+        "ndpi" => ("NDPI", (0x6A, 0x3D, 0x9A)),
         "webp" => ("WEBP", (0x2E, 0x7D, 0x6B)),
         "avif" => ("AVIF", (0x4F, 0x7D, 0x00)),
         "heic" => ("HEIC", (0x8A, 0x55, 0x2E)),
@@ -2126,7 +2162,7 @@ fn choices(app: &App) -> Vec<&'static str> {
     let pick = |ids: &[&'static str]| ids.iter().copied().filter(|id| have(id)).collect::<Vec<_>>();
     match app.lab {
         // Per un vetrino il primo è l'SVS: ci si salva un vetrino senza farlo diventare una foto enorme.
-        Lab::Immagini => pick(&["svs", "ometiff", "jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
+        Lab::Immagini => pick(&["svs", "ometiff", "ndpi", "jpeg", "tiff", "png", "pdf", "tiles", "mitosi", "consult", "rx"]),
         Lab::Anonimizza => pick(&["strip"]),
         Lab::Figura => pick(&["figure"]),
         Lab::Dati => pick(&["xlsx", "csv"]),

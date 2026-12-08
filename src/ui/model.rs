@@ -428,6 +428,8 @@ pub enum Event {
     PdEd(super::pdfedwork::Msg),
     /// Un export di strumento riletto con il profilo scelto a mano.
     Strumento(PathBuf, String, Result<Arc<crate::strumenti::Lettura>, String>),
+    /// Cedro 4 Labs, «Detta dal vivo»: quello che arriva dal microfono e dai motori.
+    Dettato(crate::dettato::Evento),
 }
 
 /// Cosa fa la scheda PDF: converte, unisce, divide, cambia le pagine o comprime.
@@ -585,6 +587,8 @@ pub struct App {
     pub(super) edw: super::pdfedwork::Worker,
     /// Cedro 4 Labs: il vetrino scelto, aperto per guardarlo con lo zoom vero.
     pub vetrino: Option<super::vetrino::Vetrino>,
+    /// Cedro 4 Labs, «Detta dal vivo».
+    pub dett: super::dett::Dettato,
 }
 
 /// «C:\Users\Mario\Documenti\Cedro» → «Cedro»; vuoto se non c'è un nome.
@@ -684,6 +688,7 @@ impl App {
             ed: None,
             edw,
             vetrino: None,
+            dett: Default::default(),
         };
         app.action = app.default_action(false);
         app
@@ -2329,6 +2334,7 @@ impl App {
                     self.media.insert(path, loaded);
                 }
                 Event::Strumento(path, profilo, esito) => self.strum_riletto(&path, &profilo, esito),
+                Event::Dettato(e) => self.dett_evento(e),
                 Event::Preview(path, page, img) => {
                     let key = (path, page);
                     if let Some(slot) = self.previews.get_mut(&key) {
@@ -2403,6 +2409,7 @@ impl App {
             (crate::engine::Kind::Image, "figure") => Some(("nomefile-figura", "tiff")),
             (crate::engine::Kind::Image, "svs") => Some(("nomefile", "svs")),
             (crate::engine::Kind::Image, "ometiff") => Some(("nomefile", "ome.tiff")),
+            (crate::engine::Kind::Image, "ndpi") => Some(("nomefile", "ndpi")),
             (crate::engine::Kind::Image, "tiles") => Some(("nomefile-tessere", "")),
             (crate::engine::Kind::Image, "mitosi") => Some(("nomefile-conta-mitotica", "jpg")),
             (crate::engine::Kind::Image, "consult") => Some(("caso-1a2b3c-consulto", "zip")),

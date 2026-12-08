@@ -57,6 +57,7 @@ pub mod ui;
 pub mod sysinfo;
 pub mod mrxs;
 pub mod ndpi;
+pub mod ndpi_scrivi;
 pub mod svs;
 pub mod svs_lab;
 pub mod piramide;
@@ -66,6 +67,8 @@ mod sink;
 pub(crate) mod scarico;
 mod textconv;
 pub mod trascrizione;
+#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+pub mod dettato;
 mod softvideo;
 pub mod update;
 pub mod vista;

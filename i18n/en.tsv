@@ -3975,3 +3975,122 @@ Torna ai pannelli	Back to the panels
 Intero	Whole
 {#} scelto su {#}	{} of {} selected
 Solo l'anteprima	Preview only
+microfono predefinito	default microphone
+Da un file audio	From an audio file
+Detta dal vivo	Live dictation
+Microfono: {}	Microphone: {}
+Registra…	Recording…
+Riprendi	Resume
+Registra	Record
+pronto	ready
+● registra	● recording
+in pausa	paused
+finisce…	finishing…
+finito	finished
+salvato	saved
+volume del microfono	microphone volume
+Il microfono è pronto. Premi «Registra» o F9.	The microphone is ready. Press "Record" or F9.
+In pausa · F9 per riprendere	Paused · F9 to resume
+C'è un dettato non salvato: {#} frasi, {} di audio	There is an unsaved dictation: {} sentences, {} of audio
+Butta via	Discard
+mentre parli	while you speak
+scritta, in ripassata	written, being reviewed
+definitiva	final
+corretta dai termini	fixed by the terms
+cambiata dalla ripassata	changed by the review
+nessuna frase	no sentences
+{#} di {#} frasi	{} of {} sentences
+ripassa con Massima…	reviews with Maximum…
+sta ripassando…	reviewing…
+a Fine	at Done
+tutto definitivo	all final
+Ripassata	Review
+{} · dettato in Cedro 4 Labs	{} · dictated in Cedro 4 Labs
+qui si scrive	writing here
+clic: si scrive qui	click: write here
+Premi «Registra» e comincia a parlare.	Press "Record" and start speaking.
+Correggi «{}»	Correct "{}"
+Ricordala: scrivila sempre così	Remember: always write it this way
+Il microfono non si apre: controlla le impostazioni audio	The microphone won't open: check the audio settings
+Microfono pronto · {}	Microphone ready · {}
+Prova	Test
+Basta	Stop
+Dettato {} · {#} parole · si salva da solo a ogni frase	Dictated {} · {} words · saves itself after every sentence
+FLAC, senza perdita, circa 1 MB al minuto	FLAC, lossless, about 1 MB per minute
+WAV, senza perdita, circa 2 MB al minuto	WAV, lossless, about 2 MB per minute
+MP3, leggero, per mandarlo via mail	MP3, light, to send by email
+titolo, data e sezioni del modello	title, date and sections of the template
+testo semplice, senza formattazione	plain text, no formatting
+Riconoscimento	Recognition
+Termini	Terms
+Ripassata della frase	Sentence review
+Resta il testo scritto mentre parli.	The text written while you speak stays as it is.
+Senza scheda video la ripassata si fa quando premi Fine.	Without a graphics card the review runs when you press Done.
+Large-v3 con 8 ipotesi, qualche secondo dopo la frase.	Large-v3 with 8 hypotheses, a few seconds after the sentence.
+Large-v3 con 5 ipotesi, qualche secondo dopo la frase.	Large-v3 with 5 hypotheses, a few seconds after the sentence.
+Le mie parole: {#}	My words: {}
+clicca una parola nel testo per correggerla e ricordarla	click a word in the text to correct and remember it
+Dettatura	Dictation
+Comandi a voce	Voice commands
+«punto», «a capo», «sezione diagnosi»…	"punto", "a capo", "sezione diagnosi"…
+Scrive dove c'è il cursore	Writes where the cursor is
+in pausa clicca una sezione del foglio, poi riprendi	when paused click a section of the sheet, then resume
+Pausa da sola dopo 2 minuti di silenzio	Pause by itself after 2 minutes of silence
+se ti dimentichi il microfono acceso	in case you leave the microphone on
+Microfono e audio	Microphone and audio
+Quello predefinito del sistema	The system default
+Volume	Volume
+Audio in	Audio as
+Manda a «Firma e manda referti»	Send to "Sign and send reports"
+il dettato diventa la bozza da firmare	the dictation becomes the draft to sign
+Riassumi	Summarise
+in poche righe, sempre su questo PC	in a few lines, always on this PC
+dal Word prima di mandarlo fuori	from the Word file before sending it out
+Detta qualcosa, poi salva	Dictate something, then save
+Finisci e salva in {}	Finish and save as {}
+Finisce la ripassata, poi salva…	Finishing the review, then saving…
+Finisce la ripassata…	Finishing the review…
+Salva in {}	Save as {}
+Aggiungi (2)	Add (2)
+Fatto:	Done:
+Apri il Word	Open the Word file
+Nuovo dettato	New dictation
+Dettato	Dictation
+In pausa: puoi correggere a mano, poi «Riprendi»	Paused: you can correct by hand, then "Resume"
+Finisco le ultime frasi…	Finishing the last sentences…
+Ripreso il dettato: puoi salvarlo o continuare	Dictation recovered: you can save it or carry on
+Il dettato è vuoto: non c'è niente da salvare	The dictation is empty: there is nothing to save
+Spunta «Word» in «Trasforma in» per mandarlo alla firma	Tick "Word" in "Convert to" to send it for signing
+Spunta «Word» in «Trasforma in» per togliere i nomi	Tick "Word" in "Convert to" to remove the names
+Aggiunta a «Le mie parole»: {} → {}	Added to "My words": {} → {}
+Il modello si cambia prima di cominciare a dettare	The template is changed before you start dictating
+Comando a voce: «{}»	Voice command: "{}"
+In pausa da sola: due minuti senza parlare	Paused by itself: two minutes without speaking
+Ripassata finita: il dettato è pronto da salvare	Review finished: the dictation is ready to save
+Referto istologico	Histology report
+Macroscopia	Gross description
+Referto citologico	Cytology report
+Materiale	Material
+Riscontro autoptico	Autopsy report
+Esame esterno	External examination
+Esame interno	Internal examination
+Foglio vuoto	Blank sheet
+Anatomia patologica	Pathology
+Veterinaria	Veterinary
+Biotech e ricerca	Biotech and research
+English	English
+Dettato del {} · {} di audio	Dictated on {} · {} of audio
+il motore si è fermato	the engine stopped
+audio del dettato: {}	dictation audio: {}
+microfono bloccato	microphone stuck
+fine del file di prova	end of the test file
+il motore della trascrizione non è partito	the transcription engine didn't start
+ripassata non disponibile: {}	review not available: {}
+la dettatura dal vivo non c'è su Android	live dictation isn't available on Android
+Detta il referto	Dictate the report
+dettato o riunione	dictation or meeting
+Detta ora	Dictate now
+PDF in Word	PDF to Word
+Arriva solo silenzio: controlla che Windows lasci usare il microfono alle app (Impostazioni > Privacy > Microfono) o scegli un altro microfono.	Only silence is coming in: check that Windows lets apps use the microphone (Settings > Privacy > Microphone) or choose another microphone.
+NDPI (Hamamatsu)	NDPI (Hamamatsu)
+vetrino a livelli: NDP.view, QuPath	pyramidal slide: NDP.view, QuPath

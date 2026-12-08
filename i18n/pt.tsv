@@ -3963,3 +3963,122 @@ Torna ai pannelli	Voltar aos painéis
 Intero	Inteiro
 {#} scelto su {#}	{} de {} escolhido
 Solo l'anteprima	Só a pré-visualização
+microfono predefinito	microfone predefinido
+Da un file audio	De um ficheiro de áudio
+Detta dal vivo	Ditado ao vivo
+Microfono: {}	Microfone: {}
+Registra…	A gravar…
+Riprendi	Retomar
+Registra	Gravar
+pronto	pronto
+● registra	● a gravar
+in pausa	em pausa
+finisce…	a terminar…
+finito	terminado
+salvato	guardado
+volume del microfono	volume do microfone
+Il microfono è pronto. Premi «Registra» o F9.	O microfone está pronto. Prime «Gravar» ou F9.
+In pausa · F9 per riprendere	Em pausa · F9 para retomar
+C'è un dettato non salvato: {#} frasi, {} di audio	Há um ditado não guardado: {} frases, {} de áudio
+Butta via	Descartar
+mentre parli	enquanto falas
+scritta, in ripassata	escrita, em revisão
+definitiva	definitiva
+corretta dai termini	corrigida pelos termos
+cambiata dalla ripassata	alterada pela revisão
+nessuna frase	nenhuma frase
+{#} di {#} frasi	{} de {} frases
+ripassa con Massima…	revê com Máxima…
+sta ripassando…	a rever…
+a Fine	no Fim
+tutto definitivo	tudo definitivo
+Ripassata	Revisão
+{} · dettato in Cedro 4 Labs	{} · ditado no Cedro 4 Labs
+qui si scrive	escreve-se aqui
+clic: si scrive qui	clique: escrever aqui
+Premi «Registra» e comincia a parlare.	Prime «Gravar» e começa a falar.
+Correggi «{}»	Corrigir «{}»
+Ricordala: scrivila sempre così	Lembrar: escrever sempre assim
+Il microfono non si apre: controlla le impostazioni audio	O microfone não abre: verifica as definições de áudio
+Microfono pronto · {}	Microfone pronto · {}
+Prova	Testar
+Basta	Parar
+Dettato {} · {#} parole · si salva da solo a ogni frase	Ditado {} · {} palavras · guarda-se sozinho a cada frase
+FLAC, senza perdita, circa 1 MB al minuto	FLAC, sem perdas, cerca de 1 MB por minuto
+WAV, senza perdita, circa 2 MB al minuto	WAV, sem perdas, cerca de 2 MB por minuto
+MP3, leggero, per mandarlo via mail	MP3, leve, para enviar por e-mail
+titolo, data e sezioni del modello	título, data e secções do modelo
+testo semplice, senza formattazione	texto simples, sem formatação
+Riconoscimento	Reconhecimento
+Termini	Termos
+Ripassata della frase	Revisão da frase
+Resta il testo scritto mentre parli.	Fica o texto escrito enquanto falas.
+Senza scheda video la ripassata si fa quando premi Fine.	Sem placa gráfica a revisão faz-se quando premes Fim.
+Large-v3 con 8 ipotesi, qualche secondo dopo la frase.	Large-v3 com 8 hipóteses, alguns segundos depois da frase.
+Large-v3 con 5 ipotesi, qualche secondo dopo la frase.	Large-v3 com 5 hipóteses, alguns segundos depois da frase.
+Le mie parole: {#}	As minhas palavras: {}
+clicca una parola nel testo per correggerla e ricordarla	clica numa palavra do texto para a corrigir e lembrar
+Dettatura	Ditado
+Comandi a voce	Comandos de voz
+«punto», «a capo», «sezione diagnosi»…	«punto», «a capo», «sezione diagnosi»…
+Scrive dove c'è il cursore	Escreve onde está o cursor
+in pausa clicca una sezione del foglio, poi riprendi	em pausa clica numa secção da folha e depois retoma
+Pausa da sola dopo 2 minuti di silenzio	Pausa sozinha após 2 minutos de silêncio
+se ti dimentichi il microfono acceso	caso te esqueças do microfone ligado
+Microfono e audio	Microfone e áudio
+Quello predefinito del sistema	O predefinido do sistema
+Volume	Volume
+Audio in	Áudio em
+Manda a «Firma e manda referti»	Enviar para «Assinar e enviar relatórios»
+il dettato diventa la bozza da firmare	o ditado torna-se o rascunho a assinar
+Riassumi	Resumir
+in poche righe, sempre su questo PC	em poucas linhas, sempre neste PC
+dal Word prima di mandarlo fuori	do Word antes de o enviar
+Detta qualcosa, poi salva	Dita algo e depois guarda
+Finisci e salva in {}	Terminar e guardar em {}
+Finisce la ripassata, poi salva…	A terminar a revisão, depois guarda…
+Finisce la ripassata…	A terminar a revisão…
+Salva in {}	Guardar em {}
+Aggiungi (2)	Adicionar (2)
+Fatto:	Feito:
+Apri il Word	Abrir o Word
+Nuovo dettato	Novo ditado
+Dettato	Ditado
+In pausa: puoi correggere a mano, poi «Riprendi»	Em pausa: podes corrigir à mão e depois «Retomar»
+Finisco le ultime frasi…	A terminar as últimas frases…
+Ripreso il dettato: puoi salvarlo o continuare	Ditado recuperado: podes guardá-lo ou continuar
+Il dettato è vuoto: non c'è niente da salvare	O ditado está vazio: não há nada para guardar
+Spunta «Word» in «Trasforma in» per mandarlo alla firma	Marca «Word» em «Converter em» para o enviar para assinatura
+Spunta «Word» in «Trasforma in» per togliere i nomi	Marca «Word» em «Converter em» para retirar os nomes
+Aggiunta a «Le mie parole»: {} → {}	Adicionada a «As minhas palavras»: {} → {}
+Il modello si cambia prima di cominciare a dettare	O modelo muda-se antes de começar a ditar
+Comando a voce: «{}»	Comando de voz: «{}»
+In pausa da sola: due minuti senza parlare	Em pausa sozinha: dois minutos sem falar
+Ripassata finita: il dettato è pronto da salvare	Revisão terminada: o ditado está pronto para guardar
+Referto istologico	Relatório histológico
+Macroscopia	Macroscopia
+Referto citologico	Relatório citológico
+Materiale	Material
+Riscontro autoptico	Relatório de autópsia
+Esame esterno	Exame externo
+Esame interno	Exame interno
+Foglio vuoto	Folha em branco
+Anatomia patologica	Anatomia patológica
+Veterinaria	Veterinária
+Biotech e ricerca	Biotecnologia e investigação
+English	English
+Dettato del {} · {} di audio	Ditado em {} · {} de áudio
+il motore si è fermato	o motor parou
+audio del dettato: {}	áudio do ditado: {}
+microfono bloccato	microfone bloqueado
+fine del file di prova	fim do ficheiro de teste
+il motore della trascrizione non è partito	o motor de transcrição não arrancou
+ripassata non disponibile: {}	revisão indisponível: {}
+la dettatura dal vivo non c'è su Android	o ditado ao vivo não existe no Android
+Detta il referto	Ditar o relatório
+dettato o riunione	ditado ou reunião
+Detta ora	Ditar agora
+PDF in Word	PDF para Word
+Arriva solo silenzio: controlla che Windows lasci usare il microfono alle app (Impostazioni > Privacy > Microfono) o scegli un altro microfono.	Só chega silêncio: verifica se o Windows deixa as apps usar o microfone (Definições > Privacidade > Microfone) ou escolhe outro microfone.
+NDPI (Hamamatsu)	NDPI (Hamamatsu)
+vetrino a livelli: NDP.view, QuPath	lâmina piramidal: NDP.view, QuPath

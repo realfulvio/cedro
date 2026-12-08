@@ -11,9 +11,17 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**La versione portable si apre col doppio clic.**
+**Cedro 4 Labs salva i vetrini anche in NDPI (Hamamatsu), che si aprono in NDP.view.**
 
-- **Il doppio clic su cedro.exe della portable apre la finestra.** Prima metteva solo l'icona vicino all'orologio (spesso nascosta nella freccia) e sembrava che Cedro non partisse o ci mettesse tanto. Se Cedro è già aperto, un altro doppio clic mostra la sua finestra invece di non fare niente. All'avvio con Windows la portable resta nella tray, come prima.
-- **La portable non si prende i file firmati del Cedro installato.** Se sul PC c'è anche Cedro installato, il doppio clic sui .p7m resta a lui: cancellando la cartella della portable non si rompe più.
-- **Avvio più leggero.** Cedro riscriveva a ogni avvio le associazioni dei file firmati e faceva ridisegnare icone e desktop a Explorer: ora lo fa solo se è cambiato qualcosa.
-- **Il LEGGIMI della portable** spiega come evitare l'«Avviso di sicurezza» di Windows al primo avvio (Proprietà dello zip → Sblocca, prima di estrarlo).
+- **Nuova voce «NDPI (Hamamatsu)»** in «Trasforma in» per i vetrini (MIRAX, NDPI, SVS, VSI…): il file esce con tutti i livelli, la macro, i micron per pixel e l'ingrandimento.
+- **Si apre in NDP.view 2**, in OpenSlide e QuPath. Provato in NDP.view a 40× fino all'ultima riga su un vetrino grande come quello del laboratorio (154.112 × 334.848 pixel).
+- **Niente limite dei 65.535 pixel**: anche i vetrini più grandi di così escono in un file solo.
+- **Scrive a flusso**: la memoria resta bassa anche coi vetrini da decine di gigabyte, con la barra di avanzamento.
+
+**Cedro 4 Labs dà tutto lo spazio all'immagine.**
+
+- **L'immagine va da bordo a bordo.** La barra delle pagine resta a icone e si apre passandoci sopra col mouse («Tieni aperta» la fissa come prima).
+- **Il pannello delle opzioni galleggia** in alto a destra: si sposta dalla barra «Opzioni», si allarga e si allunga dai bordi e dagli angoli, si riduce al solo pulsante, si aggancia come colonna, si nasconde (tasto **O**) e torna com'era. Posizione e misure restano.
+- **Voci più compatte**: i formati su una riga, «Salva in» e «Se c'è già» affiancati.
+- **Tab** mostra solo l'immagine, **Esc** torna ai pannelli.
+- **I vetrini con lo zoom vero**: le tessere si leggono mentre ti sposti, panoramica in alto a sinistra col riquadro rosso, 5× 10× 20× 40×, rotella, trascinamento, doppio clic e barra di scala in µm/mm.

@@ -83,6 +83,9 @@ pub enum Key {
     SelectAll,
     Undo,
     Redo,
+    /// La dettatura dal vivo: F9 pausa e riprende, F10 finisce.
+    F9,
+    F10,
 }
 
 pub struct Screen {
@@ -225,6 +228,8 @@ impl Screen {
             gliding: false,
             tip: None,
         };
+        // «Detta dal vivo»: l'orologio, il volume e l'onda si muovono mentre si registra.
+        let dettando = self.app.dett_tick();
         views::draw(&mut f, &self.app, self.surface);
         views::overlays(&mut f, &self.app);
         // L'editor dei PDF chiede al suo thread le pagine, le miniature e il testo che ha visto servire.
@@ -241,9 +246,9 @@ impl Screen {
             f.p.pixmap.draw_pixmap(0, 0, under.as_ref(), &paint, tiny_skia::Transform::identity(), None);
         }
         self.ui.anim.borrow_mut().end_frame();
-        self.animating = f.animating || self.app.busy();
+        self.animating = f.animating || self.app.busy() || dettando;
         self.gliding = f.gliding;
-        self.vivace = f.gliding || self.app.player.as_ref().is_some_and(|p| p.playing()) || self.app.review_playing();
+        self.vivace = f.gliding || (dettando && self.app.dett.fase == super::dett::Fase::Registra) || self.app.player.as_ref().is_some_and(|p| p.playing()) || self.app.review_playing();
         self.disegnato = Instant::now();
         self.hits = std::mem::take(&mut f.hits);
         self.captions = std::mem::take(&mut f.captions);
@@ -1487,6 +1492,146 @@ impl Screen {
                 st.glossario_vet = app.transcribe.glossario_vet;
                 let _ = crate::settings::write_settings(&st);
             }
+            Act::DettTab(vivo) => {
+                if vivo {
+                    app.dett_apri();
+                } else {
+                    app.dett.vivo = false;
+                }
+                self.ui.edit = None;
+            }
+            Act::DettaOra(referto) => {
+                if app.lavori_aperti {
+                    app.lavori_aperti = false;
+                }
+                app.set_lab(super::model::Lab::Trascrivi, simple);
+                app.dett_apri();
+                app.dett.da_referti = referto;
+            }
+            Act::DettRegistra => app.dett_registra(),
+            Act::DettPausa => app.dett_pausa(),
+            Act::DettFine => app.dett_fine(),
+            Act::DettVai => app.dett_vai(),
+            Act::DettNuovo => app.dett_nuovo(),
+            Act::DettRiprendi => app.dett_riprendi(),
+            Act::DettButta => app.dett_butta_interrotto(),
+            Act::DettParola(id, k) => {
+                app.dett_parola(id, k);
+                if app.dett.parola.is_some() {
+                    self.ui.edit = Some(Field::DettParola);
+                    self.ui.caret = app.dett.correzione.chars().count();
+                    self.ui.sel_all = true;
+                }
+            }
+            Act::DettCorreggi => {
+                app.dett_correggi();
+                self.ui.edit = None;
+            }
+            Act::DettRicorda => app.dett.ricorda = !app.dett.ricorda,
+            Act::DettChiudiParola => {
+                app.dett.parola = None;
+                self.ui.edit = None;
+            }
+            Act::DettSezione(i) => app.dett_sezione(i),
+            Act::DettUscita(k) => {
+                let s = &mut app.dett.scelte;
+                match k {
+                    0 => s.word = !s.word,
+                    1 => s.testo = !s.testo,
+                    _ => s.audio = !s.audio,
+                }
+                // Almeno un'uscita resta scelta.
+                if !(s.word || s.testo || s.audio) {
+                    match k {
+                        0 => s.word = true,
+                        1 => s.testo = true,
+                        _ => s.audio = true,
+                    }
+                }
+                app.dett_scelte();
+            }
+            Act::DettLingua(i) => {
+                app.dett.scelte.lingua = i.min(crate::dettato::LINGUE.len() - 1);
+                app.dett_scelte();
+            }
+            Act::DettRipassata(i) => {
+                app.dett.scelte.ripassata = i.min(crate::dettato::RIPASSATE.len() - 1);
+                app.dett_scelte();
+            }
+            Act::DettFormatoAudio(i) => {
+                app.dett.scelte.formato_audio = i.min(crate::dettato::FORMATI_AUDIO.len() - 1);
+                app.dett_scelte();
+            }
+            Act::DettTerminiMenu => {
+                let items = crate::dettato::TERMINI.iter().enumerate().map(|(i, t)| (crate::i18n::tr_string(t), Act::DettTermini(i))).collect();
+                let sel = Some(app.dett.scelte.termini);
+                self.open_menu(items, sel, &Act::DettTerminiMenu);
+            }
+            Act::DettTermini(i) => {
+                app.dett.scelte.termini = i.min(crate::dettato::TERMINI.len() - 1);
+                app.dett_scelte();
+            }
+            Act::DettModelloMenu => {
+                let items = crate::dettato::MODELLI.iter().enumerate().map(|(i, m)| (crate::i18n::tr_string(m.nome), Act::DettModello(i))).collect();
+                let sel = Some(app.dett.scelte.modello);
+                self.open_menu(items, sel, &Act::DettModelloMenu);
+            }
+            Act::DettModello(i) => app.dett_modello(i.min(crate::dettato::MODELLI.len() - 1)),
+            Act::DettMicMenu => {
+                app.dett.microfoni = crate::dettato::microfoni();
+                let mut items = vec![(crate::i18n::tr_string("Quello predefinito del sistema"), Act::DettMic(usize::MAX))];
+                items.extend(app.dett.microfoni.iter().enumerate().map(|(i, m)| (crate::i18n::lit(m), Act::DettMic(i))));
+                let sel = app.dett.microfoni.iter().position(|m| *m == app.dett.scelte.microfono).map(|i| i + 1).or(Some(0));
+                self.open_menu(items, sel, &Act::DettMicMenu);
+            }
+            Act::DettMic(i) => {
+                app.dett.scelte.microfono = app.dett.microfoni.get(i).cloned().unwrap_or_default();
+                app.dett_scelte();
+                if app.dett.sessione.is_some() {
+                    app.dett_avviso("Il microfono nuovo vale dal prossimo dettato");
+                }
+            }
+            Act::DettProva => {
+                if app.dett.sessione.is_none() || !app.dett.attivo() {
+                    app.dett.prova = if app.dett.prova.is_some() { None } else { Some(crate::dettato::Ascolto::avvia(&app.dett.scelte.microfono, 12)) };
+                }
+            }
+            Act::DettComandi => {
+                app.dett.scelte.comandi = !app.dett.scelte.comandi;
+                app.dett_scelte();
+            }
+            Act::DettCursore => {
+                app.dett.scelte.cursore = !app.dett.scelte.cursore;
+                app.dett_scelte();
+            }
+            Act::DettPausaAuto => {
+                app.dett.scelte.pausa_auto = !app.dett.scelte.pausa_auto;
+                app.dett_scelte();
+            }
+            Act::DettDestMenu => {
+                let def = crate::dettato::cartella_predefinita();
+                let mut items = vec![(def.display().to_string(), Act::DettDestPredefinita), ("Scegli una cartella…".to_string(), Act::DestPick)];
+                if let Some(d) = &app.dest {
+                    items.insert(1, (d.display().to_string(), Act::Nothing));
+                }
+                let sel = Some(if app.dest.is_some() { 1 } else { 0 });
+                self.open_menu(items, sel, &Act::DettDestMenu);
+            }
+            Act::DettDestPredefinita => app.dest = None,
+            Act::DettManda(k) => app.dett_manda(k),
+            Act::DettApri => {
+                if let Some(p) = app.dett.salvati.first() {
+                    plat.open_path(p);
+                }
+            }
+            Act::DettDimentica(i) => {
+                if let Some(p) = app.dett.mie.get(i).cloned() {
+                    if let Ok(m) = crate::dettato::dimentica(&p.giusta) {
+                        app.dett.mie = m;
+                        app.dett_scelte();
+                    }
+                }
+            }
             Act::CasoApri => app.caso_apri(),
             Act::LabMiniature(on) => app.lab_miniature = on,
             Act::CasoOk => {
@@ -2408,6 +2553,7 @@ impl Screen {
             Field::LabsCerca => self.app.labs_cerca.clone(),
             Field::Webinar(k) => self.app.youtube.webinar.get(k as usize).cloned().unwrap_or_default(),
             Field::CasoCodice => self.app.caso_bozza.0.clone(),
+            Field::DettParola => self.app.dett.correzione.clone(),
             Field::CasoNota => self.app.caso_bozza.1.clone(),
             Field::Ed(f) => self.app.ed.as_ref().map(|e| e.field_text(f)).unwrap_or_default(),
             Field::FirmaDate => self.app.firma.viewer.as_ref().map(|v| v.at_text.clone()).unwrap_or_default(),
@@ -2484,6 +2630,7 @@ impl Screen {
                 }
             }
             Field::CasoCodice => self.app.caso_bozza.0 = text,
+            Field::DettParola => self.app.dett.correzione = text,
             Field::CasoNota => self.app.caso_bozza.1 = text,
             Field::Ed(f) => {
                 if let Some(ed) = self.app.ed.as_mut() {
@@ -2624,6 +2771,25 @@ impl Screen {
                 _ => {}
             }
         }
+        // «Detta dal vivo»: F9 pausa e riprende, F10 finisce (anche i pedali e i microfoni da dettatura che mandano tasti).
+        if matches!(key, Key::F9 | Key::F10) {
+            if self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Trascrivi && self.app.dett.vivo && !self.app.lavori_aperti {
+                self.ui.edit = None;
+                self.app.dett.parola = None;
+                if key == Key::F9 {
+                    self.app.dett_f9();
+                } else {
+                    self.app.dett_fine();
+                }
+                return true;
+            }
+            return false;
+        }
+        if key == Key::Escape && self.app.dett.parola.is_some() {
+            self.app.dett.parola = None;
+            self.ui.edit = None;
+            return true;
+        }
         if self.app.ed.is_some() && self.ed_key(key) {
             return true;
         }
@@ -2696,6 +2862,9 @@ impl Screen {
                     }
                     if matches!(field, Field::CasoCodice | Field::CasoNota) {
                         self.act(Act::CasoOk, plat);
+                    }
+                    if field == Field::DettParola {
+                        self.act(Act::DettCorreggi, plat);
                     }
                     return true;
                 }

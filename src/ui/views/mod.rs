@@ -8,6 +8,7 @@ mod banco;
 pub mod cedro;
 pub mod citometria;
 mod compatto;
+mod dettato;
 mod documento;
 mod essenziale;
 mod firma;
