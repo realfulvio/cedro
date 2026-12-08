@@ -241,7 +241,7 @@ fn is_parola(c: char) -> bool {
 }
 
 /// Il testo diviso in parole e in quello che sta tra le parole, per sostituire e colorare.
-fn pezzi(t: &str) -> Vec<(bool, &str)> {
+pub fn pezzi(t: &str) -> Vec<(bool, &str)> {
     let mut out = Vec::new();
     let mut inizio = 0;
     let mut tipo: Option<bool> = None;
@@ -917,6 +917,45 @@ pub fn nome_libero(dir: &Path, base: &str, ext: &str, aggiungi: bool) -> PathBuf
     }
 }
 
+/// Il dettato salvato da un lavoro del motore (azione «dettato», il banco del telefono): un file alla volta.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "android-worker", derive(serde::Serialize, serde::Deserialize))]
+pub struct Uscita {
+    /// 0 Word, 1 testo, 2 audio FLAC.
+    pub formato: u8,
+    pub caso: Option<String>,
+    /// La durata del dettato, in secondi (va nella riga sotto il titolo).
+    pub secondi: u32,
+    /// La lingua del documento Word («it», «en»).
+    pub lingua: String,
+    /// Non ancora confermato: il nome finisce in «_bozza».
+    pub bozza: bool,
+}
+
+/// Il nome dei file del dettato: il codice del caso, oppure «Dettato» e la data.
+pub fn nome_base(caso: Option<&str>) -> String {
+    match caso.map(str::trim).filter(|c| !c.is_empty()) {
+        Some(c) => format!("{c}_dettato"),
+        None => {
+            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+            let (y, m, d) = crate::firma::asn1::civil_from_days(secs.div_euclid(86_400));
+            format!("{} {y:04}-{m:02}-{d:02}", crate::i18n::tr_string("Dettato"))
+        }
+    }
+}
+
+/// I byte del documento per l'azione «dettato»: dal file della bozza (`documento.json`) il Word o il testo.
+pub fn uscita_bytes(bozza: &Path, u: &Uscita) -> Result<Vec<u8>, String> {
+    let t = std::fs::read_to_string(bozza).map_err(|e| format!("bozza del dettato: {e}"))?;
+    let v: serde_json::Value = serde_json::from_str(&t).map_err(|e| format!("bozza del dettato: {e}"))?;
+    let doc = Documento::da_json(&v["documento"]);
+    if doc.vuoto() {
+        return Err(crate::i18n::tr_string("Il dettato è vuoto: non c'è niente da salvare"));
+    }
+    let meta = riga_meta(u.secondi as f64, u.caso.as_deref());
+    Ok(if u.formato == 1 { testo_bytes(&doc, &meta) } else { docx_bytes(&doc, &meta, if u.lingua.is_empty() { "it" } else { &u.lingua }) })
+}
+
 /// Salva il dettato nei formati scelti. Ritorna i file scritti.
 pub fn salva(doc: &Documento, audio: Option<&Path>, secondi: f64, scelte: &Scelte, dir: &Path, base: &str, aggiungi: bool, caso: Option<&str>) -> Result<Vec<PathBuf>, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("cartella {}: {e}", dir.display()))?;
@@ -1566,8 +1605,26 @@ fn accendi_in_thread(model: usize, gpu: bool, avx512: bool, cancel: Arc<AtomicBo
 
 const PARZIALE: u32 = u32::MAX;
 /// I modelli in `trascrizione::MODELS`: «Veloce» (turbo) per scrivere, «Massima» (large-v3) per ripassare.
+#[cfg(not(target_os = "android"))]
 const MODELLO_VIVO: usize = 0;
+/// Sul telefono «Veloce» è medium: per scrivere si usa «Buona», che è lo stesso turbo del computer (il decoder a
+/// 4 strati costa poco per frase, e sbaglia la metà delle parole di medium).
+#[cfg(target_os = "android")]
+const MODELLO_VIVO: usize = 1;
 const MODELLO_RIPASSA: usize = 2;
+
+/// I modelli che il dettato userà e che non sono ancora scaricati: (nome del modello, megabyte). Il telefono li
+/// mostra prima di cominciare, perché si scaricano una volta sola ma pesano.
+pub fn da_scaricare(scelte: &Scelte) -> Vec<(String, u32)> {
+    let mut v = vec![MODELLO_VIVO];
+    if scelte.ripassata < 2 && MODELLO_RIPASSA != MODELLO_VIVO {
+        v.push(MODELLO_RIPASSA);
+    }
+    v.into_iter()
+        .filter(|&i| !crate::trascrizione::model_ready(i))
+        .filter_map(|i| crate::trascrizione::MODELS.get(i).map(|m| (crate::trascrizione::model_names(i), m.megabytes)))
+        .collect()
+}
 
 struct Lavoro {
     scelte: Scelte,
@@ -2083,6 +2140,28 @@ impl Lavoro {
 
 #[cfg(test)]
 mod tests {
+    /// Il telefono salva il referto col lavoro «dettato»: dalla bozza il Word, con «_bozza» nel nome finché non si conferma.
+    #[test]
+    fn azione_dettato_del_motore() {
+        let dir = std::env::temp_dir().join(format!("cedro-dettato-az-{}", std::process::id()));
+        let out = dir.join("uscita");
+        std::fs::create_dir_all(&out).unwrap();
+        let mut doc = Documento::nuovo(0);
+        doc.cursore = 2;
+        assert!(doc.aggiungi(1, "Mastocitoma cutaneo di grado due.", 0.0, 2.0, &Scelte::default(), &[]));
+        salva_bozza(&dir, &doc, 72.0);
+        let bozza = dir.join("documento.json");
+        let u = Uscita { formato: 0, caso: Some("IST-04471".into()), secondi: 72, lingua: "it".into(), bozza: true };
+        let o = crate::engine::perform_with(&bozza, "dettato", 90, Some(&out), &crate::Options { dettato: u.clone(), ..Default::default() }).unwrap();
+        assert_eq!(o.path.file_name().unwrap().to_string_lossy(), "IST-04471_dettato_bozza.docx");
+        let docx = std::fs::read(&o.path).unwrap();
+        assert!(docx.starts_with(b"PK"));
+        let t = uscita_bytes(&bozza, &Uscita { formato: 1, bozza: false, ..u }).unwrap();
+        let t = String::from_utf8(t).unwrap();
+        assert!(t.contains("Mastocitoma") && t.contains("IST-04471") && t.contains("1:12"), "{t}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     use super::*;
 
     fn voce(n: usize, amp: f32) -> Vec<i16> {

@@ -2147,7 +2147,7 @@ pub fn run_cancellable(files: &[PathBuf], request: &Request, dest: Option<&Path>
 
 /// La dettatura dal vivo di Cedro 4 Labs: un motore acceso con un modello, a cui si mandano le frasi una alla volta
 /// (file WAV brevi). Lo stesso motore e lo stesso protocollo della trascrizione dei file: niente di nuovo da scaricare.
-#[cfg(not(target_os = "android"))]
+/// Su Android il motore è whisper.cpp dentro l'APK (lo stesso dei file), sul banco di Cedro 4 Labs.
 pub(crate) struct MotoreFrasi {
     running: Running,
     /// Vero se il motore lavora sulla scheda video.
@@ -2156,7 +2156,6 @@ pub(crate) struct MotoreFrasi {
     pub beam: u8,
 }
 
-#[cfg(not(target_os = "android"))]
 impl MotoreFrasi {
     /// Scarica (la prima volta) e accende il motore con il modello `model` di `MODELS`, con il rilevatore del parlato.
     pub(crate) fn accendi(model: usize, gpu: bool, avx512: bool, sink: &dyn Fn(Event), cancel: &AtomicBool) -> Result<MotoreFrasi, String> {
@@ -2197,27 +2196,6 @@ impl MotoreFrasi {
     pub(crate) fn spegni(self) {
         self.running.stop();
     }
-}
-
-/// Su Android la dettatura dal vivo non c'è: il motore delle frasi non si accende.
-#[cfg(target_os = "android")]
-pub(crate) struct MotoreFrasi {
-    pub gpu: bool,
-    pub beam: u8,
-}
-
-#[cfg(target_os = "android")]
-impl MotoreFrasi {
-    pub(crate) fn accendi(_model: usize, _gpu: bool, _avx512: bool, _sink: &dyn Fn(Event), _cancel: &AtomicBool) -> Result<MotoreFrasi, String> {
-        Err("la dettatura dal vivo non c'è su Android".into())
-    }
-    pub(crate) fn manda(&mut self, _wav: &Path, _lang: &str, _glossario: Option<&str>, _beam: u8) -> Result<(), String> {
-        Err("la dettatura dal vivo non c'è su Android".into())
-    }
-    pub(crate) fn leggi(&self) -> Result<Vec<serde_json::Value>, String> {
-        Err("la dettatura dal vivo non c'è su Android".into())
-    }
-    pub(crate) fn spegni(self) {}
 }
 
 #[cfg(test)]

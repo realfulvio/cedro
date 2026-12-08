@@ -179,3 +179,34 @@ pub(super) fn quaderno(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
     metti_esito(Esito { strumento: crate::i18n::tr_string("Foto per il quaderno"), origine: (nome, sha), altri: vec![], note });
     Ok(Output { path: out, message: format!("{} · {frase}", crate::i18n::tr("Foto per il quaderno")) })
 }
+
+/// «Detta il referto» dal telefono: dalla bozza del dettato il Word o il testo, dall'audio registrato il FLAC.
+/// Prima della conferma il nome finisce in «_bozza».
+pub(super) fn dettato(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
+    let u = &opts.dettato;
+    let mut base = crate::dettato::nome_base(u.caso.as_deref());
+    if u.bozza {
+        base.push_str("_bozza");
+    }
+    crate::progress::report(0.1);
+    let (out, cosa) = if u.formato == 2 {
+        let out = reserve(dir, &base, "flac")?;
+        crate::audio::to_flac(path, &out, opts).map_err(err)?;
+        (out, "audio FLAC")
+    } else {
+        let b = crate::dettato::uscita_bytes(path, u).map_err(err)?;
+        let (ext, cosa) = if u.formato == 1 { ("txt", "testo") } else { ("docx", "Word") };
+        let out = reserve(dir, &base, ext)?;
+        write_bytes(&out, &b)?;
+        (out, cosa)
+    };
+    crate::progress::report(0.9);
+    let salvato = std::fs::read(&out).map(|b| impronta(&b)).unwrap_or_default();
+    let mut note = Vec::new();
+    if u.bozza {
+        note.push(Nota { titolo: "Bozza".into(), testo: crate::i18n::tr_string("Il referto non è ancora confermato: rileggilo prima di mandarlo."), attenzione: true });
+    }
+    note.push(Nota { titolo: "Impronta del file salvato".into(), testo: crate::i18n::lit(&salvato), attenzione: false });
+    metti_esito(Esito { strumento: crate::i18n::tr_string("Detta il referto"), origine: (nome_file(&out), salvato), altri: vec![], note });
+    Ok(Output { path: out, message: format!("{} · {}", crate::i18n::tr("Referto dettato"), crate::i18n::tr(cosa)) })
+}

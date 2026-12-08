@@ -19,6 +19,7 @@ use super::casa::telefono::testo_a;
 use super::{App, Azione, Effetto, Forma, Scheda, Sorgente, R};
 
 pub mod cito;
+pub mod detta;
 pub mod foto;
 pub mod seq;
 
@@ -91,6 +92,9 @@ pub enum Vista {
     /// «Foto per il quaderno»: il mirino, poi la foto scattata da preparare.
     Foto,
     FotoFatta,
+    /// «Detta il referto»: si detta dal vivo, poi il referto dettato da confermare e salvare.
+    Detta,
+    DettaFatta,
 }
 
 /// I tocchi del banco.
@@ -121,6 +125,8 @@ pub enum BanAz {
     Foto(foto::FotAz),
     /// La citometria: i suoi comandi.
     Cito(cito::CitAz),
+    /// Il dettato: i suoi comandi.
+    Detta(detta::DetAz),
     /// Chiude il foglio che sale dal basso.
     ChiudiFoglio,
     /// L'avviso in basso: apre i Lavori.
@@ -156,6 +162,7 @@ pub struct Banco {
     pub cito: cito::StatoCito,
     pub seq: seq::StatoSeq,
     pub foto: foto::StatoFoto,
+    pub detta: detta::StatoDetta,
     /// L'avviso in fondo (lavoro partito, sequenza copiata), con l'istante in cui è comparso.
     pub avviso: Option<(String, std::time::Instant)>,
     /// Il riquadro del grafico nell'ultimo fotogramma (per trascinare e pizzicare).
@@ -164,7 +171,7 @@ pub struct Banco {
 
 impl Banco {
     fn nuovo() -> Banco {
-        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), foto: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
+        Banco { vista: Vista::Banco, diretto: false, aperto: None, attesa: None, nascosto: false, scheda: 0, uscita: 0, cito: Default::default(), seq: Default::default(), foto: Default::default(), detta: Default::default(), avviso: None, area: (0.0, 0.0, 0.0, 0.0) }
     }
 
     pub fn fcs(&self) -> Option<Arc<Fcs>> {
@@ -317,6 +324,13 @@ impl App {
             // Si torna al mirino per rifare la foto; quella di prima resta solo se è già nei Lavori.
             b.vista = Vista::Foto;
             b.foto.foto = None;
+        } else if b.vista == Vista::DettaFatta {
+            // Si torna a dettare: «Registra» dopo «Fine» continua lo stesso referto.
+            b.vista = Vista::Detta;
+        } else if b.vista == Vista::Detta {
+            // Il dettato resta nel banco (in pausa): rientrando nella tessera si ritrova.
+            b.detta.pausa_fuori();
+            b.vista = Vista::Banco;
         } else if b.vista == Vista::Banco || b.diretto {
             self.banco = None;
         } else {
@@ -365,6 +379,10 @@ impl App {
                             return Effetto::Scegli(Sorgente::Banco);
                         }
                     }
+                    5 => {
+                        b.vista = if b.detta.fase == detta::Fase::Finito && !b.detta.doc.vuoto() { Vista::DettaFatta } else { Vista::Detta };
+                        b.detta.errore = None;
+                    }
                     6 => {
                         b.vista = Vista::Foto;
                         b.foto.errore = None;
@@ -407,6 +425,7 @@ impl App {
             BanAz::Grafico => {}
             BanAz::Cito(c) => return self.azione_cito(c),
             BanAz::Foto(f) => return self.azione_foto(f),
+            BanAz::Detta(d) => return self.azione_detta(d),
             BanAz::ChiudiFoglio => b.cito.foglio = None,
             BanAz::Apri => {}
         }
@@ -417,6 +436,9 @@ impl App {
     fn banco_vai(&mut self) -> Effetto {
         if self.banco.as_ref().is_some_and(|b| b.vista == Vista::FotoFatta) {
             return self.foto_salva();
+        }
+        if self.banco.as_ref().is_some_and(|b| b.vista == Vista::DettaFatta) {
+            return self.detta_salva(true, false);
         }
         let Some(b) = self.banco.as_ref() else { return Effetto::Niente };
         let Some(a) = b.aperto.as_ref() else { return Effetto::Niente };
@@ -476,6 +498,8 @@ impl App {
             Vista::Presto(i) => self.disegna_presto(p, w, h, &k, i),
             Vista::Foto => self.disegna_foto(p, w, h, &k),
             Vista::FotoFatta => self.disegna_foto_fatta(p, w, h, &k),
+            Vista::Detta => self.disegna_detta(p, w, h, &k),
+            Vista::DettaFatta => self.disegna_detta_fatta(p, w, h, &k),
         }
         self.disegna_avviso(p, w, h, &k);
     }
@@ -813,6 +837,9 @@ impl App {
         if self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::FotoFatta) {
             return self.foto_giu(x, y);
         }
+        if self.banco.as_ref().is_some_and(|b| !b.nascosto && b.vista == Vista::DettaFatta) {
+            return self.detta_giu(x, y);
+        }
         let Some(b) = self.banco.as_mut() else { return false };
         if b.nascosto || !Forma::R(b.area).dentro(x, y) {
             return false;
@@ -830,6 +857,9 @@ impl App {
     pub(super) fn banco_muovi(&mut self, x: f32, y: f32) -> bool {
         if self.banco.as_ref().is_some_and(|b| b.vista == Vista::FotoFatta) {
             return self.foto_muovi(x, y);
+        }
+        if self.banco.as_ref().is_some_and(|b| b.vista == Vista::DettaFatta) {
+            return self.detta_muovi(x, y);
         }
         let Some(b) = self.banco.as_mut() else { return false };
         let area = b.area;
@@ -851,7 +881,8 @@ impl App {
         let a = b.cito.su();
         let c = b.seq.su();
         let f = self.foto_su();
-        a || c || f
+        let d = self.detta_su();
+        a || c || f || d
     }
 
     /// Due dita sul grafico: per la sequenza allargano e stringono il cromatogramma.

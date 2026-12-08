@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use cedro::ui::gfx::{Fonts, GlyphCache, Painter};
 use cedro::ui::theme::ThemeId;
 use cedro_android::ui::banco::cito::CitAz;
+use cedro_android::ui::banco::detta::{DetAz, Fase};
 use cedro_android::ui::banco::foto::FotAz;
 use cedro_android::ui::banco::BanAz;
 use cedro_android::ui::App;
@@ -223,5 +224,40 @@ fn main() {
     foto(&mut app, tema, &out, "12-foto-fatta");
     app.vista_banco(BanAz::Foto(FotAz::Ritaglia));
     foto(&mut app, tema, &out, "13-foto-ritaglio");
+    // Detta il referto: senza permesso, poi mentre si detta, poi il referto dettato da confermare.
+    app.vista_banco(BanAz::Indietro);
+    app.vista_banco(BanAz::Indietro);
+    app.vista_banco(BanAz::Tessera(5));
+    app.detta_permesso(false, false);
+    foto(&mut app, tema, &out, "14-detta-permesso");
+    app.detta_permesso(true, false);
+    app.vista_banco(BanAz::Detta(DetAz::Registra));
+    foto(&mut app, tema, &out, "15-detta-modelli");
+    {
+        let b = app.banco.as_mut().unwrap();
+        let d = &mut b.detta;
+        d.scaricare.clear();
+        let s = cedro::dettato::Scelte::default();
+        d.doc.cursore = 2;
+        d.doc.aggiungi(1, "Mastocitoma cutaneo di grado II secondo Kiupel.", 0.0, 4.0, &s, &[]);
+        d.doc.aggiungi(2, "Neoformazione nodulare con indice mitotico di sette per dieci campi.", 4.5, 9.0, &s, &[]);
+        d.parziale = Some("margini di resezione".into());
+        d.fase = Fase::Registra;
+        d.pronto = true;
+        d.secondi = 52.0;
+    }
+    foto(&mut app, tema, &out, "16-detta-registra");
+    {
+        let b = app.banco.as_mut().unwrap();
+        let d = &mut b.detta;
+        let s = cedro::dettato::Scelte::default();
+        d.parziale = None;
+        d.doc.ripassa(2, "Neoformazione nodulare con indice mitotico di 7 per 10 campi.", &s, &[]);
+        d.doc.conferma(1);
+        d.fase = Fase::Finito;
+        d.secondi = 72.0;
+        b.vista = cedro_android::ui::banco::Vista::DettaFatta;
+    }
+    foto(&mut app, tema, &out, "17-detta-referto");
     let _ = std::fs::remove_file(out.join("_scarto.png"));
 }

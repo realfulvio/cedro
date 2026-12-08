@@ -260,12 +260,20 @@ impl App {
         (self.sveglia)();
     }
 
-    /// Quello che il banco chiede fuori dal disegno (il menu Condividi dopo il salvataggio).
+    /// Quello che il banco chiede fuori dal disegno (il menu Condividi dopo il salvataggio, gli eventi del dettato).
     pub fn banco_poll(&mut self) -> Vec<Effetto> {
-        match self.foto_mut().and_then(|f| f.condividi.take()) {
-            Some(p) => vec![Effetto::Condividi(p)],
-            None => Vec::new(),
+        let mut v = Vec::new();
+        if let Some(p) = self.foto_mut().and_then(|f| f.condividi.take()) {
+            v.push(Effetto::Condividi(p));
         }
+        let (cambiato, condividi) = self.detta_poll();
+        if let Some(p) = condividi {
+            v.push(Effetto::Condividi(p));
+        }
+        if cambiato {
+            v.push(Effetto::Ridisegna);
+        }
+        v
     }
 
     // ------------------------------------------------------------------ tocchi

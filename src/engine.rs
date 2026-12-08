@@ -1018,6 +1018,8 @@ pub struct Options {
     pub sequenze: crate::sequenze::Scelte,
     /// La «Foto per il quaderno» dal telefono (azione «quaderno»): giro, ritaglio, fascia con caso e data.
     pub quaderno: crate::quaderno::Scelte,
+    /// «Detta il referto» dal telefono (azione «dettato»): il formato, il caso, la durata, bozza o confermato.
+    pub dettato: crate::dettato::Uscita,
 }
 
 /// Le scelte per le pagine di un PDF e per comprimerlo.
@@ -1118,6 +1120,7 @@ impl Default for Options {
             citometria: Default::default(),
             sequenze: Default::default(),
             quaderno: Default::default(),
+            dettato: Default::default(),
         }
     }
 }
@@ -1802,6 +1805,9 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
     }
     if action == "quaderno" {
         return lab_out::quaderno(path, &dir, opts);
+    }
+    if action == "dettato" {
+        return lab_out::dettato(path, &dir, opts);
     }
 
     if kind == Kind::Text && matches!(action, "txt" | "md" | "csv" | "xlsx" | "html" | "json" | "pdf" | "upper" | "lower") {

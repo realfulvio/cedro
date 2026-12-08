@@ -37,6 +37,20 @@ public class CedroActivity extends NativeActivity implements android.media.Audio
     public String erroreFotocamera() { return fotocamera().errore(); }
     @Override protected void onPause() { if (fotocamera != null) fotocamera.ferma(); super.onPause(); }
 
+    // «Detta il referto» di Cedro 4 Labs: il microfono lo apre Rust (AAudio), qui solo il permesso e lo schermo acceso.
+    public boolean permessoMicrofono() { return checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    public void chiediMicrofono() {
+        runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 4344); } });
+    }
+    public boolean microfonoBloccato() { return !permessoMicrofono() && !shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO); }
+    /** Mentre si detta lo schermo non si spegne (il telefono bloccato fermerebbe il microfono). */
+    public void schermoAcceso(final boolean acceso) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (acceso) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } });
+    }
+
     /** Il servizio dei lavori ha già chiamato startForeground: si può fermare senza far chiudere l'app. */
     public boolean servizioPronto() { return ServizioLavoro.inPrimoPiano; }
 

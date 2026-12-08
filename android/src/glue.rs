@@ -10,6 +10,7 @@ use cedro::ui::gfx::{Fonts, GlyphCache, Image, Painter};
 use cedro::ui::theme::ThemeId;
 use jni::objects::{JObject, JString, JValue};
 mod fotocamera;
+mod microfono;
 mod saf;
 mod web;
 use saf::{copia_uri, figli};
@@ -1798,6 +1799,7 @@ fn android_main(app: AndroidApp) {
     // Gli scatti della foto per il quaderno, prima di diventare il lavoro «quaderno».
     let cartella_foto = dati.join("foto-quaderno");
     let mut camera = fotocamera::Camera::default();
+    let mut microfono = microfono::Microfono::default();
     let file_scelta=dati.join("scelta-in-attesa.json");
     let pending=match crate::picker::Attesa::leggi(&file_scelta) {
         Ok(p)=>p,
@@ -1884,6 +1886,9 @@ fn android_main(app: AndroidApp) {
         } else if camera.aperta {
             // Il mirino della foto per il quaderno: un fotogramma ogni 33 ms basta.
             Duration::from_millis(33).saturating_sub(ultimo_disegno.elapsed())
+        } else if ui.detta_vivo() {
+            // Si detta: il tempo e l'onda (un volume ogni 50 ms) vanno avanti da soli.
+            Duration::from_millis(50).saturating_sub(ultimo_disegno.elapsed())
         } else if progresso_sporco {
             RITMO_PROGRESSO.saturating_sub(ultimo_disegno.elapsed()).min(Duration::from_millis(150))
         } else {
@@ -1907,7 +1912,7 @@ fn android_main(app: AndroidApp) {
                         sporco = true;
                         leggi_insets = true;
                     }
-                    MainEvent::Pause => {ui.pausa_audio();camera=fotocamera::Camera::default();sporco=true;},
+                    MainEvent::Pause => {ui.pausa_audio();ui.detta_app_dietro();camera=fotocamera::Camera::default();sporco=true;},
                     MainEvent::Destroy => esci = true,
                     _ => {}
                 }
@@ -2007,6 +2012,9 @@ fn android_main(app: AndroidApp) {
         // Il banco di Cedro 4 Labs: il menu Condividi dopo la foto salvata, e la fotocamera del quaderno.
         effetti.extend(ui.banco_poll());
         if fotocamera::segui(&app, &mut ui, &mut camera, &cartella_foto) {
+            sporco = true;
+        }
+        if microfono::segui(&app, &mut ui, &mut microfono) || ui.detta_vivo() {
             sporco = true;
         }
         // Annulla o Salva nelle Impostazioni: si ricorda tutto quello che una sezione può aver cambiato.

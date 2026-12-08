@@ -772,7 +772,7 @@ impl App {
         // La «Foto per il quaderno» aspetta la fine del suo lavoro per aprire Condividi.
         let foto=match &e.stato{Stato::Fatto{path,..}=>Some(Ok(path.clone())),Stato::Errore(x)=>Some(Err(x.clone())),_=>None};
         self.finisce(e.id,e.stato);
-        if let Some(r)=foto{self.foto_lavoro_finito(e.id,r);}
+        if let Some(r)=foto{self.foto_lavoro_finito(e.id,r.clone());self.detta_lavoro_finito(e.id,r);}
     }
 
     pub fn recupera(&mut self,r:crate::publication::Registro){
