@@ -11,7 +11,7 @@ use cedro::ui::core::{Act, Scroll};
 use cedro::ui::model::PdfMode;
 use cedro::ui::pdfedact::EdAct;
 use cedro::ui::pdfeditor::{EdTab, PdfEd};
-use cedro::ui::screen::{Platform, Screen, Surface};
+use cedro::ui::screen::{Key, Platform, Screen, Surface};
 use cedro::ui::theme::ThemeId;
 
 struct Finta {
@@ -406,3 +406,69 @@ fn new_text_starts_black_and_the_ink_stays_red_for_marks() {
     assert_eq!(ed.ink, cedro::ui::pdfeditor::INK_COLORS[2]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn undo_redo_undo_all_and_back_are_visible_and_work() {
+    italiano();
+    let dir = cartella("annulla");
+    let path = dir.join("Circolare.pdf");
+    let originale = fixture("circolare.pdf");
+    std::fs::write(&path, &originale).unwrap();
+    let mut plat = Finta { aperti: Vec::new(), chiusa: false };
+    let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+    apri_editor(&mut s, &mut plat, &path);
+
+    // I comandi stanno in alto e prendono il clic anche spenti si vedono (senza modifiche annulla non risponde).
+    let _ = s.render(1536, 1024, 1.0);
+    assert!(s.button_of(&Act::Ed(EdAct::Undo)).is_none(), "senza modifiche «Annulla» è spento");
+    let (r, top) = s.button_of(&Act::Ed(EdAct::Leave(None))).expect("«Torna al PDF» si vede");
+    assert_eq!(top, Act::Ed(EdAct::Leave(None)));
+    assert!(r.1 < 120.0, "«Torna al PDF» sta nella riga in alto: {r:?}");
+
+    {
+        let ed = s.app.ed.as_mut().unwrap();
+        ed.push(Edit::Note { page: 0, x: 440.0, y: 90.0, text: "Uno".into(), color: [250, 210, 60] });
+        ed.push(Edit::Stamp { page: 0, rect: Rect::new(330.0, 700.0, 150.0, 40.0), label: "APPROVATO".into(), color: [40, 170, 90] });
+        ed.push(Edit::Redact { page: 0, rect: Rect::new(10.0, 10.0, 80.0, 20.0), applied: false });
+    }
+    for (w, h) in [(1536u32, 1024u32), (1100, 760), (900, 620)] {
+        let _ = s.render(w, h, 1.0);
+        for act in [EdAct::Undo, EdAct::UndoAll, EdAct::Leave(None), EdAct::LeaveMenu] {
+            let (r, top) = s.button_of(&Act::Ed(act.clone())).unwrap_or_else(|| panic!("{act:?} non si vede a {w}×{h}"));
+            assert_eq!(top, Act::Ed(act.clone()), "{act:?} coperto a {w}×{h}");
+            assert!(r.0 >= 0.0 && r.0 + r.2 <= w as f32, "{act:?} fuori dalla finestra a {w}×{h}: {r:?}");
+        }
+    }
+    let _ = s.render(1536, 1024, 1.0);
+
+    // Il pulsante «Annulla» toglie l'ultima, «Ripeti» la rimette; anche Ctrl+Z e Ctrl+Y.
+    s.act(Act::Ed(EdAct::Undo), &mut plat);
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 2);
+    s.act(Act::Ed(EdAct::Redo), &mut plat);
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 3);
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 2);
+    assert!(s.key(Key::Redo, &mut plat));
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 3);
+
+    // «Annulla tutto»: il file torna com'era e non c'è niente da salvare; Ctrl+Z rimette tutto in un passo.
+    s.act(Act::Ed(EdAct::UndoAll), &mut plat);
+    {
+        let ed = s.app.ed.as_ref().unwrap();
+        assert!(ed.edits.is_empty());
+        assert_eq!(ed.unsaved(), 0);
+        assert!(ed.status().ends_with("nessuna modifica"), "{}", ed.status());
+    }
+    assert!(s.app.notice.as_ref().is_some_and(|n| n.text.contains("Ctrl+Z")), "dice come rimetterle");
+    assert!(s.key(Key::Undo, &mut plat));
+    assert_eq!(s.app.ed.as_ref().unwrap().edits.len(), 3);
+    assert_eq!(s.app.ed.as_ref().unwrap().unsaved(), 3);
+    s.act(Act::Ed(EdAct::UndoAll), &mut plat);
+
+    // Senza modifiche «Torna al PDF» esce subito, senza domande, e il file non si tocca.
+    s.act(Act::Ed(EdAct::Leave(None)), &mut plat);
+    assert!(s.app.ed.is_none(), "doveva tornare alla scheda PDF");
+    assert_eq!(std::fs::read(&path).unwrap(), originale);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+

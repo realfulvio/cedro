@@ -2781,6 +2781,14 @@ Cerca e oscura	Buscar y ocultar
 Dati nascosti	Datos ocultos
 Cerca nel PDF	Buscar en el PDF
 Torna alla scheda PDF	Volver a la pestaña PDF
+Torna al PDF	Volver al PDF
+Ctrl+Z	Ctrl+Z
+Ctrl+Y	Ctrl+Y
+Annulla l'ultima cosa fatta	Deshacer
+Ripeti quel che hai annullato	Rehacer
+Annulla tutto	Deshacer todo
+Tolta la modifica: il PDF è tornato com'era. Ctrl+Z la rimette.	Cambio quitado: el PDF ha vuelto a como estaba. Ctrl+Z lo recupera.
+Tolte tutte le {#} modifiche: il PDF è tornato com'era. Ctrl+Z le rimette.	Quitados los {} cambios: el PDF ha vuelto a como estaba. Ctrl+Z los recupera.
 Proprietà	Propiedades
 Clic su una cosa aggiunta per spostarla, cambiarla o toglierla.	Haz clic en algo que hayas añadido para moverlo, cambiarlo o quitarlo.
 Clic su un paragrafo e scrivi: il testo cambia dentro il file.	Haz clic en un párrafo y escribe: el texto cambia dentro del archivo.
