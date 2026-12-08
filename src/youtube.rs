@@ -1181,7 +1181,8 @@ pub fn run(r: &Request, emit: &mut dyn FnMut(Event), cancel: &AtomicBool) -> Res
         // Le registrazioni GoToWebinar: Cedro chiede a GoTo dov'è il video, poi lo scarica come un link diretto.
         #[cfg_attr(target_os = "android", allow(unused_mut))]
         let mut url: &str = url;
-        #[cfg_attr(target_os = "android", allow(unused_variables))]
+        // Sul telefono GoToWebinar non c'è: senza la variabile il compilatore non saprebbe il suo tipo.
+        #[cfg(not(target_os = "android"))]
         let webinar;
         #[cfg_attr(target_os = "android", allow(unused_mut))]
         let mut nome: Option<(&str, &str)> = None;

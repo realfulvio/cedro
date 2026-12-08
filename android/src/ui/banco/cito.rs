@@ -90,7 +90,7 @@ impl StatoCito {
     /// Il centro (0..1 sugli assi) del riquadro più fitto, su una griglia 8×8: lì nasce un gate nuovo.
     fn nuvola(&mut self, f: &Fcs, ax: &Asse, ay: &Asse) -> (f64, f64) {
         const N: usize = 8;
-        let scelti = self.mostra.map(|m| self.appartenenza(f)).filter(|d| self.mostra.is_some_and(|m| m < d.len()));
+        let scelti = self.mostra.map(|_| self.appartenenza(f)).filter(|d| self.mostra.is_some_and(|m| m < d.len()));
         let mut conta = [0u32; N * N];
         for e in 0..f.eventi {
             if let (Some(d), Some(m)) = (&scelti, self.mostra) {
@@ -502,7 +502,7 @@ impl App {
             self.colpi.push((Forma::R((xx, yb - 9.0, sw, 48.0)), az));
             xx += sw + 6.0;
         }
-        let mut tasto = |s: &mut App, p: &mut Painter, ico: &str, az: Azione, xx: f32| {
+        let tasto = |s: &mut App, p: &mut Painter, ico: &str, az: Azione, xx: f32| {
             p.rrect_a(xx, yb - 2.0, quadro, quadro, 9.0, BIANCO, if s.premuto == Some(az) { 0.24 } else { 0.12 });
             p.icon(ico, xx + 7.0, yb + 5.0, 20.0, BIANCO);
             s.colpi.push((Forma::R((xx - 4.0, yb - 9.0, quadro + 8.0, 48.0)), az));

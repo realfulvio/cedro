@@ -14,7 +14,7 @@ use cedro::ui::theme::mix;
 
 use super::{colore, icona_grad, BanAz, Cornice, Rgb, Vista, BIANCO, ICO_CAM, ICO_CONDIVIDI, ICO_IMG, ICO_INFO, TESTA};
 use crate::ui::casa::telefono::testo_a;
-use crate::ui::{App, Azione, Effetto, Forma, Sorgente, R};
+use crate::ui::{App, Azione, Effetto, Forma, Sorgente};
 
 pub const ICO_LAMPO: &str = "M13 3L5 14h6l-1 7 8-11h-6z";
 pub const ICO_RUOTA: &str = "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7";
