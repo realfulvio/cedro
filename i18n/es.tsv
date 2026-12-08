@@ -4062,3 +4062,172 @@ dettato o riunione	dictado o reunión
 Detta ora	Dictar ahora
 PDF in Word	PDF a Word
 Arriva solo silenzio: controlla che Windows lasci usare il microfono alle app (Impostazioni > Privacy > Microfono) o scegli un altro microfono.	Solo llega silencio: comprueba que Windows deje usar el micrófono a las apps (Configuración > Privacidad > Micrófono) o elige otro micrófono.
+Elettroforesi	Electroforesis
+Elettroferogramma	Electroferograma
+Gel	Gel
+Picchi	Picos
+Campioni	Muestras
+Le annotazioni di QuPath vanno con un vetrino: aggiungi prima il vetrino, poi il .geojson.	Las anotaciones de QuPath van con un portaobjetos: añade primero el portaobjetos y luego el .geojson.
+OME-TIFF con le regioni	OME-TIFF con las regiones
+Il file non ha campioni.	El archivo no tiene muestras.
+Il file ha solo le tabelle dei picchi: la traccia è in un altro file (per TapeStation il CSV «_Electropherogram» accanto all'XML).	El archivo solo tiene las tablas de picos: el trazo está en otro archivo (en TapeStation, el CSV «_Electropherogram» junto al XML).
+Senza la traccia del segnale il gel non si può disegnare.	Sin el trazo de la señal no se puede dibujar el gel.
+Sovrapponi tutti	Superponer todos
+clic su una corsia per vederla	haz clic en un carril para verlo
+i picchi trovati dal software Agilent, come sono nel file	los picos encontrados por el software de Agilent, tal como están en el archivo
+Da – a	Desde – hasta
+Conc.	Conc.
+Molarità	Molaridad
+marker inferiore	marcador inferior
+marker superiore	marcador superior
+dimero degli adattatori	dímero de adaptadores
+Il software non ha trovato picchi in questo campione.	El software no encontró picos en esta muestra.
+Regione	Región
+XML + CSV del segnale, letti insieme	XML + CSV de la señal, leídos juntos
+XML senza il CSV del segnale	XML sin el CSV de la señal
+export XML di 2100 Expert	exportación XML de 2100 Expert
+CSV di ProSize	CSV de ProSize
+CSV di ProSize letti insieme	CSV de ProSize leídos juntos
+e ladder	y ladder
+il gel, come lo vedi	el gel, como lo ves
+l'elettroferogramma, come lo vedi	el electroferograma, como lo ves
+Campioni, Picchi, Regioni, Tracce, Strumento	Muestras, Picos, Regiones, Trazos, Instrumento
+Rapporto	Informe
+una pagina per campione: traccia, picchi, qualità	una página por muestra: trazo, picos, calidad
+CSV lungo	CSV largo
+un punto della traccia per riga	un punto del trazo por fila
+.asm.json, per LIMS e archivi	.asm.json, para LIMS y archivos
+Grafici	Gráficos
+Distanza sul gel	Distancia en el gel
+Tempo di migrazione	Tiempo de migración
+Asse orizzontale	Eje horizontal
+Campioni nel PDF	Muestras en el PDF
+Uno per pagina	Uno por página
+Mostra i marker	Mostrar los marcadores
+marker inferiore e superiore del kit	marcadores inferior y superior del kit
+Gel accanto alla traccia	Gel junto al trazo
+la corsia del campione e il ladder	el carril de la muestra y el ladder
+per esempio 200–700 bp: concentrazione e molarità della regione, calcolate da Cedro sulla traccia	por ejemplo 200–700 pb: concentración y molaridad de la región, calculadas por Cedro sobre el trazo
+Scrivi due dimensioni, per esempio 200–700: così la regione non si usa.	Escribe dos tamaños, por ejemplo 200–700: así la región no se usa.
+Soglie	Umbrales
+verde da	verde desde
+giallo da	amarillo desde
+Segna i campioni sotto soglia	Marcar las muestras bajo el umbral
+in rosso nel rapporto e in Excel	en rojo en el informe y en Excel
+Avvisa se c'è il dimero degli adattatori	Avisar si hay dímero de adaptadores
+picco tra 120 e 150 bp sopra il 5 %	pico entre 120 y 150 pb por encima del 5 %
+Vetrino digitale, cartella di .dcm	Portaobjetos digital, carpeta de .dcm
+Annotazioni di un vetrino	Anotaciones de un portaobjetos
+QuPath, anche da cellule e rilevamenti	QuPath, también células y detecciones
+Elettroforesi, TapeStation	Electroforesis, TapeStation
+Elettroforesi, Bioanalyzer	Electroforesis, Bioanalyzer
+Elettroforesi, Fragment Analyzer	Electroforesis, Fragment Analyzer
+Agilent 4150 e 4200 TapeStation: D1000, D5000, HS, RNA, gDNA	Agilent 4150 y 4200 TapeStation: D1000, D5000, HS, RNA, gDNA
+Agilent 2100 Bioanalyzer: DNA, RNA Nano e Pico, small RNA	Agilent 2100 Bioanalyzer: DNA, RNA Nano y Pico, small RNA
+Agilent 5200, 5300, 5400 e Femto Pulse (ProSize)	Agilent 5200, 5300, 5400 y Femto Pulse (ProSize)
+Abbina	Emparejar
+Hai le annotazioni di QuPath?	¿Tienes anotaciones de QuPath?
+Trascina il .geojson: misure, ritagli e GeoJSON di ritorno	Arrastra el .geojson: medidas, recortes y GeoJSON de vuelta
+Con le annotazioni di QuPath	Con las anotaciones de QuPath
+Misure delle regioni	Medidas de las regiones
+classe, area, perimetro, numero di mitosi	clase, área, perímetro, número de mitosis
+Ritagli delle regioni	Recortes de las regiones
+un file per regione, a piena risoluzione	un archivo por región, a resolución completa
+GeoJSON per QuPath	GeoJSON para QuPath
+di nuovo in QuPath sul vetrino salvato	de nuevo en QuPath sobre el portaobjetos guardado
+Dentro l'OME-TIFF	Dentro del OME-TIFF
+come regioni OME: le aprono QuPath e Fiji	como regiones OME: las abren QuPath y Fiji
+Classi	Clases
+abbinato a mano	emparejado a mano
+abbinato per nome al vetrino	emparejado por nombre con el portaobjetos
+Non usarle	No usarlas
+per il PACS di patologia: QuPath, Slim	para el PACS de patología: QuPath, Slim
+Disegnale sulle immagini salvate	Dibujarlas en las imágenes guardadas
+Contorni colorati per classe, su JPEG, PNG e PDF	Contornos de color por clase, en JPEG, PNG y PDF
+Ritagli	Recortes
+Fuori dal contorno il ritaglio diventa bianco	Fuera del contorno el recorte queda blanco
+Solo dentro il contorno	Solo dentro del contorno
+Regioni dentro l'OME-TIFF	Regiones dentro del OME-TIFF
+Come ROI OME: le aprono QuPath e Fiji	Como ROI OME: las abren QuPath y Fiji
+non è un vetrino DICOM (VL Whole Slide Microscopy)	no es un portaobjetos DICOM (VL Whole Slide Microscopy)
+la serie non ha livelli del vetrino (solo etichetta o foto)	la serie no tiene niveles del portaobjetos (solo etiqueta o foto)
+Nell'XML manca il chip.	Falta el chip en el XML.
+Le corse di proteine del Bioanalyzer non si leggono: Cedro legge DNA e RNA.	Las corridas de proteínas del Bioanalyzer no se leen: Cedro lee ADN y ARN.
+Nell'XML mancano i campioni.	Faltan las muestras en el XML.
+Nell'XML non ci sono campioni con dati.	En el XML no hay muestras con datos.
+Nell'XML non ci sono campioni.	En el XML no hay muestras.
+Campione senza marker per allineare il tempo, lasciato nel tempo dello strumento:	Muestra sin marcadores para alinear el tiempo, dejada en el tiempo del instrumento:
+Nel chip non c'è un ladder leggibile: la traccia resta nel tempo, senza dimensioni.	En el chip no hay un ladder legible: el trazo queda en tiempo, sin tamaños.
+(export XML di 2100 Expert; il .xad nativo non si legge: in Expert «File › Export › XML»)	(exportación XML de 2100 Expert; el .xad nativo no se lee: en Expert «File › Export › XML»)
+Indice di qualità	Índice de calidad
+come calcolato da 2100 Expert	tal como lo calcula 2100 Expert
+dal file	del archivo
+Data corsa	Fecha de la corrida
+calcolata da Cedro sulla traccia	calculada por Cedro sobre el trazo
+non calcolabile: mancano i marker o la traccia	no calculable: faltan los marcadores o el trazo
+RNA degradato	ARN degradado
+DNA frammentato	ADN fragmentado
+sotto	por debajo de
+Il file .xad di 2100 Expert è chiuso: in 2100 Expert apri la corsa e scegli «File › Export», formato XML; poi porta qui l'XML.	El archivo .xad de 2100 Expert es cerrado: en 2100 Expert abre la corrida y elige «File › Export», formato XML; luego trae aquí el XML.
+Il file di TapeStation Analysis è chiuso: in TapeStation Analysis scegli «File › Export Data», spunta XML ed Electropherogram (CSV); poi porta qui l'XML con il CSV accanto.	El archivo de TapeStation Analysis es cerrado: en TapeStation Analysis elige «File › Export Data», marca XML y Electropherogram (CSV); luego trae aquí el XML con el CSV al lado.
+Manca il file principale della corsa accanto a questo.	Falta el archivo principal de la corrida junto a este.
+Non è un export di TapeStation, Bioanalyzer o Fragment Analyzer.	No es una exportación de TapeStation, Bioanalyzer o Fragment Analyzer.
+Nello ZIP non c'è l'elettroferogramma di ProSize (… Electropherogram.csv).	En el ZIP no está el electroferograma de ProSize (… Electropherogram.csv).
+L'elettroferogramma nello ZIP non si legge.	El electroferograma del ZIP no se puede leer.
+L'elettroferogramma è esportato in dimensioni: in ProSize esportalo con i tempi («Time (sec)»), insieme alle altre tabelle.	El electroferograma está exportado en tamaños: en ProSize expórtalo con los tiempos («Time (sec)»), junto con las demás tablas.
+Non è un elettroferogramma di ProSize.	No es un electroferograma de ProSize.
+L'elettroferogramma non ha campioni.	El electroferograma no tiene muestras.
+La tabella dei picchi non è nel formato «Alternate» di ProSize: esportala così per avere i picchi.	La tabla de picos no está en el formato «Alternate» de ProSize: expórtala así para tener los picos.
+Manca la tabella dei picchi di ProSize («… Peak Table.csv») accanto all'elettroferogramma.	Falta la tabla de picos de ProSize («… Peak Table.csv») junto al electroferograma.
+Manca la calibrazione del ladder («… Size Calibration.csv»): la traccia resta nel tempo, senza dimensioni.	Falta la calibración del ladder («… Size Calibration.csv»): el trazo queda en tiempo, sin tamaños.
+File letti insieme	Archivos leídos juntos
+come calcolato da ProSize	tal como lo calcula ProSize
+ZIP di ProSize	ZIP de ProSize
+Il CSV del segnale è vuoto.	El CSV de la señal está vacío.
+Temperatura dell'elettroforesi	Temperatura de la electroforesis
+Il CSV sembra «allineato»: per le dimensioni giuste esporta il segnale non allineato.	El CSV parece «alineado»: para tamaños correctos exporta la señal sin alinear.
+Manca il CSV del segnale accanto all'XML (…_Electropherogram.csv): ci sono le tabelle ma non la traccia. In TapeStation Analysis esportalo insieme all'XML.	Falta el CSV de la señal junto al XML (…_Electropherogram.csv): están las tablas pero no el trazo. En TapeStation Analysis expórtalo junto con el XML.
+come calcolato da TapeStation Analysis	tal como lo calcula TapeStation Analysis
+Nome nel software	Nombre en el software
+Nella corsa non c'è un ladder leggibile: la traccia resta in distanza, senza dimensioni.	En la corrida no hay un ladder legible: el trazo queda en distancia, sin tamaños.
+Corsie senza marker, rimaste senza dimensioni:	Carriles sin marcadores, quedan sin tamaños:
+Concentrazione	Concentración
+calcolata da Cedro	calculada por Cedro
+Conc. della regione	Conc. de la región
+Molarità della regione	Molaridad de la región
+Dimensione media	Tamaño medio
+Avvisi	Avisos
+Osservazioni del software	Observaciones del software
+Regioni	Regiones
+Origine	Origen
+Tracce	Trazos
+Impronta SHA-256 del file	Huella SHA-256 del archivo
+Unità	Unidades
+Regione scelta	Región elegida
+calcolata da Cedro sulla traccia: dimensione dal ladder, concentrazione dai marker del campione	calculada por Cedro sobre el trazo: tamaño del ladder, concentración de los marcadores de la muestra
+Letto con	Leído con
+tempo [s]	tiempo [s]
+distanza (0-1)	distancia (0-1)
+Tempo [s]	Tiempo [s]
+Distanza	Distancia
+Fluorescenza	Fluorescencia
+Tempo di migrazione [s]	Tiempo de migración [s]
+Fluorescenza [FU]	Fluorescencia [FU]
+altre righe nell'Excel	más filas en el Excel
+valori del software Agilent; le regioni scelte a mano sono calcolate da Cedro	valores del software de Agilent; las regiones elegidas a mano las calcula Cedro
+Conc. regione	Conc. región
+Picchi trovati dal software Agilent	Picos encontrados por el software de Agilent
+Osservazioni	Observaciones
+Il controllo dello schema non è passato:	La comprobación del esquema no ha pasado:
+Allotrope non salvato	Allotrope no guardado
+serve un vetrino digitale (.svs, .ndpi, .mrxs, .vsi o DICOM WSI)	hace falta un portaobjetos digital (.svs, .ndpi, .mrxs, .vsi o DICOM WSI)
+nessuna annotazione di QuPath per questo vetrino: metti in coda il suo .geojson	ninguna anotación de QuPath para este portaobjetos: añade su .geojson a la cola
+le annotazioni di QuPath sono vuote (o nessuna delle classi scelte)	las anotaciones de QuPath están vacías (o ninguna de las clases elegidas)
+nessuna regione con un'area da ritagliare (solo punti o linee)	ninguna región con un área para recortar (solo puntos o líneas)
+non è un GeoJSON	no es un GeoJSON
+Kit	Kit
+Software	Software
+Marker	Marcador
+Ladder	Ladder
+Area	Área
+Da	Desde
