@@ -167,7 +167,14 @@ pub(super) fn elettroforesi(path: &Path, dir: &Path, opts: &Options) -> CedroRes
     let nome = nome_file(path);
     // «2026-12-05_lib-NGS_Electropherogram.csv» si chiama come la corsa, non come il CSV.
     let base = {
+        // «corsa.xml.gz» si chiama «corsa», come «corsa.xml».
         let s = stem(path);
+        let s = if crate::engine::extension(path).eq_ignore_ascii_case("gz") {
+            let basso = s.to_ascii_lowercase();
+            [".xml", ".csv", ".zip"].iter().find(|e| basso.ends_with(*e)).map(|e| s[..s.len() - e.len()].to_string()).unwrap_or(s)
+        } else {
+            s
+        };
         let s = s.strip_suffix(".csv").unwrap_or(&s).to_string();
         ["_Electropherogram", " Electropherogram", "_electropherogram"].iter().find_map(|suf| s.strip_suffix(suf)).map(str::to_string).unwrap_or(s)
     };
@@ -175,7 +182,8 @@ pub(super) fn elettroforesi(path: &Path, dir: &Path, opts: &Options) -> CedroRes
     let pd = if sc.pdf { Some(reserve(dir, &format!("{base}_rapporto"), "pdf")?) } else { None };
     let pn = if sc.png { Some(reserve(dir, &format!("{base}_{}", if sc.png_gel { "gel" } else { "elettroferogramma" }), "png")?) } else { None };
     let cs = if sc.csv { Some(reserve(dir, &format!("{base}_tracce"), "csv")?) } else { None };
-    let am = if sc.asm { Some(reserve(dir, &format!("{base}.asm"), "json")?) } else { None };
+    // «corsa-2.asm.json» se c'è già, non «corsa.asm-2.json».
+    let am = if sc.asm { Some(reserve(dir, &base, "asm.json")?) } else { None };
     let mut scritti: Vec<PathBuf> = Vec::new();
     let mut parti: Vec<&str> = Vec::new();
     let mut note: Vec<Nota> = Vec::new();

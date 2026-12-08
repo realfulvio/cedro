@@ -548,16 +548,21 @@ pub fn livello(v: f64, soglie: (f64, f64)) -> Livello {
 /// Gli avvisi di un campione: qualità sotto soglia, dimero degli adattatori, marker non trovati.
 pub fn avvisi(c: &Campione, corsa: &Corsa, sc: &Scelte) -> Vec<String> {
     let mut v = Vec::new();
+    // Il ladder (anche messo in un pozzetto dei campioni, «DNA 1000 ladder») ha i suoi frammenti a 150 bp:
+    // non è una libreria e non ha un dimero da segnalare.
+    let ladder = c.ladder || c.nome.to_lowercase().contains("ladder");
     if let Some(q) = c.indice(corsa.indice.as_deref()) {
-        if sc.segna_sotto {
+        if sc.segna_sotto && !ladder {
+            let nome = corsa.indice.as_deref().unwrap_or("");
+            let valore = format!("{nome} {}", uscite::qualita_fmt(nome, q));
             match livello(q, sc.soglie) {
-                Livello::Scarso => v.push(if corsa.acido == Acido::Rna { tr("RNA degradato") } else { tr("DNA frammentato") }),
-                Livello::Dubbio => v.push(tr("da controllare")),
+                Livello::Scarso => v.push(format!("{} ({valore}, {} {})", if corsa.acido == Acido::Rna { tr("RNA degradato") } else { tr("DNA frammentato") }, tr("sotto"), uscite::indice_fmt(sc.soglie.1))),
+                Livello::Dubbio => v.push(format!("{valore}: {} {}, {}", tr("sotto"), uscite::indice_fmt(sc.soglie.0), tr("da controllare"))),
                 Livello::Buono => {}
             }
         }
     }
-    if sc.dimero && corsa.acido == Acido::Dna && dimero(c) {
+    if sc.dimero && corsa.acido == Acido::Dna && !ladder && dimero(c) {
         v.push(tr("dimero degli adattatori"));
     }
     let o = c.osservazioni.to_ascii_lowercase();

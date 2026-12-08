@@ -281,17 +281,16 @@ fn info(path: &Path) -> Loaded {
         },
         Kind::Other | Kind::Archive => {
             out.about = Some(super::preview::about_other(path));
-            // Lo ZIP di un export (QuantStudio Absolute Q) è un file di strumento.
-            if engine::extension(path) == "zip" {
-                // Lo ZIP di export di ProSize (Fragment Analyzer, Femto Pulse) è una corsa di elettroforesi.
-                if crate::elettroforesi::e_elettroforesi(path) {
-                    match crate::elettroforesi::leggi(path) {
-                        Ok(c) => out.elettroforesi = Some(Arc::new(c)),
-                        Err(e) => out.errore_lab = Some(e),
-                    }
-                } else {
-                    out.strumento = super::strumenti::leggi(path, out.bytes);
+            // Lo ZIP di export di ProSize (Fragment Analyzer, Femto Pulse) e gli export compressi in gzip
+            // (.xml.gz, .csv.gz) sono corse di elettroforesi; lo ZIP di un export (QuantStudio Absolute Q)
+            // è un file di strumento.
+            if crate::elettroforesi::e_elettroforesi(path) {
+                match crate::elettroforesi::leggi(path) {
+                    Ok(c) => out.elettroforesi = Some(Arc::new(c)),
+                    Err(e) => out.errore_lab = Some(e),
                 }
+            } else if engine::extension(path) == "zip" {
+                out.strumento = super::strumenti::leggi(path, out.bytes);
             }
         }
     }

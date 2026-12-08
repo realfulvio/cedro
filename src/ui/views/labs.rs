@@ -1676,7 +1676,7 @@ fn salva_come(app: &App) -> Option<(String, bool, bool)> {
         FileState::Done if app.is_fresh_done(i) => return Some((crate::i18n::lit(&format!("{}: {}", file.name(), crate::i18n::tr_string(&file.message))), false, true)),
         _ => {}
     }
-    let base = file.path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+    let base = file.base();
     let nomi: Vec<String> = if app.strum_corrente().is_some() {
         let s = app.strum_scelte_per(&file.path);
         let ext0 = file.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -1688,6 +1688,14 @@ fn salva_come(app: &App) -> Option<(String, bool, bool)> {
         [(s.excel, format!("{base}.xlsx")), (s.csv, format!("{base}_eventi.csv")), (s.grafico, format!("{base}_grafico.png")), (s.anonimo, format!("{base}_anonimo.fcs"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()
     } else if app.elet_corrente().is_some() {
         let s = app.elet_scelte();
+        // Come il motore: «corsa.xml.gz» si chiama «corsa», il CSV del segnale come la sua corsa.
+        let base = if file.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("gz")) {
+            let basso = base.to_ascii_lowercase();
+            [".xml", ".csv", ".zip"].iter().find(|e| basso.ends_with(*e)).map(|e| base[..base.len() - e.len()].to_string()).unwrap_or(base)
+        } else {
+            base
+        };
+        let base = base.strip_suffix(".csv").unwrap_or(&base).to_string();
         let base = ["_Electropherogram", " Electropherogram", "_electropherogram"].iter().find_map(|suf| base.strip_suffix(suf)).unwrap_or(&base).to_string();
         let png = if s.png_gel { "gel" } else { "elettroferogramma" };
         [(s.excel, format!("{base}.xlsx")), (s.pdf, format!("{base}_rapporto.pdf")), (s.png, format!("{base}_{png}.png")), (s.csv, format!("{base}_tracce.csv")), (s.asm, format!("{base}.asm.json"))].into_iter().filter(|p| p.0).map(|p| p.1).collect()

@@ -378,7 +378,17 @@ fn strumento(cmd: &str, args: &[OsString], opts: &cedro::Options) -> i32 {
                     }
                     println!("{}  SHA-256 {}", e.origine.0, e.origine.1);
                     for n in &e.note {
-                        println!("{}{} {}", if n.attenzione { "! " } else { "- " }, cedro::i18n::tr(&n.titolo), maiuscola(&cedro::i18n::tr(&n.testo)));
+                        let segno = if n.attenzione { "! " } else { "- " };
+                        let testo = cedro::i18n::tr(&n.testo);
+                        // Più righe (un avviso per campione): il titolo da solo, poi una riga ciascuno.
+                        if testo.contains('\n') {
+                            println!("{segno}{}:", cedro::i18n::tr(&n.titolo));
+                            for r in testo.lines() {
+                                println!("    {r}");
+                            }
+                        } else {
+                            println!("{segno}{} {}", cedro::i18n::tr(&n.titolo), maiuscola(&testo));
+                        }
                     }
                 }
             }

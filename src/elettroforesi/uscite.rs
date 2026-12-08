@@ -799,7 +799,10 @@ pub fn traccia_svg(corsa: &Corsa, sc: &Scelte, quali: &[usize], w: f64, h: f64, 
                     Marker::Superiore => (format!("UM {}", intero(d)), "#7A6D8A"),
                     Marker::No => (format!("{} {}", intero(d), corsa.u_dim), "#30213E"),
                 };
-                let _ = write!(v, "<text x=\"{x:.1}\" y=\"{:.1}\" font-size=\"12.5\" font-weight=\"700\" text-anchor=\"middle\" fill=\"{col}\">{}</text>\n", y - 6.0, esc(&et));
+                // La scritta resta dentro il riquadro: sul bordo sinistro coprirebbe i valori dell'asse.
+                let mezza = et.chars().count() as f64 * 3.6 + 2.0;
+                let xt = x.clamp(l + mezza, (l + pw - mezza).max(l + mezza));
+                let _ = write!(v, "<text x=\"{xt:.1}\" y=\"{:.1}\" font-size=\"12.5\" font-weight=\"700\" text-anchor=\"middle\" fill=\"{col}\">{}</text>\n", y - 6.0, esc(&et));
             }
             if titolo {
                 let _ = write!(v, "<text x=\"{:.1}\" y=\"30\" font-size=\"18\" font-weight=\"800\" fill=\"#30213E\">{}</text>\n", l + 4.0, esc(&c.etichetta()));
@@ -896,12 +899,25 @@ pub fn gel_svg(corsa: &Corsa, sc: &Scelte, corsie: &[usize], scelto: Option<usiz
                 riga[r] = riga[a] + (riga[b] - riga[a]) * f;
             }
         }
+        // Le poche righe in cima e in fondo che nessun punto raggiunge prendono la riga vicina.
+        if let (Some(&a), Some(&b)) = (toccate.first(), toccate.last()) {
+            for r in a.saturating_sub(3)..a {
+                riga[r] = riga[a];
+            }
+            for r in b + 1..(b + 4).min(righe) {
+                riga[r] = riga[b];
+            }
+        }
         let hr = ph / righe as f64;
         for (r, &a) in riga.iter().enumerate() {
             if a < 0.02 {
                 continue;
             }
-            let _ = write!(v, "<rect x=\"{xa:.1}\" y=\"{:.2}\" width=\"{wa:.1}\" height=\"{:.2}\" fill=\"#14101C\" fill-opacity=\"{:.2}\"/>\n", t + r as f64 * hr, hr + 0.4, a.min(1.0));
+            // Colore pieno (il chiaro della corsia mescolato con la banda): rettangoli trasparenti che si
+            // sovrappongono di poco farebbero righe più scure.
+            let m = |chiaro: f64, scuro: f64| (chiaro + (scuro - chiaro) * a.min(1.0)).round() as u8;
+            let col = [m(233.0, 20.0), m(229.0, 16.0), m(238.0, 28.0)];
+            let _ = write!(v, "<rect x=\"{xa:.1}\" y=\"{:.2}\" width=\"{wa:.1}\" height=\"{:.2}\" fill=\"{}\"/>\n", t + r as f64 * hr, hr + 0.6, hex(col));
         }
         if !piccolo || lw > 18.0 {
             let et = if c.ladder { "L".to_string() } else { c.pozzetto.clone() };

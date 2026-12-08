@@ -140,12 +140,23 @@ pub struct FileItem {
     pub percent: Option<f32>,
     /// Unire i PDF: le pagine di questo file che entrano («tutte» se vuoto), per esempio `1-3,5`.
     pub pages: String,
+    /// Il nome del vetrino, per un vetrino DICOM (una cartella di file dai nomi qualunque, «000005.dcm»):
+    /// in coda e nei nomi dei file fatti si vede questo.
+    pub vetrino: Option<String>,
 }
 
 impl FileItem {
     /// Il nome da mostrare: segnato come testo dell'utente, che la traduzione lascia com'è (vedi `i18n::lit`).
     pub fn name(&self) -> String {
+        if let Some(v) = &self.vetrino {
+            return crate::i18n::lit(&format!("{v} · DICOM WSI"));
+        }
         crate::i18n::lit(self.path.file_name().and_then(|n| n.to_str()).unwrap_or("file"))
+    }
+
+    /// Il nome dei file fatti da questo, senza estensione: quello del vetrino per un vetrino DICOM.
+    pub fn base(&self) -> String {
+        self.vetrino.clone().unwrap_or_else(|| self.path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string())
     }
 }
 
@@ -1419,7 +1430,8 @@ impl App {
             known.insert(path.clone());
             first.get_or_insert((kind, voice_only || (transcribing && trascrizione::transcribable(&path))));
             self.loader.request(&path);
-            self.files.push(FileItem { path, kind, voice_only, state: FileState::Waiting, message: "In attesa".into(), output: None, checked: true, done_key: None, percent: None, pages: String::new() });
+            let vetrino = if kind == Kind::Image { crate::dicom::wsi::nome_vetrino(&path) } else { None };
+            self.files.push(FileItem { path, kind, voice_only, state: FileState::Waiting, message: "In attesa".into(), output: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino });
             added += 1;
         }
         match first {
@@ -2696,7 +2708,7 @@ mod tests {
         use super::*;
         let mut app = App::new(Arc::new(|| {}));
         let path = PathBuf::from("/non/esiste/foto.jpg");
-        app.files.push(FileItem { path, kind: Kind::Image, voice_only: false, state: FileState::Running, message: "In corso".into(), output: None, checked: true, done_key: None, percent: Some(0.4), pages: String::new() });
+        app.files.push(FileItem { path, kind: Kind::Image, voice_only: false, state: FileState::Running, message: "In corso".into(), output: None, checked: true, done_key: None, percent: Some(0.4), pages: String::new(), vetrino: None });
         app.job = Some(Job { kind: JobKind::Transcribe, total: 1, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: String::new(), targets: vec![0], part: 0.0, file_started: None });
         app.tx.send(Event::Aborted("Errore interno".into())).unwrap();
         app.tx.send(Event::JobDone).unwrap();
