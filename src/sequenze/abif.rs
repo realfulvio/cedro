@@ -104,6 +104,11 @@ pub fn leggi(b: &[u8]) -> Result<Sanger, String> {
     let radice = voce(b, 6).ok_or_else(rotto)?;
     let n = radice.quanti.max(0) as usize;
     let inizio = be32(b, 6 + 20).ok_or_else(rotto)? as u32 as usize;
+    // Ogni voce è 28 byte dentro il file: un numero di voci rovinato (due miliardi) chiedeva decine di GB
+    // di memoria in un colpo solo e Cedro si chiudeva.
+    if n > b.len().saturating_sub(inizio) / 28 {
+        return Err(rotto());
+    }
     let mut voci = Vec::with_capacity(n);
     for i in 0..n {
         match voce(b, inizio + i * 28) {

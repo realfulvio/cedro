@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use super::labs::{gruppo, interruttore, nota_regola, scelti, sezione, sigla, uscita, Segno};
 use super::strumenti::{esito, num};
@@ -38,7 +38,10 @@ fn rgb(c: [u8; 3]) -> Rgb {
 
 /// La corsa come si guarda: girata se si è scelto il complemento inverso, e il tratto buono.
 struct Corsa {
+    /// Usa l'indirizzo della corsa letta: `_fonte` ne tiene ferma la memoria finché la cache c'è, così
+    /// una corsa aperta dopo non può prenderne l'indirizzo e trovarsi il cromatogramma di un'altra.
     chiave: String,
+    _fonte: Weak<Sanger>,
     s: Sanger,
     taglio: (usize, usize),
     alto: f64,
@@ -57,7 +60,7 @@ fn corsa(app: &App, s: &Arc<Sanger>) -> Rc<Corsa> {
     let run = if sc.inverso { s.complemento_inverso() } else { (**s).clone() };
     let taglio = if sc.taglia { run.taglio(sequenze::SOGLIA_Q20) } else { (0, run.len()) };
     let alto = grafico::altezza(&run, taglio);
-    let c = Rc::new(Corsa { chiave, s: run, taglio, alto });
+    let c = Rc::new(Corsa { chiave, _fonte: Arc::downgrade(s), s: run, taglio, alto });
     CACHE.with(|x| *x.borrow_mut() = Some(c.clone()));
     c
 }

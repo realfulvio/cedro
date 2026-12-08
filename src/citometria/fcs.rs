@@ -77,6 +77,9 @@ pub struct Fcs {
     pub insiemi: usize,
     /// I dati compensati (`compensa`) sono già applicati.
     pub compensato: bool,
+    /// Il valore più alto di ogni parametro (0 se sono tutti negativi), per gli assi: calcolato una volta
+    /// sola qui invece che a ogni fotogramma scorrendo tutti gli eventi (milioni nei citometri spettrali).
+    pub massimi: Vec<f64>,
 }
 
 /// Quello che serve per riscrivere il file con un altro TEXT (la copia senza dati personali).
@@ -174,20 +177,22 @@ pub fn leggi(path: &Path) -> Result<Fcs, String> {
 
 /// Legge un FCS dai suoi byte.
 pub fn leggi_byte(b: &[u8]) -> Result<Fcs, String> {
-    leggi_con(b, true).map(|(f, _)| f)
+    leggi_con(b, true, false).map(|(f, _)| f)
 }
 
 /// Legge il file e tiene anche il TEXT e i byte dei dati com'erano, per riscriverlo.
 pub fn leggi_grezzo(b: &[u8]) -> Result<(Fcs, Grezzo), String> {
-    leggi_con(b, true)
+    leggi_con(b, true, true).map(|(f, g)| (f, g.unwrap_or(Grezzo { chiavi: Vec::new(), dati: Vec::new(), delim: b'/' })))
 }
 
 /// I valori come sono nel file, senza la scala `$PnE` (per confrontarli con altri lettori).
 pub fn leggi_canali(b: &[u8]) -> Result<Fcs, String> {
-    leggi_con(b, false).map(|(f, _)| f)
+    leggi_con(b, false, false).map(|(f, _)| f)
 }
 
-fn leggi_con(b: &[u8], scala: bool) -> Result<(Fcs, Grezzo), String> {
+/// `grezzo`: tiene anche TEXT e byte dei dati com'erano (solo per riscrivere il file). Prima si facevano
+/// sempre e si buttavano: una copia in più di tutti i dati a ogni apertura (un GB per un FCS da un GB).
+fn leggi_con(b: &[u8], scala: bool, grezzo: bool) -> Result<(Fcs, Option<Grezzo>), String> {
     if !e_fcs(b) {
         return Err(errore("Non è un file FCS."));
     }
@@ -235,9 +240,11 @@ fn leggi_con(b: &[u8], scala: bool) -> Result<(Fcs, Grezzo), String> {
     for i in 1..=np {
         let nome = k.get(&format!("$P{i}N")).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("P{i}"));
         let marcatore = k.get(&format!("$P{i}S")).map(|s| s.trim().to_string()).unwrap_or_default();
+        // In ASCII «$PnB = *» vuol dire valori separati da spazi o virgole (0 qui), non 16 caratteri a testa.
         let bit = k.get(&format!("$P{i}B")).and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(match tipo.as_str() {
             "D" => 64,
             "F" => 32,
+            "A" => 0,
             _ => 16,
         });
         let range = k.num(&format!("$P{i}R")).unwrap_or(0.0);
@@ -265,7 +272,7 @@ fn leggi_con(b: &[u8], scala: bool) -> Result<(Fcs, Grezzo), String> {
         }
     }
     // Alcuni programmi scrivono la fine dei dati un byte oltre il file.
-    let fine = (d1 + 1).min(b.len());
+    let fine = d1.saturating_add(1).min(b.len());
     let dati_b: &[u8] = if d0 < fine { &b[d0..fine] } else { &[] };
     let larghezza: usize = match tipo.as_str() {
         "F" => 4 * np,
@@ -286,7 +293,8 @@ fn leggi_con(b: &[u8], scala: bool) -> Result<(Fcs, Grezzo), String> {
             eventi = possibili;
         }
     }
-    let mut dati = Vec::with_capacity(eventi * np);
+    // In ASCII $TOT non è ancora controllato (si conta dopo): un $TOT enorme chiedeva terabyte in un colpo.
+    let mut dati = Vec::with_capacity(if tipo == "A" { 0 } else { eventi * np });
     match tipo.as_str() {
         "F" | "D" => {
             let w = if tipo == "F" { 4 } else { 8 };
@@ -375,12 +383,14 @@ fn leggi_con(b: &[u8], scala: bool) -> Result<(Fcs, Grezzo), String> {
         let mut n = 1;
         let mut prossimo = k.num("$NEXTDATA").unwrap_or(0.0) as usize;
         let mut visti = 0;
-        while prossimo > 0 && prossimo + 58 < b.len() && visti < 1000 {
+        // Con l'aritmetica controllata: un $NEXTDATA enorme (1e30) faceva il giro dei numeri e il taglio
+        // del file cadeva fuori (panic).
+        while prossimo > 0 && prossimo.checked_add(58).is_some_and(|f| f < b.len()) && visti < 1000 {
             n += 1;
             visti += 1;
             let sub = &b[prossimo..];
             let (Some(a), Some(z)) = (numero_header(sub, 10), numero_header(sub, 18)) else { break };
-            let (a, z) = (prossimo + a as usize, prossimo + z as usize);
+            let (Some(a), Some(z)) = (prossimo.checked_add(a as usize), prossimo.checked_add(z as usize)) else { break };
             if z >= b.len() || z <= a {
                 break;
             }
@@ -390,12 +400,15 @@ fn leggi_con(b: &[u8], scala: bool) -> Result<(Fcs, Grezzo), String> {
             if p2 == 0 {
                 break;
             }
-            prossimo += p2;
+            let Some(p) = prossimo.checked_add(p2) else { break };
+            prossimo = p;
         }
         n
     };
-    let grezzo = Grezzo { chiavi: chiavi.clone(), dati: dati_b[..(if tipo == "A" { dati_b.len() } else { (eventi * larghezza).min(dati_b.len()) })].to_vec(), delim };
-    Ok((Fcs { versione, parametri, dati, eventi, chiavi, compensazione, insiemi, compensato: false }, grezzo))
+    let grezzo = grezzo.then(|| Grezzo { chiavi: chiavi.clone(), dati: dati_b[..(if tipo == "A" { dati_b.len() } else { (eventi * larghezza).min(dati_b.len()) })].to_vec(), delim });
+    let mut f = Fcs { versione, parametri, dati, eventi, chiavi, compensazione, insiemi, compensato: false, massimi: Vec::new() };
+    f.calcola_massimi();
+    Ok((f, grezzo))
 }
 
 /// La matrice di compensazione: $SPILLOVER (3.1), SPILL o $SPILL (FACSDiva), $COMP (2.0).
@@ -404,7 +417,8 @@ fn matrice(k: &Chiavi, par: &[Parametro]) -> Option<Compensazione> {
         let Some(v) = k.get(chiave) else { continue };
         let parti: Vec<&str> = v.split(',').map(|s| s.trim()).collect();
         let Some(n) = parti.first().and_then(|s| s.parse::<usize>().ok()) else { continue };
-        if n == 0 || parti.len() < 1 + n + n * n {
+        // Conti controllati: un n enorme faceva il giro dei numeri e passava il controllo.
+        if n == 0 || n.checked_mul(n).and_then(|q| q.checked_add(n)).and_then(|q| q.checked_add(1)).is_none_or(|t| parti.len() < t) {
             continue;
         }
         let nomi = &parti[1..1 + n];
@@ -511,7 +525,25 @@ impl Fcs {
             }
         }
         self.compensato = true;
+        self.calcola_massimi();
         Ok(())
+    }
+
+    /// Rifà `massimi` (dopo la lettura e dopo la compensazione), in una passata sola sui dati.
+    pub fn calcola_massimi(&mut self) {
+        let np = self.np();
+        let mut m = vec![0.0f64; np];
+        if np > 0 {
+            for riga in self.dati.chunks_exact(np).take(self.eventi) {
+                // Un valore infinito (un float rovinato) farebbe l'asse infinito: si salta.
+                for (x, &v) in m.iter_mut().zip(riga) {
+                    if v.is_finite() {
+                        *x = x.max(v as f64);
+                    }
+                }
+            }
+        }
+        self.massimi = m;
     }
 }
 
@@ -672,6 +704,65 @@ mod prove {
     fn separatore_raddoppiato() {
         let (_, c) = coppie(b"/$A/uno//due/$B/tre/").unwrap();
         assert_eq!(c, vec![("$A".to_string(), "uno/due".to_string()), ("$B".to_string(), "tre".to_string())]);
+    }
+
+    fn chiavi_base(tipo: &str, np: usize, tot: &str, b: &str) -> Vec<(String, String)> {
+        let mut c: Vec<(String, String)> = vec![
+            ("$BYTEORD".into(), "1,2,3,4".into()),
+            ("$DATATYPE".into(), tipo.into()),
+            ("$MODE".into(), "L".into()),
+            ("$PAR".into(), np.to_string()),
+            ("$TOT".into(), tot.into()),
+        ];
+        for i in 1..=np {
+            c.push((format!("$P{i}N"), format!("P{i}")));
+            c.push((format!("$P{i}B"), b.into()));
+            c.push((format!("$P{i}R"), "1024".into()));
+        }
+        c
+    }
+
+    #[test]
+    fn ascii_con_asterisco_e_tot_enorme() {
+        // «$PnB = *»: valori separati; prima valeva 16 caratteri a testa e i dati uscivano a zero.
+        let f = leggi_byte(&scrivi(&chiavi_base("A", 2, "2", "*"), b"1,2 3,4")).unwrap();
+        assert_eq!((f.eventi, f.v(1, 1)), (2, 4.0));
+        // Un $TOT da mille miliardi in ASCII chiedeva terabyte di memoria prima di contare i valori.
+        let f = leggi_byte(&scrivi(&chiavi_base("A", 2, "1000000000000", "*"), b"1,2 3,4")).unwrap();
+        assert_eq!(f.eventi, 2);
+    }
+
+    #[test]
+    fn nextdata_enorme_non_fa_cadere() {
+        let mut c = chiavi_base("F", 1, "2", "32");
+        c.push(("$NEXTDATA".into(), "1e30".into()));
+        let d: Vec<u8> = [1.0f32, 2.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        assert_eq!(leggi_byte(&scrivi(&c, &d)).unwrap().eventi, 2);
+    }
+
+    #[test]
+    fn asse_con_valori_infiniti() {
+        use crate::citometria::{Asse, Scala};
+        // $PnR «inf» e un evento infinito: le tacche crescevano senza fine fino a finire la memoria.
+        let mut c = chiavi_base("F", 2, "3", "32");
+        c.retain(|(k, _)| k != "$P1R" && k != "$P2R");
+        c.push(("$P1R".into(), "inf".into()));
+        c.push(("$P2R".into(), "inf".into()));
+        let d: Vec<u8> = [10.0f32, 5.0, f32::INFINITY, f32::INFINITY, 300.0, 7.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let f = leggi_byte(&scrivi(&c, &d)).unwrap();
+        for p in 0..2 {
+            for sc in [Scala::Logaritmica, Scala::Biesponenziale] {
+                let a = Asse::per(&f, p, sc);
+                assert!(a.max.is_finite() && a.max >= 300.0 * (p == 0) as u8 as f64, "{a:?}");
+                assert!(a.tacche().len() < 60, "{a:?}");
+            }
+        }
+        // Anche un asse costruito a mano con estremi assurdi resta finito.
+        for max in [f64::INFINITY, f64::MAX, 1e300] {
+            for (lineare, bi) in [(true, false), (false, false), (false, true)] {
+                assert!(Asse { lineare, bi, max, min_log: 1.0 }.tacche().len() < 700);
+            }
+        }
     }
 
     #[test]

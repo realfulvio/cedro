@@ -20,7 +20,8 @@ fn tr(s: &str) -> String {
 /// Un numero intero all'italiana: 1.500, 25.000.
 pub fn intero(v: f64) -> String {
     let n = v.round() as i64;
-    let s = n.abs().to_string();
+    // `unsigned_abs`: con un valore enorme negativo `as i64` dà i64::MIN, e `abs` andava in overflow.
+    let s = n.unsigned_abs().to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
@@ -646,8 +647,12 @@ impl AsseX {
     pub fn tacche(&self) -> Vec<f64> {
         if self.dimensione {
             let mut v = Vec::new();
+            // Con estremi assurdi (zero, infinito) il ciclo non finiva più e riempiva la memoria.
+            if !(self.da > 0.0 && self.a.is_finite() && self.a > self.da) {
+                return v;
+            }
             let mut p = 10f64.powf(self.da.log10().floor());
-            while p <= self.a * 1.0001 {
+            while p <= self.a * 1.0001 && v.len() < 200 {
                 for m in [1.0, 2.0, 5.0] {
                     let x = p * m;
                     if x >= self.da * 0.999 && x <= self.a * 1.001 {
@@ -659,10 +664,18 @@ impl AsseX {
             v
         } else {
             let span = self.a - self.da;
-            let passo = [0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0].into_iter().find(|p| span / p <= 10.0).unwrap_or(200.0);
             let mut v = Vec::new();
+            if !(span.is_finite() && span > 0.0) {
+                return v;
+            }
+            // Oltre 2.000 di ampiezza il passo cresce con le potenze di dieci (prima restava 200 e
+            // un file con tempi enormi chiedeva miliardi di tacche).
+            let passo = [0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0].into_iter().find(|p| span / p <= 10.0).unwrap_or_else(|| {
+                let p10 = 10f64.powf((span / 10.0).log10().floor());
+                [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * p10).find(|s| span / s <= 10.0).unwrap_or(10.0 * p10)
+            });
             let mut x = (self.da / passo).ceil() * passo;
-            while x <= self.a {
+            while x <= self.a && v.len() < 200 {
                 v.push(x);
                 x += passo;
             }
@@ -704,7 +717,10 @@ pub fn traccia_svg(corsa: &Corsa, sc: &Scelte, quali: &[usize], w: f64, h: f64, 
     let p10 = 10f64.powf(grezzo.log10().floor());
     let passo = [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * p10).find(|s| *s >= grezzo).unwrap_or(10.0 * p10);
     let mut yv = 0.0;
-    while yv <= alto * 0.999 {
+    // Con un picco infinito nel CSV il passo era infinito e il ciclo non finiva più.
+    let mut tacche_y = 0;
+    while yv <= alto * 0.999 && tacche_y < 50 {
+        tacche_y += 1;
         let y = ypx(yv);
         if yv > 0.0 {
             let _ = write!(v, "<line x1=\"{l}\" y1=\"{y:.1}\" x2=\"{:.1}\" y2=\"{y:.1}\" stroke=\"#F0EBF4\" stroke-width=\"1\"/>\n", l + pw);

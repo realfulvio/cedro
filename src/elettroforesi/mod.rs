@@ -197,7 +197,7 @@ impl Corsa {
         let mut lo = f64::INFINITY;
         let mut hi = 0.0f64;
         for &(d, _) in &self.ladder {
-            if d > 0.0 {
+            if d > 0.0 && d.is_finite() {
                 lo = lo.min(d);
                 hi = hi.max(d);
             }
@@ -206,7 +206,7 @@ impl Corsa {
             // Senza ladder: le dimensioni dei picchi.
             for c in &self.campioni {
                 for p in &c.picchi {
-                    if let Some(d) = p.dimensione.filter(|d| *d > 0.0) {
+                    if let Some(d) = p.dimensione.filter(|d| *d > 0.0 && d.is_finite()) {
                         lo = lo.min(d);
                         hi = hi.max(d);
                     }
@@ -831,6 +831,23 @@ pub(crate) fn unita_mol(conc: &str) -> String {
 #[cfg(test)]
 mod prove {
     use super::*;
+
+    #[test]
+    fn assi_e_numeri_assurdi_restano_finiti() {
+        use uscite::{intero, AsseX};
+        // Tempi enormi, zero o infinito: le tacche non finivano più e riempivano la memoria.
+        for dimensione in [false, true] {
+            for (da, a) in [(0.0, 1e300), (0.0, f64::INFINITY), (-1e300, 1e300), (1.0, 1e300), (f64::NAN, 5.0), (3.0, 3.0)] {
+                assert!(AsseX { dimensione, da, a }.tacche().len() <= 210, "{dimensione} {da} {a}");
+            }
+        }
+        // Il passo segue l'ampiezza anche oltre 2.000.
+        let t = AsseX { dimensione: false, da: 0.0, a: 1e6 }.tacche();
+        assert!((5..=11).contains(&t.len()), "{t:?}");
+        assert_eq!(AsseX { dimensione: false, da: 0.0, a: 100.0 }.tacche().len(), 11);
+        assert_eq!(intero(-1500.0), "-1.500");
+        assert_eq!(intero(f64::NEG_INFINITY), "-9.223.372.036.854.775.808");
+    }
 
     #[test]
     fn curva_monotona_e_inversa() {
