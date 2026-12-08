@@ -323,6 +323,8 @@ pub fn estensione(path: &Path) -> &'static str {
         "mrxs"
     } else if crate::engine::extension(path) == "vsi" {
         "vsi"
+    } else if crate::dicom::wsi::is_wsi(path) {
+        "dcm"
     } else if crate::ndpi::is_ndpi(path) {
         "ndpi"
     } else {
@@ -338,6 +340,9 @@ pub fn copia_anonima(path: &Path, out: &Path) -> Result<Vec<&'static str>, Strin
     }
     if crate::engine::extension(path) == "vsi" {
         return crate::vsi::copia_anonima(path, out);
+    }
+    if crate::dicom::wsi::is_wsi(path) {
+        return crate::dicom::wsi::copia_anonima(path, out);
     }
     fs::copy(path, out).map_err(|e| e.to_string())?;
     let fatto = if crate::ndpi::is_ndpi(path) { crate::ndpi::anonimizza_sul_posto(out) } else { anonimizza_sul_posto(out) };
@@ -940,7 +945,8 @@ pub fn consulto(path: &Path, out: &Path, codice: &str, avanzamento: &dyn Fn(f32)
     let tmp = out.with_file_name(format!(".{codice}-consulto-tmp-{}", std::process::id()));
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let fatto = (|| {
-        let svs = tmp.join(format!("{codice}.{}", estensione(path)));
+        // Un vetrino DICOM è una cartella di file, uno per livello.
+        let svs = if s.vendor == crate::svs::Vendor::Dicom { tmp.join(codice).join(format!("{codice}.dcm")) } else { tmp.join(format!("{codice}.{}", estensione(path))) };
         let tolti = copia_anonima(path, &svs)?;
         avanzamento(0.3);
         let pano = s.preview(path, 4096)?;
@@ -963,11 +969,12 @@ pub fn consulto(path: &Path, out: &Path, codice: &str, avanzamento: &dyn Fn(f32)
             crate::svs::Vendor::Hamamatsu => "Il vetrino si apre con QuPath, NDP.view o Cedro.",
             crate::svs::Vendor::Aperio => "Il vetrino si apre con QuPath, ImageScope o Cedro.",
             crate::svs::Vendor::Olympus => "Il vetrino (il file .vsi con la sua cartella _nome_ accanto) si apre con QuPath, OlyVIA o Cedro.",
+            crate::svs::Vendor::Dicom => "Il vetrino (la cartella con un file .dcm per livello) si apre con QuPath, Slim, un PACS di patologia o Cedro.",
         });
         scheda.push_str(" Le impronte SHA-256 di ogni file sono in manifest-sha256.txt.\n");
         let txt = tmp.join(format!("{codice}-scheda.txt"));
         fs::write(&txt, scheda).map_err(|e| e.to_string())?;
-        let mut files = vec![svs.clone(), jpg, txt];
+        let mut files = if s.vendor == crate::svs::Vendor::Dicom { vec![tmp.join(codice), jpg, txt] } else { vec![svs.clone(), jpg, txt] };
         if s.vendor == crate::svs::Vendor::Mirax {
             files.insert(1, svs.with_extension(""));
         }

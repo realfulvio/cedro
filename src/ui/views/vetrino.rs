@@ -127,6 +127,10 @@ pub(super) fn vetro(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, zona:
         let pronte = v.tessere(&chieste, &[]);
         disegna(f, pronte, k);
     }
+    // Sopra le tessere le regioni di QuPath (solo le classi accese), che seguono zoom e spostamento.
+    if let Some(a) = app.media_of(path).and_then(|m| m.annotazioni.clone()) {
+        regioni(f, app, &a, (sx, sy, z), r);
+    }
     f.p.pop_clip();
     angoli(f, r, 16.0);
     // Tutto il riquadro si trascina (e la rotella ingrandisce dove sta il mouse).
@@ -229,5 +233,82 @@ pub(super) fn sopra(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, x0: f
         f.p.fill(lx, ly + 3.0, len, 2.0, ink);
         f.p.fill(lx, ly - 2.0, 2.0, 7.0, ink);
         f.p.fill(lx + len - 2.0, ly - 2.0, 2.0, 7.0, ink);
+    }
+}
+
+/// Le annotazioni di QuPath sul vetrino: i poligoni velati e contornati col colore della classe, le linee e
+/// i punti (le mitosi segnate a mano). `t` porta i pixel pieni allo schermo: origine e zoom.
+fn regioni(f: &mut Frame, app: &App, a: &crate::qupath::Annotazioni, t: (f32, f32, f32), r: R) {
+    use crate::qupath::Forma;
+    let (sx, sy, z) = t;
+    let porta = |p: &(f64, f64)| (sx + p.0 as f32 * z, sy + p.1 as f32 * z);
+    // I contorni restano sottili anche ingrandendo; un'ombra scura sotto li fa leggere sul rosa e sul bianco.
+    let lw = 2.0;
+    for o in &a.oggetti {
+        if app.qp.spente.contains(o.classe_o()) {
+            continue;
+        }
+        let b = o.riquadro();
+        let (x0, y0) = porta(&(b.0, b.1));
+        let (x1, y1) = porta(&(b.2, b.3));
+        // Fuori dal riquadro, o così piccolo che non si vedrebbe: niente.
+        if x1 < r.0 - 8.0 || y1 < r.1 - 8.0 || x0 > r.0 + r.2 + 8.0 || y0 > r.1 + r.3 + 8.0 {
+            continue;
+        }
+        let [cr, cg, cb] = o.colore_o();
+        let c = (cr, cg, cb);
+        match &o.forma {
+            Forma::Poligoni(pol) => {
+                if (x1 - x0).max(y1 - y0) < 1.5 {
+                    f.p.disc_a((x0 + x1) / 2.0, (y0 + y1) / 2.0, 1.5, c, 0.9);
+                    continue;
+                }
+                let mut pb = tiny_skia::PathBuilder::new();
+                for anello in pol.iter().flatten() {
+                    for (k, p) in anello.iter().enumerate() {
+                        let (x, y) = porta(p);
+                        if k == 0 {
+                            pb.move_to(x, y);
+                        } else {
+                            pb.line_to(x, y);
+                        }
+                    }
+                    pb.close();
+                }
+                if let Some(path) = pb.finish() {
+                    f.p.fill_path(&path, c, 0.16, true);
+                    f.p.stroke_path(&path, (0x1E, 0x14, 0x24), lw + 1.6);
+                    f.p.stroke_path(&path, c, lw);
+                }
+            }
+            Forma::Linee(linee) => {
+                let mut pb = tiny_skia::PathBuilder::new();
+                for l in linee {
+                    for (k, p) in l.iter().enumerate() {
+                        let (x, y) = porta(p);
+                        if k == 0 {
+                            pb.move_to(x, y);
+                        } else {
+                            pb.line_to(x, y);
+                        }
+                    }
+                }
+                if let Some(path) = pb.finish() {
+                    f.p.stroke_path(&path, (0x1E, 0x14, 0x24), lw + 1.6);
+                    f.p.stroke_path(&path, c, lw);
+                }
+            }
+            Forma::Punti(punti) => {
+                for p in punti {
+                    let (x, y) = porta(p);
+                    if x < r.0 - 8.0 || y < r.1 - 8.0 || x > r.0 + r.2 + 8.0 || y > r.1 + r.3 + 8.0 {
+                        continue;
+                    }
+                    f.p.disc_a(x, y, 6.0, (0x1E, 0x14, 0x24), 0.55);
+                    f.p.disc_a(x, y, 4.5, c, 0.95);
+                    f.p.disc_a(x, y, 1.6, WHITE, 0.9);
+                }
+            }
+        }
     }
 }

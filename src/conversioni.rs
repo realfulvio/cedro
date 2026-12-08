@@ -222,6 +222,9 @@ pub enum Opt {
     SlideLevel,
     SlideLabel,
     SlideMacro,
+    QpDraw,
+    QpOutline,
+    QpRoi,
     DicomWindow,
     DicomAllFrames,
     Dicom16,
@@ -352,13 +355,29 @@ pub const SLIDE_LEVEL: OptionDef = OptionDef { opt: Opt::SlideLevel, title: "Vet
 const SLIDE_LABEL: OptionDef = sw(Opt::SlideLabel, "Etichetta", "La targhetta con il codice del vetrino", true);
 const SLIDE_MACRO: OptionDef = sw(Opt::SlideMacro, "Foto del vetrino intero", "La «macro» scattata dallo scanner", true);
 
+const QP_CROP: &[Choice] = &[Choice { label: "Rettangolo", value: 0 }, Choice { label: "Solo dentro il contorno", value: 1 }];
+const QP_DRAW: OptionDef = sw(Opt::QpDraw, "Disegnale sulle immagini salvate", "Contorni colorati per classe, su JPEG, PNG e PDF", false);
+const QP_OUTLINE: OptionDef = pick(Opt::QpOutline, "Ritagli", "Fuori dal contorno il ritaglio diventa bianco", QP_CROP, 0);
+const QP_ROI: OptionDef = sw(Opt::QpRoi, "Regioni dentro l'OME-TIFF", "Come ROI OME: le aprono QuPath e Fiji", true);
+
+/// Le opzioni delle annotazioni di QuPath, quando il vetrino in coda ne ha. Le classi da usare non sono
+/// un'opzione: le sceglie l'utente accendendo e spegnendo i bottoni delle classi nel pannello.
+pub fn annotation_option_defs(action: &str) -> Vec<&'static OptionDef> {
+    match action {
+        "jpeg" | "png" | "pdf" | "compress" | "webp" => vec![&QP_DRAW],
+        "qpritagli" => vec![&QP_OUTLINE],
+        "ometiff" => vec![&QP_ROI],
+        _ => vec![],
+    }
+}
+
 /// Le opzioni in più quando in coda c'è un vetrino digitale (.svs), in cima alle altre.
 pub fn slide_option_defs(action: &str) -> Vec<&'static OptionDef> {
     match action {
         // Il testo si legge sempre dal livello «Media»; la figura sceglie da sé.
         "ocr" | "figure" | "tiles" | "mitosi" | "consult" | "rx" | "strip" => vec![],
         // Il vetrino riscritto come vetrino: sempre tutta la piramide dal livello pieno, con etichetta e macro dentro.
-        "svs" | "ometiff" => vec![&SLIDE_LABEL, &SLIDE_MACRO],
+        "svs" | "ometiff" | "dicomwsi" => vec![&SLIDE_LABEL, &SLIDE_MACRO],
         // L'NDPI non ha l'etichetta a parte: la foto del vetrino la contiene.
         "ndpi" => vec![&SLIDE_MACRO],
         // Un file solo: il PDF, l'immagine ripulita o modificata non hanno etichetta e foto accanto.
@@ -381,7 +400,7 @@ const DICOM_ANON: OptionDef = sw(Opt::DicomAnon, "Anonimizza", "Nome, ID, nascit
 /// Le opzioni in più quando in coda c'è un DICOM (TC, RX, ecografie), in cima alle altre.
 pub fn dicom_option_defs(action: &str) -> Vec<&'static OptionDef> {
     match action {
-        "ocr" | "ico" | "figure" | "tiles" | "mitosi" | "consult" | "rx" | "svs" | "ometiff" | "ndpi" => vec![],
+        "ocr" | "ico" | "figure" | "tiles" | "mitosi" | "consult" | "rx" | "svs" | "ometiff" | "ndpi" | "dicomwsi" => vec![],
         // Il DICOM anonimo resta un DICOM: finestra e immagini non c'entrano.
         "strip" => vec![&DICOM_ANON],
         "png" | "tiff" => vec![&DICOM_WINDOW, &DICOM_ALL, &DICOM_16, &DICOM_ANON],
@@ -409,7 +428,7 @@ const MICRO_16: OptionDef = sw(Opt::Micro16, "Valori originali a 16 bit", "Per m
 /// Le opzioni in più quando in coda c'è un'immagine di microscopia: solo quelle che servono al file
 /// (canali se sono più d'uno, piani Z, istanti), in cima alle altre.
 pub fn micro_option_defs(action: &str, canali: usize, z: usize, t: usize) -> Vec<&'static OptionDef> {
-    if matches!(action, "ocr" | "ico" | "strip" | "figure" | "tiles" | "mitosi" | "consult" | "rx" | "svs" | "ometiff" | "ndpi") {
+    if matches!(action, "ocr" | "ico" | "strip" | "figure" | "tiles" | "mitosi" | "consult" | "rx" | "svs" | "ometiff" | "ndpi" | "dicomwsi") {
         return vec![];
     }
     let mut v: Vec<&'static OptionDef> = Vec::new();
@@ -510,7 +529,7 @@ pub fn sheet_option_defs(action: &str) -> Vec<&'static OptionDef> {
 pub fn is_lead(opt: Opt) -> bool {
     matches!(
         opt,
-        Opt::SlideLevel | Opt::SlideLabel | Opt::SlideMacro | Opt::DicomWindow | Opt::DicomAllFrames | Opt::Dicom16 | Opt::DicomAnon | Opt::MicroChannels | Opt::MicroZ | Opt::MicroAllT | Opt::MicroContrast | Opt::MicroScale | Opt::Micro16
+        Opt::SlideLevel | Opt::SlideLabel | Opt::SlideMacro | Opt::QpDraw | Opt::QpOutline | Opt::QpRoi | Opt::DicomWindow | Opt::DicomAllFrames | Opt::Dicom16 | Opt::DicomAnon | Opt::MicroChannels | Opt::MicroZ | Opt::MicroAllT | Opt::MicroContrast | Opt::MicroScale | Opt::Micro16
     )
 }
 
@@ -657,7 +676,7 @@ fn format_option_defs(kind: Kind, action: &str) -> Vec<&'static OptionDef> {
         // Leggere il testo e togliere i dati nascosti non ridimensionano né girano la foto.
         (Kind::Image, "ocr" | "strip") => vec![],
         (Kind::Image, "tiles") => vec![&TILE_SIZE, &TILE_MAG, &TILE_TISSUE, &TILE_FORMAT],
-        (Kind::Image, "mitosi" | "consult" | "svs" | "ometiff" | "ndpi") => vec![],
+        (Kind::Image, "mitosi" | "consult" | "svs" | "ometiff" | "ndpi" | "dicomwsi") => vec![],
         (Kind::Image, "rx") => vec![&RX_CLINIC],
         (Kind::Image, "figure") => vec![&FIG_WIDTH, &FIG_DPI, &FIG_LETTERS, &FIG_SCALE, &FIG_OBJECTIVE, &FIG_CALIBRATION],
         (Kind::Image, "jpeg" | "compress" | "pdf" | "pnm") => vec![&IMAGE_SIZE, &STRAIGHTEN, &WHITE_BG],
@@ -868,6 +887,9 @@ pub fn options_from(values: &Values) -> engine::Options {
     o.slide_level = values.num(Opt::SlideLevel, SLIDE_LEVEL.default).min(2);
     o.slide_label = on(Opt::SlideLabel, true);
     o.slide_macro = on(Opt::SlideMacro, true);
+    o.qp_draw = on(Opt::QpDraw, false);
+    o.qp_outline = values.num(Opt::QpOutline, 0) == 1;
+    o.qp_roi = on(Opt::QpRoi, true);
     o.dicom_window = values.num(Opt::DicomWindow, DICOM_WINDOW.default).min(3);
     o.dicom_all_frames = on(Opt::DicomAllFrames, true);
     o.dicom_16bit = on(Opt::Dicom16, false);
@@ -981,7 +1003,7 @@ mod tests {
             }
         }
         // Le opzioni dei vetrini compaiono solo con un .svs in coda.
-        for d in slide_option_defs("png").into_iter().chain(dicom_option_defs("png")).chain(micro_option_defs("png", 3, 3, 3)).chain(sheet_option_defs("pdf")) {
+        for d in slide_option_defs("png").into_iter().chain(annotation_option_defs("png")).chain(annotation_option_defs("qpritagli")).chain(annotation_option_defs("ometiff")).chain(dicom_option_defs("png")).chain(micro_option_defs("png", 3, 3, 3)).chain(sheet_option_defs("pdf")) {
             if !all.iter().any(|x| x.opt == d.opt) {
                 all.push(d);
             }

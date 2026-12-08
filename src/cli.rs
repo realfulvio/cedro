@@ -258,9 +258,11 @@ Cedro — conversione locale, senza upload.
                    --voci dice quante persone parlano (auto le conta da solo, 1 non le riconosce)
   cedro figura <immagine>… [--colonna] [--600] [--senza-lettere] [--senza-barra] [--obiettivo=40x]
                    la figura per un articolo: pannelli A, B, C in un TIFF a 300 dpi largo 17,5 cm
-  cedro strumento <file>… [--csv] [--allotrope] [--piatto] [--senza-excel] [--calcoli] [--percorso] [--profilo ID] [--meno-bianco] [--daltonici] [--bianco A1,B1] [--standard C1,C2] [--controllo D1]
+  cedro strumento <file>… [--csv] [--allotrope] [--piatto] [--senza-excel] [--calcoli] [--percorso] [--profilo ID] [--meno-bianco] [--daltonici] [--bianco A1,B1] [--standard C1,C2] [--controllo D1] [--senza-pdf] [--png]
                    i dati di uno strumento di laboratorio (lettore di piastre, qPCR, spettrofotometro, contacellule…):
-                   Excel con i numeri veri; a richiesta CSV, Allotrope (ASM) e CSV piatto; l'originale non si tocca
+                   Excel con i numeri veri; a richiesta CSV, Allotrope (ASM) e CSV piatto; l'originale non si tocca.
+                   Anche le corse di elettroforesi Agilent (TapeStation, Bioanalyzer, Fragment Analyzer, anche .gz):
+                   Excel e rapporto PDF; --png il gel, --senza-pdf senza rapporto
   cedro asm <file>…   solo il file Allotrope (.asm.json); cedro strumenti elenca gli strumenti che Cedro legge
   cedro pacchetto <file o cartella>…   pacchetto di dati (ZIP BagIt con l'impronta SHA-256 di ogni file)
   cedro tool <pacchetto.zip> verify-pack   controlla che nessun file del pacchetto sia cambiato
@@ -297,6 +299,7 @@ fn strumento(cmd: &str, args: &[OsString], opts: &cedro::Options) -> i32 {
     let mut files: Vec<std::path::PathBuf> = Vec::new();
     let mut i = 0;
     let mut ruoli: Vec<(String, char)> = Vec::new();
+    let (mut el_pdf, mut el_png): (Option<bool>, bool) = (None, false);
     while i < args.len() {
         let a = args[i].to_string_lossy().into_owned();
         let valore = |i: usize| args.get(i + 1).map(|v| v.to_string_lossy().into_owned());
@@ -308,6 +311,10 @@ fn strumento(cmd: &str, args: &[OsString], opts: &cedro::Options) -> i32 {
                 s.piatto = true;
             }
             "--senza-excel" => s.excel = false,
+            // Solo per le corse di elettroforesi (TapeStation, Bioanalyzer, Fragment Analyzer).
+            "--pdf" => el_pdf = Some(true),
+            "--senza-pdf" => el_pdf = Some(false),
+            "--png" => el_png = true,
             "--calcoli" => s.asm_calcoli = true,
             "--percorso" => s.asm_percorso = true,
             "--senza-controllo" => s.asm_controlla = false,
@@ -345,10 +352,23 @@ fn strumento(cmd: &str, args: &[OsString], opts: &cedro::Options) -> i32 {
         eprintln!("{}", cedro::i18n::tr("manca il file dello strumento"));
         return 2;
     }
-    let opts = cedro::Options { strumento: s, ..opts.clone() };
+    // Le corse di elettroforesi hanno le loro uscite: le stesse scelte, più il rapporto PDF (con `strumento`) e il PNG.
+    let el = cedro::elettroforesi::Scelte {
+        excel: s.excel,
+        csv: s.csv,
+        asm: s.asm,
+        controlla: s.asm_controlla,
+        pdf: el_pdf.unwrap_or(cmd != "asm"),
+        png: el_png,
+        ..cedro::elettroforesi::Scelte::default()
+    };
+    // Il CSV del segnale di TapeStation e le tabelle di ProSize si leggono insieme al loro file principale.
+    let files = cedro::elettroforesi::raggruppa(files);
+    let opts = cedro::Options { strumento: s, elettroforesi: el, ..opts.clone() };
     let mut rc = 0;
     for f in &files {
-        match cedro::perform_with(f, "strumento", cedro::read_quality(), None, &opts) {
+        let azione = if cedro::elettroforesi::e_elettroforesi(f) { "elettroforesi" } else { "strumento" };
+        match cedro::perform_with(f, azione, cedro::read_quality(), None, &opts) {
             Ok(out) => {
                 println!("{}", cedro::i18n::tr(&out.message));
                 println!("{}", out.path.display());
@@ -358,7 +378,17 @@ fn strumento(cmd: &str, args: &[OsString], opts: &cedro::Options) -> i32 {
                     }
                     println!("{}  SHA-256 {}", e.origine.0, e.origine.1);
                     for n in &e.note {
-                        println!("{}{} {}", if n.attenzione { "! " } else { "- " }, cedro::i18n::tr(&n.titolo), maiuscola(&cedro::i18n::tr(&n.testo)));
+                        let segno = if n.attenzione { "! " } else { "- " };
+                        let testo = cedro::i18n::tr(&n.testo);
+                        // Più righe (un avviso per campione): il titolo da solo, poi una riga ciascuno.
+                        if testo.contains('\n') {
+                            println!("{segno}{}:", cedro::i18n::tr(&n.titolo));
+                            for r in testo.lines() {
+                                println!("    {r}");
+                            }
+                        } else {
+                            println!("{segno}{} {}", cedro::i18n::tr(&n.titolo), maiuscola(&testo));
+                        }
                     }
                 }
             }

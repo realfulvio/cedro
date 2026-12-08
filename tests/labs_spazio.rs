@@ -112,6 +112,15 @@ fn piu_spazio_all_immagine() {
     std::fs::create_dir_all(&dir).unwrap();
     let src = dir.join("Caso 12 HE.svs");
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/svs/cmu1-pezzo.svs"), &src).unwrap();
+    // Le annotazioni di QuPath accanto, con lo stesso nome: una regione «Tumor» e due mitosi segnate a mano.
+    std::fs::write(
+        dir.join("Caso 12 HE.geojson"),
+        r#"{"type":"FeatureCollection","features":[
+{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[60,80],[300,60],[380,260],[200,400],[70,300],[60,80]]]},"properties":{"objectType":"annotation","classification":{"name":"Tumor","color":[200,0,0]}}},
+{"type":"Feature","geometry":{"type":"MultiPoint","coordinates":[[150,150],[250,200]]},"properties":{"objectType":"annotation","classification":{"name":"Mitosi","color":[0,160,255]}}}
+]}"#,
+    )
+    .unwrap();
 
     let mut plat = Finta;
     let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
@@ -121,6 +130,7 @@ fn piu_spazio_all_immagine() {
     assert!(aspetta(&mut s, 30, |s| s.app.first_slide().is_some()), "il vetrino non è stato riconosciuto");
     assert!(aspetta(&mut s, 30, |s| s.app.vetrino.as_ref().is_some_and(|v| v.misure().is_some())), "il vetrino non si apre per guardarlo");
     tessere(&mut s);
+    assert!(s.app.media_of(&src).is_some_and(|m| m.annotazioni.is_some()), "le annotazioni di QuPath vanno col vetrino");
     foto(&mut s, "spazio-1-vetrino-intero");
     assert!(s.app.vetrino.as_ref().unwrap().vista.borrow().intero);
 

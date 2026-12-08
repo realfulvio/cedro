@@ -127,6 +127,7 @@ pub fn voce(kind: Kind, id: &str) -> Voce {
         (Kind::Image, "svs") => v("SVS (Aperio)", "vetrino a livelli, leggero: QuPath, ImageScope", TIFF, LAB),
         (Kind::Image, "ometiff") => v("OME-TIFF a livelli", "vetrino aperto: QuPath, OMERO, Fiji", TIFF, LAB),
         (Kind::Image, "ndpi") => v("NDPI (Hamamatsu)", "vetrino a livelli: NDP.view, QuPath", TIFF, LAB),
+        (Kind::Image, "dicomwsi") => v("DICOM WSI", "per il PACS di patologia: QuPath, Slim", TIFF, LAB),
         (Kind::Image, "tiles") => v("Tessere per l'AI", "riquadri del vetrino, solo tessuto", TESSERE, LAB),
         (Kind::Image, "mitosi") => v("Zona per la conta mitotica", "2,37 mm² in 10 campi", MITOSI, LAB),
         (Kind::Image, "consult") => v("Pacchetto per un consulto", "vetrino anonimo e scheda", CONSULTO, LAB),

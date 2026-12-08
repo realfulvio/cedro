@@ -71,6 +71,8 @@ pub enum Field {
     Webinar(u8),
     /// «Detta dal vivo»: la parola da correggere.
     DettParola,
+    /// L'elettroforesi: 0 la regione, 1 la soglia del verde, 2 quella del giallo.
+    Elet(u8),
 }
 
 /// Le parti che si aprono e si chiudono («Altre opzioni»…).
@@ -457,6 +459,10 @@ pub enum Act {
     Cito(super::labdati::CitoAct),
     /// «Leggi sequenze».
     Seq(super::labdati::SeqAct),
+    /// «Converti dati e piastre» con una corsa di elettroforesi.
+    Elet(super::labdati::EletAct),
+    /// Le annotazioni di QuPath di un vetrino.
+    Qp(super::labdati::QpAct),
     /// «Inizio»: svuota la ricerca dei formati.
     LabsCercaVia,
     /// Solo per bloccare i clic sotto un riquadro (per esempio dentro un menu aperto).

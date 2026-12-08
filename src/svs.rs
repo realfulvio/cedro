@@ -22,7 +22,7 @@ use tiff::ColorType;
 
 /// Le compressioni delle tessere.
 pub(crate) const JPEG: u16 = 7;
-const JP2K_YCBCR: u16 = 33003;
+pub(crate) const JP2K_YCBCR: u16 = 33003;
 pub(crate) const JP2K_RGB: u16 = 33005;
 /// La fotometria YCbCr (6) del TIFF; RGB è 2.
 pub(crate) const PHOTOMETRIC_YCBCR: u16 = 6;
@@ -38,6 +38,8 @@ pub enum Vendor {
     Mirax,
     /// Olympus / Evident cellSens (.vsi): le tessere nei file .ets della cartella accanto.
     Olympus,
+    /// DICOM WSI: una cartella di .dcm, un file per livello, ogni tessera un fotogramma.
+    Dicom,
 }
 
 impl Vendor {
@@ -47,6 +49,7 @@ impl Vendor {
             Vendor::Hamamatsu => "Hamamatsu",
             Vendor::Mirax => "3DHistech MIRAX",
             Vendor::Olympus => "Olympus VSI",
+            Vendor::Dicom => "DICOM WSI",
         }
     }
 }
@@ -62,6 +65,8 @@ pub(crate) enum Source {
     Mirax(std::sync::Arc<crate::mrxs::Griglia>),
     /// Tessere di un file .ets (Olympus VSI): stessi indirizzi e grandezze, ma in un altro file.
     Vsi(std::sync::Arc<std::path::PathBuf>),
+    /// I fotogrammi di un file DICOM WSI (un file per livello): indirizzi e grandezze in quel file.
+    Dicom(std::sync::Arc<crate::dicom::wsi::FileTessere>),
 }
 
 /// Un'immagine in più (etichetta, foto del vetrino, miniatura) che non è una pagina TIFF: un JPEG
@@ -203,6 +208,9 @@ pub fn is_slide(path: &Path) -> bool {
     if crate::mrxs::is_mirax(path) {
         return true;
     }
+    if crate::dicom::wsi::is_wsi(path) {
+        return crate::dicom::wsi::open_slide(path).is_ok();
+    }
     if crate::engine::extension(path) == "vsi" {
         return crate::vsi::is_brightfield(path);
     }
@@ -238,6 +246,9 @@ impl Slide {
         }
         if crate::engine::extension(path) == "vsi" {
             return crate::vsi::open_slide(path);
+        }
+        if crate::dicom::wsi::is_wsi(path) {
+            return crate::dicom::wsi::open_slide(path);
         }
         if path.extension().and_then(|e|e.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("ndpi")) || crate::ndpi::is_ndpi(path) {
             return crate::ndpi::open(path).map_err(|e|format!("NDPI: {e}"));
@@ -515,10 +526,24 @@ impl Slide {
         // Nei VSI le tessere stanno nel file .ets, non nel .vsi.
         let path: &Path = match &l.source {
             Source::Vsi(p) => p.as_path(),
+            Source::Dicom(d) => d.file[0].as_path(),
             _ => path,
         };
         let mut file = File::open(path).map_err(|e| e.to_string())?;
         let lunghezza_file = file.metadata().map_err(|e| e.to_string())?.len();
+        // Un livello DICOM diviso in più file (concatenazione): gli altri file, con la loro lunghezza.
+        let (mut altri, quale) = match &l.source {
+            Source::Dicom(d) if d.file.len() > 1 => {
+                let mut v = Vec::with_capacity(d.file.len() - 1);
+                for p in &d.file[1..] {
+                    let f = File::open(p).map_err(|e| e.to_string())?;
+                    let n = f.metadata().map_err(|e| e.to_string())?.len();
+                    v.push((f, n));
+                }
+                (v, d.quale.as_slice())
+            }
+            _ => (Vec::new(), &[][..]),
+        };
         let across = l.across() as usize;
         let (tw, th) = (l.tile_w as usize, l.tile_h as usize);
         let (c0, c1) = (wx / tw, (wx + ww).div_ceil(tw));
@@ -545,6 +570,13 @@ impl Slide {
                 for col in c0..c1 {
                     let i = row * across + col;
                     let (off, len) = (l.offsets[i], l.counts[i]);
+                    let (file, lunghezza_file) = match quale.get(i) {
+                        Some(&q) if q > 0 => {
+                            let a = altri.get_mut(q as usize - 1).ok_or("file del livello mancante")?;
+                            (&mut a.0, a.1)
+                        }
+                        _ => (&mut file, lunghezza_file),
+                    };
                     // Un indirizzo o una grandezza fuori dal file (file rovinato o tagliato): prima di
                     // prendere la memoria, non dopo.
                     if len > 0 && off.checked_add(len).is_none_or(|fine| fine > lunghezza_file) {

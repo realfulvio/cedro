@@ -6,7 +6,19 @@ use std::path::Path;
 use super::{err, reserve, stem, CedroResult, Options, Output};
 
 /// Le voci che valgono solo per i vetrini.
-pub const SOLO_VETRINI: &[&str] = &["svs", "ometiff", "ndpi", "tiles", "mitosi", "consult"];
+pub const SOLO_VETRINI: &[&str] = &["svs", "ometiff", "ndpi", "dicomwsi", "tiles", "mitosi", "consult", "qpmisure", "qpritagli", "qpgeojson"];
+
+/// Le voci che vogliono le annotazioni di QuPath abbinate al vetrino.
+pub const CON_ANNOTAZIONI: &[&str] = &["qpmisure", "qpritagli", "qpgeojson"];
+
+/// Le annotazioni di QuPath abbinate al vetrino, solo delle classi scelte.
+pub fn annotazioni(path: &Path, opts: &Options) -> Option<Result<crate::qupath::Annotazioni, String>> {
+    let g = crate::qupath::abbinate(path)?;
+    Some(crate::qupath::leggi(&g).map(|a| match &opts.qp_classes {
+        Some(c) => a.filtra(c),
+        None => a,
+    }))
+}
 
 /// `None` se `action` non è una voce dei vetrini (per «strip» solo se il file è un vetrino).
 pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Options) -> Option<CedroResult<Output>> {
@@ -15,7 +27,7 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
         return None;
     }
     if !vetrino {
-        return Some(Err(err("serve un vetrino digitale (.svs, .ndpi, .mrxs o .vsi)")));
+        return Some(Err(err("serve un vetrino digitale (.svs, .ndpi, .mrxs, .vsi o DICOM WSI)")));
     }
     let report = |p: f32| crate::progress::report(p);
     Some((|| match action {
@@ -26,9 +38,107 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
             let out = reserve(dir, &super::templated_stem(&stem(path)), ext)?;
             // Almeno 90: è un vetrino da diagnosi, già JPEG all'origine; a 82 ogni ricompressione si vedeva (scarto medio 2,8 contro 1,9).
             let scelte = crate::piramide::Scelte { qualita: quality.max(90), etichetta: opts.slide_label, macro_: opts.slide_macro };
-            let f = crate::piramide::scrivi(&s, path, &out, stile, scelte, &report).map_err(err)?;
+            // Le annotazioni di QuPath come regioni OME dentro l'OME-TIFF.
+            let regioni = match annotazioni(path, opts) {
+                Some(Ok(a)) if stile == crate::piramide::Stile::OmeTiff && opts.qp_roi && !a.oggetti.is_empty() => Some((crate::qupath::ome_roi(&a), a.oggetti.len())),
+                _ => None,
+            };
+            let f = crate::piramide::scrivi_con_roi(&s, path, &out, stile, scelte, regioni.as_ref().map(|r| &r.0), &report).map_err(err)?;
             let (w, h) = f.livelli[0];
             let mut message = format!("{nome} {w}×{h}, {} livelli, {}", f.livelli.len(), super::size_words(f.byte));
+            let con: Vec<&str> = [(f.etichetta, "etichetta"), (f.macro_, "foto del vetrino")].iter().filter(|c| c.0).map(|c| c.1).collect();
+            if !con.is_empty() {
+                message.push_str(&format!(" · con {}", con.join(" e ")));
+            }
+            if let Some((_, n)) = regioni {
+                message.push_str(&format!(" · {n} regioni di QuPath"));
+            }
+            Ok(Output { path: out, message })
+        }
+        a if CON_ANNOTAZIONI.contains(&a) => {
+            let a = match annotazioni(path, opts) {
+                Some(a) => a.map_err(err)?,
+                None => return Err(err("nessuna annotazione di QuPath per questo vetrino: metti in coda il suo .geojson")),
+            };
+            if a.oggetti.is_empty() {
+                return Err(err("le annotazioni di QuPath sono vuote (o nessuna delle classi scelte)"));
+            }
+            let s = crate::svs::Slide::open(path).map_err(err)?;
+            let mpp = s.mpp.filter(|m| *m > 0.0).map(|m| m as f64);
+            let nome_vetrino = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            match action {
+                "qpmisure" => {
+                    let out = reserve(dir, &super::templated_stem(&format!("{}-annotazioni", stem(path))), "xlsx")?;
+                    let b = crate::qupath::excel(&a, mpp, &nome_vetrino).map_err(err)?;
+                    super::write_bytes(&out, &b)?;
+                    let unita = if mpp.is_some() { "aree in mm²" } else { "misure in pixel: il vetrino non dice la risoluzione" };
+                    Ok(Output { path: out, message: format!("Misure di {} · {unita}", crate::qupath::frase(&a)) })
+                }
+                "qpgeojson" => {
+                    // Lo stesso nome del vetrino: QuPath lo abbina da solo.
+                    let out = reserve(dir, &super::templated_stem(&stem(path)), "geojson")?;
+                    super::write_bytes(&out, crate::qupath::geojson(&a, mpp, 1.0).as_bytes())?;
+                    Ok(Output { path: out, message: format!("GeoJSON per QuPath: {}", crate::qupath::frase(&a)) })
+                }
+                _ => {
+                    let regioni: Vec<(usize, &crate::qupath::Oggetto)> = a.regioni().collect();
+                    if regioni.is_empty() {
+                        return Err(err("nessuna regione con un'area da ritagliare (solo punti o linee)"));
+                    }
+                    let base = super::templated_stem(&format!("{}-ritagli", stem(path)));
+                    let mut n = 1;
+                    let cartella = loop {
+                        let c = dir.join(if n == 1 { base.clone() } else { format!("{base} ({n})") });
+                        if !c.exists() {
+                            break c;
+                        }
+                        n += 1;
+                    };
+                    std::fs::create_dir_all(&cartella).map_err(|e| err(e.to_string()))?;
+                    let mut primo = None;
+                    let mut ridotti = 0;
+                    for (k, (i, o)) in regioni.iter().enumerate() {
+                        report(k as f32 / regioni.len() as f32);
+                        let (img, rid) = crate::qupath::ritaglia(&s, path, o, opts.qp_outline).map_err(|e| err(format!("regione {}: {e}", i + 1)))?;
+                        if rid > 1.01 {
+                            ridotti += 1;
+                        }
+                        let nome = format!("{:03}-{}", i + 1, crate::qupath::nome_file(o.classe_o()));
+                        let out = cartella.join(format!("{nome}.tif"));
+                        super::write_bytes(&out, &crate::qupath::tiff(&img, mpp.map(|m| m * rid)).map_err(err)?)?;
+                        primo.get_or_insert(out);
+                    }
+                    let mut message = format!("{} ritagli delle regioni di QuPath", regioni.len());
+                    if ridotti > 0 {
+                        message.push_str(&format!(" · {ridotti} troppo grandi per la piena risoluzione, da un livello ridotto"));
+                    }
+                    Ok(Output { path: primo.unwrap_or(cartella), message })
+                }
+            }
+        }
+        "dicomwsi" => {
+            // Il vetrino come DICOM WSI: una cartella nuova con un file per livello (più miniatura,
+            // etichetta e foto se scelte), come lo vogliono i PACS di patologia, Slim e QuPath.
+            let s = crate::svs::Slide::open(path).map_err(err)?;
+            let base = super::templated_stem(&format!("{}-dicom", stem(path)));
+            let mut n = 1;
+            let cartella = loop {
+                let nome = if n == 1 { base.clone() } else { format!("{base} ({n})") };
+                let c = dir.join(&nome);
+                if !c.exists() {
+                    break c;
+                }
+                n += 1;
+            };
+            let nome = cartella.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let out = cartella.join(format!("{nome}.dcm"));
+            let scelte = crate::piramide::Scelte { qualita: quality.max(90), etichetta: opts.slide_label, macro_: opts.slide_macro };
+            let f = crate::dicom::wsi::scrivi(&s, path, &out, scelte, &report).map_err(|e| {
+                let _ = std::fs::remove_dir(&cartella);
+                err(e)
+            })?;
+            let (w, h) = f.livelli[0];
+            let mut message = format!("DICOM WSI {w}×{h}, {} livelli in {} file, {}", f.livelli.len(), f.file.len(), super::size_words(f.byte));
             let con: Vec<&str> = [(f.etichetta, "etichetta"), (f.macro_, "foto del vetrino")].iter().filter(|c| c.0).map(|c| c.1).collect();
             if !con.is_empty() {
                 message.push_str(&format!(" · con {}", con.join(" e ")));
@@ -52,13 +162,13 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
             // Il nome del file spesso è quello del paziente o del proprietario: la copia prende il codice del caso.
             let codice = crate::svs_lab::codice_caso(path);
             let ext = crate::svs_lab::estensione(path);
-            let out = if ext == "mrxs" || ext == "vsi" {
-                // MIRAX e VSI hanno anche la cartella dei dati: un nome libero per tutti e due.
+            let out = if ext == "mrxs" || ext == "vsi" || ext == "dcm" {
+                // MIRAX e VSI hanno anche la cartella dei dati, il DICOM è una cartella di file: un nome libero per tutti e due.
                 let base = super::templated_stem(&format!("{codice}-anonimo"));
                 let mut n = 1;
                 loop {
                     let nome = if n == 1 { base.clone() } else { format!("{base} ({n})") };
-                    let f = dir.join(format!("{nome}.{ext}"));
+                    let f = if ext == "dcm" { dir.join(&nome).join(format!("{nome}.dcm")) } else { dir.join(format!("{nome}.{ext}")) };
                     let cartella = if ext == "vsi" { crate::vsi::cartella(&f) } else { dir.join(&nome) };
                     if !f.exists() && !cartella.exists() {
                         break f;
@@ -195,4 +305,52 @@ mod prove {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+
+    #[test]
+    fn le_annotazioni_di_qupath_e_il_dicom_dal_motore() {
+        let d = std::env::temp_dir().join(format!("cedro-svslab-qupath-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let src = d.join("caso 7.svs");
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/svs/cmu1-pezzo.svs"), &src).unwrap();
+        // Senza .geojson le voci delle annotazioni lo dicono.
+        let Err(e) = perform_with(&src, "qpmisure", 80, None, &Options::default()) else { panic!("senza geojson non deve riuscire") };
+        assert!(e.to_string().contains("geojson"), "{e}");
+        let g = r#"{"type":"FeatureCollection","features":[
+          {"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[50,50],[350,50],[350,250],[50,250],[50,50]]]},"properties":{"objectType":"annotation","classification":{"name":"Tumor","color":[200,0,0]}}},
+          {"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[380,300],[460,300],[420,420],[380,300]]]},"properties":{"objectType":"annotation","classification":{"name":"Stroma","color":[0,150,0]}}},
+          {"type":"Feature","geometry":{"type":"MultiPoint","coordinates":[[100,100],[150,150]]},"properties":{"objectType":"annotation","classification":{"name":"Mitosi"}}}]}"#;
+        std::fs::write(d.join("caso 7.geojson"), g).unwrap();
+        let out = perform_with(&src, "qpmisure", 80, None, &Options::default()).unwrap();
+        assert!(out.path.extension().is_some_and(|e| e == "xlsx") && out.message.contains("3 oggetti in 3 classi"), "{}", out.message);
+        let out = perform_with(&src, "qpgeojson", 80, None, &Options::default()).unwrap();
+        assert_eq!(crate::qupath::leggi(&out.path).unwrap().oggetti.len(), 3);
+        // Solo le classi accese.
+        let solo = Options { qp_classes: Some(vec!["Tumor".into()]), qp_outline: true, ..Options::default() };
+        let out = perform_with(&src, "qpritagli", 80, None, &solo).unwrap();
+        assert!(out.message.starts_with("1 ritagli"), "{}", out.message);
+        let r = image::open(&out.path).unwrap().to_rgb8();
+        assert_eq!(r.dimensions(), (300, 200));
+        let out = perform_with(&src, "qpritagli", 80, None, &Options { qp_outline: true, ..Options::default() }).unwrap();
+        let triangolo = image::open(out.path.parent().unwrap().join("002-Stroma.tif")).unwrap().to_rgb8();
+        // Fuori dal contorno del triangolo è bianco.
+        assert_eq!(triangolo.get_pixel(2, 115).0, [255, 255, 255]);
+        // Le regioni dentro l'OME-TIFF.
+        let out = perform_with(&src, "ometiff", 85, None, &Options::default()).unwrap();
+        assert!(out.message.contains("3 regioni di QuPath"), "{}", out.message);
+        let mut dec = tiff::decoder::Decoder::new(std::fs::File::open(&out.path).unwrap()).unwrap();
+        let xml = dec.get_tag_ascii_string(tiff::tags::Tag::ImageDescription).unwrap();
+        assert!(xml.contains("</Pixels><ROIRef ID=\"ROI:0\"/><ROIRef ID=\"ROI:1\"/><ROIRef ID=\"ROI:2\"/></Image>") && xml.contains("<Polygon") && xml.ends_with("</ROI></OME>"), "{xml}");
+        // Disegnate sul JPEG.
+        let png = perform_with(&src, "png", 80, None, &Options { qp_draw: true, slide_level: 0, slide_label: false, slide_macro: false, ..Options::default() }).unwrap();
+        let img = image::open(&png.path).unwrap().to_rgb8();
+        assert_eq!(img.get_pixel(200, 50).0, [200, 0, 0]);
+        // Il vetrino come DICOM WSI, in una cartella sua.
+        let out = perform_with(&src, "dicomwsi", 85, None, &Options::default()).unwrap();
+        assert!(out.path.extension().is_some_and(|e| e == "dcm") && out.message.starts_with("DICOM WSI"), "{}", out.message);
+        assert!(crate::svs::is_slide(&out.path));
+        let anon = perform_with(&out.path, "strip", 80, None, &Options::default()).unwrap();
+        assert!(anon.path.extension().is_some_and(|e| e == "dcm") && crate::svs::is_slide(&anon.path), "{}", anon.message);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

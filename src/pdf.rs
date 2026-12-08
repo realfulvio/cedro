@@ -193,6 +193,12 @@ pub fn pdf_from_jpeg(jpeg: &[u8], px_w: u32, px_h: u32, lines: &[crate::ocr::Lin
 
 /// Più immagini JPEG, una per pagina (come «pdf_from_jpeg», senza testo): le serie di un DICOM.
 pub fn pdf_from_jpegs(images: &[(Vec<u8>, u32, u32)]) -> Vec<u8> {
+    pdf_from_jpegs_text(images, &[])
+}
+
+/// Più immagini JPEG, una per pagina, ognuna con le sue righe di testo invisibile sopra (in pixel
+/// dell'immagine, come quelle dell'OCR): il testo si seleziona e si cerca. `lines` può essere più corto.
+pub fn pdf_from_jpegs_text(images: &[(Vec<u8>, u32, u32)], lines: &[Vec<crate::ocr::Line>]) -> Vec<u8> {
     let mut objects: Vec<Vec<u8>> = Vec::new();
     objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
     let kids = (0..images.len()).map(|i| format!("{} 0 R", 3 + i * 3)).collect::<Vec<_>>().join(" ");
@@ -204,11 +210,29 @@ pub fn pdf_from_jpegs(images: &[(Vec<u8>, u32, u32)]) -> Vec<u8> {
         let scale = ((page_w - 72.0) / px_w as f64).min((page_h - 72.0) / px_h as f64);
         let (dw, dh) = (px_w as f64 * scale, px_h as f64 * scale);
         let (x, y) = ((page_w - dw) / 2.0, (page_h - dh) / 2.0);
+        let righe = lines.get(i).map(|v| v.as_slice()).unwrap_or(&[]);
+        let font = if righe.is_empty() { String::new() } else { format!(" /Font << /F1 {} 0 R >>", 3 + images.len() * 3) };
         objects.push(
-            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page_w} {page_h}] /Contents {} 0 R /Resources << /XObject << /Im {} 0 R >> >> >>", page_id + 1, page_id + 2)
+            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page_w} {page_h}] /Contents {} 0 R /Resources << /XObject << /Im {} 0 R >>{font} >> >>", page_id + 1, page_id + 2)
                 .into_bytes(),
         );
-        let content = format!("q {dw:.2} 0 0 {dh:.2} {x:.2} {y:.2} cm /Im Do Q\n");
+        let mut content = format!("q {dw:.2} 0 0 {dh:.2} {x:.2} {y:.2} cm /Im Do Q\n");
+        if !righe.is_empty() {
+            content.push_str("BT 3 Tr\n");
+            for line in righe {
+                let text = win_ansi(line.text.trim());
+                if text.is_empty() {
+                    continue;
+                }
+                let size = (line.h as f64 * scale * 0.85).max(1.0);
+                let lx = x + line.x as f64 * scale;
+                let ly = y + dh - (line.y + line.h) as f64 * scale + line.h as f64 * scale * 0.2;
+                let natural = 0.5 * size * text.len() as f64;
+                let stretch = (line.w as f64 * scale / natural * 100.0).clamp(10.0, 1000.0);
+                content.push_str(&format!("/F1 {size:.2} Tf {stretch:.1} Tz 1 0 0 1 {lx:.2} {ly:.2} Tm {} Tj\n", literal(&text)));
+            }
+            content.push_str("ET\n");
+        }
         let mut content_obj = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
         content_obj.extend_from_slice(content.as_bytes());
         content_obj.extend_from_slice(b"endstream");
@@ -221,6 +245,9 @@ pub fn pdf_from_jpegs(images: &[(Vec<u8>, u32, u32)]) -> Vec<u8> {
         image_obj.extend_from_slice(jpeg);
         image_obj.extend_from_slice(b"\nendstream");
         objects.push(image_obj);
+    }
+    if lines.iter().take(images.len()).any(|v| !v.is_empty()) {
+        objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
     }
     finish(&objects)
 }
