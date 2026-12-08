@@ -258,7 +258,12 @@ pub fn open(path: &Path) -> Result<Slide, String> {
             img_w: ini.intero(&s, "DIGITIZER_WIDTH")?,
             img_h: ini.intero(&s, "DIGITIZER_HEIGHT")?,
         };
-        if (i == 0 && sez.concat < 0) || (i > 0 && sez.concat <= 0) || sez.img_w <= 0 || sez.img_h <= 0 || sez.img_w > 1 << 16 || sez.img_h > 1 << 16 {
+        // La sovrapposizione tra due foto è una frazione di foto: un valore assurdo («-999990», «inf») fa un
+        // livello largo milioni di pixel, lento da leggere e con le foto fuori posto.
+        let sovrapposizione_ok = |ov: f64, lato: i64| ov.is_finite() && ov.abs() < lato as f64;
+        if (i == 0 && sez.concat < 0) || (i > 0 && sez.concat <= 0) || sez.img_w <= 0 || sez.img_h <= 0 || sez.img_w > 1 << 16 || sez.img_h > 1 << 16
+            || !sovrapposizione_ok(sez.overlap_x, sez.img_w) || !sovrapposizione_ok(sez.overlap_y, sez.img_h)
+        {
             return Err("Slidedat.ini: livello non valido".into());
         }
         sezioni.push(sez);
@@ -858,6 +863,33 @@ pub(crate) mod prove {
         assert!(copia_anonima(&src,&failed).is_err());
         assert!(!failed.exists() && !failed.with_extension("").exists());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn misure_assurde_nello_slidedat_non_passano() {
+        let d = std::env::temp_dir().join(format!("cedro-mrxs-assurde-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let p = mirax_finto(&d, 3, 3, 64, 48, 4);
+        let ini = d.join("finto").join("Slidedat.ini");
+        let buono = fs::read_to_string(&ini).unwrap();
+        // Una sovrapposizione negativa enorme (file rovinato): prima il livello diventava largo 3 milioni di
+        // pixel e la lettura durava decine di secondi.
+        for (da, a) in [("OVERLAP_X = 4", "OVERLAP_X = -999990"), ("OVERLAP_Y = 4", "OVERLAP_Y = inf"), ("OVERLAP_X = 4", "OVERLAP_X = NaN")] {
+            fs::write(&ini, buono.replacen(da, a, 1)).unwrap();
+            assert!(Slide::open(&p).is_err(), "{a}");
+        }
+        // Un pixel «infinito» o negativo: niente barra di scala sbagliata, solo nessuna misura.
+        for m in ["inf", "-0.25", "1e30", "NaN"] {
+            fs::write(&ini, buono.replace("MICROMETER_PER_PIXEL_X = 0.243", &format!("MICROMETER_PER_PIXEL_X = {m}"))).unwrap();
+            assert_eq!(Slide::open(&p).unwrap().mpp, None, "{m}");
+        }
+        fs::write(&ini, buono.replace("OBJECTIVE_MAGNIFICATION = 20", "OBJECTIVE_MAGNIFICATION = 1e39")).unwrap();
+        assert_eq!(Slide::open(&p).unwrap().magnification, None);
+        fs::write(&ini, &buono).unwrap();
+        let s = Slide::open(&p).unwrap();
+        assert_eq!((s.mpp, s.magnification), (Some(0.243), Some(20.0)));
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -2548,6 +2548,24 @@ fn slide_extras(
     })
 }
 
+/// Scrive un file intero senza lasciarlo mai a metà: prima un file a parte nella stessa cartella, scritto
+/// davvero sul disco, poi lo scambio. Se il PC si spegne o il disco è pieno, resta il file di prima.
+pub(crate) fn scrivi_sicuro(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let nome = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = dir.join(format!(".{nome}.{}-{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let scritto = fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(bytes)?;
+        f.sync_all()
+    });
+    scritto.and_then(|()| fs::rename(&tmp, path)).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })
+}
+
 pub fn config_dir() -> PathBuf {
     // Versione portable: tutto accanto a cedro.exe, niente nel profilo di Windows.
     if let Some(data) = crate::portable::data_root() {
@@ -3231,6 +3249,24 @@ BT /F2 16 Tf 50 750 Td (Spese correnti) Tj ET BT /F1 10 Tf 50 630 Td (Contributi
         assert_eq!(out.path, old);
         assert!(fs::read(&old).unwrap().starts_with(&[0xFF, 0xD8]));
         assert_eq!(names(), vec!["clip.jpg", "clip.png"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scrivi_sicuro_sostituisce_senza_lasciare_pezzi() {
+        // Cartella e nome con spazi e accenti, come «Documenti di Niccolò» su Windows.
+        let dir = std::env::temp_dir().join(format!("cedro scrivi però {}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("lavori città.txt");
+        scrivi_sicuro(&p, b"prima").unwrap();
+        scrivi_sicuro(&p, b"dopo, piu lungo").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"dopo, piu lungo");
+        // Niente file temporanei rimasti accanto.
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        // Se non si può scrivere, il file di prima resta com'era.
+        assert!(scrivi_sicuro(&dir.join("non c'è").join("x.txt"), b"x").is_err());
+        assert_eq!(fs::read(&p).unwrap(), b"dopo, piu lungo");
         let _ = fs::remove_dir_all(&dir);
     }
 
