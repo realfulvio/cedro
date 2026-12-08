@@ -83,7 +83,7 @@ pub(super) fn citometria(path: &Path, dir: &Path, opts: &Options) -> CedroResult
 /// Una corsa Sanger: FASTA, FASTQ, il cromatogramma in PDF, il riassunto in testo e la qualità in Excel.
 pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<Output> {
     let sc = &opts.sequenze;
-    if !(sc.fasta || sc.fastq || sc.pdf || sc.testo || sc.excel) {
+    if !(sc.fasta || sc.fastq || sc.pdf || sc.testo || sc.excel || sc.png) {
         return Err(err("scegli almeno un'uscita"));
     }
     let b = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
@@ -103,6 +103,7 @@ pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
     let pd = if sc.pdf { Some(reserve(dir, &format!("{base}_cromatogramma"), "pdf")?) } else { None };
     let tx = if sc.testo { Some(reserve(dir, &format!("{base}_sequenza"), "txt")?) } else { None };
     let xl = if sc.excel { Some(reserve(dir, &base, "xlsx")?) } else { None };
+    let pn = if sc.png { Some(reserve(dir, &format!("{base}_cromatogramma"), "png")?) } else { None };
     let sha = impronta(&b);
     let nome = nome_file(path);
     let mut scritti: Vec<PathBuf> = Vec::new();
@@ -142,6 +143,11 @@ pub(super) fn sequenze(path: &Path, dir: &Path, opts: &Options) -> CedroResult<O
         crate::sequenze::uscite::excel(&s, sc, p, &nome, &sha).map_err(err)?;
         scritti.push(p.clone());
         parti.push("Excel");
+    }
+    if let Some(p) = &pn {
+        write_bytes(p, &crate::sequenze::uscite::png(&s, sc, &nome).map_err(err)?)?;
+        scritti.push(p.clone());
+        parti.push("PNG");
     }
     let Some(primo) = scritti.first().cloned() else { return Err(err(note.first().map(|n| n.testo.clone()).unwrap_or_else(|| "niente da scrivere".into()))) };
     let (p, _) = crate::sequenze::prepara(&s, sc);

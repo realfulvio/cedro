@@ -153,6 +153,8 @@ pub fn icona_kind(k: Kind) -> &'static str {
         Kind::Audio => ic::AUDIO,
         Kind::Video => ic::VIDEO,
         Kind::Archive => I_ZIP,
+        Kind::Citometria => super::banco::ICO_CITO,
+        Kind::Sequenza => super::banco::ICO_SEQ,
         Kind::Other => ic::FILE,
     }
 }
@@ -179,6 +181,8 @@ fn plurale(k: Kind, n: usize) -> String {
         Kind::Audio => ("audio", "audio"),
         Kind::Video => ("video", "video"),
         Kind::Archive => ("archivio", "archivi"),
+        Kind::Citometria => ("file di citometria", "file di citometria"),
+        Kind::Sequenza => ("sequenza", "sequenze"),
         Kind::Other => ("file", "file"),
     };
     format!("{n} {}", if n == 1 { uno } else { molti })
@@ -566,6 +570,8 @@ impl App {
             }
             CasaAz::Guida => { self.casa.guida = true; self.sopra = None; },
             CasaAz::Nav(i) => {
+                // La barra in basso porta via dal banco: non torna fuori da sé dopo i Lavori.
+                self.banco = None;
                 self.sett.da = false;
                 self.casa_aperta = true;
                 self.labs.caso_aperto=false;

@@ -145,6 +145,17 @@ pub fn pdf(s: &Sanger, sc: &Scelte, nome_file: &str) -> Result<Vec<u8>, String> 
     super::grafico::pdf(&corsa, taglio, &titolo, &info_pdf(s, nome_file, sc))
 }
 
+/// Il cromatogramma in PNG: la prima pagina del PDF (le prime 400 basi), col doppio dei punti.
+pub fn png(s: &Sanger, sc: &Scelte, nome_file: &str) -> Result<Vec<u8>, String> {
+    let n = s.len();
+    let (a, b) = if s.ha_qualita { s.taglio(SOGLIA_Q20) } else { (0, n) };
+    let (corsa, taglio) = if sc.inverso { (s.complemento_inverso(), (n - b, n - a)) } else { (s.clone(), (a, b)) };
+    let titolo = if s.campione.trim().is_empty() { nome_file.to_string() } else { s.campione.trim().to_string() };
+    let pagine = super::grafico::pagine_svg(&corsa, taglio, &titolo, &info_pdf(s, nome_file, sc));
+    let prima = pagine.first().ok_or_else(|| crate::i18n::tr_string("il file non ha basi lette"))?;
+    crate::citometria::grafico::png_da_svg(prima)
+}
+
 /// L'Excel: la corsa (riassunto) e una riga per base con qualità e segnali.
 pub fn excel(s: &Sanger, sc: &Scelte, out: &Path, nome_file: &str, sha: &str) -> Result<(), String> {
     let x = |r: Result<&mut rust_xlsxwriter::Worksheet, rust_xlsxwriter::XlsxError>| r.map(|_| ()).map_err(|x| x.to_string());
@@ -275,5 +286,12 @@ mod prove {
         let p = pdf(&s, &sc, "a.ab1").unwrap();
         assert!(p.starts_with(b"%PDF"));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn png_della_traccia() {
+        // Il PNG del cromatogramma che il telefono salva dal banco: la prima pagina del PDF.
+        let b = png(&finta(), &Scelte::default(), "a.ab1").unwrap();
+        assert!(b.starts_with(b"\x89PNG"));
     }
 }

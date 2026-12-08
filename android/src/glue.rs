@@ -351,7 +351,7 @@ fn scegli(app: &AndroidApp, sorgente: Sorgente) -> Result<(), String> {
         let (tipo, altri): (&str, &[&str]) = match sorgente {
             Sorgente::Foto => ("image/*", &[]),
             Sorgente::Audio => ("audio/*", &[]),
-            Sorgente::Altri | Sorgente::Link => ("*/*", &[]),
+            Sorgente::Altri | Sorgente::Link | Sorgente::Banco => ("*/*", &[]),
             Sorgente::PdfAltri | Sorgente::EdPdf => ("application/pdf", &[]),
             Sorgente::EdImmagini => ("image/*", &[]),
             Sorgente::Coda | Sorgente::Cartella | Sorgente::Firmati | Sorgente::Originale => ("*/*", &[]),
@@ -1525,6 +1525,11 @@ fn carica_file(ui: &mut App, c: &Consegne, cartella: &Path, path: PathBuf, nome:
         return;
     }
     let kind = tipo_di(&path);
+    // Citometria e sequenze si guardano nel banco di Cedro 4 Labs, non nella ruota.
+    if matches!(kind, cedro::Kind::Citometria | cedro::Kind::Sequenza) && ui.apri_banco(path.clone(), nome.clone()) {
+        ricarica_recenti(cartella.to_path_buf(), c);
+        return;
+    }
     if matches!(kind,cedro::Kind::Audio|cedro::Kind::Video) { prepara_onda(c,path.clone()); }
     ui.imposta_file(file_di(&path, nome.clone()), kind, da_condivisione);
     if crate::labs::laboratorio(&path) && kind==cedro::Kind::Image {
@@ -1919,6 +1924,12 @@ fn android_main(app: AndroidApp) {
                                 eff = ui.editor_pizzico((x, y), (b.x() / scala, b.y() / scala), false);
                             } else if ui.editor_aperto() && matches!(m.action(), MotionAction::PointerUp) {
                                 eff = ui.editor_pizzico((x, y), (x, y), true);
+                            } else if ui.banco_due_dita() && m.pointer_count() >= 2 && matches!(m.action(), MotionAction::Move | MotionAction::PointerDown) {
+                                // Nel banco due dita allargano il cromatogramma.
+                                let b = m.pointer_at_index(1);
+                                eff = ui.banco_pizzico((x, y), (b.x() / scala, b.y() / scala), false);
+                            } else if ui.banco_due_dita() && matches!(m.action(), MotionAction::PointerUp) {
+                                eff = ui.banco_pizzico((x, y), (x, y), true);
                             } else { match m.action() {
                                 MotionAction::Down => eff = ui.tocca_giu(x, y),
                                 MotionAction::Move => eff = ui.tocca_muovi(x, y),
@@ -2256,6 +2267,16 @@ fn android_main(app: AndroidApp) {
                 }
                 Some(Ok(v)) if sorgente == Sorgente::Originale => {
                     let _=v;
+                    sporco = true;
+                }
+                Some(Ok(v)) if sorgente == Sorgente::Banco => {
+                    // Il banco aspettava un FCS o un AB1: si apre nella sua schermata.
+                    if let Some(c) = v.into_iter().next() {
+                        log::info!("banco: scelto {} ({})", c.nome, c.path.display());
+                        if !ui.apri_banco(c.path.clone(), c.nome.clone()) {
+                            carica_file(&mut ui, &consegne, &cartella, c.path, c.nome, false);
+                        }
+                    }
                     sporco = true;
                 }
                 Some(Ok(v)) if sorgente == Sorgente::PdfAltri => {

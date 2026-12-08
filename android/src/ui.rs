@@ -27,6 +27,7 @@ mod web;
 pub mod firma;
 mod m3;
 pub mod labs;
+pub mod banco;
 
 /// Quante attività ha questa build (la Firma digitale è l'ultima).
 pub fn attivita_n() -> usize {
@@ -153,6 +154,8 @@ pub enum Sorgente {
     EdImmagini,
     /// PDF per l'editor PDF (Unisci, Inserisci pagine da PDF).
     EdPdf,
+    /// Un file per il banco di Cedro 4 Labs (FCS, AB1, SCF).
+    Banco,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -216,6 +219,8 @@ pub enum Azione {
     Ed(editor::EdAz),
     /// I dati degli strumenti di laboratorio.
     Strum(strumenti::StrAz),
+    /// Cedro 4 Labs «da banco»: le otto tessere e le loro schermate.
+    Banco(banco::BanAz),
     /// Ferma il tocco senza compiere azioni.
     Niente,
 }
@@ -424,6 +429,8 @@ fn nome_tipo(kind: Kind) -> &'static str {
         Kind::Video => "Video",
         Kind::Doc => "Documento",
         Kind::Archive => "Archivio",
+        Kind::Citometria => "Citometria",
+        Kind::Sequenza => "Sequenza",
         Kind::Other => "File",
     }
 }
@@ -640,6 +647,8 @@ pub struct App {
     pub editor: Option<Box<editor::Editor>>,
     /// I dati degli strumenti di laboratorio: uscite, ruoli dei pozzetti, esiti.
     pub strum: strumenti::Strum,
+    /// Cedro 4 Labs «da banco», a tutto schermo sopra la finestra principale.
+    pub banco: Option<Box<banco::Banco>>,
 }
 
 /// Le lingue tra cui scegliere: chiave nel file, nome (quelli delle lingue non si traducono).
@@ -718,6 +727,7 @@ impl App {
             sopra: None,
             pdf_pagine: std::collections::HashMap::new(),
             editor: None,
+            banco: None,
             strum: strumenti::Strum::default(),
         }
     }
@@ -974,6 +984,11 @@ impl App {
         if self.editor.is_some() {
             return self.editor_giu(x, y);
         }
+        if self.banco_visibile() && !self.labs.caso_aperto && self.banco_giu(x, y) {
+            self.premuto = None;
+            self.trascina = None;
+            return Effetto::Ridisegna;
+        }
         if self.strum.pagina.is_some() && self.trova(x, y) == Some(Azione::Strum(strumenti::StrAz::Piastra)) && self.strum_giu(x, y) {
             self.premuto = None;
             return Effetto::Ridisegna;
@@ -1011,6 +1026,9 @@ impl App {
             return self.editor_muovi(x, y);
         }
         if self.strum_muovi(x, y) {
+            return Effetto::Ridisegna;
+        }
+        if self.banco_visibile() && self.banco_muovi(x, y) {
             return Effetto::Ridisegna;
         }
         if self.muovi_onda(x) {return Effetto::Ridisegna;}
@@ -1055,7 +1073,7 @@ impl App {
             return Effetto::Niente;
         }
         if let Some((y0, s0, mosso)) = self.trascina {
-            let pagina = (self.firma.viewer.is_some() || self.pdf.pagina.is_some() && !self.pdf.protetto || self.opzioni.is_some() || self.casa_aperta && self.casa.elenco.is_none()) && !self.scelta_file;
+            let pagina = (self.banco_visibile() || self.firma.viewer.is_some() || self.pdf.pagina.is_some() && !self.pdf.protetto || self.opzioni.is_some() || self.casa_aperta && self.casa.elenco.is_none()) && !self.scelta_file;
             if (mosso || (y - y0).abs() > 10.0) && (pagina || matches!(self.scheda, Scheda::Lavori | Scheda::Info | Scheda::Aspetto) && !self.foglio && !self.scelta_file) {
                 self.scorri = (s0 - (y - y0)).clamp(0.0, self.scorri_max);
                 self.trascina = Some((y0, s0, true));
@@ -1073,6 +1091,11 @@ impl App {
         }
         if self.strum_su() {
             self.premuto = None;
+            return Effetto::Ridisegna;
+        }
+        if self.banco_visibile() && self.banco_su() {
+            self.premuto = None;
+            self.trascina = None;
             return Effetto::Ridisegna;
         }
         if let Some(e)=self.fine_onda(x){self.premuto=None;self.trascina=None;self.trascina_x=None;return e;}
@@ -1136,6 +1159,9 @@ impl App {
             return true;
         }
         if self.labs.caso_aperto {self.labs.caso_aperto=false;self.scorri=0.0;return true;}
+        if self.banco_visibile() && self.indietro_banco() {
+            return true;
+        }
         if self.firma.viewer.is_some() {
             self.azione_firma(firma::FirmaAz::Chiudi);
             return true;
@@ -1248,6 +1274,7 @@ impl App {
         match a {
             Azione::Ed(az) => self.azione_editor(az),
             Azione::Strum(az) => self.azione_strum(az),
+            Azione::Banco(az) => self.azione_banco(az),
             Azione::Imp(az) => self.azione_imp(az),
             Azione::Pdf(az) => self.azione_pdf(az),
             Azione::Riv(az) => self.azione_rivedi(az),
@@ -1439,6 +1466,10 @@ impl App {
 
     fn disegna_frame(&mut self, p: &mut Painter, w: f32, h: f32) {
         self.ora = Instant::now();
+        // Lavori o Impostazioni aperti dal banco e poi chiusi: il banco torna com'era.
+        if self.banco.as_ref().is_some_and(|b| b.nascosto) && self.casa_aperta && self.sopra.is_none() && !self.labs.caso_aperto {
+            self.torna_al_banco();
+        }
         self.anim.inizio();
         self.colpi.clear();
         self.fasce.clear();
@@ -1454,6 +1485,8 @@ impl App {
             self.pagina_ruoli(p, w, h);
         } else if self.labs.caso_aperto {
             self.pagina_caso(p,w,h);
+        } else if self.banco_visibile() {
+            self.pagina_banco(p, w, h);
         } else if self.scelta_file {
             self.pagina_scelta(p, w, h);
         } else if self.firma.viewer.is_some() {

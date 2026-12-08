@@ -377,7 +377,7 @@ impl App {
         let Some(e) = self.editor.as_mut() else { return Effetto::Niente };
         // I comandi che scelgono file: prima il selettore di Android, poi il comando con i file scelti.
         let scegli = match &a {
-            EdAct::PickImage => Some(Sorgente::EdImmagini),
+            EdAct::PickImage | EdAct::ReplaceImage => Some(Sorgente::EdImmagini),
             EdAct::MergePick => Some(Sorgente::EdPdf),
             EdAct::InsertGo => match e.ed().map(|ed| ed.pr.ins_what) {
                 Some(1) => Some(Sorgente::EdPdf),

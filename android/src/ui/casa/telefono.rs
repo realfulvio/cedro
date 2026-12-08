@@ -24,6 +24,7 @@ const ICO_TRASH: &str = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
 const ICO_PASTE: &str = "M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M9 12h6M9 16h4";
 const ICO_FOLDER: &str = "M3 6h6l2 2h10v11H3z";
 const ICO_LAB: &str = "M9 3h6M10 3v7L4 20h16l-6-10V3M8 15h8";
+const ICO_AVANTI: &str = "M9 6l6 6-6 6";
 /// Laboratorio: verde acqua, come il segno di Cedro 4 Labs.
 const LAB_C: Rgb = (0x13, 0x8F, 0x80);
 const LAB_CB: Rgb = (0x5B, 0xD6, 0xC2);
@@ -195,20 +196,34 @@ impl App {
             let _ = cb;
         }
         y += 3.0 * th + 2.0 * GAP + GAP;
-        // Laboratorio: vetrini, DICOM, casi e campioni, a tutta larghezza sotto le sei tessere.
+        // Cedro 4 Labs: il banco di laboratorio, a tutta larghezza sotto le sei tessere (col bollino «Nuovo»).
         {
-            let lh = 64.0;
-            p.shadow_pieno(x, y, cw, lh, 15.0, 8.0, 0.3, 6.0);
-            gradiente(p, x, y, cw, lh, 15.0, LAB_C, LAB_CB);
-            p.rrect_line(x, y, cw, lh, 15.0, BIANCO, 1.0, 0.22, None);
-            p.icon(ICO_LAB, x + 14.0, y + (lh - 28.0) / 2.0, 28.0, BIANCO);
-            p.text("Laboratorio", x + 54.0, y + 9.0, cw - 66.0, 24.0, 16.5, Weight::Bold, BIANCO, Align::Left);
-            p.text("Vetrini, DICOM, casi e campioni", x + 54.0, y + 33.0, cw - 66.0, 20.0, 11.5, Weight::Semibold, BIANCO, Align::Left);
-            if self.premuto == Some(Azione::Casa(CasaAz::Nav(6))) {
-                p.rrect_a(x, y, cw, lh, 15.0, BIANCO, 0.16);
+            let lh = 78.0;
+            let ty = y + 7.0;
+            let az = Azione::Banco(super::super::banco::BanAz::Apri);
+            p.shadow_pieno(x, ty, cw, lh, 17.0, 10.0, 0.34, 8.0);
+            gradiente(p, x, ty, cw, lh, 17.0, LAB_C, LAB_CB);
+            p.rrect_line(x, ty, cw, lh, 17.0, BIANCO, 1.0, 0.18, None);
+            // La piastrella dell'icona, chiara sul colore.
+            let (ix, iy) = (x + 13.0, ty + (lh - 46.0) / 2.0);
+            p.rrect_a(ix, iy, 46.0, 46.0, 14.0, BIANCO, 0.17);
+            p.rrect_line(ix, iy, 46.0, 46.0, 14.0, BIANCO, 1.0, 0.33, None);
+            p.icon(ICO_LAB, ix + 10.0, iy + 10.0, 26.0, BIANCO);
+            let tx = ix + 46.0 + 12.0;
+            let tw = cw - (tx - x) - 34.0;
+            p.text("Cedro 4 Labs", tx, ty + 8.0, tw, 26.0, 19.0, Weight::Bold, BIANCO, Align::Left);
+            p.text_wrap("Il banco di laboratorio: vetrini, dati, referti dettati, foto di gel", tx, ty + 35.0, tw, 12.5, Weight::Semibold, BIANCO, 16.0, 2);
+            p.icon(ICO_AVANTI, x + cw - 28.0, ty + (lh - 18.0) / 2.0, 18.0, BIANCO);
+            // Il bollino giallo «Nuovo», a cavallo del bordo in alto a destra.
+            let bw = p.measure("NUOVO", 10.0, Weight::Bold) + 13.0;
+            let (bx, by) = (x + cw - 10.0 - bw, ty - 7.0);
+            gradiente(p, bx, by, bw, 17.0, 6.0, (0xFF, 0xD9, 0x78), (0xE3, 0xA5, 0x1F));
+            p.text("NUOVO", bx, by, bw, 17.0, 10.0, Weight::Bold, (0x3B, 0x26, 0x00), Align::Center);
+            if self.premuto == Some(az) {
+                p.rrect_a(x, ty, cw, lh, 17.0, BIANCO, 0.16);
             }
-            self.colpo((x, y, cw, lh), Azione::Casa(CasaAz::Nav(6)), vista);
-            y += lh + 14.0;
+            self.colpo((x, ty, cw, lh), az, vista);
+            y += 7.0 + lh + 14.0;
         }
         // La riga del link: apre Video, dove si incolla e si scarica.
         let (cv, cvb) = page_colors(Lab::Video);
@@ -958,7 +973,7 @@ mod tests {
         }
     }
 
-    /// Sei attività in barra, Laboratorio a tutta larghezza in Inizio, bersagli di almeno 48 punti.
+    /// Sei attività in barra, Cedro 4 Labs a tutta larghezza in Inizio (apre il banco), bersagli di almeno 48 punti.
     #[test]
     fn barra_a_sei_attivita_e_laboratorio_in_inizio() {
         let mut cache = GlyphCache::new();
@@ -974,8 +989,17 @@ mod tests {
                     assert!(r.2 >= 48.0 && r.3 >= 48.0);
                 }
             }
-            let lab = a.colpi.iter().find(|(_, az)| *az == Azione::Casa(CasaAz::Nav(6)));
-            assert!(lab.is_some(), "tessera Laboratorio assente in Inizio");
+            use crate::ui::banco::BanAz;
+            let lab = a.colpi.iter().find(|(_, az)| *az == Azione::Banco(BanAz::Apri));
+            assert!(lab.is_some(), "tessera Cedro 4 Labs assente in Inizio");
+            // Il banco: otto tessere, poi si torna a Inizio con Indietro.
+            a.vista_banco(BanAz::Apri);
+            frame(&mut a, w, h, &mut cache);
+            let tessere = a.colpi.iter().filter(|(_, az)| matches!(az, Azione::Banco(BanAz::Tessera(_)))).count();
+            assert_eq!(tessere, 8, "il banco ha otto tessere");
+            assert!(a.indietro());
+            assert!(!a.banco_visibile());
+            frame(&mut a, w, h, &mut cache);
             assert!(a.colpi.iter().any(|(_, az)| *az == Azione::Casa(CasaAz::Lavori)) && a.colpi.iter().any(|(_, az)| *az == Azione::Casa(CasaAz::Impostazioni)));
             a.vista_nav(6);
             assert!(a.casa.laboratorio);
