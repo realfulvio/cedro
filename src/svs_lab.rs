@@ -77,6 +77,31 @@ fn scrivi_a(f: &mut File, pos: u64, b: &[u8]) -> Result<(), String> {
     f.write_all(b).map_err(|e| e.to_string())
 }
 
+/// Quanti byte da `pos` si possono riscrivere restando dentro un file lungo `fine`: si cancellano i pixel
+/// che ci sono, il file non si allunga mai. Con un indirizzo o una misura rovinati (0xFFFFFFFF per
+/// tessera) la copia anonima cresceva di GB di zeri fino a riempire il disco.
+pub(crate) fn dentro_il_file(pos: u64, n: u64, fine: u64) -> u64 {
+    if pos >= fine {
+        0
+    } else {
+        n.min(fine - pos)
+    }
+}
+
+/// Azzera `n` byte da `pos`, solo dentro il file.
+fn azzera(f: &mut File, pos: u64, n: u64, fine: u64) -> Result<(), String> {
+    let mut resto = dentro_il_file(pos, n, fine);
+    let zeri = vec![0u8; resto.min(1 << 20) as usize];
+    let mut pos = pos;
+    while resto > 0 {
+        let k = resto.min(zeri.len() as u64);
+        scrivi_a(f, pos, &zeri[..k as usize])?;
+        pos += k;
+        resto -= k;
+    }
+    Ok(())
+}
+
 fn misura_tipo(tipo: u16) -> u64 {
     match tipo {
         1 | 2 | 6 | 7 => 1,
@@ -120,7 +145,8 @@ fn pagine(f: &mut File) -> Result<(Tiff, Vec<Pagina>), String> {
             let tipo = t.u16(&e[2..4]);
             let cnt = if big { t.u64(&e[4..12]) } else { t.u32(&e[4..8]) as u64 };
             let campo = pos + dim_n as u64 + i as u64 * dim_voce + if big { 12 } else { 8 };
-            let dentro = misura_tipo(tipo) * cnt <= dim_off as u64;
+            // Un conteggio assurdo (fino a 2^64 nei BigTIFF) non deve sforare: il valore sta comunque fuori.
+            let dentro = misura_tipo(tipo).saturating_mul(cnt) <= dim_off as u64;
             let pos_valore = if dentro { campo } else { t.off(&e[if big { 12 } else { 8 }..]) };
             voci.push(Voce { tag, tipo, n: cnt, pos_valore });
         }
@@ -140,9 +166,12 @@ fn interi(f: &mut File, t: &Tiff, v: &Voce) -> Result<Vec<u64>, String> {
     Ok((0..v.n as usize)
         .map(|i| {
             let s = &b[i * m as usize..];
-            match v.tipo {
-                3 => t.u16(s) as u64,
-                16 | 18 => t.u64(s),
+            // Si legge quanto è grande il tipo: un elenco di indirizzi scritto a byte (file rovinato)
+            // non deve far leggere 4 byte dove ce n'è uno.
+            match (v.tipo, m) {
+                (_, 1) => s[0] as u64,
+                (_, 2) => t.u16(s) as u64,
+                (16 | 18, _) => t.u64(s),
                 _ => t.u32(s) as u64,
             }
         })
@@ -207,15 +236,9 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
             let cnt = p.voci.iter().find(|v| v.tag == 279 || v.tag == 325);
             if let (Some(o), Some(c)) = (off, cnt) {
                 let (o, c) = (interi(&mut f, &t, o)?, interi(&mut f, &t, c)?);
+                let fine = f.metadata().map_err(|e| e.to_string())?.len();
                 for (o, c) in o.iter().zip(&c) {
-                    let mut resto = *c;
-                    let mut pos = *o;
-                    while resto > 0 {
-                        let n = resto.min(1 << 20);
-                        scrivi_a(&mut f, pos, &vec![0u8; n as usize])?;
-                        pos += n;
-                        resto -= n;
-                    }
+                    azzera(&mut f, *o, *c, fine)?;
                 }
             }
             via.push(i);
@@ -286,10 +309,15 @@ pub(crate) fn sbianca_pagine(path: &Path, pagine: &[usize]) -> Result<Vec<&'stat
             if let (Some(o), Some(c)) = (off, cnt) {
                 let (o, c) = (interi(&mut f, &t, o)?, interi(&mut f, &t, c)?);
                 let una_striscia = o.len() == 1;
+                let fine = f.metadata().map_err(|e| e.to_string())?.len();
                 for (o, c) in o.iter().zip(&c) {
-                    let mut dati = if una_striscia && !bianco.is_empty() && bianco.len() as u64 <= *c { bianco.clone() } else { Vec::new() };
+                    let c = dentro_il_file(*o, *c, fine);
+                    if c == 0 {
+                        continue;
+                    }
+                    let mut dati = if una_striscia && !bianco.is_empty() && bianco.len() as u64 <= c { bianco.clone() } else { Vec::new() };
                     let riempi = if compressione == 1 { 255 } else { 0 };
-                    dati.resize((*c).min(1 << 28) as usize, riempi);
+                    dati.resize(c.min(1 << 28) as usize, riempi);
                     scrivi_a(&mut f, *o, &dati)?;
                 }
             }
@@ -1111,6 +1139,64 @@ mod prove_revisione {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// Le pagine dell'etichetta e della foto (senza tessere) di un SVS di prova: (pagina, indice della voce, voce).
+    fn voci_extra(path: &Path, tag: u16) -> Vec<(u64, usize, u16, u64, u64)> {
+        let mut f = File::open(path).unwrap();
+        let (_, pag) = pagine(&mut f).unwrap();
+        let mut out = Vec::new();
+        for p in pag.iter().skip(1).filter(|p| !p.voci.iter().any(|v| v.tag == 322)) {
+            if let Some(i) = p.voci.iter().position(|v| v.tag == tag) {
+                let v = &p.voci[i];
+                out.push((p.indirizzo, i, v.tipo, v.n, v.pos_valore));
+            }
+        }
+        out
+    }
+
+    /// La copia anonima di un SVS con la misura dei pixel dell'etichetta rovinata (0xFFFFFFFF): prima
+    /// si scrivevano 4 GB di zeri per striscia, la copia cresceva fino a riempire il disco.
+    #[test]
+    fn copia_anonima_con_misure_rovinate_non_cresce() {
+        let d = cartella("misure-rovinate");
+        let src = d.join("rovinato.svs");
+        fs::copy(fixture("cmu1-pezzo.svs"), &src).unwrap();
+        let mut b = fs::read(&src).unwrap();
+        let voci = voci_extra(&src, 279);
+        assert!(!voci.is_empty(), "il vetrino di prova ha etichetta o foto");
+        for (_, _, tipo, n, pos) in voci {
+            let m = misura_tipo(tipo);
+            for k in 0..n {
+                let a = (pos + k * m) as usize;
+                b[a..a + m as usize].fill(0xFF);
+            }
+        }
+        fs::write(&src, &b).unwrap();
+        let out = d.join("anonimo.svs");
+        let _ = copia_anonima(&src, &out);
+        let dopo = fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
+        assert!(dopo <= b.len() as u64, "la copia è cresciuta: {dopo} byte contro {}", b.len());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// Gli indirizzi delle strisce scritti col tipo BYTE (file rovinato): si leggevano 4 byte dove ce n'era
+    /// uno e la copia anonima si fermava con un panic.
+    #[test]
+    fn indirizzi_a_byte_non_fanno_cadere() {
+        let d = cartella("indirizzi-byte");
+        let src = d.join("rovinato.svs");
+        fs::copy(fixture("cmu1-pezzo.svs"), &src).unwrap();
+        let mut b = fs::read(&src).unwrap();
+        for (indirizzo, i, _, _, _) in voci_extra(&src, 273) {
+            // TIFF classico: 2 byte di conteggio, voci da 12 byte, il tipo dopo il tag.
+            let tipo = indirizzo as usize + 2 + i * 12 + 2;
+            b[tipo..tipo + 2].copy_from_slice(&1u16.to_le_bytes());
+        }
+        fs::write(&src, &b).unwrap();
+        let r = std::panic::catch_unwind(|| copia_anonima(&src, &d.join("anonimo.svs")));
+        assert!(r.is_ok(), "la copia anonima è caduta");
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
