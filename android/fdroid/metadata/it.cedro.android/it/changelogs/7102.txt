@@ -1,2 +1,2 @@
 - Foto per il quaderno: dopo lo scatto la foto compare subito, senza toccare lo schermo; una foto rovinata dà un errore.
-- Cedro 4 Labs: i file lunghi da leggere si aprono da soli appena pronti.
+- Cedro 4 Labs: i file lunghi da leggere si aprono da soli; vetrini più fluidi; copia anonima, elettroforesi e playlist rovinate non bloccano più.
