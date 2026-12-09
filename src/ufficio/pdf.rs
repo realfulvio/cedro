@@ -16,6 +16,8 @@ pub struct Opzioni {
     pub bookmarks: bool,
     pub pdfa: bool,
     pub links: bool,
+    /// Flate sui flussi (spento solo per l'anteprima in memoria).
+    pub comprimi: bool,
 }
 
 /// Come un font entra nel PDF.
@@ -208,7 +210,7 @@ pub fn scrivi(doc: &Stampato, o: &Opzioni) -> Result<Vec<u8>, String> {
             }
         }
         let (page_id, content_id) = page_ids[i];
-        b.set(content_id, stream("", ops.as_bytes(), true));
+        b.set(content_id, stream("", ops.as_bytes(), o.comprimi));
         let xobjects = if used_images.is_empty() {
             String::new()
         } else {
@@ -248,7 +250,7 @@ pub fn scrivi(doc: &Stampato, o: &Opzioni) -> Result<Vec<u8>, String> {
             img.px.1,
             if img.gray { "/DeviceGray" } else { "/DeviceRGB" }
         );
-        b.set(*id, if img.jpeg { stream(&format!("{dict} /Filter /DCTDecode"), &img.data, false) } else { stream(&dict, &img.data, true) });
+        b.set(*id, if img.jpeg { stream(&format!("{dict} /Filter /DCTDecode"), &img.data, false) } else { stream(&dict, &img.data, o.comprimi) });
     }
 
     // font
@@ -479,7 +481,7 @@ mod tests {
     #[test]
     fn subset_fonts_text_links_and_bookmarks() {
         let doc = sample();
-        let pdf = scrivi(&doc, &Opzioni { embed: true, bookmarks: true, pdfa: false, links: true }).unwrap();
+        let pdf = scrivi(&doc, &Opzioni { embed: true, bookmarks: true, pdfa: false, links: true, comprimi: true }).unwrap();
         let has = |n: &[u8]| pdf.windows(n.len()).any(|w| w == n);
         assert!(has(b"/FontFile2") && has(b"/ToUnicode") && has(b"/Subtype /Link") && has(b"/URI"));
         let d = lopdf::Document::load_mem(&pdf).unwrap();
@@ -501,11 +503,21 @@ mod tests {
     #[test]
     fn without_embedding_the_fonts_are_named_and_pdfa_embeds_anyway() {
         let doc = sample();
-        let pdf = scrivi(&doc, &Opzioni { embed: false, bookmarks: false, pdfa: false, links: false }).unwrap();
+        let pdf = scrivi(&doc, &Opzioni { embed: false, bookmarks: false, pdfa: false, links: false, comprimi: true }).unwrap();
         let has = |p: &[u8], n: &[u8]| p.windows(n.len()).any(|w| w == n);
         assert!(!has(&pdf, b"/FontFile2") && has(&pdf, b"/WinAnsiEncoding") && !has(&pdf, b"/Annots"));
         assert!(lopdf::Document::load_mem(&pdf).unwrap().extract_text(&[1]).unwrap().contains("città"));
-        let pdfa = scrivi(&doc, &Opzioni { embed: false, bookmarks: true, pdfa: true, links: true }).unwrap();
+        let pdfa = scrivi(&doc, &Opzioni { embed: false, bookmarks: true, pdfa: true, links: true, comprimi: true }).unwrap();
         assert!(has(&pdfa, b"/FontFile2") && has(&pdfa, b"GTS_PDFA1") && has(&pdfa, b"/F 4"));
+    }
+
+    #[test]
+    fn senza_compressione_per_l_anteprima_si_legge_uguale() {
+        let doc = sample();
+        let pdf = scrivi(&doc, &Opzioni { embed: false, bookmarks: false, pdfa: false, links: true, comprimi: false }).unwrap();
+        let d = lopdf::Document::load_mem(&pdf).unwrap();
+        assert_eq!(d.get_pages().len(), 2);
+        assert!(d.extract_text(&[1]).unwrap().contains("Delibera è già città"));
+        assert!(!pdf.windows(12).any(|w| w == b"/FlateDecode"));
     }
 }

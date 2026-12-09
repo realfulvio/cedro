@@ -817,7 +817,7 @@ mod tests {
         assert!(!all.contains("segreto"));
         assert!(all.contains(&format!("Pagina 2 di {}", doc.pages.len())), "{all}");
         assert_eq!(doc.pages[0].marks[0].title, "Spese");
-        let pdf = super::super::pdf::scrivi(&doc, &super::super::pdf::Opzioni { embed: true, bookmarks: true, pdfa: false, links: true }).unwrap();
+        let pdf = super::super::pdf::scrivi(&doc, &super::super::pdf::Opzioni { embed: true, bookmarks: true, pdfa: false, links: true, comprimi: true }).unwrap();
         assert!(lopdf::Document::load_mem(&pdf).unwrap().extract_text(&[1]).unwrap().contains("Importo"));
     }
 
