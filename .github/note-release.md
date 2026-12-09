@@ -11,11 +11,10 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-Versione di correzioni e di velocità, dopo un'altra prova con migliaia di file rovinati apposta (vetrini, dati degli strumenti Agilent, manifesti dei video, PDF).
+**La Guida è rifatta da zero.** Non è più una finestra a parte con pochi argomenti che girano da soli: è una pagina dentro Cedro, come le Impostazioni, con un capitolo per ogni funzione.
 
-- **Cedro 4 Labs, «Converti file» da Leggi sequenze o Citometria**: ora porta davvero alla conversione dei file in coda. Prima il clic non faceva niente.
-- **Vetrini più fluidi**: trascinare un vetrino grande ingrandito è da due a tre volte più fluido, e dopo uno zoom o un salto lo schermo si riempie in meno della metà del tempo (le tessere si leggono su più core).
-- **Copia anonima dei vetrini rovinati** (SVS e NDPI): un file con misure impossibili non scrive più gigabyte di zeri e non fa chiudere Cedro.
-- **Elettroforesi Agilent**: un file con un asse di valori assurdi non blocca più la finestra.
-- **Editor PDF, Pagine**: gli intervalli di pagine su PDF con migliaia di pagine non rallentano più il pannello.
-- **Video dal web e dettatura**: manifesti HLS/DASH con numeri enormi e un microfono che dichiara 0 Hz non mandano più in errore o in blocco.
+- **23 capitoli** in quattro gruppi: Per cominciare, Cedro, Cedro 4 Labs e Il resto. In Cedro 4 Labs i capitoli del laboratorio vengono per primi.
+- **Ogni capitolo** ha un pulsante «Apri…» che porta all'attività (o alla sezione giusta delle Impostazioni), un esempio animato, i passi numerati, i consigli, i tasti, i formati e le domande frequenti.
+- **Ricerca** in alto: scrivi «oscura», «fcs» o «sottotitoli» e restano solo i capitoli che c'entrano, con le parole evidenziate.
+- **F1 da ovunque** apre e chiude la Guida. Si apre anche dalla barra, dal menu dell'icona vicino all'orologio e con `cedro guida`.
+- In tutte e sei le lingue di Cedro.
