@@ -11,19 +11,11 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**Annulla e Ripeti si vedono, in tutto Cedro.**
+Versione di correzioni: Cedro è stato provato con migliaia di file rovinati apposta (vetrini, PDF, Office, audio e video, immagini).
 
-- **Due frecce in alto a destra** (in Labs prima di «Lavori»), in tutti i temi: grigie quando non c'è niente da annullare. Valgono per quello che hai davanti: Rivedi, gate della citometria, PDF › Pagine (girate, tolte, spostate) ed elenco dei file (un file tolto per sbaglio torna).
-- **Editor PDF › Modifica**: Annulla (Ctrl+Z), Ripeti (Ctrl+Y) e **Annulla tutto** come pulsanti con scritta; **← Torna al PDF** per uscire. Annulla tutto riporta il PDF com'era all'apertura in un passo solo.
-- **Ctrl+Z e Ctrl+Y anche dentro i campi di testo** di Cedro, a parole.
-- In Rivedi c'è anche il Ripeti.
-
-**Più solido con i file rovinati in Cedro 4 Labs.**
-
-- Un FCS o un CSV TapeStation con un valore infinito non fa più chiudere Cedro (l'asse del grafico cresceva senza fine).
-- Un file nuovo aperto dopo averne chiuso un altro non mostra più per un attimo il grafico di quello vecchio, e non fa più cadere Cedro.
-- AB1, FCS di testo, vetrini DICOM e download che dichiarano misure impossibili danno un errore invece di chiudere Cedro.
-- I video in streaming con playlist rovinate danno un errore invece di chiudere Cedro.
-- La citometria ridisegna più leggera i file con tanti eventi.
-
-**Dettatura dal vivo**: la ripassata della frase parte da «Nessuna» (resta il testo scritto mentre parli); si sceglie in Regola.
+- **Aggiornamento**: parte un solo download alla volta e si vede quanto manca, in MB. Prima un secondo clic su «Aggiorna» o «Controlla ora» poteva avviarne un altro. Un download interrotto a metà non viene più installato.
+- **Vetrini MRXS (3DHistech)**: un file con misure impossibili (sovrapposizione delle tessere, micron per pixel, ingrandimento) dà un errore o le ignora, invece di bloccare Cedro per molti secondi o mostrare misure assurde. Lo stesso per i micron per pixel e l'ingrandimento degli altri vetrini.
+- **Documenti Word .doc rovinati**: non fanno più chiudere Cedro e non riempiono più la memoria (un file poteva chiedere 8 GB).
+- **Documenti RTF**: una tabella con una cella senza bordo destro, o con bordi enormi, non sballa più il calcolo delle colonne.
+- **Salvataggi più sicuri**: i Lavori di Labs, il dettato (Word e testo, scelte e «Le mie parole») e i PDF dell'editor si scrivono prima a parte e poi sostituiscono il file: se il PC si spegne a metà il file di prima resta intero.
+- **Anteprima dei fogli di calcolo grandi** un po' più veloce (circa 8% su un Excel da 30.000 righe).
