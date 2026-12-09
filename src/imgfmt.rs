@@ -206,14 +206,21 @@ pub fn system_fonts() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
         .clone()
 }
 
+/// Gli stessi caratteri del sistema come li vuole usvg (dalla 0.51 un «risolutore»): uno solo per tutto il
+/// programma, perché il risolutore fa l'elenco dei caratteri la prima volta che serve e poi lo tiene.
+pub fn system_font_resolver() -> &'static resvg::usvg::FontdbResolver {
+    static R: std::sync::OnceLock<resvg::usvg::FontdbResolver> = std::sync::OnceLock::new();
+    R.get_or_init(|| resvg::usvg::FontdbResolver::new(system_fonts))
+}
+
 /// Un SVG disegnato su una tela trasparente: il lato lungo è `target_side`, o la misura del disegno
 /// portata ad almeno 1024 px, perché un logo da 24 px sia utile.
 fn open_svg(path: &Path, target_side: Option<u32>) -> Result<DynamicImage, String> {
     let data = crate::input_file::read(path).map_err(|e| e.to_string())?;
-    let mut opt = resvg::usvg::Options::default();
-    opt.fontdb = system_fonts();
+    let opt = resvg::usvg::Options::default();
     // Il testo dell'SVG usa i caratteri del sistema; se non c'è quello chiesto, vale il primo che si trova.
-    let tree = resvg::usvg::Tree::from_data(&data, &opt).map_err(|e| format!("SVG non letto: {e}"))?;
+    let resolvers = resvg::usvg::Resolvers { font: system_font_resolver(), ..Default::default() };
+    let tree = resvg::usvg::Tree::from_data(&data, &opt, &resolvers).map_err(|e| format!("SVG non letto: {e}"))?;
     let size = tree.size();
     let (w, h) = (size.width().max(1.0), size.height().max(1.0));
     let natural = w.max(h);

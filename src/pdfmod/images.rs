@@ -128,7 +128,7 @@ fn rewrite(doc: &mut Document, geom: &Geom, resources: &mut Dictionary, ops: &[O
                     return Err("Trasformazione dell'immagine fuori misura.".into());
                 }
                 out.push(Operation::new("q", vec![]));
-                out.push(Operation::new("cm", relative.into_iter().map(Object::Real).collect()));
+                out.push(Operation::new("cm", relative.into_iter().map(Object::from).collect()));
                 out.push(draw);
                 out.push(Operation::new("Q", vec![]));
             } else {

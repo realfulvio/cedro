@@ -694,7 +694,7 @@ fn write_object(out: &mut Vec<u8>, o: &Object) {
             if v.fract() == 0.0 && v.abs() < 1e9 {
                 out.extend_from_slice((v as i64).to_string().as_bytes());
             } else {
-                out.extend_from_slice(num_long(v).as_bytes());
+                out.extend_from_slice(num_long(v as f32).as_bytes());
             }
         }
         Object::Name(n) => {

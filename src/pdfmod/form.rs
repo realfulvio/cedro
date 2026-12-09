@@ -554,9 +554,9 @@ pub fn add_field(doc: &mut Document, bank: &mut FontBank, page: ObjectId, geom: 
     let file = geom.rect_to_file(&Rect::new(rect.x, rect.y, rect.w.max(8.0), rect.h.max(8.0)));
     let (w, h) = (file[2] - file[0], file[3] - file[1]);
     let page_ref = Object::Reference(page);
-    let mk_color = |c: [f32; 3]| Object::Array(c.iter().map(|v| Object::Real(*v)).collect());
+    let mk_color = |c: [f32; 3]| Object::Array(c.iter().map(|v| Object::from(*v)).collect());
     let mut mk = dictionary! { "BC" => mk_color([0.36, 0.38, 0.5]), "BG" => mk_color([0.95, 0.97, 1.0]) };
-    let rect_obj = Object::Array(file.iter().map(|v| Object::Real(*v)).collect());
+    let rect_obj = Object::Array(file.iter().map(|v| Object::from(*v)).collect());
     let (date, _) = crate::pdfdoc::date_now();
     let mut d = dictionary! { "Type" => "Annot", "Subtype" => "Widget", "Rect" => rect_obj, "F" => 4, "P" => page_ref, "M" => Object::String(date.into_bytes(), StringFormat::Literal) };
     match kind {

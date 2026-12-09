@@ -176,9 +176,14 @@ pub(crate) fn caratteri() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
     .clone()
 }
 
+/// Gli stessi caratteri come li vuole usvg dalla 0.51 (un «risolutore»), fatto una volta sola.
+pub(crate) fn caratteri_svg() -> &'static resvg::usvg::FontdbResolver {
+    static R: std::sync::OnceLock<resvg::usvg::FontdbResolver> = std::sync::OnceLock::new();
+    R.get_or_init(|| resvg::usvg::FontdbResolver::new(caratteri))
+}
+
 fn lettera(img: &mut RgbImage, ch: char, x: u32, y: u32, punti: f32, dpi: u32) {
     use resvg::usvg;
-    let db = caratteri();
     let corpo = punti / 72.0 * dpi as f32;
     let lato = (corpo * 1.3).ceil() as u32;
     // Bianca sui fondi scuri (fluorescenza), nera su quelli chiari (istologia, grafici).
@@ -198,8 +203,8 @@ fn lettera(img: &mut RgbImage, ch: char, x: u32, y: u32, punti: f32, dpi: u32) {
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{lato}\" height=\"{lato}\"><text x=\"0\" y=\"{:.1}\" font-family=\"Figtree\" font-weight=\"700\" font-size=\"{corpo:.1}\" fill=\"{colore}\">{ch}</text></svg>",
         corpo * 0.95
     );
-    let opt = usvg::Options { fontdb: db, ..Default::default() };
-    let Ok(tree) = usvg::Tree::from_str(&svg, &opt) else { return };
+    let resolvers = usvg::Resolvers { font: caratteri_svg(), ..Default::default() };
+    let Ok(tree) = usvg::Tree::from_str(&svg, &usvg::Options::default(), &resolvers) else { return };
     let Some(mut pm) = resvg::tiny_skia::Pixmap::new(lato, lato) else { return };
     resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut pm.as_mut());
     for (i, p) in pm.pixels().iter().enumerate() {

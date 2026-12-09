@@ -129,8 +129,8 @@ fn barra_scala(img: &mut RgbImage, um_px: f64) -> Option<String> {
         alto = u * 0.7,
         x3 = pad + lunga as f32 - grosso,
     );
-    let opt = usvg::Options { fontdb: crate::figura::caratteri(), ..Default::default() };
-    let tree = usvg::Tree::from_str(&svg, &opt).ok()?;
+    let resolvers = usvg::Resolvers { font: crate::figura::caratteri_svg(), ..Default::default() };
+    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default(), &resolvers).ok()?;
     let mut pm = resvg::tiny_skia::Pixmap::new(tot_w as u32, tot_h as u32)?;
     resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut pm.as_mut());
     let (x0, y0) = ((u * 0.9) as u32, h - tot_h as u32 - (u * 0.9) as u32);

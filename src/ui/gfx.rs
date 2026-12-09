@@ -734,7 +734,7 @@ fn bagliore(pm: &mut Pixmap, cx: f32, cy: f32, r: f32, c: Rgb, a: f32, tf: Trans
     // Una curva morbida (più tappe): senza, si vedrebbe il cerchio dove il colore finisce.
     let stops = (0..=8).map(|i| { let t = i as f32 / 8.0; let k = 1.0 - t * t * (3.0 - 2.0 * t); stop(t, k * k) }).collect();
     let centre = tiny_skia::Point::from_xy(cx, cy);
-    let Some(shader) = tiny_skia::RadialGradient::new(centre, centre, r.max(0.1), stops, tiny_skia::SpreadMode::Pad, Transform::identity()) else { return };
+    let Some(shader) = tiny_skia::RadialGradient::new(centre, 0.0, centre, r.max(0.1), stops, tiny_skia::SpreadMode::Pad, Transform::identity()) else { return };
     if let Some(p) = PathBuilder::from_circle(cx, cy, r.max(0.1)) {
         let paint = Paint { shader, anti_alias: true, ..Default::default() };
         pm.fill_path(&p, &paint, FillRule::Winding, tf, m);

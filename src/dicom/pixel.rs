@@ -542,7 +542,7 @@ fn j2k(info: &Info, data: &[u8]) -> Result<Frame, String> {
         }
         return Ok(Frame::Gray(vals));
     }
-    let rgb = dec.data_u8();
+    let rgb = dec.data_u8().map_err(|e| format!("JPEG 2000: {e:?}"))?;
     let c = comps.len() as u32;
     from_samples(info, w, h, c, rgb.iter().map(|v| *v as u32), 8)
 }

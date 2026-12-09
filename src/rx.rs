@@ -148,19 +148,19 @@ impl Scheda {
     }
 }
 
-fn opzioni_svg() -> usvg::Options<'static> {
-    static DB: std::sync::OnceLock<std::sync::Arc<usvg::fontdb::Database>> =
-        std::sync::OnceLock::new();
-    let db = DB
-        .get_or_init(|| {
+/// I caratteri delle scritte (Figtree), come li vuole usvg: un risolutore fatto una volta sola.
+fn caratteri_svg() -> usvg::Resolvers<'static> {
+    static R: std::sync::OnceLock<usvg::FontdbResolver> = std::sync::OnceLock::new();
+    let font = R.get_or_init(|| {
+        usvg::FontdbResolver::new(|| {
             let mut db = usvg::fontdb::Database::new();
             db.load_font_data(include_bytes!("../assets/fonts/Figtree-Regular.ttf").to_vec());
             db.load_font_data(include_bytes!("../assets/fonts/Figtree-Bold.ttf").to_vec());
-            std::sync::Arc::new(db)
+            db
         })
-        .clone();
-    usvg::Options {
-        fontdb: db,
+    });
+    usvg::Resolvers {
+        font,
         ..Default::default()
     }
 }
@@ -186,7 +186,7 @@ fn testo(pagina: &mut RgbImage, x: u32, righe: &[(String, u32, f32, bool, &str)]
         ));
     }
     svg.push_str("</svg>");
-    let Ok(tree) = usvg::Tree::from_str(&svg, &opzioni_svg()) else {
+    let Ok(tree) = usvg::Tree::from_str(&svg, &usvg::Options::default(), &caratteri_svg()) else {
         return;
     };
     let Some(mut pm) = resvg::tiny_skia::Pixmap::new(w, h) else {

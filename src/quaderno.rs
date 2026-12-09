@@ -93,7 +93,8 @@ fn fascia(img: &mut RgbImage, testo: &str) {
     let corpo = alta as f32 * 0.56;
     let margine = (alta as f32 * 0.45).round();
     let esc = testo.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-    let opt = usvg::Options { fontdb: crate::figura::caratteri(), ..Default::default() };
+    let opt = usvg::Options::default();
+    let resolvers = usvg::Resolvers { font: crate::figura::caratteri_svg(), ..Default::default() };
     // Prima il solo testo, per sapere quanto è largo; poi il riquadro della misura giusta.
     let testo_svg = |largo: f32, riquadro: bool| {
         let r = if riquadro { format!("<rect x=\"0\" y=\"0\" width=\"{largo:.1}\" height=\"{alta}\" rx=\"{:.1}\" fill=\"#000000\" fill-opacity=\"0.6\"/>", alta as f32 * 0.22) } else { String::new() };
@@ -104,7 +105,7 @@ fn fascia(img: &mut RgbImage, testo: &str) {
         )
     };
     let disegna = |svg: &str| -> Option<resvg::tiny_skia::Pixmap> {
-        let tree = usvg::Tree::from_str(svg, &opt).ok()?;
+        let tree = usvg::Tree::from_str(svg, &opt, &resolvers).ok()?;
         let mut pm = resvg::tiny_skia::Pixmap::new(w, alta)?;
         resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut pm.as_mut());
         Some(pm)

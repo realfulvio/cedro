@@ -875,20 +875,21 @@ pub fn conta_mitotica(path: &Path, out: &Path, dove: &Path) -> Result<Conta, Str
     Ok(Conta { zona: (x, y, w, h), um_per_px: um })
 }
 
-fn opzioni_svg() -> usvg::Options<'static> {
-    static DB: std::sync::OnceLock<std::sync::Arc<usvg::fontdb::Database>> = std::sync::OnceLock::new();
-    let db = DB
-        .get_or_init(|| {
+/// I caratteri dei numeri (Figtree grassetto), come li vuole usvg: un risolutore fatto una volta sola.
+fn opzioni_svg() -> usvg::Resolvers<'static> {
+    static R: std::sync::OnceLock<usvg::FontdbResolver> = std::sync::OnceLock::new();
+    let font = R.get_or_init(|| {
+        usvg::FontdbResolver::new(|| {
             let mut db = usvg::fontdb::Database::new();
             db.load_font_data(include_bytes!("../assets/fonts/Figtree-Bold.ttf").to_vec());
-            std::sync::Arc::new(db)
+            db
         })
-        .clone();
-    usvg::Options { fontdb: db, ..Default::default() }
+    });
+    usvg::Resolvers { font, ..Default::default() }
 }
 
 /// Un numero bianco bordato di nero, alto `alto` pixel, in (x, y).
-fn numero(img: &mut RgbImage, opz: &usvg::Options, testo: &str, x: u32, y: u32, alto: u32) {
+fn numero(img: &mut RgbImage, opz: &usvg::Resolvers, testo: &str, x: u32, y: u32, alto: u32) {
     let size = alto as f32;
     let w = (size * 0.7 * testo.len() as f32 + size * 0.6).ceil() as u32;
     let h = (size * 1.3).ceil() as u32;
@@ -898,7 +899,7 @@ fn numero(img: &mut RgbImage, opz: &usvg::Options, testo: &str, x: u32, y: u32, 
         size,
         (size / 8.0).max(2.0)
     );
-    let Ok(tree) = usvg::Tree::from_str(&svg, opz) else { return };
+    let Ok(tree) = usvg::Tree::from_str(&svg, &usvg::Options::default(), opz) else { return };
     let Some(mut pm) = resvg::tiny_skia::Pixmap::new(w, h) else { return };
     resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut pm.as_mut());
     for (i, p) in pm.pixels().iter().enumerate() {
