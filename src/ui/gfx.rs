@@ -1638,9 +1638,30 @@ impl<'a> Painter<'a> {
             return;
         }
         let tf = self.tf().pre_translate(x, y).pre_scale(w / img.w as f32, h / img.h as f32);
-        let paint = PixmapPaint { quality: FilterQuality::Bilinear, ..Default::default() };
-        let mask = self.clips.last().map(|(_, m)| m.clone());
-        self.pixmap.draw_pixmap(0, 0, img.pixmap.as_ref().as_ref(), &paint, tf, mask.as_deref());
+        // Si riempie solo la parte dell'immagine dentro il ritaglio (rettangolare: dentro, la maschera non serve e
+        // tiny-skia resta sulla pipeline veloce). Prima si riempiva tutta l'immagine trasformata con la maschera:
+        // la panoramica di un vetrino ingrandita alla misura del vetrino passava su tutta la finestra a ogni
+        // fotogramma, e ogni tessera prendeva la pipeline lenta.
+        let Some(dest) = Rect::from_xywh(0.0, 0.0, img.w as f32, img.h as f32).and_then(|r| r.transform(tf)) else { return };
+        let (cx0, cy0, cx1, cy1) = self.clip_rect();
+        let (pw, ph) = (self.pixmap.width() as f32, self.pixmap.height() as f32);
+        let Some(area) = Rect::from_ltrb(
+            dest.left().max(cx0 as f32).max(0.0),
+            dest.top().max(cy0 as f32).max(0.0),
+            dest.right().min(cx1 as f32).min(pw),
+            dest.bottom().min(cy1 as f32).min(ph),
+        ) else {
+            return;
+        };
+        if area.width() <= 0.0 || area.height() <= 0.0 {
+            return;
+        }
+        let paint = Paint {
+            shader: tiny_skia::Pattern::new(img.pixmap.as_ref().as_ref(), tiny_skia::SpreadMode::Pad, FilterQuality::Bilinear, 1.0, tf),
+            anti_alias: true,
+            ..Default::default()
+        };
+        self.pixmap.fill_rect(area, &paint, Transform::identity(), None);
     }
 
     /// Un'immagine nel riquadro, con gli angoli arrotondati se `r` > 0.

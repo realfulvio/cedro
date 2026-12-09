@@ -1225,7 +1225,8 @@ impl Ricampiona {
     fn new(rate: u32) -> Ricampiona {
         let r = rate.max(1) as f32;
         let f = Biquad::passa_basso(r, (RATE as f32 * 0.45).min(r * 0.45));
-        Ricampiona { passo: rate as f64 / RATE as f64, t: 0.0, ultimo: 0.0, filtro: [f, f] }
+        // Un microfono (o un WAV di prova) che dice 0 Hz: con passo zero il ciclo di `spingi` non finiva più.
+        Ricampiona { passo: rate.max(1) as f64 / RATE as f64, t: 0.0, ultimo: 0.0, filtro: [f, f] }
     }
 
     fn spingi(&mut self, x: &[f32], out: &mut Vec<i16>) {
@@ -2321,6 +2322,14 @@ mod tests {
         r.spingi(&acuto, &mut out);
         let rms = (out[2000..].iter().map(|&x| (x as f32 / 32768.0).powi(2)).sum::<f32>() / (out.len() - 2000) as f32).sqrt();
         assert!(rms < 0.03, "{rms}");
+    }
+
+    #[test]
+    fn ricampiona_a_zero_hertz_non_si_blocca() {
+        let mut r = Ricampiona::new(0);
+        let mut out = Vec::new();
+        r.spingi(&[0.1, 0.2, 0.3], &mut out);
+        assert!(out.len() <= 3 * RATE as usize + 1, "{}", out.len());
     }
 
     #[test]

@@ -520,8 +520,10 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
         if lente == -1.0 {
             if let (Some(o), Some(c)) = (p.voce(273), p.voce(279)) {
                 let (o, c) = (o.interi(&mut f)?, c.interi(&mut f)?);
+                // Solo dentro il file: con misure rovinate la copia si allungava di GB di zeri.
+                let fine = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
                 for (o, c) in o.iter().zip(&c) {
-                    let (mut pos, mut resto) = (*o, *c);
+                    let (mut pos, mut resto) = (*o, crate::svs_lab::dentro_il_file(*o, *c, fine));
                     while resto > 0 {
                         let n = resto.min(1 << 20);
                         scrivi(&mut f, pos, &vec![0u8; n as usize])?;

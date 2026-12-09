@@ -74,12 +74,7 @@ pub(super) fn vetro(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, zona:
     let (sx, sy) = (zona.0 + zona.2 / 2.0 - cx * z, zona.1 + zona.3 / 2.0 - cy * z);
     f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(VETRO), None);
     f.p.push_clip(r.0, r.1, r.2, r.3);
-    // Sotto, l'anteprima intera già pronta: dove le tessere non sono ancora arrivate si vede lei.
     let path = &app.files[i].path;
-    let sotto = app.previews.get(&(path.clone(), 0)).and_then(|o| o.clone()).or_else(|| app.media_of(path).and_then(|m| m.thumb.clone()));
-    if let Some(img) = &sotto {
-        f.p.image_rect(img, sx, sy, w0 * z, h0 * z);
-    }
     let dpr = f.p.scale;
     let lv = livello_per(&m, z, dpr);
     // Le tessere visibili di un livello: colonne e righe.
@@ -97,11 +92,10 @@ pub(super) fn vetro(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, zona:
         let t = TESSERA as f32;
         Some((((x0 / t) as u32, ((x1 - 0.5) / t) as u32), ((y0 / t) as u32, ((y1 - 0.5) / t) as u32), k))
     };
-    // Prima le tessere già lette dei livelli più piccoli (più sfocate), poi quelle del livello giusto.
+    // Ai pixel interi dello schermo: fra una tessera e l'altra non resta una riga di fondo.
+    let snap = |v: f32| (v * dpr).round() / dpr;
     let disegna = |f: &mut Frame, tiles: Vec<((usize, u32, u32), crate::ui::gfx::Image)>, k: f32| {
         for ((_, tx, ty), img) in tiles {
-            // Ai pixel interi dello schermo: fra una tessera e l'altra non resta una riga di fondo.
-            let snap = |v: f32| (v * dpr).round() / dpr;
             let x = snap(sx + (tx * TESSERA) as f32 * k);
             let y = snap(sy + (ty * TESSERA) as f32 * k);
             let x2 = snap(sx + (tx * TESSERA + img.w) as f32 * k);
@@ -109,14 +103,8 @@ pub(super) fn vetro(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, zona:
             f.p.image_rect(&img, x, y, x2 - x, y2 - y);
         }
     };
-    for l in ((lv + 1)..m.livelli.len().min(lv + 3)).rev() {
-        if let Some((c, rr, k)) = zona(l) {
-            let pronte = v.pronte(l, c, rr);
-            disegna(f, pronte, k);
-        }
-    }
-    if let Some(((c0, c1), (r0, r1), k)) = zona(lv) {
-        // Si chiedono prima quelle al centro.
+    // Le tessere del livello giusto, chieste prima quelle al centro.
+    let giuste = zona(lv).map(|((c0, c1), (r0, r1), k)| {
         let (mx, my) = ((c0 + c1) as f32 / 2.0, (r0 + r1) as f32 / 2.0);
         let mut chieste: Vec<(usize, u32, u32)> = (r0..=r1).flat_map(|ty| (c0..=c1).map(move |tx| (lv, tx, ty))).collect();
         chieste.sort_by(|a, b| {
@@ -125,6 +113,45 @@ pub(super) fn vetro(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, zona:
             da.total_cmp(&db)
         });
         let pronte = v.tessere(&chieste, &[]);
+        (chieste, pronte, k)
+    });
+    // Dove mancano ancora tessere: lì sotto si vede l'anteprima intera, e sopra le tessere già lette dei livelli
+    // più piccoli (più sfocate). Quando ci sono tutte non si disegna niente sotto: a 1:1 l'anteprima e i due livelli
+    // sotto, ingranditi alla misura del vetrino, costavano più delle tessere stesse a ogni fotogramma.
+    let buco: Option<R> = match &giuste {
+        None => Some(r),
+        Some((chieste, pronte, k)) => {
+            let ci_sono: std::collections::HashSet<(usize, u32, u32)> = pronte.iter().map(|(c, _)| *c).collect();
+            let (lw, lh) = m.livelli[lv];
+            let mut b: Option<(f32, f32, f32, f32)> = None;
+            for &(_, tx, ty) in chieste.iter().filter(|c| !ci_sono.contains(c)) {
+                let x = sx + (tx * TESSERA) as f32 * k;
+                let y = sy + (ty * TESSERA) as f32 * k;
+                let x2 = sx + ((tx + 1) * TESSERA).min(lw) as f32 * k;
+                let y2 = sy + ((ty + 1) * TESSERA).min(lh) as f32 * k;
+                b = Some(match b {
+                    None => (x, y, x2, y2),
+                    Some(p) => (p.0.min(x), p.1.min(y), p.2.max(x2), p.3.max(y2)),
+                });
+            }
+            b.map(|(x0, y0, x1, y1)| (x0.floor() - 1.0, y0.floor() - 1.0, x1.ceil() - x0.floor() + 2.0, y1.ceil() - y0.floor() + 2.0))
+        }
+    };
+    if let Some(b) = buco {
+        f.p.push_clip(b.0, b.1, b.2, b.3);
+        let sotto = app.previews.get(&(path.clone(), 0)).and_then(|o| o.clone()).or_else(|| app.media_of(path).and_then(|m| m.thumb.clone()));
+        if let Some(img) = &sotto {
+            f.p.image_rect(img, sx, sy, w0 * z, h0 * z);
+        }
+        for l in ((lv + 1)..m.livelli.len().min(lv + 3)).rev() {
+            if let Some((c, rr, k)) = zona(l) {
+                let pronte = v.pronte(l, c, rr);
+                disegna(f, pronte, k);
+            }
+        }
+        f.p.pop_clip();
+    }
+    if let Some((_, pronte, k)) = giuste {
         disegna(f, pronte, k);
     }
     // Sopra le tessere le regioni di QuPath (solo le classi accese), che seguono zoom e spostamento.
