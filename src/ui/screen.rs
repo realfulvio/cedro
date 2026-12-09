@@ -3008,6 +3008,11 @@ impl Screen {
                         return true;
                     }
                     self.ui.edit = None;
+                    // Nella Guida, Esc sulla ricerca già vuota chiude subito la pagina (non serve un Esc in più).
+                    if key == Key::Escape && field == Field::GuidaCerca {
+                        self.guida_escape();
+                        return true;
+                    }
                     if key == Key::Escape {
                         return true;
                     }
@@ -3180,6 +3185,30 @@ mod tests {
         fn toggle_maximize(&mut self) {}
         fn close(&mut self) {}
         fn open_full(&mut self) {}
+    }
+
+    /// La Guida: F1 apre e chiude; con la ricerca attiva il primo Esc la svuota, il secondo chiude.
+    #[test]
+    fn guida_f1_ricerca_esc() {
+        let mut plat = Fake { clip: String::new() };
+        let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+        s.ui.calm = true;
+        let _ = s.render(1440, 920, 1.0);
+        s.key(Key::F1, &mut plat);
+        assert!(s.guida_aperta());
+        let _ = s.render(1440, 920, 1.0);
+        s.key(Key::F1, &mut plat);
+        assert!(!s.guida_aperta());
+        s.act(Act::OpenGuide, &mut plat);
+        assert!(s.guida_aperta());
+        s.act(Act::Edit(Field::GuidaCerca), &mut plat);
+        s.text_input("fcs");
+        assert_eq!(s.field_text(Field::GuidaCerca), "fcs");
+        s.key(Key::Escape, &mut plat);
+        assert!(s.guida_aperta());
+        assert!(s.field_text(Field::GuidaCerca).is_empty());
+        s.key(Key::Escape, &mut plat);
+        assert!(!s.guida_aperta());
     }
 
     /// Cedro 4 Labs, l'elenco dei file sotto l'anteprima: Spazio spunta la riga in evidenza, Ctrl+A le
