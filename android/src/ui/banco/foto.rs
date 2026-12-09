@@ -107,11 +107,25 @@ impl StatoFoto {
         self.lavoro = None;
         let arrivo = Arc::new(Mutex::new(None));
         self.arrivo = arrivo.clone();
-        let _ = std::thread::Builder::new().name("foto".into()).spawn(move || {
-            let r = cedro::ui::media::thumb_of(&path, 1400).ok_or_else(|| cedro::i18n::tr_string("Questa foto non si apre"));
+        let non_si_apre = || cedro::i18n::tr_string("Questa foto non si apre");
+        let partito = std::thread::Builder::new().name("foto".into()).spawn(move || {
+            // Un JPEG rovinato non lascia la scritta «Sto leggendo la foto…» per sempre: il panico diventa un errore.
+            let r = std::panic::catch_unwind(|| cedro::ui::media::thumb_of(&path, 1400)).ok().flatten().ok_or_else(non_si_apre);
             *arrivo.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
             sveglia();
         });
+        if partito.is_err() {
+            self.letta = Some(Err(non_si_apre()));
+        }
+    }
+
+    /// La foto letta dal thread è appena arrivata: lo schermo va ridisegnato. Il thread sveglia il ciclo, ma
+    /// da solo il risveglio non ridisegna: sul Mi 9T la foto scattata restava su «Sto leggendo la foto…»
+    /// finché non si toccava lo schermo.
+    fn arrivata(&mut self) -> bool {
+        let prima = self.letta.is_none();
+        self.ricevi();
+        prima && self.letta.is_some()
     }
 
     fn ricevi(&mut self) {
@@ -263,6 +277,15 @@ impl App {
     /// Quello che il banco chiede fuori dal disegno (il menu Condividi dopo il salvataggio, gli eventi del dettato).
     pub fn banco_poll(&mut self) -> Vec<Effetto> {
         let mut v = Vec::new();
+        if self.banco.as_mut().is_some_and(|b| b.vista == Vista::FotoFatta && b.foto.foto.is_some() && b.foto.arrivata()) {
+            v.push(Effetto::Ridisegna);
+        }
+        // Lo stesso per il file del banco (un FCS da milioni di eventi): «Sto leggendo il file…» non resta fino al tocco.
+        let in_lettura = self.banco.as_ref().and_then(|b| b.aperto.as_ref()).is_some_and(|a| a.dato.is_none());
+        if in_lettura && self.banco_pronto() {
+            self.banco_ricevi();
+            v.push(Effetto::Ridisegna);
+        }
         if let Some(p) = self.foto_mut().and_then(|f| f.condividi.take()) {
             v.push(Effetto::Condividi(p));
         }
@@ -600,6 +623,75 @@ mod prove {
         assert!((f.ritaglio[0] - 0.4).abs() < 1e-5 && (f.ritaglio[1] - 0.1).abs() < 1e-5);
         assert_eq!(f.ritaglio_vero(), Some([400, 100, 800, 500]));
         assert_eq!(StatoFoto::default().ritaglio_vero(), None);
+    }
+
+    #[test]
+    fn la_foto_letta_si_ridisegna_senza_toccare_lo_schermo() {
+        // Sul Mi 9T, dopo lo scatto, restava «Sto leggendo la foto…»: il thread finiva e svegliava il ciclo,
+        // ma niente chiedeva di ridisegnare. Ora banco_poll lo chiede una volta, appena la foto è letta.
+        let mut a = crate::ui::App::new(crate::ui::ThemeId::Cedro);
+        a.apri_banco_vuoto();
+        let jpg = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/scan.jpg");
+        a.foto_scelta(jpg);
+        let fino = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let mut ridisegni = 0;
+        while std::time::Instant::now() < fino {
+            ridisegni += a.banco_poll().iter().filter(|e| matches!(e, Effetto::Ridisegna)).count();
+            if ridisegni > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(ridisegni, 1, "la foto letta non chiede di ridisegnare");
+        let b = a.banco.as_mut().unwrap();
+        assert!(matches!(b.foto.letta, Some(Ok(_))), "la foto non si è letta");
+        // Una volta sola: dopo non si ridisegna a vuoto.
+        assert!(!a.banco_poll().iter().any(|e| matches!(e, Effetto::Ridisegna)));
+        // Un file che non è una foto dà l'errore, non la scritta per sempre.
+        let rotto = std::env::temp_dir().join(format!("cedro-foto-rotta-{}.jpg", std::process::id()));
+        std::fs::write(&rotto, [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]).unwrap();
+        a.foto_scelta(rotto.clone());
+        let fino = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < fino && !a.banco_poll().iter().any(|e| matches!(e, Effetto::Ridisegna)) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(matches!(a.banco.as_ref().unwrap().foto.letta, Some(Err(_))), "il JPEG rotto non dà l'errore");
+        let _ = std::fs::remove_file(rotto);
+    }
+
+    #[test]
+    fn il_file_letto_nel_banco_si_ridisegna_senza_toccare_lo_schermo() {
+        // Un file che si legge più a lungo dell'animazione d'apertura restava su «Sto leggendo il file…».
+        let mut a = crate::ui::App::new(crate::ui::ThemeId::Cedro);
+        let dir = std::env::temp_dir().join(format!("cedro-banco-poll-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fcs = dir.join("tubo.fcs");
+        let eventi = 2000;
+        let mut d = Vec::new();
+        for i in 0..eventi {
+            d.extend_from_slice(&(i as f32).to_le_bytes());
+            d.extend_from_slice(&((i * 7 % 1000) as f32).to_le_bytes());
+        }
+        let mut k: Vec<(String, String)> = [("$BYTEORD", "1,2,3,4"), ("$DATATYPE", "F"), ("$MODE", "L"), ("$NEXTDATA", "0"), ("$PAR", "2")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        k.push(("$TOT".into(), eventi.to_string()));
+        for (i, n) in ["FSC-A", "SSC-A"].iter().enumerate() {
+            k.push((format!("$P{}N", i + 1), n.to_string()));
+            k.push((format!("$P{}B", i + 1), "32".into()));
+            k.push((format!("$P{}R", i + 1), "262144".into()));
+            k.push((format!("$P{}E", i + 1), "0,0".into()));
+        }
+        std::fs::write(&fcs, cedro::citometria::fcs::scrivi(&k, &d)).unwrap();
+        assert!(a.apri_banco(fcs.clone(), "tubo.fcs".into()));
+        let fino = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let mut ridisegni = 0;
+        while std::time::Instant::now() < fino && ridisegni == 0 {
+            ridisegni += a.banco_poll().iter().filter(|e| matches!(e, Effetto::Ridisegna)).count();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(ridisegni, 1, "il file letto non chiede di ridisegnare");
+        assert!(a.banco.as_ref().and_then(|b| b.aperto.as_ref()).is_some_and(|x| matches!(x.dato, Some(Ok(_)))));
+        assert!(!a.banco_poll().iter().any(|e| matches!(e, Effetto::Ridisegna)), "ridisegni a vuoto");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
