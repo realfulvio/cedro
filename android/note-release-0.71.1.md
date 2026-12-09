@@ -19,5 +19,8 @@ Cedro per Android si allinea alla 0.71.1 del computer.
 - Documenti Word .doc rovinati non fanno più chiudere Cedro e non riempiono più la memoria; le tabelle RTF con celle senza bordo o con bordi enormi non sballano più le colonne.
 - Il referto dettato (Word e testo) e i PDF dell'editor si scrivono prima a parte e poi sostituiscono il file: se il telefono si spegne a metà, il file di prima resta intero.
 
+### Foto per il quaderno
+- Uscire e rientrare di corsa dalla fotocamera (per esempio Home e ritorno mentre il mirino si accende) non fa più chiudere Cedro.
+
 ### Nomi dei file
 - Con nomi molto lunghi, soprattutto in cinese, giapponese o arabo, il file salvato poteva superare il limite di Android e non uscire, e i nomi lunghi perdevano l'estensione. Ora il nome si accorcia senza spezzare le lettere e l'estensione resta.

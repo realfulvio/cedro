@@ -1,4 +1,5 @@
 - Frecce Annulla e Ripeti in Rivedi, nei gate della citometria, nelle pagine del PDF e nei file da unire; «Annulla tutto» nell'editor PDF.
 - Detta il referto: tasto «Ripassata» per la rilettura a Fine.
 - Più solido con i file rovinati (FCS, AB1, DICOM, MRXS, .doc, RTF, playlist) e salvataggi sicuri.
+- La fotocamera non fa più chiudere Cedro uscendo e rientrando di corsa.
 - Nomi dei file lunghi (anche cinese e arabo) salvati con l'estensione.
