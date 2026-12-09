@@ -125,7 +125,7 @@ impl Platform for Plat {
     }
 
     fn open_guide(&mut self) {
-        crate::linux_settings::open_guide(&self.app);
+        crate::linux_ui::open_guide_page(&self.app);
     }
 
     fn open_settings(&mut self) {
@@ -453,6 +453,7 @@ fn open_surface(app: &Application, surface: Surface) {
                 gdk::Key::a | gdk::Key::A if ctrl => Some(Key::SelectAll),
                 gdk::Key::z | gdk::Key::Z if ctrl => Some(if shift { Key::Redo } else { Key::Undo }),
                 gdk::Key::y | gdk::Key::Y if ctrl => Some(Key::Redo),
+                gdk::Key::F1 => Some(Key::F1),
                 gdk::Key::F9 => Some(Key::F9),
                 gdk::Key::F10 => Some(Key::F10),
                 _ => None,

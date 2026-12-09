@@ -7,7 +7,7 @@ use cedro::ui::gfx::{Fonts, GlyphCache};
 use cedro::ui::wheel::{Effect, WheelUi};
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU32, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use windows::{
     core::{Interface, *},
@@ -44,8 +44,8 @@ static RDOWN: AtomicBool = AtomicBool::new(false);
 static EAT_RIGHT: AtomicBool = AtomicBool::new(false);
 static RMODE: AtomicU32 = AtomicU32::new(1);
 static HMSG: AtomicIsize = AtomicIsize::new(0);
-/// `cedro impostazioni`: la finestra si apre sulla pagina delle Impostazioni.
-static OPEN_SETTINGS: AtomicBool = AtomicBool::new(false);
+/// `cedro impostazioni` e `cedro guida`: la finestra si apre su quella pagina (1 Impostazioni, 2 Guida).
+static OPEN_PAGE: AtomicUsize = AtomicUsize::new(0);
 static CUR_X: AtomicI32 = AtomicI32::new(0);
 static CUR_Y: AtomicI32 = AtomicI32::new(0);
 // Bit 0 Shift, bit 1 Ctrl, bit 2 Alt: i tasti che aprono la ruota.
@@ -124,7 +124,13 @@ thread_local! {
 /// `open`: partito dal collegamento (`cedro.exe apri`), oltre all'icona vicino all'orologio si vede la finestra.
 /// Come `start(true, true)`, ma la finestra si apre sulle Impostazioni (`cedro impostazioni`).
 pub fn start_settings() -> std::result::Result<(), String> {
-    OPEN_SETTINGS.store(true, Ordering::Relaxed);
+    OPEN_PAGE.store(1, Ordering::Relaxed);
+    start(true, true)
+}
+
+/// Come `start(true, true)`, ma la finestra si apre sulla Guida (`cedro guida`).
+pub fn start_guide() -> std::result::Result<(), String> {
+    OPEN_PAGE.store(2, Ordering::Relaxed);
     start(true, true)
 }
 
@@ -206,7 +212,7 @@ pub fn start(open: bool, show_running: bool) -> std::result::Result<(), String> 
             append_log(&format!("associazioni dei file firmati: {e}"));
         }
         if open {
-            let _ = PostMessageW(Some(hwnd), WM_APP_OPEN, WPARAM(OPEN_SETTINGS.load(Ordering::Relaxed) as usize), LPARAM(0));
+            let _ = PostMessageW(Some(hwnd), WM_APP_OPEN, WPARAM(OPEN_PAGE.load(Ordering::Relaxed)), LPARAM(0));
         }
         // Cedro resta aperto per giorni: ricontrolla ogni 24 ore se l'opzione è accesa.
         let _ = SetTimer(Some(hwnd), 10, 24 * 60 * 60 * 1000, None);
@@ -235,7 +241,7 @@ unsafe fn ask_running_to_open() {
         if pid != 0 {
             let _ = AllowSetForegroundWindow(pid);
         }
-        let _ = PostMessageW(Some(msg), WM_APP_OPEN, WPARAM(OPEN_SETTINGS.load(Ordering::Relaxed) as usize), LPARAM(0));
+        let _ = PostMessageW(Some(msg), WM_APP_OPEN, WPARAM(OPEN_PAGE.load(Ordering::Relaxed)), LPARAM(0));
     }
 }
 
@@ -377,6 +383,8 @@ unsafe extern "system" fn msg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         WM_APP_OPEN => {
             if wparam.0 == 1 {
                 crate::ui_win::open_settings();
+            } else if wparam.0 == 2 {
+                crate::ui_win::open_guide();
             } else {
                 open_main_window();
             }
@@ -389,7 +397,7 @@ unsafe extern "system" fn msg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 }
                 3 => check_updates(true),
                 5 => crate::ui_win::open_settings(),
-                6 => crate::guida_win::open(),
+                6 => crate::ui_win::open_guide(),
                 7 => crate::ui_win::open(),
                 4 => {
                     let on = !autostart_enabled();

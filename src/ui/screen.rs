@@ -83,6 +83,8 @@ pub enum Key {
     SelectAll,
     Undo,
     Redo,
+    /// La Guida, da ovunque.
+    F1,
     /// La dettatura dal vivo: F9 pausa e riprende, F10 finisce.
     F9,
     F10,
@@ -205,6 +207,7 @@ impl Screen {
         if let Some(to) = self.app.review_follow() {
             self.ui.scroll.insert(Scroll::Review, to);
         }
+        self.imp_pending();
         self.clamp_scrolls();
         let fonts = Fonts::for_theme(self.theme);
         self.cache.trim(scale);
@@ -379,7 +382,7 @@ impl Screen {
     /// Vero se al giro del timer va disegnato un fotogramma nuovo: subito per le animazioni vive, al passo
     /// `CALMO` per le rotelline e i lavori in corso.
     pub fn wants_frame(&self) -> bool {
-        (self.surface == Surface::Main && super::impostazioni::richiesta()) || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
+        (self.surface == Surface::Main && (super::impostazioni::richiesta() || super::guida::richiesta())) || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
     }
 
     /// Vero mentre si muove un'animazione breve (mouse sopra, pressione, schede): va ridisegnata
@@ -882,6 +885,14 @@ impl Screen {
                 return true;
             }
         }
+        // La Guida copre l'attività: la rotella scorre i capitoli.
+        if self.guida_aperta() {
+            if let Some((r, _, max)) = self.scrolls_of(Scroll::Guida) {
+                if inside(r, x, y) {
+                    return self.guida_wheel(dy, max);
+                }
+            }
+        }
         // Nella pagina delle Impostazioni la zona che scorre più piccola sotto il puntatore vince: l'elenco
         // dei componenti sta dentro la pagina (che si registra dopo, quando sa quanto è alta).
         if self.impostazioni_aperte() {
@@ -1172,13 +1183,20 @@ impl Screen {
             self.imp_act(a, plat);
             return;
         }
+        if let Act::Guida(a) = act {
+            self.guida_act(a, plat);
+            return;
+        }
         if matches!(act, Act::Activity(_) | Act::Lab(_) | Act::LabGo(..)) && self.impostazioni_aperte() {
             self.chiudi_impostazioni();
+        }
+        if matches!(act, Act::Activity(_) | Act::Lab(_) | Act::LabGo(..) | Act::OpenSettings) && self.guida_aperta() {
+            self.chiudi_guida();
         }
         let simple = self.simple;
         let app = &mut self.app;
         match act {
-            Act::Nothing | Act::MenuPick(_) | Act::Imp(_) => {}
+            Act::Nothing | Act::MenuPick(_) | Act::Imp(_) | Act::Guida(_) => {}
             Act::Activity(a) => {
                 app.activity = a;
                 if a == Activity::Transcribe || a == Activity::Convert {
@@ -1851,7 +1869,13 @@ impl Screen {
                     }
                 }
             }
-            Act::OpenGuide => plat.open_guide(),
+            Act::OpenGuide => {
+                if self.surface == Surface::Main {
+                    self.guida_tasto();
+                } else {
+                    plat.open_guide();
+                }
+            }
             Act::OpenSettings => {
                 if self.surface == Surface::Main {
                     if self.impostazioni_aperte() {
@@ -2575,6 +2599,7 @@ impl Screen {
             Field::Review(i) => self.app.review.as_ref().and_then(|r| r.rows.get(i)).map(|r| r.text.clone()).unwrap_or_default(),
             Field::VoiceName(v) => self.app.review.as_ref().and_then(|r| r.names.get(v as usize)).cloned().unwrap_or_default(),
             Field::ImpCerca => self.ui.imp.as_ref().map(|i| i.query.clone()).unwrap_or_default(),
+            Field::GuidaCerca => self.ui.guida.as_ref().map(|g| g.query.clone()).unwrap_or_default(),
             Field::ImpCrediti => self.ui.imp.as_ref().map(|i| i.credits_q.clone()).unwrap_or_default(),
             Field::LabsCerca => self.app.labs_cerca.clone(),
             Field::Webinar(k) => self.app.youtube.webinar.get(k as usize).cloned().unwrap_or_default(),
@@ -2666,6 +2691,14 @@ impl Screen {
             Field::Elet(0) => self.app.elet.testo_regione = text,
             Field::Elet(1) => self.app.elet.testo_verde = text,
             Field::Elet(_) => self.app.elet.testo_giallo = text,
+            Field::GuidaCerca => {
+                if let Some(g) = self.ui.guida.as_mut() {
+                    if g.query != text {
+                        g.query = text;
+                        self.ui.scroll.insert(Scroll::Guida, 0.0);
+                    }
+                }
+            }
             Field::ImpCerca => {
                 // Cambia la ricerca: la pagina riparte dall'inizio (i risultati possono essere pochi).
                 if let Some(i) = self.ui.imp.as_mut() {
@@ -2858,6 +2891,12 @@ impl Screen {
                 _ => {}
             }
         }
+        // F1 da ovunque: apre la Guida (o la chiude), anche dentro un campo.
+        if key == Key::F1 {
+            self.ui.menu = None;
+            self.act(Act::OpenGuide, plat);
+            return true;
+        }
         // «Detta dal vivo»: F9 pausa e riprende, F10 finisce (anche i pedali e i microfoni da dettatura che mandano tasti).
         if matches!(key, Key::F9 | Key::F10) {
             if self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Trascrivi && self.app.dett.vivo && !self.app.lavori_aperti {
@@ -2962,7 +3001,7 @@ impl Screen {
                 }
                 Key::Escape | Key::Tab | Key::ShiftTab => {
                     // Esc in una ricerca delle Impostazioni la svuota subito (e la pagina torna in cima).
-                    if key == Key::Escape && matches!(field, Field::ImpCerca | Field::ImpCrediti | Field::LabsCerca) && !self.field_text(field).is_empty() {
+                    if key == Key::Escape && matches!(field, Field::ImpCerca | Field::ImpCrediti | Field::LabsCerca | Field::GuidaCerca) && !self.field_text(field).is_empty() {
                         self.set_field_text(field, String::new());
                         self.ui.caret = 0;
                         self.ui.sel_all = false;
@@ -2979,6 +3018,9 @@ impl Screen {
                 self.set_field_text(field, chars.into_iter().collect());
                 return true;
             }
+        }
+        if key == Key::Escape && self.guida_escape() {
+            return true;
         }
         if key == Key::Escape && self.imp_escape() {
             return true;

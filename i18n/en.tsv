@@ -4279,3 +4279,259 @@ NDPI (Hamamatsu)	NDPI (Hamamatsu)
 vetrino a livelli: NDP.view, QuPath	pyramidal slide: NDP.view, QuPath
 SVS · NDPI · MRXS · DICOM WSI	SVS · NDPI · MRXS · DICOM WSI
 TapeStation · Bioanalyzer · Fragment Analyzer	TapeStation · Bioanalyzer · Fragment Analyzer
+# Guida (rifatta 2026-12)
+Per cominciare	Getting started
+Cedro	Cedro
+Cedro 4 Labs	Cedro 4 Labs
+Il resto	Everything else
+Il file di partenza non si tocca mai: il risultato è sempre una copia nuova, nella stessa cartella (o dove scegli in Impostazioni › Salvataggio).	The original file is never touched: the result is always a new copy, in the same folder (or wherever you choose in Settings › Saving).
+Apri Cedro	Open Cedro
+Clic sull'icona vicino all'orologio, oppure dal menu Start. Cedro resta lì anche a finestra chiusa.	Click the icon next to the clock, or use the Start menu. Cedro stays there even when the window is closed.
+Porta dentro i file	Bring in your files
+Trascinali nella finestra, incollali con Ctrl+V oppure «Scegli file». Anche tanti e di tipi diversi: si mettono in coda.	Drag them into the window, paste them with Ctrl+V or use «Choose files». Many at once, of different types too: they join the queue.
+Scegli a destra, poi il pulsante	Choose on the right, then press the button
+Formato e opzioni stanno nel pannello di destra; al centro vedi sempre l'anteprima del file. Il pulsante in fondo al pannello parte.	Format and options are in the right-hand panel; the middle always shows the file preview. The button at the bottom of the panel starts the job.
+Il file c'è già?	File already there?
+Cedro chiede: sostituisci, tieni entrambi o salta.	Cedro asks: replace, keep both or skip.
+Riga in alto a destra	Line at the top right
+Dice se sta usando la scheda video e quali componenti sta scaricando.	It says whether the graphics card is in use and which components are downloading.
+Niente esce dal PC	Nothing leaves your PC
+Conversioni, OCR, trascrizione e riassunto girano qui. Internet serve solo per aggiornamenti, componenti e video dal web.	Conversions, OCR, transcription and summaries run here. The internet is only needed for updates, components and web videos.
+Primi passi	First steps
+Trascini un file nella finestra, Cedro apre l'attività giusta e la copia nasce accanto all'originale, che resta com'era.	Drag a file into the window, Cedro opens the right activity and the copy appears next to the original, which stays as it was.
+Freccia indietro, o Ctrl+Z	Back arrow, or Ctrl+Z
+Annulla l'ultima cosa fatta: una modifica al PDF, una pagina girata, un gate, una correzione in Rivedi, un file tolto dalla coda.	Undoes the last thing you did: a PDF edit, a rotated page, a gate, a correction in Review, a file removed from the queue.
+Freccia avanti, o Ctrl+Y	Forward arrow, or Ctrl+Y
+Rimette quello che hai appena annullato.	Puts back what you just undid.
+Dentro un campo di testo	Inside a text field
+Ctrl+Z e Ctrl+Y lavorano a parole su quello che stai scrivendo.	Ctrl+Z and Ctrl+Y work word by word on what you are typing.
+Tutto Cedro	All of Cedro
+Torna indietro di un passo	Go back one step
+Rifà il passo annullato	Redo the undone step
+Incolla file o link	Paste files or links
+Chiude menu, Guida e finestrelle	Closes menus, Help and small windows
+Passa al comando dopo	Moves to the next control
+Invio	Enter
+Preme il comando scelto	Presses the selected control
+Apre questa Guida	Opens this Help
+Solo l'immagine, e ritorno	Image only, and back
+Riapre il pannello delle opzioni	Reopens the options panel
+Zoom sul vetrino	Zoom on the slide
+Detta dal vivo: pausa e riprendi	Live dictation: pause and resume
+Detta dal vivo: fine	Live dictation: finish
+In Cedro 4 Labs	In Cedro 4 Labs
+Le frecce stanno subito prima di «Lavori».	The arrows sit just before «Jobs».
+Nell'editor PDF	In the PDF editor
+C'è anche «Annulla tutto», che si annulla a sua volta con Ctrl+Z.	There is also «Undo all», which can itself be undone with Ctrl+Z.
+Annulla, ripeti e tasti	Undo, redo and keys
+Le due frecce in alto a destra tornano indietro e avanti, come Ctrl+Z e Ctrl+Y. Valgono in tutto Cedro.	The two arrows at the top right go back and forward, like Ctrl+Z and Ctrl+Y. They work everywhere in Cedro.
+Con una scheda video compatibile (NVIDIA, AMD, Intel) i video si fanno con quella: molto più in fretta.	With a compatible graphics card (NVIDIA, AMD, Intel) videos are made with it: much faster.
+Trascina i file	Drag the files
+Si mettono in coda con il loro stato e l'anteprima; la spunta sceglie quali convertire.	They join the queue with their status and preview; the tick chooses which to convert.
+Scegli il formato	Choose the format
+Le tessere colorate in alto nel pannello: JPEG, PNG, PDF, MP4, MP3… solo quelli che hanno senso per quel file.	The coloured tiles at the top of the panel: JPEG, PNG, PDF, MP4, MP3… only the ones that make sense for that file.
+Regola, se vuoi	Adjust, if you like
+Qualità, dimensioni, ritaglio del video, togli GPS e dati nascosti. Poi «Converti».	Quality, size, video trimming, remove GPS and hidden data. Then «Convert».
+Tanti file	Many files
+Quelli dello stesso tipo prendono le stesse scelte: «vale per tutti».	Files of the same type get the same choices: «applies to all».
+Pannello largo o stretto	Wide or narrow panel
+Trascina il suo bordo: la larghezza resta salvata.	Drag its edge: the width is remembered.
+Foto, audio, video e documenti nel formato che ti serve. Più file insieme, anche di tipi diversi.	Photos, audio, video and documents in the format you need. Several files at once, even of different types.
+In Word	To Word
+Colonne, titoli, tabelle ed elenchi veri. Sulle scansioni Cedro raddrizza la pagina e legge il testo (OCR).	Real columns, headings, tables and lists. On scans Cedro straightens the page and reads the text (OCR).
+Trascina il PDF	Drag the PDF
+Si apre la scheda PDF con le miniature delle pagine.	The PDF tab opens with the page thumbnails.
+Scegli cosa fare	Choose what to do
+Word, Excel, immagini, PDF/A; oppure Unisci, Dividi, Pagine, Comprimi, Modifica.	Word, Excel, images, PDF/A; or Merge, Split, Pages, Compress, Edit.
+Controlla e salva	Check and save
+Unisci: trascina per l'ordine e scegli le pagine di ogni file. Comprimi: vedi la stima prima, e non esce mai più pesante.	Merge: drag to set the order and pick each file's pages. Compress: see the estimate first, and it never comes out heavier.
+Entra	In
+PDF scansionati	Scanned PDFs
+Esce	Out
+Da PDF a Word ed Excel modificabili, e poi unisci, dividi, riordina, comprimi. Anche le scansioni.	From PDF to editable Word and Excel, plus merge, split, reorder, compress. Scans too.
+Il PDF di partenza resta com'era: esce «…-modificato.pdf». In alto «← Torna al PDF».	The original PDF stays as it was: you get «…-modificato.pdf». At the top, «← Back to PDF».
+Clic su una riga e riscrivi dentro il file, con lo stesso carattere.	Click a line and rewrite it inside the file, in the same font.
+Commenti · Immagini e forme	Comments · Images and shapes
+Evidenzia, sottolinea, note, matita, timbri; rettangoli, frecce; sposta, ridimensiona o sostituisci le immagini che ci sono già.	Highlight, underline, notes, pencil, stamps; rectangles, arrows; move, resize or replace the images already there.
+Moduli · Pagine · OCR	Forms · Pages · OCR
+Compila e crea campi; gira, togli e riordina le pagine; rendi cercabile una scansione.	Fill in and create fields; rotate, remove and reorder pages; make a scan searchable.
+Cerca una parola o disegna un riquadro: il testo sparisce dal file, non è solo coperto.	Search for a word or draw a box: the text disappears from the file, it is not just covered.
+Torna al PDF com'era in un passo; Ctrl+Z lo rimette.	Returns to the PDF as it was in one step; Ctrl+Z brings it back.
+Parole incerte dell'OCR	Uncertain OCR words
+Restano evidenziate finché non le controlli.	They stay highlighted until you check them.
+Modifica un PDF	Edit a PDF
+L'editor dentro Cedro: sette schede per scrivere, commentare, compilare, sistemare le pagine e oscurare davvero.	The editor inside Cedro: seven tabs to write, comment, fill in, arrange pages and truly redact.
+In PDF	To PDF
+I fogli escono come li stamperebbe il loro programma, con l'area di stampa e le intestazioni.	Sheets come out as their own program would print them, with the print area and headers.
+Word, ODT, RTF, DOC	Word, ODT, RTF, DOC
+In PDF con tabelle, grassetti, elenchi, intestazioni e piè di pagina; oppure in Word, ODT, HTML, Markdown, testo.	To PDF with tables, bold, lists, headers and footers; or to Word, ODT, HTML, Markdown, text.
+Excel, ODS, XLS	Excel, ODS, XLS
+In PDF, un foglio dopo l'altro, come dal loro programma.	To PDF, one sheet after another, as from their own program.
+Foto HEIC e HEIF	HEIC and HEIF photos
+Quelle dell'iPhone: in JPEG o PNG come le altre foto.	The iPhone ones: to JPEG or PNG like any other photo.
+Documenti d'ufficio	Office documents
+Word, Excel e foto dell'iPhone senza avere Office: PDF fedeli all'originale, pagina per pagina.	Word, Excel and iPhone photos without Office: PDFs true to the original, page by page.
+Il modello si scarica la prima volta; poi funziona anche senza internet.	The model downloads the first time; after that it works offline too.
+Trascina l'audio o il video	Drag the audio or video
+Anche vocali .opus e registrazioni lunghe.	Voice notes in .opus and long recordings too.
+Scegli lingua, qualità e uscita	Choose language, quality and output
+Veloce per una bozza, Massima per la precisione. Word, testo o sottotitoli SRT. «Chi parla» riconosce le voci.	Fast for a draft, Maximum for accuracy. Word, text or SRT subtitles. «Who's speaking» recognises voices.
+Audio e testo insieme: play per frase, i punti dubbi in evidenza, dai un nome a ogni voce e correggi.	Audio and text together: play by sentence, doubtful spots highlighted, name each voice and correct.
+In breve, decisioni e cose da fare. Gira sul tuo PC, non su internet.	In brief, decisions and to-dos. It runs on your PC, not on the internet.
+Termini tecnici	Technical terms
+Dopo la trascrizione Cedro corregge le parole del mestiere (medicina, veterinaria, anatomia patologica).	After transcription Cedro corrects the trade words (medicine, veterinary, pathology).
+Se c'è, la usa: la trascrizione va molto più veloce.	If there is one, it uses it: transcription is much faster.
+Dalla voce al testo, sul tuo PC: vocali, riunioni, l'audio dei video. Poi rivedi frase per frase.	From voice to text, on your PC: voice notes, meetings, the audio of videos. Then review sentence by sentence.
+yt-dlp, ffmpeg e deno si scaricano da soli la prima volta e si tengono aggiornati.	yt-dlp, ffmpeg and deno download by themselves the first time and keep themselves up to date.
+Incolla uno o più link	Paste one or more links
+Ctrl+V nella pagina, uno per riga. Anche playlist intere.	Ctrl+V on the page, one per line. Whole playlists too.
+Video o Solo audio	Video or Audio only
+Risoluzione, formato, sottotitoli, capitoli, salta gli sponsor, volume uniforme.	Resolution, format, subtitles, chapters, skip sponsors, even volume.
+A blocchi paralleli: va al massimo della tua linea. Salta quelli che hai già.	In parallel chunks: it runs at your connection's top speed. Skips the ones you already have.
+Registrazioni GoToWebinar	GoToWebinar recordings
+Nome, cognome ed email da dare all'organizzatore si mettono una volta in Impostazioni.	The name, surname and email to give the organiser are entered once in Settings.
+Incolla un link (YouTube o quasi ogni altro sito) e scegli video o solo audio.	Paste a link (YouTube or almost any other site) and choose video or audio only.
+Firma CAdES (.p7m) o PAdES dentro il PDF. Il PIN resta tra te e la smart card.	CAdES (.p7m) or PAdES signature inside the PDF. The PIN stays between you and the smart card.
+Inserisci la smart card	Insert the smart card
+O la chiavetta. Cedro la trova da solo e mostra il certificato.	Or the USB token. Cedro finds it by itself and shows the certificate.
+Trascina il file	Drag the file
+Scegli .p7m o firma nel PDF, poi il PIN.	Choose .p7m or signature in the PDF, then the PIN.
+Trascina un .p7m o un PDF firmato: chi ha firmato, quando, se il certificato era valido. Dal .p7m estrai il documento.	Drag a .p7m or a signed PDF: who signed, when, whether the certificate was valid. From the .p7m you extract the document.
+Firma con la CNS o la chiavetta USB e verifica i file firmati che ricevi.	Sign with your smart card or USB token and check the signed files you receive.
+Le tessere dei lavori. Scrivi «fcs», «tecan» o «ab1» nella ricerca e Cedro ti dice dove si apre; trascina un file e va da solo nella pagina giusta.	The job tiles. Type «fcs», «tecan» or «ab1» in the search and Cedro tells you where it opens; drag a file and it goes to the right page by itself.
+L'immagine prima di tutto	The image comes first
+Barra a icone che si apre al passaggio del mouse («Tieni aperta» la fissa). Tab = solo l'immagine.	Icon bar that opens when the mouse passes over it («Keep open» pins it). Tab = image only.
+Il pannello delle opzioni	The options panel
+Galleggia in alto a destra: lo sposti, lo allarghi, lo riduci al solo pulsante, lo agganci come colonna, «Rimetti com'era». Nascosto, torna con «Opzioni» o col tasto O.	It floats at the top right: move it, widen it, shrink it to just the button, dock it as a column, «Put it back». When hidden, it returns with «Options» or the O key.
+Caso e Lavori	Case and Jobs
+Dai un caso o un campione ai file; in «Lavori» c'è il registro di tutto quello che hai fatto.	Give files a case or sample; «Jobs» keeps the log of everything you did.
+La scritta in alto lo ricorda: immagini e dati dei pazienti restano qui.	The note at the top says so: patient images and data stay here.
+È una beta	It's a beta
+Se la usi in laboratorio controlla i risultati e dicci cosa non torna.	If you use it in the lab, check the results and tell us what doesn't add up.
+Com'è fatto Cedro 4 Labs	How Cedro 4 Labs works
+Lo stesso Cedro, con le attività del laboratorio al posto dei tipi di file. Si sceglie in Impostazioni › Aspetto.	The same Cedro, with lab activities instead of file types. You choose it in Settings › Appearance.
+Esce anche in SVS, NDPI (si apre in NDP.view), DICOM WSI, TIFF e PNG.	It also saves to SVS, NDPI (opens in NDP.view), DICOM WSI, TIFF and PNG.
+Apri il vetrino	Open the slide
+Panoramica in alto a sinistra, − / + / Intero / 5–40×, barra di scala presa dal file.	Overview at the top left, − / + / Whole / 5–40×, scale bar taken from the file.
+Annotazioni di QuPath	QuPath annotations
+Un .geojson con lo stesso nome si abbina da solo: le regioni compaiono sul vetrino, ogni classe si accende o spegne con un clic.	A .geojson with the same name pairs up by itself: the regions appear on the slide, each class toggles on or off with a click.
+Il vetrino intero o una regione; con le annotazioni: misure in Excel, ritagli TIFF, GeoJSON di ritorno.	The whole slide or a region; with annotations: measurements in Excel, TIFF crops, GeoJSON back out.
+Vetrini digitali e file del microscopio con zoom vero, canali, piani Z e valori originali. Anche le cartelle DICOM dei CD.	Digital slides and microscope files with real zoom, channels, Z planes and original values. DICOM folders from CDs too.
+Via nome, data di nascita, codici; da PDF, Office e foto anche autori, GPS e dati nascosti.	Name, date of birth and IDs removed; from PDF, Office and photos also authors, GPS and hidden data.
+Anche una cartella intera di un CD DICOM.	Even a whole folder from a DICOM CD.
+Scegli cosa togliere	Choose what to remove
+Dati del paziente, autori, GPS e dati nascosti: le voci sono nel pannello a destra.	Patient data, authors, GPS and hidden data: the items are in the right-hand panel.
+Salva la copia anonima	Save the anonymous copy
+L'originale resta dov'è.	The original stays where it is.
+Una copia senza i dati del paziente: DICOM, PDF, Office e foto.	A copy without the patient's data: DICOM, PDF, Office and photos.
+La barra in µm viene dalla misura del pixel registrata dal microscopio, non a occhio.	The µm bar comes from the pixel size recorded by the microscope, not by eye.
+Trascina le immagini	Drag the images
+Una per pannello, nell'ordine che vuoi.	One per panel, in the order you want.
+Scegli la disposizione	Choose the layout
+Righe e colonne, lettere A B C, barra di scala.	Rows and columns, letters A B C, scale bar.
+TIFF, PNG o PDF alla risoluzione della rivista.	TIFF, PNG or PDF at the journal's resolution.
+Pannelli pronti per l'articolo, con la barra di scala calcolata dalla misura scritta nel file.	Panels ready for the paper, with the scale bar worked out from the size stored in the file.
+Anche pacchetti BagIt con SHA-256 per l'archivio, e Allotrope.	Also BagIt packages with SHA-256 for archiving, and Allotrope.
+Trascina l'export	Drag the export
+Lettori di piastre, qPCR, spettrofotometri, contacellule, multiplex.	Plate readers, qPCR, spectrophotometers, cell counters, multiplex.
+Guarda la mappa	Look at the map
+I pozzetti colorati per valore; clic su un pozzetto per il dettaglio.	Wells coloured by value; click a well for the detail.
+Esci in Excel o CSV	Export to Excel or CSV
+Un foglio pulito, una riga per pozzetto.	A clean sheet, one row per well.
+Trascini l'export di uno strumento e vedi la piastra a colori con i valori veri. 34 formati, da Tecan a NanoDrop.	Drag an instrument's export and see the plate in colour with the real values. 34 formats, from Tecan to NanoDrop.
+RIN, RINe, DIN e GQN si vedono solo se lo strumento li ha scritti nel file.	RIN, RINe, DIN and GQN only show if the instrument wrote them into the file.
+Esporta in XML dallo strumento	Export to XML from the instrument
+I file nativi (.xad, .D1000) sono chiusi: Cedro spiega come fare l'export.	Native files (.xad, .D1000) are closed: Cedro explains how to export.
+Scorri le schede	Go through the tabs
+Elettroferogramma, Gel, Picchi, Campioni, Strumento.	Electropherogram, Gel, Peaks, Samples, Instrument.
+Excel, rapporto PDF, PNG, CSV lungo, Allotrope.	Excel, PDF report, PNG, long CSV, Allotrope.
+Elettroforesi Agilent	Agilent electrophoresis
+TapeStation, Bioanalyzer e Fragment Analyzer: elettroferogramma, gel, picchi e campioni in una pagina.	TapeStation, Bioanalyzer and Fragment Analyzer: electropherogram, gel, peaks and samples on one page.
+La compensazione scritta nel file si applica da sola.	The compensation stored in the file is applied automatically.
+Trascina l'FCS	Drag the FCS
+Dot plot e istogramma; scegli i canali sugli assi, scala logaritmica o biesponenziale.	Dot plot and histogram; pick the channels on the axes, logarithmic or biexponential scale.
+Disegna i gate	Draw the gates
+Trascina un rettangolo; dentro un gate puoi farne un altro. Ctrl+Z toglie l'ultimo.	Drag a rectangle; inside a gate you can make another. Ctrl+Z removes the last one.
+Eventi, percentuali, mediana e CV in Excel; eventi in CSV; il grafico in PNG; una copia anonima.	Events, percentages, median and CV in Excel; events in CSV; the plot in PNG; an anonymous copy.
+FCS anonimo	Anonymous FCS
+Apri il file del citometro e vedi subito il dot plot. Gate anche uno dentro l'altro.	Open the cytometer file and see the dot plot right away. Gates, even one inside another.
+Taglio sotto Q20 e complemento inverso, se li vuoi.	Trim below Q20 and reverse complement, if you want them.
+Trascina AB1 o SCF	Drag AB1 or SCF
+Le quattro tracce colorate, la qualità sotto ogni base, la linea Q20.	The four coloured traces, the quality under each base, the Q20 line.
+Scegli il tratto	Choose the stretch
+Cedro propone quello buono; lo allarghi o stringi a mano.	Cedro suggests the good one; you widen or narrow it by hand.
+FASTA, FASTQ, Excel, o un PDF da allegare.	FASTA, FASTQ, Excel, or a PDF to attach.
+Il cromatogramma Sanger a colori, con la qualità di ogni base e il tratto buono trovato da solo.	The Sanger chromatogram in colour, with each base's quality and the good stretch found automatically.
+Da qui anche «Detta il referto»: parti dalla voce invece che da un file.	From here also «Dictate the report»: start from your voice instead of a file.
+Trascina il referto	Drag the report
+Word o PDF: diventa PDF/A, il formato da archivio.	Word or PDF: it becomes PDF/A, the archiving format.
+CNS o chiavetta, PIN, ed esce il .p7m.	Smart card or USB token, PIN, and out comes the .p7m.
+Manda	Send
+Il file firmato è accanto all'originale, pronto da allegare.	The signed file is next to the original, ready to attach.
+Il referto in PDF/A, firmato con la smart card e pronto da spedire.	The report in PDF/A, signed with the smart card and ready to send.
+Detta	Dictate
+L'audio si salva su disco mentre registri, il testo a ogni frase: se va via la corrente non perdi niente.	The audio is saved to disk while you record, the text after every sentence: if the power goes, you lose nothing.
+Scheda «Detta dal vivo»	«Live dictation» tab
+Accanto a «Da un file audio». Scegli il modello di documento (referto istologico…).	Next to «From an audio file». Choose the document template (histology report…).
+Registra, Pausa, Fine	Record, Pause, Finish
+O F9 e F10, anche da pedale. La frase è grigia mentre parli e diventa definitiva alla pausa.	Or F9 and F10, from a pedal too. The sentence is grey while you speak and becomes final at the pause.
+Le mie parole	My words
+Clic su una parola sbagliata, correggila: Cedro se la ricorda per le prossime volte.	Click a wrong word and correct it: Cedro remembers it for next time.
+Una seconda lettura più precisa: parte da «Nessuna», la accendi in Regola se il PC ha una scheda video.	A second, more accurate pass: it starts at «None», you turn it on in Adjust if the PC has a graphics card.
+Resta bozza	It stays a draft
+Numeri e parole decisive vanno confermati prima che il referto sia finito.	Numbers and key words must be confirmed before the report is finished.
+Trascrivi e detta dal vivo	Transcribe and dictate live
+Detta al microfono e vedi il testo mentre parli. Esce già impaginato, con i termini tecnici corretti.	Dictate into the microphone and see the text as you speak. It comes out already laid out, with technical terms corrected.
+Shift + clic destro	Shift + right-click
+Converti: JPEG, PDF, MP4…	Convert: JPEG, PDF, MP4…
+Ctrl + clic destro	Ctrl + right-click
+Modifica: comprimi, ruota, OCR, metadati; sui PDF anche unisci e dividi.	Edit: compress, rotate, OCR, metadata; on PDFs also merge and split.
+Alt + clic destro	Alt + right-click
+Azioni sul file: duplica, copia il percorso, ZIP.	File actions: duplicate, copy the path, ZIP.
+Clic sulla fetta	Click the slice
+La copia nasce accanto all'originale, come dalla finestra.	The copy appears next to the original, just as from the window.
+Senza aprire Cedro: tieni premuto un tasto e fai clic destro sul file. Va accesa in Impostazioni › Ruota.	Without opening Cedro: hold a key and right-click the file. Turn it on in Settings › Wheel.
+Cedro, Notte, Bosco, Carta, Cedro 4 Labs (e Comune di Bondeno); vista Semplice o Completa; caratteri più grandi.	Cedro, Night, Forest, Paper, Cedro 4 Labs (and Comune di Bondeno); Simple or Full view; larger text.
+Italiano, English, Deutsch, Español, Français, Português, o quella del sistema.	Italiano, English, Deutsch, Español, Français, Português, or the system one.
+Salvataggio e qualità	Saving and quality
+Dove nascono le copie, nomi dei file, qualità di partenza di foto e video, lingua dell'OCR.	Where copies go, file names, default quality for photos and video, OCR language.
+Il conto delle modifiche da salvare è accanto al pulsante.	The count of changes to save is next to the button.
+Impostazioni e aspetto	Settings and appearance
+In fondo alla barra. Tutte le sezioni in una pagina che scorre, con la ricerca in alto.	At the bottom of the bar. All sections on one scrolling page, with search at the top.
+Installatore per il tuo utente, senza diritti di amministratore. O la portable: estrai lo ZIP e apri cedro.exe.	Installer for your user, no admin rights needed. Or the portable one: extract the ZIP and open cedro.exe.
+Wayland con KDE Plasma o GNOME: ./install.sh, senza sudo.	Wayland with KDE Plasma or GNOME: ./install.sh, no sudo.
+Cosa c'è di nuovo	What's new
+«Novità di ogni versione», qui sotto, apre l'elenco completo. In Impostazioni › Sistema vedi processore, scheda video e memoria.	«What's new in each version», below, opens the full list. In Settings › System you see processor, graphics card and memory.
+Aggiornamenti e versioni	Updates and versions
+Cedro si tiene aggiornato da solo, in silenzio, e i componenti (modelli, ffmpeg, yt-dlp) pure.	Cedro keeps itself up to date, quietly, and so do its components (models, ffmpeg, yt-dlp).
+Cedro cambia il file originale?	Does Cedro change the original file?
+No. Crea sempre una copia accanto all'originale, che resta com'era.	No. It always creates a copy next to the original, which stays as it was.
+I miei file vengono caricati da qualche parte?	Are my files uploaded anywhere?
+No. Tutto gira sul tuo computer. Internet serve per gli aggiornamenti, per scaricare i componenti la prima volta e per i video dal web.	No. Everything runs on your computer. The internet is used for updates, to download components the first time and for web videos.
+Posso usarlo senza internet?	Can I use it without internet?
+Sì, una volta scaricati i componenti che ti servono (per esempio il modello della trascrizione).	Yes, once the components you need are downloaded (for example the transcription model).
+Perché la prima volta scarica qualcosa?	Why does it download something the first time?
+Modelli di trascrizione e riassunto, ffmpeg e yt-dlp sono grandi: arrivano solo se li usi e poi si aggiornano da soli.	Transcription and summary models, ffmpeg and yt-dlp are big: they only arrive if you use them, then update themselves.
+Windows dice «ha protetto il PC»	Windows says «protected your PC»
+L'installatore non ha ancora la firma digitale: «Ulteriori informazioni», poi «Esegui comunque».	The installer is not digitally signed yet: «More info», then «Run anyway».
+Cedro 4 Labs è un altro programma?	Is Cedro 4 Labs a different program?
+No, è lo stesso Cedro con un aspetto per i laboratori. Si cambia in Impostazioni › Aspetto, e si torna indietro in un clic.	No, it's the same Cedro with a look made for labs. You switch in Settings › Appearance, and switch back in one click.
+Qualcosa non va	Something's wrong
+«Segnala un problema» in fondo alla Guida apre la pagina per scriverci; in Impostazioni › Sistema «Copia informazioni» prepara i dati del PC da incollare nella segnalazione.	«Report a problem» at the bottom of Help opens the page to write to us; in Settings › System, «Copy information» prepares the PC details to paste into the report.
+Domande	Questions
+Quello che chiedono tutti.	What everyone asks.
+Scegli Cedro 4 Labs	Choose Cedro 4 Labs
+Apri {}	Open {}
+tutto quello che sa fare, passo per passo	everything it can do, step by step
+Cerca: «oscura», «fcs», «sottotitoli»…	Search: «redact», «fcs», «subtitles»…
+Tutto gira su questo computer	Everything runs on this computer
+Novità di ogni versione	What's new in each version
+Segnala un problema	Report a problem
+apre la Guida da qualsiasi punto	opens Help from anywhere
+la chiude	closes it
+Esempio	Example
+il tuo file	your file
+la copia nuova	the new copy
+Niente nella Guida per	Nothing in Help for
+Prova con un'altra parola, o un formato come «pdf» o «fcs».	Try another word, or a format such as «pdf» or «fcs».
+Linux	Linux

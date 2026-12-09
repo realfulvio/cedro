@@ -87,6 +87,10 @@ pub fn draw(f: &mut Frame, app: &App, surface: Surface) {
             super::impostazioni::draw(f, app, imp);
             return;
         }
+        if let Some(g) = f.ui.guida.as_deref().filter(|g| g.open) {
+            super::guida::draw(f, app, g);
+            return;
+        }
     }
     // L'editor dei PDF prende tutta la finestra.
     if surface == Surface::Main && app.ed.is_some() {

@@ -9,7 +9,6 @@ mod win;
 mod winfont;
 
 #[cfg(windows)]
-mod guida_win;
 #[cfg(windows)]
 mod vista_win;
 #[cfg(windows)]
@@ -59,7 +58,9 @@ fn main() {
             return;
         }
         if args.first().is_some_and(|a| a == "guida") {
-            guida_win::run_standalone();
+            if let Err(err) = win::start_guide() {
+                cedro::append_log(&err);
+            }
             return;
         }
         if args.first().is_some_and(|a| a == "impostazioni" || a == "settings") {

@@ -49,6 +49,19 @@ fn hooks() -> Option<&'static Hooks> {
     HOOKS.get()
 }
 
+/// Apre un indirizzo con il programma del sistema (la Guida: novità, segnalazioni).
+pub(super) fn apri_link(url: &str, plat: &mut dyn super::screen::Platform) {
+    match hooks() {
+        Some(h) => (h.open)(url),
+        None => plat.open_path(std::path::Path::new(url)),
+    }
+}
+
+/// Il nome della sezione `i` (la Guida lo mostra nel pulsante «Apri Impostazioni › …»).
+pub(super) fn nome_sezione(i: usize) -> &'static str {
+    SEZ.get(i).map(|s| s.nome).unwrap_or("Generale")
+}
+
 /// Qualcuno (il menu dell'icona, `cedro impostazioni`, la finestrella compatta) vuole la pagina:
 /// la finestra principale la apre al suo prossimo fotogramma.
 static RICHIESTA: AtomicBool = AtomicBool::new(false);
@@ -73,7 +86,7 @@ struct Sez {
     cb: Rgb,
 }
 
-const fn hex(v: u32) -> Rgb {
+pub(super) const fn hex(v: u32) -> Rgb {
     ((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
@@ -236,6 +249,8 @@ pub struct Imp {
     active: Cell<usize>,
     /// La durata dello scorrimento in corso (la rotella è breve, il salto a una sezione più lungo).
     glide_ms: Cell<u64>,
+    /// La sezione da raggiungere appena la pagina sa dove comincia (aperta dalla Guida).
+    pending: Option<usize>,
 }
 
 impl Imp {
@@ -260,6 +275,7 @@ impl Imp {
             tops: RefCell::new([0.0; 9]),
             active: Cell::new(0),
             glide_ms: Cell::new(180),
+            pending: None,
         }
     }
 
@@ -392,6 +408,7 @@ fn merge(page: &Settings, base: &mut Settings) {
 impl Screen {
     /// Apre la pagina delle Impostazioni (o torna a quella chiusa con le modifiche in sospeso).
     pub fn apri_impostazioni(&mut self) {
+        self.chiudi_guida();
         self.ui.menu = None;
         self.ui.edit = None;
         let keep = self.ui.imp.as_ref().is_some_and(|i| i.changes() > 0);
@@ -415,6 +432,28 @@ impl Screen {
         }
     }
 
+    /// Apre le Impostazioni su una sezione (dalla Guida: «Apri Impostazioni › Ruota»).
+    pub(super) fn apri_impostazioni_a(&mut self, i: usize) {
+        self.apri_impostazioni();
+        if let Some(imp) = self.ui.imp.as_mut() {
+            imp.pending = Some(i.min(SEZ.len() - 1));
+        }
+    }
+
+    /// La sezione chiesta dalla Guida: si raggiunge quando un fotogramma ha misurato la pagina.
+    pub(super) fn imp_pending(&mut self) {
+        let Some(imp) = self.ui.imp.as_ref().filter(|i| i.open) else { return };
+        let Some(i) = imp.pending else { return };
+        let ready = imp.tops.borrow().iter().skip(1).any(|t| *t > 0.0);
+        if !ready {
+            return;
+        }
+        if let Some(imp) = self.ui.imp.as_mut() {
+            imp.pending = None;
+        }
+        self.imp_goto(i);
+    }
+
     /// La pagina è aperta.
     pub fn impostazioni_aperte(&self) -> bool {
         self.ui.imp.as_ref().is_some_and(|i| i.open)
@@ -424,6 +463,9 @@ impl Screen {
     pub fn richiesta_impostazioni(&mut self) {
         if self.surface == Surface::Main && RICHIESTA.swap(false, Ordering::Relaxed) {
             self.apri_impostazioni();
+        }
+        if self.surface == Surface::Main {
+            self.richiesta_guida();
         }
     }
 
@@ -695,23 +737,23 @@ impl Screen {
 // I colori
 
 #[derive(Clone, Copy)]
-struct Col {
-    stage: Rgb,
-    e1: Rgb,
-    txt: Rgb,
-    dim: Rgb,
-    faint: Rgb,
-    acc: Rgb,
+pub(super) struct Col {
+    pub stage: Rgb,
+    pub e1: Rgb,
+    pub txt: Rgb,
+    pub dim: Rgb,
+    pub faint: Rgb,
+    pub acc: Rgb,
 }
 
-const WHITE: Rgb = (255, 255, 255);
-const BLACK: Rgb = (0, 0, 0);
-const GOLD: Rgb = hex(0xF2B631);
+pub(super) const WHITE: Rgb = (255, 255, 255);
+pub(super) const BLACK: Rgb = (0, 0, 0);
+pub(super) const GOLD: Rgb = hex(0xF2B631);
 const GREEN: Rgb = hex(0x3DCB8A);
 const MINT: Rgb = hex(0x7EE2B3);
 const CORAL: Rgb = hex(0xFF8A80);
 
-fn colori(theme: ThemeId) -> Col {
+pub(super) fn colori(theme: ThemeId) -> Col {
     let t: &Tint = theme.tint();
     let stage = t.stage;
     let e1 = mix(stage, WHITE, 0.12);
@@ -747,7 +789,7 @@ pub fn draw(f: &mut Frame, app: &App, imp: &Imp) {
 }
 
 /// La cornice dei temi che non sono Cedro: la barra con il nome e i pulsanti della finestra.
-fn own_frame(f: &mut Frame) {
+pub(super) fn own_frame(f: &mut Frame) {
     let t = ThemeId::Cedro.tint();
     f.p.clear(t.frame);
     f.p.rrect_vgrad(0.0, 0.0, f.w, (f.h * 0.55).round(), 0.0, t.frame_hi, t.frame);
@@ -759,7 +801,7 @@ fn own_frame(f: &mut Frame) {
 
 /// L'incavo rotondo con l'icona colorata (le sezioni, la testata).
 #[allow(clippy::too_many_arguments)]
-fn socket(f: &mut Frame, cx: f32, cy: f32, r: f32, icon: &str, isz: f32, c: Rgb, cb: Rgb, on: bool, col: &Col) {
+pub(super) fn socket(f: &mut Frame, cx: f32, cy: f32, r: f32, icon: &str, isz: f32, c: Rgb, cb: Rgb, on: bool, col: &Col) {
     let p = &mut f.p;
     if on {
         p.glow(cx, cy, r + 14.0, cb, 0.32);
@@ -781,7 +823,7 @@ fn socket(f: &mut Frame, cx: f32, cy: f32, r: f32, icon: &str, isz: f32, c: Rgb,
 }
 
 /// Il fondo infossato dei campi e delle scelte (più scuro, ombra dentro in alto, filo chiaro sotto).
-fn sunken(f: &mut Frame, r: R, rad: f32, col: &Col) {
+pub(super) fn sunken(f: &mut Frame, r: R, rad: f32, col: &Col) {
     f.p.rrect_a(r.0, r.1 + 1.0, r.2, r.3, rad, WHITE, 0.07);
     f.p.rrect_vgrad(r.0, r.1, r.2, r.3, rad, mix(col.e1, BLACK, 0.34), mix(col.e1, BLACK, 0.16));
     f.p.rrect_line(r.0, r.1, r.2, r.3, rad, BLACK, 1.2, 0.45, None);
@@ -789,7 +831,7 @@ fn sunken(f: &mut Frame, r: R, rad: f32, col: &Col) {
 
 /// Un pulsante in rilievo (chiaro su scuro); `go` è quello pieno del colore della tinta.
 #[allow(clippy::too_many_arguments)]
-fn relief(f: &mut Frame, r: R, label: &str, icon: Option<&str>, act: Act, en: bool, go: Option<Rgb>, col: &Col) {
+pub(super) fn relief(f: &mut Frame, r: R, label: &str, icon: Option<&str>, act: Act, en: bool, go: Option<Rgb>, col: &Col) {
     let t = f.hover_t(&act, en);
     let press = f.press_t(&act, en);
     let r = Frame::pressed_rect(r, press);
@@ -819,12 +861,12 @@ fn relief(f: &mut Frame, r: R, label: &str, icon: Option<&str>, act: Act, en: bo
     f.focus_ring(r, 10.0, &act);
 }
 
-fn btn_w(f: &Frame, label: &str, icon: bool) -> f32 {
+pub(super) fn btn_w(f: &Frame, label: &str, icon: bool) -> f32 {
     (f.measure(label, 14.0, BOLD) + 32.0 + if icon { 25.0 } else { 0.0 }).ceil()
 }
 
 /// Il campo di testo infossato con la lente (la ricerca in alto e quella dei componenti).
-fn find_field(f: &mut Frame, r: R, field: Field, text: &str, placeholder: &str, clear: Act, col: &Col) {
+pub(super) fn find_field(f: &mut Frame, r: R, field: Field, text: &str, placeholder: &str, clear: Act, col: &Col) {
     let editing = f.ui.edit == Some(field);
     sunken(f, r, 10.0, col);
     if editing {
@@ -839,11 +881,11 @@ fn find_field(f: &mut Frame, r: R, field: Field, text: &str, placeholder: &str, 
         f.p.text(placeholder, tx, r.1, room, r.3, size, SANS, col.faint, Align::Left);
     } else {
         if editing && f.ui.sel_all && !text.is_empty() {
-            let tw = f.measure(text, size, SANS).min(room);
+            let tw = f.measure(&crate::i18n::lit(text), size, SANS).min(room);
             f.p.rrect_a(tx - 2.0, r.1 + r.3 * 0.2, tw + 4.0, r.3 * 0.6, 3.0, col.acc, 0.35);
         }
         let caret: String = text.chars().take(f.ui.caret.min(text.chars().count())).collect();
-        let cx = f.measure(&caret, size, SANS);
+        let cx = f.measure(&crate::i18n::lit(&caret), size, SANS);
         let shift = if editing && cx > room - 4.0 { cx - room + 4.0 } else { 0.0 };
         let shown = crate::i18n::lit(text);
         let (asc, desc) = f.p.fonts().extents(super::gfx::text_size(size) * f.p.scale, SANS);
@@ -868,6 +910,10 @@ fn find_field(f: &mut Frame, r: R, field: Field, text: &str, placeholder: &str, 
 }
 
 fn page(f: &mut Frame, imp: &Imp, area: R) {
+    // Aperta dalla Guida su una sezione: un altro fotogramma, per arrivarci appena la pagina è misurata.
+    if imp.pending.is_some() {
+        f.animating = true;
+    }
     let col = colori(f.theme);
     let (x, y, w, h) = area;
     // Il fondo della pagina: scuro come la zona del file, appena più chiaro in alto.
