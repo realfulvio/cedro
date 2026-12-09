@@ -15,10 +15,12 @@ impl App {
         for (index,child) in batch.figli.iter().enumerate(){
             if self.lavori_rimossi.contains(&child.identita.chiave){continue;}
             // La stessa consegna ripetuta non avvia due motori sullo stesso audio.
-            let existing=self.chiavi_lavori.iter().find(|(_,k)|*k==&child.identita.chiave).map(|(id,_)|*id);
+            let mut existing=self.chiavi_lavori.iter().find(|(_,k)|*k==&child.identita.chiave).map(|(id,_)|*id);
+            // Una chiave rimasta senza il suo lavoro (tolto dall'elenco) non deve far cadere l'app: si riparte da capo.
+            if let Some(id)=existing.filter(|id|!self.lavori.iter().any(|l|l.id==*id)){self.chiavi_lavori.remove(&id);existing=None;}
             if child.fine&&existing.is_some(){continue;}
             if existing.is_some_and(|id|self.lavori.iter().any(|l|l.id==id&&matches!(l.stato,Stato::InCorso|Stato::Fatto{..}))){continue;}
-            let (id,prog)=if let Some(id)=existing{let l=self.lavori.iter_mut().find(|l|l.id==id).unwrap();l.stato=Stato::InCorso;(id,l.prog.clone())}else{self.nuova_importazione()};
+            let (id,prog)=match existing.and_then(|id|self.lavori.iter_mut().find(|l|l.id==id)){Some(l)=>{l.stato=Stato::InCorso;(l.id,l.prog.clone())},None=>self.nuova_importazione()};
             self.chiavi_lavori.insert(id,child.identita.chiave.clone());
             if !child.identita.caso.is_empty(){self.labs.casi.insert(id,child.identita.caso.clone());}
             if let Some(l)=self.lavori.iter_mut().find(|l|l.id==id){l.origine=child.identita.origine.clone();l.etichetta=child.identita.etichetta.clone();l.quando=child.identita.quando;l.sorgente=Some(child.source.clone());}
@@ -227,5 +229,11 @@ mod tests {
         assert_eq!(restarted.ricevi_batch(&batch).len(),2);
         restarted.lavori.clear();restarted.lavori_rimossi.insert("batch/audio-0".into());restarted.chiavi_lavori.clear();
         let tasks=restarted.ricevi_batch(&batch);assert_eq!(tasks.len(),1);assert_eq!(tasks[0].1,1);
+        // Chiave rimasta senza lavoro (elenco svuotato a mano, chiavi no): niente panico, il figlio riparte.
+        let mut orfano=App::new(ThemeId::Cedro);let primi=orfano.ricevi_batch(&batch);assert_eq!(primi.len(),2);
+        orfano.lavori.clear();
+        let tasks=orfano.ricevi_batch(&batch);assert_eq!(tasks.len(),2);
+        assert!(tasks.iter().all(|(id,_,_)|orfano.lavori.iter().any(|l|l.id==*id&&l.stato==Stato::InCorso)));
+        assert_eq!(orfano.chiavi_lavori.len(),2,"le chiavi vecchie senza lavoro si tolgono");
     }
 }

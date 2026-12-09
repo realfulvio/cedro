@@ -2481,6 +2481,13 @@ pub(crate) fn salvato_in(nome: &str) -> String {
 }
 
 #[cfg(test)]
+mod prove_frecce;
+
+#[cfg(test)]
+mod prove_scimmia;
+#[cfg(test)]
+
+#[cfg(test)]
 mod lavori_regressioni {
     use super::*;
     #[test]

@@ -289,6 +289,9 @@ pub fn sizes_of(bytes: &[u8]) -> Result<Vec<PageSize>, String> {
 /// «1-3, 5, 8-» → le pagine (da 0) dentro `n`, nell'ordine scritto e senza doppioni.
 pub fn parse_ranges(s: &str, n: usize) -> Result<Vec<usize>, String> {
     let mut out = Vec::new();
+    // Le pagine già prese: con migliaia di pagine il confronto con tutto l'elenco (a ogni fotogramma
+    // del pannello «Estrai») costava milioni di passi.
+    let mut prese = vec![false; n];
     for part in s.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
         let (a, b) = match part.split_once('-') {
             Some((a, b)) => (a.trim(), b.trim()),
@@ -307,7 +310,7 @@ pub fn parse_ranges(s: &str, n: usize) -> Result<Vec<usize>, String> {
         let (lo, hi) = (a.min(b), a.max(b));
         let iter: Box<dyn Iterator<Item = usize>> = if a <= b { Box::new(lo..=hi) } else { Box::new((lo..=hi).rev()) };
         for p in iter {
-            if !out.contains(&(p - 1)) {
+            if !std::mem::replace(&mut prese[p - 1], true) {
                 out.push(p - 1);
             }
         }
@@ -345,6 +348,11 @@ mod tests {
         assert_eq!(parse_ranges("1-3, 5", 6).unwrap(), vec![0, 1, 2, 4]);
         assert_eq!(parse_ranges("4-", 6).unwrap(), vec![3, 4, 5]);
         assert!(parse_ranges("9", 6).is_err());
+        // Tante pagine: ognuna una volta sola, senza confronti con tutto l'elenco.
+        let t = std::time::Instant::now();
+        let tutte = parse_ranges("1-200000, 5, 100000-1", 200_000).unwrap();
+        assert_eq!(tutte.len(), 200_000);
+        assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
         assert_eq!(ranges_text(&[0, 1, 2, 4]), "1-3, 5");
     }
 

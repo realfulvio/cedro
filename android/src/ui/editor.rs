@@ -113,7 +113,7 @@ pub struct Editor {
     pub s: Screen,
     cache: GlyphCache,
     /// I comandi di questo fotogramma e il loro riquadro (nella zona delle pagine o sullo schermo).
-    atti: Vec<(EdAct, R)>,
+    pub(super) atti: Vec<(EdAct, R)>,
     /// La zona delle pagine sullo schermo.
     zona: R,
     gesto: Option<Gesto>,
@@ -415,7 +415,22 @@ impl App {
                 // Una voce di un elenco a tendina chiude l'elenco.
                 e.s.ui.menu = None;
                 let salva = a == EdAct::Save;
+                let tutto = a == EdAct::UndoAll;
                 let r = self.esegui(a);
+                if tutto {
+                    // Il foglio Salva si chiude: si vede il PDF com'era, con l'avviso che la freccia lo rimette
+                    // (sul telefono non c'è Ctrl+Z: l'avviso del computer si dice con la freccia).
+                    if let Some(e) = self.editor.as_mut() {
+                        e.foglio = Foglio::Nessuno;
+                        if let Some(n) = e.s.app.notice.as_mut() {
+                            if let Some(t) = n.text.strip_suffix(" Ctrl+Z le rimette.") {
+                                n.text = format!("{t} La freccia Annulla le rimette.");
+                            } else if let Some(t) = n.text.strip_suffix(" Ctrl+Z la rimette.") {
+                                n.text = format!("{t} La freccia Annulla la rimette.");
+                            }
+                        }
+                    }
+                }
                 if salva {
                     if let Some(e) = self.editor.as_mut() {
                         e.foglio = Foglio::Salva;
@@ -1179,6 +1194,10 @@ impl App {
                     righe.push(Riga::Interruttore("Appiattisci commenti e moduli".into(), ed.flatten, EdAct::Flatten));
                     let n = ed.unsaved();
                     righe.push(Riga::Info("Modifiche".into(), if n == 1 { "1".into() } else { n.to_string() }));
+                    // «Annulla tutto»: il PDF torna com'era all'apertura in un passo solo (la freccia Annulla lo rimette).
+                    if !ed.edits.is_empty() && !ed.saving {
+                        righe.push(Riga::Filo("Annulla tutto: torna com'era".into(), EdAct::UndoAll));
+                    }
                     let label = if ed.saving { "Salvo il PDF…".to_string() } else { "Salva il PDF".to_string() };
                     righe.push(Riga::Bottone(label, EdAct::Save, !ed.saving && ed.opened.is_some()));
                 }

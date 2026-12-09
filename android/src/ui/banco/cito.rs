@@ -30,7 +30,12 @@ pub enum CitAz {
     TogliGate,
     /// Una riga delle statistiche: mostra solo quella popolazione nel grafico (0 = tutti).
     Mostra(u8),
+    /// Le frecce in alto: annulla (vero) o ripeti l'ultima cosa fatta sui gate.
+    Annulla(bool),
 }
+
+/// I gate com'erano (con quello scelto e la popolazione mostrata), per Annulla e Ripeti.
+type Istantanea = (Vec<Gate>, Option<usize>, Option<usize>);
 
 /// Il dito sul grafico: cosa sta spostando.
 #[derive(Clone, Copy, Debug)]
@@ -59,6 +64,8 @@ pub struct StatoCito {
     /// Chi sta in ogni gate, e per quali gate è stato calcolato.
     dentro: Option<(Vec<Gate>, Arc<Vec<Vec<bool>>>)>,
     densita: Option<((usize, usize, Option<usize>, u64), Image)>,
+    /// I gate di prima (annulla) e quelli annullati (ripeti).
+    storia: (Vec<Istantanea>, Vec<Istantanea>),
 }
 
 /// Una firma dei gate per sapere quando ricalcolare (i limiti sono numeri veri, mai NaN).
@@ -81,6 +88,38 @@ impl StatoCito {
         self.mostra = None;
         self.dentro = None;
         self.densita = None;
+        self.storia = Default::default();
+    }
+
+    /// Prima di cambiare i gate: com'erano, per «Annulla» (e il «Ripeti» si svuota).
+    fn salva_storia(&mut self) {
+        let ora = (self.gate.clone(), self.scelto, self.mostra);
+        let (prima, dopo) = &mut self.storia;
+        if prima.last() != Some(&ora) {
+            prima.push(ora);
+            if prima.len() > 200 {
+                prima.remove(0);
+            }
+        }
+        dopo.clear();
+    }
+
+    /// Si può annullare (`indietro`) o ripetere qualcosa sui gate?
+    pub fn puo_annullare(&self, indietro: bool) -> bool {
+        !if indietro { &self.storia.0 } else { &self.storia.1 }.is_empty()
+    }
+
+    /// Annulla (`indietro`) o ripete l'ultima cosa fatta sui gate: disegnati, tolti, spostati, allargati.
+    pub fn annulla(&mut self, indietro: bool) -> bool {
+        let (da, a) = if indietro { (&mut self.storia.0, &mut self.storia.1) } else { (&mut self.storia.1, &mut self.storia.0) };
+        let Some((gate, scelto, mostra)) = da.pop() else { return false };
+        a.push((std::mem::replace(&mut self.gate, gate), self.scelto, self.mostra));
+        let n = self.gate.len();
+        self.scelto = scelto.filter(|i| *i < n);
+        self.mostra = mostra.filter(|i| *i < n);
+        self.presa = None;
+        self.tocco_fermo = None;
+        true
     }
 
     fn assi(&self, f: &Fcs) -> (Asse, Asse) {
@@ -208,7 +247,11 @@ impl StatoCito {
                     }
                 }
                 match nuova {
-                    Some(n) => n,
+                    Some(n) => {
+                        // Spostare o allargare un gate si annulla in un passo solo.
+                        self.salva_storia();
+                        n
+                    }
                     None => {
                         self.presa = None;
                         return false;
@@ -289,6 +332,7 @@ impl App {
                 c.scelto = None;
             }
             CitAz::NuovoGate => {
+                c.salva_storia();
                 let (ax, ay) = c.assi(&f);
                 let n = c.gate.len() + 1;
                 let nome = format!("{} {n}", cedro::i18n::tr("Gate"));
@@ -301,7 +345,10 @@ impl App {
                 c.scelto = Some(c.gate.len() - 1);
             }
             CitAz::TogliGate => {
-                if let Some(i) = c.scelto.take() {
+                if c.scelto.is_some_and(|i| i < c.gate.len()) {
+                    c.salva_storia();
+                }
+                if let Some(i) = c.scelto.take().filter(|i| *i < c.gate.len()) {
                     // Con lui se ne vanno i gate disegnati dentro di lui; gli indici dei genitori si riallineano.
                     let mut via = vec![false; c.gate.len()];
                     via[i] = true;
@@ -332,6 +379,9 @@ impl App {
                 // Si torna al grafico, con la popolazione scelta.
                 b.scheda = 0;
             }
+            CitAz::Annulla(indietro) => {
+                c.annulla(indietro);
+            }
         }
         Effetto::Ridisegna
     }
@@ -347,7 +397,10 @@ impl App {
             }
             None => ("Citometria".to_string(), String::new()),
         };
-        self.testata(p, w, k, &nome, &sotto, true);
+        // A destra, prima di Condividi, le frecce Annulla e Ripeti dei gate.
+        self.testata_con(p, w, k, &nome, &sotto, true, 92.0);
+        let puo = self.banco.as_ref().filter(|b| b.fcs().is_some()).map(|b| (b.cito.puo_annullare(true), b.cito.puo_annullare(false))).unwrap_or((false, false));
+        self.frecce_tonde(p, k, w - 118.0, TESTA / 2.0, puo, (Azione::Banco(BanAz::Cito(CitAz::Annulla(true))), Azione::Banco(BanAz::Cito(CitAz::Annulla(false)))));
         if self.attesa_o_errore(p, w, h, k, colore::CIT) {
             return;
         }

@@ -4535,3 +4535,8 @@ la copia nuova	the new copy
 Niente nella Guida per	Nothing in Help for
 Prova con un'altra parola, o un formato come «pdf» o «fcs».	Try another word, or a format such as «pdf» or «fcs».
 Linux	Linux
+Annulla tutto: torna com'era	Undo all: back to how it was
+Tolta la modifica: il PDF è tornato com'era. La freccia Annulla la rimette.	Change removed: the PDF is back as it was. The Undo arrow puts it back.
+Tolte tutte le {#} modifiche: il PDF è tornato com'era. La freccia Annulla le rimette.	All {} changes removed: the PDF is back as it was. The Undo arrow puts them back.
+Ripassata: sì	Review: on
+Ripassata: no	Review: off

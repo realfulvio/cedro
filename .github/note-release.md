@@ -11,11 +11,11 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-Versione di correzioni: Cedro è stato provato con migliaia di file rovinati apposta (vetrini, PDF, Office, audio e video, immagini).
+Versione di correzioni e di velocità, dopo un'altra prova con migliaia di file rovinati apposta (vetrini, dati degli strumenti Agilent, manifesti dei video, PDF).
 
-- **Aggiornamento**: parte un solo download alla volta e si vede quanto manca, in MB. Prima un secondo clic su «Aggiorna» o «Controlla ora» poteva avviarne un altro. Un download interrotto a metà non viene più installato.
-- **Vetrini MRXS (3DHistech)**: un file con misure impossibili (sovrapposizione delle tessere, micron per pixel, ingrandimento) dà un errore o le ignora, invece di bloccare Cedro per molti secondi o mostrare misure assurde. Lo stesso per i micron per pixel e l'ingrandimento degli altri vetrini.
-- **Documenti Word .doc rovinati**: non fanno più chiudere Cedro e non riempiono più la memoria (un file poteva chiedere 8 GB).
-- **Documenti RTF**: una tabella con una cella senza bordo destro, o con bordi enormi, non sballa più il calcolo delle colonne.
-- **Salvataggi più sicuri**: i Lavori di Labs, il dettato (Word e testo, scelte e «Le mie parole») e i PDF dell'editor si scrivono prima a parte e poi sostituiscono il file: se il PC si spegne a metà il file di prima resta intero.
-- **Anteprima dei fogli di calcolo grandi** un po' più veloce (circa 8% su un Excel da 30.000 righe).
+- **Cedro 4 Labs, «Converti file» da Leggi sequenze o Citometria**: ora porta davvero alla conversione dei file in coda. Prima il clic non faceva niente.
+- **Vetrini più fluidi**: trascinare un vetrino grande ingrandito è da due a tre volte più fluido, e dopo uno zoom o un salto lo schermo si riempie in meno della metà del tempo (le tessere si leggono su più core).
+- **Copia anonima dei vetrini rovinati** (SVS e NDPI): un file con misure impossibili non scrive più gigabyte di zeri e non fa chiudere Cedro.
+- **Elettroforesi Agilent**: un file con un asse di valori assurdi non blocca più la finestra.
+- **Editor PDF, Pagine**: gli intervalli di pagine su PDF con migliaia di pagine non rallentano più il pannello.
+- **Video dal web e dettatura**: manifesti HLS/DASH con numeri enormi e un microfono che dichiara 0 Hz non mandano più in errore o in blocco.
