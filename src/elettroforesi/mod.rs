@@ -837,7 +837,7 @@ mod prove {
         use uscite::{intero, AsseX};
         // Tempi enormi, zero o infinito: le tacche non finivano più e riempivano la memoria.
         for dimensione in [false, true] {
-            for (da, a) in [(0.0, 1e300), (0.0, f64::INFINITY), (-1e300, 1e300), (1.0, 1e300), (f64::NAN, 5.0), (3.0, 3.0)] {
+            for (da, a) in [(0.0, 1e300), (0.0, f64::INFINITY), (-1e300, 1e300), (1.0, 1e300), (f64::NAN, 5.0), (3.0, 3.0), (5e-324, 6000.0), (f64::MIN_POSITIVE, 1e300)] {
                 assert!(AsseX { dimensione, da, a }.tacche().len() <= 210, "{dimensione} {da} {a}");
             }
         }
