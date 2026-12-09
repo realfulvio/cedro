@@ -808,11 +808,18 @@ impl App {
             }
             Lab::Converti => {
                 self.activity = Activity::Convert;
+                // Citometria e sequenze hanno la loro pagina: restando su quel tipo la barra riporterebbe
+                // subito su «Leggi sequenze» (o «Analizza citometria») e il clic su «Converti file» non
+                // farebbe nulla. Si parte dagli altri file in coda, dalle immagini se non ce n'è.
+                let propria = |k: Kind| matches!(k, Kind::Citometria | Kind::Sequenza);
                 // Arrivando da «Converti dati» senza tabelle in coda la pagina resterebbe vuota: si passa
                 // al primo tipo di file che c'è davvero.
-                if !has(self, self.kind()) {
-                    if let Some(k) = self.files.iter().find(|f| !f.voice_only && CATEGORIES.iter().any(|c| c.kind == f.kind)).map(|f| f.kind) {
-                        cat(self, k);
+                if propria(self.kind()) || !has(self, self.kind()) {
+                    let primo = self.files.iter().find(|f| !f.voice_only && !propria(f.kind) && CATEGORIES.iter().any(|c| c.kind == f.kind)).map(|f| f.kind);
+                    match primo {
+                        Some(k) => cat(self, k),
+                        None if propria(self.kind()) => cat(self, Kind::Image),
+                        None => {}
                     }
                 }
                 if matches!((self.kind(), self.action.as_str()), (Kind::Image, "figure") | (_, "strip")) {
@@ -2818,6 +2825,41 @@ mod tests {
         app.set_category(pdf, false);
         app.lab_sync();
         assert_eq!((app.kind(), app.action.as_str(), app.lab), (Kind::Pdf, "strip", Lab::Anonimizza));
+    }
+
+    /// Da «Leggi sequenze» (o «Analizza citometria») il clic su «Converti file» non faceva nulla: il tipo
+    /// restava la sequenza e la barra tornava subito su «Leggi sequenze».
+    #[test]
+    fn converti_file_lascia_sequenze_e_citometria() {
+        use super::*;
+        let item = |p: &str, kind: Kind| FileItem { path: PathBuf::from(p), kind, voice_only: false, state: FileState::Waiting, message: String::new(), output: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino: None };
+        for (lab, kind, file) in [(Lab::Sequenze, Kind::Sequenza, "corsa.ab1"), (Lab::Citometria, Kind::Citometria, "campione.fcs")] {
+            // Solo il file di Labs in coda: «Converti file» si apre sulle immagini.
+            let mut app = App::new(Arc::new(|| {}));
+            app.files.push(item(file, kind));
+            app.set_lab(lab, false);
+            app.lab_sync();
+            assert_eq!((app.lab, app.kind()), (lab, kind));
+            app.set_lab(Lab::Converti, false);
+            app.lab_sync();
+            assert_eq!((app.lab, app.kind()), (Lab::Converti, Kind::Image), "da {lab:?}");
+            // Con un PDF in coda si parte da quello, e il PDF resta su «Converti file».
+            let mut app = App::new(Arc::new(|| {}));
+            app.files.push(item(file, kind));
+            app.files.push(item("referto.pdf", Kind::Pdf));
+            app.set_lab(lab, false);
+            app.lab_sync();
+            app.set_lab(Lab::Converti, false);
+            app.lab_sync();
+            assert_eq!((app.lab, app.kind()), (Lab::Converti, Kind::Pdf), "da {lab:?} con un PDF");
+            assert_eq!(app.selected, Some(1));
+            // Coda vuota: lo stesso.
+            let mut app = App::new(Arc::new(|| {}));
+            app.set_lab(lab, false);
+            app.set_lab(Lab::Converti, false);
+            app.lab_sync();
+            assert_eq!(app.lab, Lab::Converti, "da {lab:?} senza file");
+        }
     }
 
     #[test]

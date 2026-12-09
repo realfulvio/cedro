@@ -652,7 +652,9 @@ impl AsseX {
                 return v;
             }
             let mut p = 10f64.powf(self.da.log10().floor());
-            while p <= self.a * 1.0001 && v.len() < 200 {
+            // Con un estremo piccolissimo (5e-324 da una calibrazione rovinata) la potenza di dieci va a zero e
+            // il ciclo non finiva più: la finestra restava bloccata sul grafico.
+            while p > 0.0 && p <= self.a * 1.0001 && v.len() < 200 {
                 for m in [1.0, 2.0, 5.0] {
                     let x = p * m;
                     if x >= self.da * 0.999 && x <= self.a * 1.001 {

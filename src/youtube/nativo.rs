@@ -355,7 +355,7 @@ fn hls_media(testo: &str, base: &str) -> Result<Traccia, String> {
                 Chiave { url: u.clone(), iv: iv.unwrap_or(def) }
             });
             segmenti.push(Segmento { url, range: r, chiave, durata });
-            seq += 1;
+            seq = seq.wrapping_add(1);
             durata = 0.0;
         }
     }
@@ -500,8 +500,8 @@ fn traccia_dash(rep: roxmltree::Node, gruppo: roxmltree::Node, base: &str, durat
                 }
                 for _ in 0..volte {
                     segmenti.push(Segmento { url: crate::webvideo::join(&base, &sostituisci(media, id, numero, banda, t)), range: None, chiave: None, durata: d as f64 / scala });
-                    t += d;
-                    numero += 1;
+                    t = t.saturating_add(d);
+                    numero = numero.saturating_add(1);
                 }
             }
         } else {
@@ -514,7 +514,7 @@ fn traccia_dash(rep: roxmltree::Node, gruppo: roxmltree::Node, base: &str, durat
                 return Err("troppi segmenti".into());
             }
             for k in 0..quanti {
-                let numero = inizio + k;
+                let numero = inizio.saturating_add(k);
                 segmenti.push(Segmento { url: crate::webvideo::join(&base, &sostituisci(media, id, numero, banda, (k as f64 * d) as u64)), range: None, chiave: None, durata: d / scala });
             }
         }
@@ -1182,6 +1182,13 @@ mod tests {
         assert!(dash(&mpd, "https://x.it/m.mpd", 0, false).is_ok());
         let mpd = mpd.replace("r=\"9999\"", "r=\"99999\"");
         assert!(dash(&mpd, "https://x.it/m.mpd", 0, false).is_err());
+        // Numeri e tempi al limite dei 64 bit: si va avanti senza traboccare.
+        let mpd = r#"<MPD type="static" mediaPresentationDuration="PT9S"><Period><AdaptationSet contentType="video"><Representation id="1" height="480"><SegmentTemplate media="s$Number$.mp4" duration="4" startNumber="18446744073709551615"/></Representation></AdaptationSet></Period></MPD>"#;
+        assert_eq!(dash(mpd, "https://x.it/m.mpd", 0, false).unwrap().video.unwrap().segmenti.len(), 3);
+        let mpd = r#"<MPD type="static" mediaPresentationDuration="PT9S"><Period><AdaptationSet contentType="video"><Representation id="1" height="480"><SegmentTemplate media="s$Time$.mp4" startNumber="18446744073709551615"><SegmentTimeline><S t="18446744073709551610" d="18446744073709551615" r="2"/></SegmentTimeline></SegmentTemplate></Representation></AdaptationSet></Period></MPD>"#;
+        assert_eq!(dash(mpd, "https://x.it/m.mpd", 0, false).unwrap().video.unwrap().segmenti.len(), 3);
+        let hls = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:18446744073709551615\n#EXTINF:1,\na.ts\n#EXTINF:1,\nb.ts\n#EXT-X-ENDLIST\n";
+        assert_eq!(hls_media(hls, "https://x.it/").unwrap().segmenti.len(), 2);
     }
 
     #[test]
