@@ -58,6 +58,8 @@ pub enum DetAz {
     SalvaCaso,
     /// Il foglio del referto dettato: si trascina per leggerlo tutto.
     Foglio,
+    /// In alto a destra: la ripassata a Fine col modello grande, sì o no (come «Ripassata» sul computer).
+    Ripassata,
 }
 
 pub struct StatoDetta {
@@ -143,6 +145,29 @@ impl StatoDetta {
             self.scelte = Some(s);
         }
         self.scelte.get_or_insert_with(Scelte::default)
+    }
+
+    /// La ripassata a Fine è accesa? (Come sul computer parte da «Nessuna»: si accende qui.)
+    pub fn ripassa(&mut self) -> bool {
+        self.scelte().ripassata < dettato::RIPASSATA_NESSUNA
+    }
+
+    /// Accende o spegne la ripassata a Fine per i prossimi dettati, e la ricorda (le stesse scelte del computer).
+    /// Mentre si detta non cambia: vale quella scelta all'inizio.
+    pub fn cambia_ripassata(&mut self) -> bool {
+        if self.attivo() {
+            return false;
+        }
+        let acceso = self.ripassa();
+        if let Some(s) = self.scelte.as_mut() {
+            // Sul telefono la ripassata è il turbo («Buona»): large-v3 costerebbe il doppio.
+            s.ripassata = if acceso { dettato::RIPASSATA_NESSUNA } else { 1 };
+            // Nelle prove non si toccano le scelte vere di chi le fa girare.
+            if !cfg!(test) {
+                s.salva();
+            }
+        }
+        true
     }
 
     pub fn attivo(&self) -> bool {
@@ -626,6 +651,9 @@ impl App {
             DetAz::MandaPc => return self.detta_salva(false, true),
             DetAz::SalvaCaso => return self.detta_salva(false, false),
             DetAz::Foglio => {}
+            DetAz::Ripassata => {
+                d.cambia_ripassata();
+            }
         }
         Effetto::Ridisegna
     }
@@ -754,7 +782,27 @@ impl App {
     /// «Detta il referto»: tempo, onda, il foglio che si riempie, i comandi a voce, e sotto Pausa, microfono, Fine.
     pub(super) fn disegna_detta(&mut self, p: &mut Painter, w: f32, h: f32, k: &Cornice) {
         let sotto = self.detta_sotto();
-        self.testata(p, w, k, "Detta il referto", &sotto, false);
+        // A destra la ripassata a Fine, sì o no: si sceglie prima di dettare (mentre si detta resta quella).
+        let (ripassa, attivo) = self.banco.as_mut().map(|b| (b.detta.ripassa(), b.detta.attivo())).unwrap_or((false, false));
+        let et = cedro::i18n::tr_string(if ripassa { "Ripassata: sì" } else { "Ripassata: no" });
+        let lw = p.measure(&et, 12.0, Weight::Bold) + 24.0;
+        self.testata_con(p, w, k, "Detta il referto", &sotto, false, lw + 4.0);
+        {
+            let az = Azione::Banco(BanAz::Detta(DetAz::Ripassata));
+            let r = (w - lw - 10.0, (TESTA - 30.0) / 2.0, lw, 30.0);
+            let prem = self.premuto == Some(az);
+            let cb = colore::DET.0;
+            if ripassa {
+                p.rrect_a(r.0, r.1, r.2, r.3, 15.0, cb, if attivo { 0.35 } else if prem { 0.75 } else { 0.9 });
+            } else {
+                p.rrect_a(r.0, r.1, r.2, r.3, 15.0, k.hover, if prem { 0.18 } else { 0.08 });
+                p.rrect_line(r.0, r.1, r.2, r.3, 15.0, k.line, 1.0, 1.0, None);
+            }
+            p.text(&et, r.0, r.1, r.2, r.3, 12.0, Weight::Bold, if ripassa { BIANCO } else if attivo { k.muted } else { k.ink }, Align::Center);
+            if !attivo {
+                self.colpi.push((Forma::R((r.0 - 4.0, 0.0, r.2 + 8.0, TESTA)), az));
+            }
+        }
         let Some(b) = self.banco.as_mut() else { return };
         let (fase, secondi, permesso, bloccata, errore, stato, pronto, scaricare) =
             (b.detta.fase, b.detta.secondi, b.detta.permesso, b.detta.bloccata, b.detta.errore.clone(), b.detta.stato.clone(), b.detta.pronto, b.detta.scaricare.clone());
@@ -999,6 +1047,38 @@ mod prove {
         assert!(g.iter().flatten().all(|w| w.1 == Stile::Prov));
         assert!(matches!(bl.last(), Some(Blocco::Cursore)));
         assert_eq!(d.da_controllare(), 1);
+    }
+
+    #[test]
+    fn la_ripassata_a_fine_parte_spenta_come_sul_computer_e_si_accende_prima_di_dettare() {
+        // Dalla 0.71 il computer parte da «Nessuna»: sul telefono la ripassata a Fine si accende dalla testata.
+        let mut d = StatoDetta { scelte: Some(Scelte::default()), ..Default::default() };
+        assert!(!d.ripassa());
+        assert!(d.cambia_ripassata());
+        assert!(d.ripassa());
+        assert_eq!(d.scelte.as_ref().unwrap().ripassata, 1, "sul telefono la ripassata è il turbo («Buona»)");
+        // Mentre si detta resta quella scelta all'inizio.
+        d.fase = Fase::Registra;
+        assert!(!d.cambia_ripassata());
+        assert!(d.ripassa());
+        d.fase = Fase::Finito;
+        assert!(d.cambia_ripassata());
+        assert!(!d.ripassa());
+        // La scelta si vede e si tocca nella testata.
+        use cedro::ui::gfx::{Fonts, GlyphCache, Painter};
+        use cedro::ui::theme::ThemeId;
+        let mut a = App::new(ThemeId::Cedro);
+        a.attiva(Azione::Banco(BanAz::Apri));
+        a.attiva(Azione::Banco(BanAz::Tessera(5)));
+        a.banco.as_mut().unwrap().detta.scelte = Some(Scelte::default());
+        let mut cache = GlyphCache::new();
+        let mut p = Painter::new(392, 800, 1.0, Fonts::for_theme(ThemeId::Cedro), &mut cache);
+        a.disegna(&mut p, 392.0, 800.0);
+        let az = Azione::Banco(BanAz::Detta(DetAz::Ripassata));
+        let r = a.colpi.iter().find_map(|(f, x)| match f { Forma::R(r) if *x == az => Some(*r), _ => None }).expect("la ripassata si tocca");
+        assert_eq!(a.trova(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0), Some(az));
+        a.attiva(az);
+        assert!(a.banco.as_mut().unwrap().detta.ripassa());
     }
 
     #[test]
