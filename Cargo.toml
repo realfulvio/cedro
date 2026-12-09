@@ -18,7 +18,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 hayro = "0.10"
 jpeg-decoder = { version = "0.3", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-lopdf = "0.48"
+lopdf = { version = "0.48", default-features = false, features = ["rayon"] }
 rust_xlsxwriter = { version = "0.105", default-features = false, features = ["constant_memory"] }
 mp4 = "0.14"
 skrifa = "0.50"
