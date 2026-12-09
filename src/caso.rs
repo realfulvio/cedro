@@ -73,7 +73,7 @@ fn scrivi(path: &PathBuf, text: &str) {
     if let Some(d) = path.parent() {
         let _ = std::fs::create_dir_all(d);
     }
-    let _ = std::fs::write(path, text);
+    let _ = crate::engine::scrivi_sicuro(path, text.as_bytes());
 }
 
 /// Il caso rimasto dall'ultima volta, se c'è.

@@ -1654,6 +1654,13 @@ pub(crate) fn check_updates(manual: bool) {
             update::background_priority();
             std::thread::sleep(std::time::Duration::from_secs(120));
         }
+        // Un aggiornamento sta già scaricando: niente secondo download, dal menu si dice a che punto è.
+        if let Some(stato) = update::avanzamento() {
+            if manual {
+                post_update(UpdateNews::Note(stato));
+            }
+            return;
+        }
         let news = match update::check() {
             Ok(Some(release)) if manual => UpdateNews::Found { release, manual },
             // Cedro installato per tutti gli utenti (in Programmi): l'installatore chiederebbe i permessi di
@@ -1722,6 +1729,9 @@ fn on_update(hwnd: HWND) {
             update::skip(&release.version);
         }
         return;
+    }
+    if let Some(stato) = update::avanzamento() {
+        return balloon(&stato);
     }
     balloon(&format!("Scarico Cedro {}…", release.version));
     std::thread::spawn(move || {

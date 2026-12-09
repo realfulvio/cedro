@@ -173,6 +173,8 @@ fn update() -> i32 {
 
 /// Su Windows scarica e avvia l'installatore; su Linux installa il pacchetto se può. Altrimenti apre la pagina della release.
 pub fn install(release: &cedro::update::Release) -> Result<String, String> {
+    // Uno alla volta: un secondo clic su «Aggiorna» non scarica di nuovo né lancia un altro install.sh.
+    let _posto = cedro::update::comincia()?;
     // Versione portable: si sostituiscono i file della cartella, senza installatore.
     #[cfg(windows)]
     if cedro::portable::is_portable() {
@@ -207,6 +209,7 @@ pub fn install(release: &cedro::update::Release) -> Result<String, String> {
 #[cfg(windows)]
 pub fn install_silent(release: &cedro::update::Release) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
+    let _posto = cedro::update::comincia()?;
     // Versione portable: niente installatore. Si sostituiscono i file, poi Cedro si riapre da solo.
     if cedro::portable::is_portable() {
         cedro::update::install_portable(release)?;

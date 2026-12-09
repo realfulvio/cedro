@@ -464,6 +464,12 @@ Scarico Cedro {}…	Descargando Cedro {}…
 Aggiornamento non riuscito: {}	Error al actualizar: {}
 Aggiornamento non riuscito: il lavoro si è interrotto.	Error al actualizar: el trabajo se interrumpió.
 {} Cedro si riapre.	{} Cedro se volverá a abrir.
+c'è già un aggiornamento in corso	ya hay una actualización en curso
+Scarico l'aggiornamento: {#} di {#} MB	Descargando la actualización: {} de {} MB
+Scarico l'aggiornamento: {#} MB	Descargando la actualización: {} MB
+Scarico l'aggiornamento…	Descargando la actualización…
+Installo l'aggiornamento…	Instalando la actualización…
+Scarico Cedro {}: su una rete lenta ci vuole qualche minuto, Cedro si riapre da solo quando è pronto.	Descargando Cedro {}: con una red lenta tarda unos minutos, Cedro se vuelve a abrir solo cuando está listo.
 Una conversione è ancora in corso: aspetta che finisca.	Todavía hay una conversión en curso: espera a que termine.
 Scegli i file	Elegir archivos
 Tutti i file	Todos los archivos

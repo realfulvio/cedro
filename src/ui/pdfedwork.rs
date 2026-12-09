@@ -413,12 +413,7 @@ fn swap_edits(bytes: &[u8], from: &str, to: Option<&str>) -> Result<(Vec<Edit>, 
 }
 
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
-    let tmp = target.with_extension("pdf.cedro-tmp");
-    std::fs::write(&tmp, bytes).map_err(|e| format!("non riesco a scrivere il file: {e}"))?;
-    std::fs::rename(&tmp, target).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("non riesco a scrivere il file: {e}")
-    })
+    crate::engine::scrivi_sicuro(target, bytes).map_err(|e| format!("non riesco a scrivere il file: {e}"))
 }
 
 impl Worker {

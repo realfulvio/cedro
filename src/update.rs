@@ -33,6 +33,79 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
+/// Un aggiornamento alla volta. Su una rete lenta il pacchetto (~40 MB) arriva in minuti: un altro clic su
+/// «Aggiorna», o il controllo automatico che parte intanto, non deve avviare un secondo download né un secondo
+/// `install.sh` sulla stessa cartella.
+static IN_CORSO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Byte già arrivati e byte attesi (0 se il server non lo dice) del download in corso.
+static ARRIVATI: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static ATTESI: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Tiene il posto dell'aggiornamento in corso: quando finisce (bene o male) il posto si libera da solo.
+pub struct InCorso(());
+
+impl Drop for InCorso {
+    fn drop(&mut self) {
+        ARRIVATI.store(0, std::sync::atomic::Ordering::Relaxed);
+        ATTESI.store(0, std::sync::atomic::Ordering::Relaxed);
+        IN_CORSO.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Prende il posto dell'aggiornamento; se un altro sta già scaricando o installando, lo dice.
+pub fn comincia() -> Result<InCorso, String> {
+    IN_CORSO
+        .compare_exchange(false, true, std::sync::atomic::Ordering::Acquire, std::sync::atomic::Ordering::Relaxed)
+        .map(|_| {
+            ARRIVATI.store(0, std::sync::atomic::Ordering::Relaxed);
+            ATTESI.store(0, std::sync::atomic::Ordering::Relaxed);
+            InCorso(())
+        })
+        .map_err(|_| crate::i18n::tr_string("c'è già un aggiornamento in corso"))
+}
+
+/// Se un aggiornamento è in corso: a che punto è, da mostrare così com'è («Scarico l'aggiornamento: 12 di 38 MB»).
+pub fn avanzamento() -> Option<String> {
+    if !IN_CORSO.load(std::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
+    let mb = |b: u64| (b + 512 * 1024) / (1024 * 1024);
+    let (arrivati, attesi) = (ARRIVATI.load(std::sync::atomic::Ordering::Relaxed), ATTESI.load(std::sync::atomic::Ordering::Relaxed));
+    Some(if attesi > 0 && arrivati >= attesi {
+        "Installo l'aggiornamento…".to_string()
+    } else if attesi > 0 {
+        format!("Scarico l'aggiornamento: {} di {} MB", mb(arrivati), mb(attesi))
+    } else if arrivati > 0 {
+        format!("Scarico l'aggiornamento: {} MB", mb(arrivati))
+    } else {
+        "Scarico l'aggiornamento…".to_string()
+    })
+}
+
+/// Legge tutto il file (al massimo 512 MB) e intanto tiene il conto per `avanzamento`.
+fn read_body(response: ureq::Response) -> Result<Vec<u8>, String> {
+    const MAX: u64 = 512 * 1024 * 1024;
+    let attesi = response.header("Content-Length").and_then(|n| n.trim().parse::<u64>().ok()).unwrap_or(0);
+    ATTESI.store(attesi.min(MAX), std::sync::atomic::Ordering::Relaxed);
+    let mut reader = response.into_reader().take(MAX);
+    let mut bytes = Vec::with_capacity(attesi.min(128 * 1024 * 1024) as usize);
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        let n = match reader.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(format!("download interrotto: {e}")),
+        };
+        bytes.extend_from_slice(&chunk[..n]);
+        ARRIVATI.store(bytes.len() as u64, std::sync::atomic::Ordering::Relaxed);
+    }
+    if attesi > 0 && (bytes.len() as u64) < attesi.min(MAX) {
+        return Err(format!("download interrotto: arrivati {} byte su {attesi}", bytes.len()));
+    }
+    Ok(bytes)
+}
+
 /// L'ultima release pubblicata, senza bozze né pre-release.
 pub fn latest() -> Result<Release, String> {
     #[cfg(debug_assertions)]
@@ -171,12 +244,7 @@ pub fn download(asset: &Asset) -> Result<PathBuf, String> {
     // Senza codice di controllo non si scarica nemmeno.
     let expected = asset.sha256.as_deref().ok_or("la release non indica lo SHA-256 dell'installatore")?;
     let response = agent().get(&asset.url).call().map_err(|e| format!("download non riuscito: {e}"))?;
-    let mut bytes = Vec::new();
-    response
-        .into_reader()
-        .take(512 * 1024 * 1024)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("download interrotto: {e}"))?;
+    let bytes = read_body(response)?;
     let actual: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     if !actual.eq_ignore_ascii_case(expected) {
         return Err("lo SHA-256 dell'installatore non corrisponde: file scartato".into());
@@ -276,8 +344,7 @@ fn download_private(asset: &Asset, dir: &std::path::Path) -> Result<PathBuf, Str
     // Senza codice di controllo non si scarica nemmeno.
     let expected = asset.sha256.as_deref().ok_or("la release non indica lo SHA-256 del pacchetto")?;
     let response = agent().get(&asset.url).call().map_err(|e| format!("download non riuscito: {e}"))?;
-    let mut bytes = Vec::new();
-    response.into_reader().take(512 * 1024 * 1024).read_to_end(&mut bytes).map_err(|e| format!("download interrotto: {e}"))?;
+    let bytes = read_body(response)?;
     let actual: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     if !actual.eq_ignore_ascii_case(expected) {
         return Err("lo SHA-256 del pacchetto non corrisponde: file scartato".into());
@@ -742,5 +809,36 @@ mkdir -p \"$HOME/.local/opt/cedro\" && : > \"$HOME/.local/opt/cedro/cedro\"
         ]}"#;
         let asset = parse_release(&for_this_arch(body)).unwrap().installer.unwrap();
         assert_eq!(asset.sha256.as_deref(), Some("abc"));
+    }
+
+    #[test]
+    fn un_aggiornamento_alla_volta() {
+        let primo = comincia().unwrap();
+        assert!(avanzamento().is_some());
+        // Un secondo clic su «Aggiorna», o il controllo automatico, trova il posto preso.
+        assert!(comincia().is_err());
+        drop(primo);
+        assert!(avanzamento().is_none());
+        drop(comincia().unwrap());
+    }
+
+    #[test]
+    fn un_download_troncato_non_passa() {
+        use std::io::Write;
+        let body = b"solo un pezzo".to_vec();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let sent = body.clone();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut request = [0u8; 1024];
+                let _ = std::io::Read::read(&mut stream, &mut request);
+                // Promette 1000 byte e chiude dopo pochi: la connessione caduta a metà.
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n");
+                let _ = stream.write_all(&sent);
+            }
+        });
+        let asset = Asset { name: "cedro-prova-troncato.bin".into(), url, sha256: Some(sha_of(&body)) };
+        assert!(download(&asset).is_err());
     }
 }

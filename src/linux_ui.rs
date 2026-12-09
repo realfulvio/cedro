@@ -1088,6 +1088,16 @@ pub(crate) fn check_updates(manual: bool) {
 static UPDATE_INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn check_updates_now(manual: bool) {
+    // Un aggiornamento sta già scaricando (su una rete lenta ci vogliono minuti): niente secondo download,
+    // dal menu si dice a che punto è.
+    if let Some(stato) = update::avanzamento() {
+        if manual {
+            if let Ok(mut slot) = UPDATE.lock() {
+                *slot = Some(UpdateNews::Note(stato));
+            }
+        }
+        return;
+    }
     let news = match update::check() {
         Ok(Some(release)) if manual => UpdateNews::Found { release, manual },
         Ok(Some(release)) => {
@@ -1131,9 +1141,12 @@ fn on_update(app: &Application, news: UpdateNews) {
     let app = app.clone();
     dialog.choose(None::<&gtk4::Window>, None::<&gtk4::gio::Cancellable>, move |answer| {
         if answer == Ok(1) {
-            // Scaricare e installare porta via secondi: si fa fuori dal thread delle finestre, che intanto
-            // resta libero, e l'esito torna qui da un canale.
-            notify(&app, &format!("Scarico Cedro {}…", release.version));
+            if let Some(stato) = update::avanzamento() {
+                return notify(&app, &stato);
+            }
+            // Scaricare e installare porta via secondi (minuti, su una rete lenta): si fa fuori dal thread
+            // delle finestre, che intanto resta libero, e l'esito torna qui da un canale.
+            notify(&app, &format!("Scarico Cedro {}: su una rete lenta ci vuole qualche minuto, Cedro si riapre da solo quando è pronto.", release.version));
             let (tx, rx) = std::sync::mpsc::channel();
             let release = release.clone();
             std::thread::spawn(move || {

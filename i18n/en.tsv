@@ -465,6 +465,12 @@ Scarico Cedro {}…	Downloading Cedro {}…
 Aggiornamento non riuscito: {}	Update failed: {}
 Aggiornamento non riuscito: il lavoro si è interrotto.	Update failed: the job was interrupted.
 {} Cedro si riapre.	{} Cedro will reopen.
+c'è già un aggiornamento in corso	there is already an update in progress
+Scarico l'aggiornamento: {#} di {#} MB	Downloading the update: {} of {} MB
+Scarico l'aggiornamento: {#} MB	Downloading the update: {} MB
+Scarico l'aggiornamento…	Downloading the update…
+Installo l'aggiornamento…	Installing the update…
+Scarico Cedro {}: su una rete lenta ci vuole qualche minuto, Cedro si riapre da solo quando è pronto.	Downloading Cedro {}: on a slow network this takes a few minutes, Cedro reopens by itself when it is ready.
 Una conversione è ancora in corso: aspetta che finisca.	A conversion is still running: wait for it to finish.
 Scegli i file	Choose files
 Tutti i file	All files

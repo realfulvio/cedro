@@ -107,7 +107,7 @@ impl Scelte {
 
     pub fn salva(&self) {
         let _ = std::fs::create_dir_all(crate::trascrizione::data_dir());
-        let _ = std::fs::write(file_scelte(), self.a_testo());
+        let _ = crate::engine::scrivi_sicuro(&file_scelte(), self.a_testo().as_bytes());
     }
 
     fn a_testo(&self) -> String {
@@ -241,7 +241,7 @@ fn scrivi_mie_parole(tutte: &[MiaParola]) -> Result<(), String> {
         }
     }
     let _ = std::fs::create_dir_all(crate::trascrizione::data_dir());
-    std::fs::write(file_mie_parole(), t).map_err(|e| e.to_string())
+    crate::engine::scrivi_sicuro(&file_mie_parole(), t.as_bytes()).map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------- il testo
@@ -973,12 +973,12 @@ pub fn salva(doc: &Documento, audio: Option<&Path>, secondi: f64, scelte: &Scelt
     let mut scritti = Vec::new();
     if scelte.word {
         let p = nome_libero(dir, base, "docx", aggiungi);
-        std::fs::write(&p, docx_bytes(doc, &meta, scelte.lingua_codice())).map_err(|e| format!("{}: {e}", p.display()))?;
+        crate::engine::scrivi_sicuro(&p, &docx_bytes(doc, &meta, scelte.lingua_codice())).map_err(|e| format!("{}: {e}", p.display()))?;
         scritti.push(p);
     }
     if scelte.testo {
         let p = nome_libero(dir, base, "txt", aggiungi);
-        std::fs::write(&p, testo_bytes(doc, &meta)).map_err(|e| format!("{}: {e}", p.display()))?;
+        crate::engine::scrivi_sicuro(&p, &testo_bytes(doc, &meta)).map_err(|e| format!("{}: {e}", p.display()))?;
         scritti.push(p);
     }
     if scelte.audio {

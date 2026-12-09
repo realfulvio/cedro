@@ -125,7 +125,7 @@ fn printed(path: &Path) -> Option<std::sync::Arc<Vec<u8>>> {
     let bytes = crate::input_file::read(path).ok()?;
     let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     // Per guardare basta il PDF leggero: caratteri del sistema non incorporati.
-    let scelte = crate::ufficio::Scelte { embed: false, bookmarks: false, ..Default::default() };
+    let scelte = crate::ufficio::Scelte { embed: false, bookmarks: false, anteprima: true, ..Default::default() };
     let made = if crate::ufficio::is_documento(&ext) {
         crate::ufficio::documento_pdf(&ext, &bytes, &engine::stem(path), &scelte)
     } else {

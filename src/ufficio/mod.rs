@@ -36,11 +36,14 @@ pub struct Scelte {
     pub embed: bool,
     pub bookmarks: bool,
     pub pdfa: bool,
+    /// Solo per l'anteprima dentro Cedro: il PDF resta in memoria, non serve comprimerlo (un foglio di
+    /// 30.000 righe si apre prima).
+    pub anteprima: bool,
 }
 
 impl Default for Scelte {
     fn default() -> Self {
-        Scelte { carta: None, solo_attivo: false, adatta: 0, orienta: 0, griglia: 0, ripeti_prima: false, piede_nome: false, embed: true, bookmarks: true, pdfa: false }
+        Scelte { carta: None, solo_attivo: false, adatta: 0, orienta: 0, griglia: 0, ripeti_prima: false, piede_nome: false, embed: true, bookmarks: true, pdfa: false, anteprima: false }
     }
 }
 
@@ -99,7 +102,7 @@ pub fn foglio_pdf(ext: &str, bytes: &[u8], file_name: &str, title: &str, s: &Sce
     if doc.pages.is_empty() {
         return Err("il foglio di calcolo è vuoto: non c'è niente da stampare".into());
     }
-    pdf::scrivi(&doc, &pdf::Opzioni { embed: s.embed || s.pdfa, bookmarks: s.bookmarks, pdfa: s.pdfa, links: true })
+    pdf::scrivi(&doc, &pdf::Opzioni { embed: s.embed || s.pdfa, bookmarks: s.bookmarks, pdfa: s.pdfa, links: true, comprimi: !s.anteprima })
 }
 /// I documenti di testo che Cedro mette in pagina da sé.
 pub fn is_documento(ext: &str) -> bool {
@@ -185,7 +188,7 @@ pub fn documento_pdf_e_avviso(ext: &str, bytes: &[u8], title: &str, s: &Scelte) 
     }
     let da_destra = doc.ha_testo_da_destra();
     let st = impagina_doc::impagina(&doc, font::Fonti::new(), title);
-    pdf::scrivi(&st, &pdf::Opzioni { embed: s.embed || s.pdfa, bookmarks: s.bookmarks, pdfa: s.pdfa, links: true }).map(|p| (p, da_destra))
+    pdf::scrivi(&st, &pdf::Opzioni { embed: s.embed || s.pdfa, bookmarks: s.bookmarks, pdfa: s.pdfa, links: true, comprimi: !s.anteprima }).map(|p| (p, da_destra))
 }
 
 pub mod xls;

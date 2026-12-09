@@ -241,6 +241,15 @@ fn field(desc: &str, key: &str) -> Option<f32> {
 impl Slide {
     /// Apre il vetrino e ne legge la struttura (nessun pixel).
     pub fn open(path: &Path) -> Result<Slide, String> {
+        let mut s = Self::open_grezzo(path)?;
+        // Un file rovinato può dire «inf», «NaN» o un numero assurdo: meglio nessuna misura che una sbagliata
+        // (barra di scala, aree in mm², ingrandimenti). Un pixel di un vetrino sta tra 0,01 e 100 µm.
+        s.mpp = s.mpp.filter(|m| m.is_finite() && (0.001..=1000.0).contains(m));
+        s.magnification = s.magnification.filter(|m| m.is_finite() && (0.1..=1000.0).contains(m));
+        Ok(s)
+    }
+
+    fn open_grezzo(path: &Path) -> Result<Slide, String> {
         if crate::mrxs::is_mirax(path) {
             return crate::mrxs::open(path);
         }

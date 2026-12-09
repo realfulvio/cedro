@@ -285,6 +285,8 @@ fn par_default() -> ParP {
     ParP { widctl: false, ..Default::default() }
 }
 
+const LIMITE_TWIP: i32 = 100_000;
+
 fn tw(v: i32) -> f32 {
     v as f32 / 20.0
 }
@@ -642,11 +644,14 @@ impl Lettore {
             return None;
         }
         // La griglia: tutti i bordi delle celle, in ordine.
+        // Un bordo destro mai scritto (proprietà di cella senza \cellx) non entra nella griglia.
         let mut x: Vec<i32> = Vec::new();
         for (d, celle) in &righe {
             x.push(d.sinistra);
             for c in d.celle.iter().take(celle.len().max(1)) {
-                x.push(c.destra);
+                if c.destra != i32::MIN {
+                    x.push(c.destra);
+                }
             }
         }
         x.sort_unstable();
@@ -664,7 +669,10 @@ impl Lettore {
             let mut col = 0usize;
             let mut sx = d.sinistra;
             for (k, blocchi) in celle.into_iter().enumerate() {
-                let cd = d.celle.get(k).cloned().unwrap_or_else(|| CellaDef { destra: sx + 1440, ..Default::default() });
+                let mut cd = d.celle.get(k).cloned().unwrap_or_else(|| CellaDef { destra: i32::MIN, ..Default::default() });
+                if cd.destra == i32::MIN {
+                    cd.destra = sx + 1440;
+                }
                 let a = if k == 0 { 0 } else { idx(sx).min(ncols.saturating_sub(1)) };
                 let b = idx(cd.destra).max(a + 1).min(ncols);
                 let span = if col >= ncols { 1 } else { (b.max(col + 1) - col).max(1) };
@@ -1370,7 +1378,8 @@ impl Lettore {
                 st.lato = None;
             }
             "trgaph" => self.def_corrente(lv_def).gaph = n,
-            "trleft" => self.def_corrente(lv_def).sinistra = n,
+            // Bordi delle celle in twip: oltre ±100.000 (quasi due metri) il file è rovinato.
+            "trleft" => self.def_corrente(lv_def).sinistra = n.clamp(-LIMITE_TWIP, LIMITE_TWIP),
             "trrh" => self.def_corrente(lv_def).altezza = n,
             "trhdr" => self.def_corrente(lv_def).intestazione = true,
             "trkeep" => self.def_corrente(lv_def).non_dividere = true,
@@ -1397,7 +1406,7 @@ impl Lettore {
             "cellx" => {
                 // Le proprietà dei bordi (\clbrdr…) cadono sulla cella in definizione.
                 let c = self.cella_in_def(lv_def);
-                c.destra = n;
+                c.destra = n.clamp(-LIMITE_TWIP, LIMITE_TWIP);
                 st.lato = None;
             }
             "cell" => self.fine_cella(st, 1),
@@ -1727,6 +1736,20 @@ mod test {
             }
         }
         s
+    }
+
+    #[test]
+    fn celle_senza_bordo_o_con_bordi_assurdi_non_cadono() {
+        // Una cella con proprietà ma senza \cellx, e bordi enormi: prima la griglia andava in overflow.
+        let rtf = br"{\rtf1\ansi
+\trowd\trleft-2147483647\cellx2000\clvertalc\pard\intbl A\cell B\cell\row
+\trowd\cellx2147483647\cellx-2147483647\pard\intbl C\cell D\cell\row
+\pard Fine\par}";
+        let doc = leggi_rtf(rtf).unwrap();
+        let t = testo(&doc);
+        assert!(t.contains("A|B|"), "{t}");
+        assert!(t.contains("C|D|"), "{t}");
+        assert!(t.contains("Fine"), "{t}");
     }
 
     #[test]

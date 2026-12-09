@@ -162,8 +162,10 @@ fn sprms(g: &[u8]) -> Vec<(u16, &[u8])> {
                 }
             }
         };
-        let end = (i + len).min(g.len());
-        out.push((op, &g[i..end]));
+        // Un grpprl troncato: la misura letta può puntare oltre la fine.
+        let start = i.min(g.len());
+        let end = (i + len).clamp(start, g.len());
+        out.push((op, &g[start..end]));
         i += len;
     }
     out
@@ -906,7 +908,8 @@ impl<'a> Lettore<'a> {
             let comp = self.w6 || raw & (1 << 30) != 0;
             let fc = if self.w6 { raw.wrapping_mul(2) } else { raw & 0x3FFF_FFFF };
             let prm = u16_at(d, 6);
-            let n = (z - a) as usize;
+            // Un CP rovinato può dichiarare miliardi di caratteri: non oltre il limite.
+            let n = ((z - a) as usize).min(limite.saturating_sub(self.testo.len()));
             let mut letti = 0;
             if comp {
                 let off = (fc / 2) as usize;
@@ -2426,6 +2429,27 @@ mod test {
         assert_eq!(ops, vec![0xD608, 0xD609]);
         let shd = sprms(&w97).into_iter().find(|s| s.0 == 0xD609).unwrap().1;
         assert_eq!(shd80(u16_at(shd, 0)), Some((191, 191, 191)));
+    }
+
+    #[test]
+    fn sprm_troncati_non_cadono() {
+        // La misura o l'operando oltre la fine del grpprl: prima il taglio della fetta andava in panico.
+        for g in [&[0x08u8, 0xD6][..], &[0x15, 0xC6], &[0x15, 0xC6, 255], &[0x00, 0x60]] {
+            let s = sprms(g);
+            assert!(s.iter().all(|(_, o)| o.is_empty() || o.len() <= g.len()));
+        }
+    }
+
+    #[test]
+    fn un_pezzo_da_miliardi_di_caratteri_non_riempie_la_memoria() {
+        // L'ultimo CP della tabella dei pezzi portato a quasi 4 miliardi: prima 8 GB di spazi.
+        let mut d = include_bytes!("../../tests/fixtures/documento.doc").to_vec();
+        let pat = [0x02, 16, 0, 0, 0, 0, 0, 0, 0];
+        let i = d.windows(pat.len()).position(|w| w == pat).expect("tabella dei pezzi") + pat.len();
+        d[i..i + 4].copy_from_slice(&0xF000_0000u32.to_le_bytes());
+        let t = std::time::Instant::now();
+        let _ = leggi_doc(&d);
+        assert!(t.elapsed().as_secs() < 20);
     }
 
     #[test]
