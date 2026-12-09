@@ -4267,3 +4267,8 @@ NDPI (Hamamatsu)	NDPI (Hamamatsu)
 vetrino a livelli: NDP.view, QuPath	lâmina piramidal: NDP.view, QuPath
 SVS · NDPI · MRXS · DICOM WSI	SVS · NDPI · MRXS · DICOM WSI
 TapeStation · Bioanalyzer · Fragment Analyzer	TapeStation · Bioanalyzer · Fragment Analyzer
+Annulla tutto: torna com'era	Anular tudo: como estava
+Tolta la modifica: il PDF è tornato com'era. La freccia Annulla la rimette.	Alteração removida: o PDF voltou ao que era. A seta Anular repõe-a.
+Tolte tutte le {#} modifiche: il PDF è tornato com'era. La freccia Annulla le rimette.	Removidas as {} alterações: o PDF voltou ao que era. A seta Anular repõe-as.
+Ripassata: sì	Revisão: sim
+Ripassata: no	Revisão: não

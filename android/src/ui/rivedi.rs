@@ -49,6 +49,8 @@ pub enum RivAz {
     Unisci(u8),
     /// Nel foglio di «Unisci»: la voce in cui finisce.
     UnisciIn(u8),
+    /// Le frecce in alto: Annulla (vero) o Ripeti.
+    Freccia(bool),
     /// «Scrivi chi parla nel file».
     ScriviVoci,
     /// Riassunto: in cima al file salvato.
@@ -105,6 +107,9 @@ pub struct Rivedi {
     /// Il Riassunto AI in corso: il lavoro e a che punto è (0..1000), e cosa sta facendo.
     pub riassunto: Option<(u32, Arc<AtomicU32>)>,
     pub riassunto_nota: String,
+    /// Dove si sta scrivendo (vero = nome di una voce, falso = frase): le lettere di fila sono un passo solo
+    /// di «Annulla», che si salva alla prima.
+    scrive: Option<(bool, usize)>,
 }
 
 impl Rivedi {
@@ -144,19 +149,48 @@ impl Rivedi {
         if !self.live && !self.r.rows.is_empty() { let _ = self.r.persist(); }
     }
 
+    /// Prima di scrivere in un campo nuovo: com'era, per «Annulla».
+    fn passo_scrittura(&mut self, dove: (bool, usize)) {
+        if self.scrive != Some(dove) {
+            self.r.push_undo();
+            self.scrive = Some(dove);
+        }
+    }
+
+    /// Le frecce in alto: annulla (`indietro`) o ripete correzioni, frasi tolte, voci e nomi.
+    pub(super) fn freccia(&mut self, indietro: bool) {
+        if self.live {
+            return;
+        }
+        if indietro { self.r.undo() } else { self.r.redo() }
+        self.scrive = None;
+        self.rifai();
+        self.salva_revisione();
+    }
+
+    /// La scrittura nel campo è finita (Invio, un altro comando): le lettere dopo fanno un passo nuovo.
+    pub(super) fn fine_scrittura(&mut self) {
+        self.scrive = None;
+    }
+
     pub(super) fn tasto_frase(&mut self, i: usize, t: super::Tasto) {
-        if self.live { return; }
+        if self.live || i >= self.r.rows.len() { return; }
+        if matches!(t, super::Tasto::Canc) && self.r.rows[i].text.is_empty() { return; }
+        self.passo_scrittura((false, i));
         let Some(row) = self.r.rows.get_mut(i) else { return };
         match t { super::Tasto::Canc => { row.text.pop(); }, super::Tasto::Car(c) if !c.is_control() => row.text.push(c), _ => {} }
         self.rifai();
     }
 
     fn new(r: Review, titolo: String, job: Option<u32>, live: bool) -> Self {
-        Self { r, titolo, job, live, speed: 100, zoom: 1.0, offset: 0.0, drag: None, player: None, salva: None, nota: String::new(), altezze: Vec::new(), largo: 0.0, scala_testo: 0.0, scorri: 0.0, scorri_max: 0.0, onda: (0.0, 0.0), foglio: None, foglio_scorri: 0.0, foglio_scorri_max: 0.0, riassunto: None, riassunto_nota: String::new() }
+        Self { r, titolo, job, live, speed: 100, zoom: 1.0, offset: 0.0, drag: None, player: None, salva: None, nota: String::new(), altezze: Vec::new(), largo: 0.0, scala_testo: 0.0, scorri: 0.0, scorri_max: 0.0, onda: (0.0, 0.0), foglio: None, foglio_scorri: 0.0, foglio_scorri_max: 0.0, riassunto: None, riassunto_nota: String::new(), scrive: None }
     }
 
     /// Un tasto sul nome di una voce («Chi parla»).
     pub(super) fn tasto_nome(&mut self, v: u8, t: super::Tasto) {
+        if (v as usize) >= self.r.names.len() { return; }
+        if matches!(t, super::Tasto::Canc) && self.r.names[v as usize].is_empty() { return; }
+        self.passo_scrittura((true, v as usize));
         let Some(n) = self.r.names.get_mut(v as usize) else { return };
         match t {
             super::Tasto::Canc => {
@@ -388,7 +422,12 @@ impl App {
 
     pub(super) fn azione_rivedi(&mut self, az: RivAz) -> Effetto {
         let Some(rv) = self.rivedi.as_mut().or(self.anteprima_tras.as_mut()) else { return Effetto::Niente };
+        rv.fine_scrittura();
         match az {
+            RivAz::Freccia(indietro) => {
+                rv.freccia(indietro);
+                self.campo = None;
+            }
             RivAz::Vista(v) => { rv.r.view=v.min(2);rv.salva_revisione();let _=std::fs::create_dir_all(cedro::config_dir());let _=std::fs::write(cedro::config_dir().join("android-vista-onda"),v.to_string()); }
             RivAz::Velocita(v) => {rv.speed=v;if let Some(p)=rv.player.as_mut(){p.set_speed(v);}}
             RivAz::Zoom(d) => {rv.zoom=(rv.zoom*if d>0{2.0}else{0.5}).clamp(1.0,32.0);rv.offset=rv.offset.min((1.0-1.0/rv.zoom).max(0.0));}
@@ -532,7 +571,24 @@ impl App {
         }
         p.icon(ic::ARROW_LEFT, 15.0, 15.0, 26.0, pal.text);
         colpi.push((Forma::R(indietro), Azione::Riv(RivAz::Chiudi)));
-        p.text(&rv.titolo, 60.0, 0.0, w - 76.0, BARRA, 21.0, Weight::Semibold, pal.text, Align::Left);
+        // A destra le frecce Annulla e Ripeti (correzioni, frasi tolte, voci e nomi), grigie se non c'è niente.
+        let frecce = !rv.live;
+        let tw = if frecce { w - 76.0 - 96.0 } else { w - 76.0 };
+        let titolo = p.ellipsize(&rv.titolo, 21.0, Weight::Semibold, tw);
+        p.text(&titolo, 60.0, 0.0, tw, BARRA, 21.0, Weight::Semibold, pal.text, Align::Left);
+        if frecce {
+            for (j, (icona, on, indietro)) in [(super::banco::ICO_ANNULLA, rv.r.can_undo(), true), (super::banco::ICO_RIPETI, rv.r.can_redo(), false)].into_iter().enumerate() {
+                let rc = (w - 104.0 + j as f32 * 48.0, 4.0, TOCCO, TOCCO);
+                let az = Azione::Riv(RivAz::Freccia(indietro));
+                if on && premuto == Some(az) {
+                    p.rrect_a(rc.0, rc.1, rc.2, rc.3, 24.0, pal.primary, 0.14);
+                }
+                p.icon(icona, rc.0 + (rc.2 - 24.0) / 2.0, rc.1 + (rc.3 - 24.0) / 2.0, 24.0, if on { pal.text } else { mix(pal.text, pal.bg, 0.65) });
+                if on {
+                    colpi.push((Forma::R(rc), az));
+                }
+            }
+        }
         // «Chi parla» scorre insieme ai controlli, anche con tastiera e in landscape.
         let affiancati = w > h && w >= 600.0 && rv.r.view != 0 && rv.r.tab != 1;
         let mut cw = if affiancati {(w-36.0)/2.0}else{w-24.0};

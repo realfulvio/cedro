@@ -55,6 +55,9 @@ pub const ICO_IMG: &str = "M4 5h16v14H4zM4 15l4.5-4.5 4 4 2.5-2.5 5 5M15 9.5h.01
 pub const ICO_COPIA: &str = "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1";
 pub const ICO_PIU: &str = "M12 5v14M5 12h14";
 pub const ICO_X: &str = "M6 6l12 12M18 6L6 18";
+/// Annulla e Ripeti: le frecce che girano, come sul computer.
+pub const ICO_ANNULLA: &str = "M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2";
+pub const ICO_RIPETI: &str = "M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h2";
 pub const ICO_FILE: &str = "M6 3h8l4 4v14H6zM14 3v5h4";
 
 /// Il colore di ogni schermata (pieno e acceso), come le pagine di Labs sul computer.
@@ -604,6 +607,22 @@ impl App {
             p.text(&numero.to_string(), cx + r - 13.0, cy - r - 5.0, 18.0, 18.0, 11.0, Weight::Bold, (0x20, 0x10, 0x06), Align::Center);
         }
         self.colpi.push((Forma::R((cx - 24.0, cy - 24.0, 48.0, 48.0)), az));
+    }
+
+    /// Le frecce Annulla e Ripeti in alto a destra (centri in `cx` e `cx + 44`): grigie e senza tocco quando
+    /// non c'è niente da annullare o da ripetere.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn frecce_tonde(&mut self, p: &mut Painter, k: &Cornice, cx: f32, cy: f32, puo: (bool, bool), az: (Azione, Azione)) {
+        for (j, (icona, on, a)) in [(ICO_ANNULLA, puo.0, az.0), (ICO_RIPETI, puo.1, az.1)].into_iter().enumerate() {
+            let x = cx + j as f32 * 44.0;
+            if on && self.premuto == Some(a) {
+                p.disc_a(x, cy, 19.0, k.hover, 0.18);
+            }
+            p.icon(icona, x - 11.0, cy - 11.0, 22.0, if on { k.ink } else { mix(k.ink, k.frame, 0.62) });
+            if on {
+                self.colpi.push((Forma::R((x - 22.0, cy - 24.0, 44.0, 48.0)), a));
+            }
+        }
     }
 
     /// La testata delle schermate: freccia, titolo con due parole sotto, e a destra il tasto Condividi.

@@ -111,6 +111,8 @@ pub enum PdfAz {
     Annulla,
     Apri,
     MostraPw,
+    /// Le frecce in alto di Pagine e Unisci: Annulla (vero) o Ripeti.
+    Freccia(bool),
 }
 
 /// Un PDF da unire.
@@ -174,6 +176,10 @@ pub struct StatoPdf {
     pub num_formato: u8,
     pub filigrana: bool,
     pub testo_filigrana: String,
+    /// Pagine: com'erano (annulla) e quelle annullate (ripeti); girate, tolte, spostate.
+    storia_pagine: (Vec<(Vec<Pag>, HashSet<usize>)>, Vec<(Vec<Pag>, HashSet<usize>)>),
+    /// Unisci: l'elenco dei PDF com'era (annulla) e quelli annullati (ripeti); tolti, aggiunti, spostati.
+    storia_unisci: (Vec<Vec<DocUnito>>, Vec<Vec<DocUnito>>),
     // Comprimi
     pub livello: u8,
     pub metadati: bool,
@@ -223,6 +229,8 @@ impl Default for StatoPdf {
             num_formato: num.format,
             filigrana: false,
             testo_filigrana: cedro::Watermark::default().text,
+            storia_pagine: Default::default(),
+            storia_unisci: Default::default(),
             livello: sq.level,
             metadati: sq.strip_meta,
             bn: sq.bw_scans,
@@ -252,6 +260,59 @@ impl StatoPdf {
         })
     }
 
+    /// Prima di girare, togliere o spostare pagine: com'erano, per «Annulla» (e il «Ripeti» si svuota).
+    fn salva_pagine(&mut self) {
+        let (prima, dopo) = &mut self.storia_pagine;
+        prima.push((self.ordine.clone(), self.scelte.clone()));
+        if prima.len() > 200 {
+            prima.remove(0);
+        }
+        dopo.clear();
+    }
+
+    /// Prima di togliere, aggiungere o spostare PDF da unire: l'elenco com'era.
+    fn salva_unisci(&mut self) {
+        let (prima, dopo) = &mut self.storia_unisci;
+        prima.push(self.unisci.clone());
+        if prima.len() > 100 {
+            prima.remove(0);
+        }
+        dopo.clear();
+    }
+
+    /// Si può annullare (`indietro`) o ripetere qualcosa in questa schermata?
+    pub fn puo_annullare(&self, pg: Pagina, indietro: bool) -> bool {
+        let pick = |(u, r): &(usize, usize)| if indietro { *u } else { *r } > 0;
+        match pg {
+            Pagina::Pagine => pick(&(self.storia_pagine.0.len(), self.storia_pagine.1.len())),
+            Pagina::Unisci => pick(&(self.storia_unisci.0.len(), self.storia_unisci.1.len())),
+            _ => false,
+        }
+    }
+
+    /// Annulla (`indietro`) o ripete l'ultima cosa fatta sulle pagine o sui PDF da unire.
+    pub fn annulla(&mut self, pg: Pagina, indietro: bool) -> bool {
+        match pg {
+            Pagina::Pagine => {
+                let (da, a) = if indietro { (&mut self.storia_pagine.0, &mut self.storia_pagine.1) } else { (&mut self.storia_pagine.1, &mut self.storia_pagine.0) };
+                let Some((ordine, scelte)) = da.pop() else { return false };
+                a.push((std::mem::replace(&mut self.ordine, ordine), std::mem::replace(&mut self.scelte, scelte)));
+                let n = self.ordine.len();
+                self.scelte.retain(|k| *k < n);
+                self.sposta = false;
+                true
+            }
+            Pagina::Unisci => {
+                let (da, a) = if indietro { (&mut self.storia_unisci.0, &mut self.storia_unisci.1) } else { (&mut self.storia_unisci.1, &mut self.storia_unisci.0) };
+                let Some(elenco) = da.pop() else { return false };
+                a.push(std::mem::replace(&mut self.unisci, elenco));
+                self.trascina = None;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Lascia la riga trascinata di `dy` più giù (o su).
     pub fn lascia(&mut self, i: usize, dy: f32) {
         if i >= self.unisci.len() {
@@ -260,6 +321,7 @@ impl StatoPdf {
         let passi = (dy / self.riga_h).round() as isize;
         let j = (i as isize + passi).clamp(0, self.unisci.len() as isize - 1) as usize;
         if j != i {
+            self.salva_unisci();
             let d = self.unisci.remove(i);
             self.unisci.insert(j, d);
         }
@@ -336,6 +398,7 @@ impl App {
     fn prepara_pagine(&mut self) {
         if let (true, Some(n)) = (self.pdf.ordine.is_empty(), self.pdf.totale) {
             self.pdf.ordine = (1..=n).map(|n| Pag { n, rot: 0, via: false }).collect();
+            self.pdf.storia_pagine = Default::default();
         }
     }
 
@@ -357,6 +420,10 @@ impl App {
     pub fn aggiungi_pdf(&mut self, files: Vec<(PathBuf, String)>) {
         // Il PDF aperto è il primo dell'elenco (anche quando gli altri arrivano insieme a lui da «Condividi»).
         self.primo_unito();
+        if !files.is_empty() {
+            // Aggiungere si annulla come togliere: la freccia indietro li ritoglie.
+            self.pdf.salva_unisci();
+        }
         for (path, nome) in files {
             let dim = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
             self.pdf.unisci.push(DocUnito { path, nome, dim, pagine: None, thumb: None, sel: String::new() });
@@ -421,7 +488,8 @@ impl App {
             (Campo::Editor(_), t) => return self.tasto_editor(t),
             (Campo::Voce(_) | Campo::Frase(_), Tasto::Invio) => {
                 self.campo = None;
-                if let Some(rv) = self.rivedi.as_ref() {
+                if let Some(rv) = self.rivedi.as_mut() {
+                    rv.fine_scrittura();
                     rv.salva_revisione();
                 }
                 return Effetto::Ridisegna;
@@ -534,6 +602,7 @@ impl App {
             PdfAz::Aggiungi => return Effetto::Scegli(Sorgente::PdfAltri),
             PdfAz::Togli(i) => {
                 if i < s.unisci.len() {
+                    s.salva_unisci();
                     s.unisci.remove(i);
                 }
             }
@@ -553,7 +622,8 @@ impl App {
             PdfAz::Meno => s.ogni = s.ogni.saturating_sub(1).max(1),
             PdfAz::Piu => s.ogni = (s.ogni + 1).min(s.totale.unwrap_or(999).max(1)),
             PdfAz::PaginaTocco(i) => {
-                if s.sposta && !s.scelte.is_empty() && !s.scelte.contains(&i) {
+                if s.sposta && !s.scelte.is_empty() && !s.scelte.contains(&i) && i <= s.ordine.len() && s.scelte.iter().all(|k| *k < s.ordine.len()) {
+                    s.salva_pagine();
                     // Le pagine scelte vanno prima di quella toccata, nell'ordine in cui erano.
                     let mut prese: Vec<usize> = s.scelte.iter().copied().collect();
                     prese.sort_unstable();
@@ -573,22 +643,26 @@ impl App {
                 }
             }
             PdfAz::Strumento(t) => match t {
-                0 => {
-                    for k in s.scelte.iter() {
-                        if let Some(p) = s.ordine.get_mut(*k) {
-                            p.rot = (p.rot + 90).rem_euclid(360);
+                0 | 1 if !s.scelte.is_empty() => {
+                    s.salva_pagine();
+                    if t == 0 {
+                        for k in s.scelte.iter() {
+                            if let Some(p) = s.ordine.get_mut(*k) {
+                                p.rot = (p.rot + 90).rem_euclid(360);
+                            }
+                        }
+                    } else {
+                        // Togli: se le scelte sono già tolte, tornano.
+                        let tutte_via = s.scelte.iter().all(|k| s.ordine.get(*k).is_some_and(|p| p.via));
+                        for k in s.scelte.iter() {
+                            if let Some(p) = s.ordine.get_mut(*k) {
+                                p.via = !tutte_via;
+                            }
                         }
                     }
                 }
-                1 => {
-                    // Togli: se le scelte sono già tolte, tornano.
-                    let tutte_via = s.scelte.iter().all(|k| s.ordine.get(*k).is_some_and(|p| p.via));
-                    for k in s.scelte.iter() {
-                        if let Some(p) = s.ordine.get_mut(*k) {
-                            p.via = !tutte_via;
-                        }
-                    }
-                }
+                // Ruota e Togli senza pagine scelte: niente.
+                0 | 1 => {}
                 2 => s.sposta = !s.sposta && !s.scelte.is_empty(),
                 _ => s.pannello = t,
             },
@@ -619,6 +693,11 @@ impl App {
                 }
             }
             PdfAz::MostraPw => s.mostra_pw = !s.mostra_pw,
+            PdfAz::Freccia(indietro) => {
+                if let Some(pg) = s.pagina {
+                    s.annulla(pg, indietro);
+                }
+            }
         }
         Effetto::Ridisegna
     }
@@ -702,10 +781,26 @@ impl App {
             _ => String::new(),
         };
         self.bottone_icona(p, (4.0, 4.0, TOCCO, TOCCO), ic::ARROW_LEFT, Azione::Pdf(PdfAz::Indietro));
-        let sw = if sotto.is_empty() { 0.0 } else { p.measure(&sotto, 14.0, Weight::Regular).min(w * 0.45) + 16.0 };
-        p.text(titolo, 60.0, 0.0, w - 72.0 - sw, BARRA, 21.0, Weight::Semibold, pal.text, Align::Left);
+        // Pagine e Unisci: a destra le frecce Annulla e Ripeti, grigie se non c'è niente.
+        let frecce = if matches!(pg, Pagina::Pagine | Pagina::Unisci) { 100.0 } else { 0.0 };
+        let sw = if sotto.is_empty() { 0.0 } else { p.measure(&sotto, 14.0, Weight::Regular).min(w * 0.30) + 16.0 };
+        p.text(titolo, 60.0, 0.0, w - 72.0 - sw - frecce, BARRA, 21.0, Weight::Semibold, pal.text, Align::Left);
         if !sotto.is_empty() {
-            p.text(&sotto, w - sw, 0.0, sw - 16.0, BARRA, 14.0, Weight::Regular, pal.muted, Align::Right);
+            p.text(&sotto, w - sw - frecce, 0.0, sw - 16.0 + if frecce > 0.0 { 12.0 } else { 0.0 }, BARRA, 14.0, Weight::Regular, pal.muted, Align::Right);
+        }
+        if frecce > 0.0 {
+            for (j, (icona, indietro)) in [(super::banco::ICO_ANNULLA, true), (super::banco::ICO_RIPETI, false)].into_iter().enumerate() {
+                let rc = (w - 100.0 + j as f32 * 48.0, 4.0, TOCCO, TOCCO);
+                let on = self.pdf.puo_annullare(pg, indietro);
+                let az = Azione::Pdf(PdfAz::Freccia(indietro));
+                if on && self.premuto == Some(az) {
+                    p.rrect_a(rc.0, rc.1, rc.2, rc.3, rc.2 / 2.0, pal.primary, 0.14);
+                }
+                p.icon(icona, rc.0 + (rc.2 - 24.0) / 2.0, rc.1 + (rc.3 - 24.0) / 2.0, 24.0, if on { pal.text } else { mix(pal.text, pal.bg, 0.65) });
+                if on {
+                    self.colpi.push((Forma::R(rc), az));
+                }
+            }
         }
         let piede = if pg == Pagina::Unisci { PIEDE + 26.0 } else { PIEDE };
         let corpo = (0.0, BARRA, w, h - BARRA - piede);

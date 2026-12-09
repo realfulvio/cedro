@@ -74,9 +74,30 @@ pub(crate) fn leggi_originale(path: &Path, cancel: &AtomicBool) -> Result<Vec<u8
     Ok(bytes)
 }
 
+/// I byte che può avere un nome di file importato: Android ne regge 255, e accanto nascono «.nome.part»,
+/// «.nome.uri», « (2)», «_bozza»…
+const NOME_MAX: usize = 200;
+
 pub fn nome_sicuro(nome: &str) -> String {
-    let s: String = nome.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':') { '_' } else { c }).take(180).collect();
-    if s.trim_matches('.').trim().is_empty() { "file".into() } else { s }
+    let s: String = nome.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':') { '_' } else { c }).collect();
+    if s.trim_matches('.').trim().is_empty() { "file".into() } else { accorcia(&s, NOME_MAX) }
+}
+
+/// Accorcia `s` a `max` byte senza spezzare una lettera e tenendo l'estensione (prima si contavano i
+/// caratteri: un nome giapponese o arabo lungo superava i 255 byte e l'import falliva, e un nome lungo
+/// perdeva l'estensione, quindi il tipo del file).
+fn accorcia(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_string();
+    }
+    let ext = s.rfind('.').map(|i| &s[i..]).filter(|e| e.len() > 1 && e.len() <= 16 && !e[1..].contains(' ')).unwrap_or("");
+    let room = max - ext.len();
+    let stem = &s[..s.len() - ext.len()];
+    let mut fine = room.min(stem.len());
+    while !stem.is_char_boundary(fine) {
+        fine -= 1;
+    }
+    format!("{}{ext}", &stem[..fine])
 }
 
 pub fn nuova_cartella(base: &Path) -> io::Result<PathBuf> {
@@ -190,6 +211,25 @@ mod tests {
         assert_eq!(std::fs::read(dest).unwrap(),b"123");
         std::fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    fn nomi_lunghi_restano_sotto_i_255_byte_con_l_estensione() {
+        // 150 lettere giapponesi sono 450 byte: prima passavano intere (si contavano i caratteri) e il file
+        // non si poteva creare; ora il nome si accorcia sui byte, senza spezzare una lettera.
+        let lungo = format!("{}.pdf", "検査報告書".repeat(30));
+        let n = nome_sicuro(&lungo);
+        assert!(n.len() <= NOME_MAX, "{} byte", n.len());
+        assert!(n.ends_with(".pdf"));
+        assert!(format!(".{n}.part").len() <= 255);
+        // Un nome lungo all'occidentale tiene l'estensione (prima a 180 caratteri spariva).
+        let n = nome_sicuro(&format!("{}.docx", "relazione finale ".repeat(20)));
+        assert!(n.ends_with(".docx") && n.len() <= NOME_MAX);
+        // Un «punto» lontano non è un'estensione da tenere.
+        let n = nome_sicuro(&format!("v1.{}", "a".repeat(300)));
+        assert_eq!(n.len(), NOME_MAX);
+        assert_eq!(nome_sicuro("breve.svs"), "breve.svs");
+        assert_eq!(nome_sicuro(&"é".repeat(150)).len(), NOME_MAX);
+    }
+
     #[test]
     fn nomi_non_possono_uscire_dalla_cartella() {
         for n in ["../segreto", "..", "/a/b", "a\\b", "\0nome\n"] {
