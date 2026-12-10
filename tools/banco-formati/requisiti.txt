@@ -14,3 +14,4 @@ fcsparser==0.2.4
 FlowIO==1.4.0
 FlowUtils==1.2.2
 openpyxl==3.1.5
+zarr==3.4.2

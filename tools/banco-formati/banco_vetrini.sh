@@ -51,6 +51,16 @@ if [ -n "$VERI" ] && [ -d "$VERI" ]; then
     cp -r "$v" "$W/in/" ; n="$W/in/$(basename "$v")"
     [ "${v##*.}" = mrxs ] && cp -r "${v%.*}" "$W/in/"
     out=$(scrivi "$n" strip) && [ -n "$out" ] && $PY "$QUI/confronta_copia.py" "$n" "$out" --json "$W/rapporti/anonimo-$(basename "$v").json" || fallito "copia anonima di $(basename "$v")"
+    # Con RISCRIVI=1 (banco notturno sul minipc) il vetrino vero si riscrive in tutti i formati e si confronta.
+    if [ "${RISCRIVI:-0}" = 1 ]; then
+      for voce in svs ometiff ndpi dicomwsi; do
+        case $voce in svs) fmt=svs ;; ometiff) fmt=ometiff ;; ndpi) fmt=ndpi ;; dicomwsi) fmt=dicom ;; esac
+        out=$(scrivi "$n" "$voce") && [ -n "$out" ] || { fallito "Cedro non ha riscritto $(basename "$v") in $voce"; continue; }
+        $PY "$QUI/confronta_riscrittura.py" "$n" "$out" --formato "$fmt" "${BFARG[@]}" --json "$W/rapporti/riscritto-$(basename "$v")-$voce.json" || fallito "$(basename "$v") riscritto in $voce non torna"
+        rm -rf "$out"
+      done
+    fi
+    rm -rf "$n" "${n%.*}"
   done
 fi
 
