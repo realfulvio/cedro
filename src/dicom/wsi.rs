@@ -796,7 +796,8 @@ fn scrivi_file(out: &Path, c: &Comune, tipo: Tipo, numero: u32, (w, h): (u32, u3
         seq(tag(0x0020, 0x9221), vec![vec![testo(tag(0x0020, 0x9164), b"UI", &c.dimensioni)]]),
         testo(tag(0x0020, 0x9311), b"CS", "TILED_FULL"),
         us(tag(0x0028, 0x0002), 3),
-        // RGB come le tessere della piramide (JPEG senza trasformazione, vedi `piramide::jpeg_rgb`).
+        // RGB come le tessere della piramide (JPEG senza trasformazione, vedi `piramide::jpeg_rgb`),
+        // con le componenti chiamate R, G, B (`piramide::componenti_rgb`) per i visori che guardano solo il JPEG.
         testo(tag(0x0028, 0x0004), b"CS", "RGB"),
         us(tag(0x0028, 0x0006), 0),
         testo(tag(0x0028, 0x0008), b"IS", &n.to_string()),
@@ -875,7 +876,8 @@ fn scrivi_immagine(out: &Path, c: &Comune, tipo: Tipo, numero: u32, img: &image:
     } else {
         img.clone()
     };
-    let jpg = crate::piramide::jpeg_rgb(img.as_raw(), img.width() as u16, img.height() as u16, qualita)?;
+    let mut jpg = crate::piramide::jpeg_rgb(img.as_raw(), img.width() as u16, img.height() as u16, qualita)?;
+    crate::piramide::componenti_rgb(&mut jpg)?;
     let l = jpg.len() as u64;
     let mut jpg = Some(jpg);
     scrivi_file(out, c, tipo, numero, (img.width(), img.height()), (img.width(), img.height()), 1, |_| jpg.take().ok_or_else(|| "immagine già scritta".to_string()), &[l])
@@ -931,6 +933,7 @@ pub fn scrivi(s: &crate::svs::Slide, path: &Path, out: &Path, scelte: crate::pir
                     let mut b = vec![0u8; l.counts[i] as usize];
                     sorgente.seek(SeekFrom::Start(l.offsets[i])).map_err(err)?;
                     sorgente.read_exact(&mut b).map_err(err)?;
+                    crate::piramide::componenti_rgb(&mut b)?;
                     fatte += 1;
                     if fatte % 256 == 0 {
                         avanzamento(0.85 + 0.12 * fatte as f32 / totale as f32);

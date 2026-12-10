@@ -575,6 +575,45 @@ fn senza_jfif(mut b: Vec<u8>) -> Result<Vec<u8>, String> {
     Ok(b)
 }
 
+/// Le componenti del JPEG chiamate «R», «G», «B» (82, 71, 66) invece di 0, 1, 2, nel SOF e nel SOS,
+/// sul posto: la lunghezza non cambia. È come libjpeg marca il JPEG in RGB quando non c'è il segmento
+/// Adobe: chi guarda solo il JPEG (i visori DICOM nel browser) capisce che non è YCbCr. Per gli SVS
+/// restano 0, 1, 2 come negli Aperio; Cedro (zune-jpeg) usa la posizione delle componenti e li legge
+/// uguali.
+pub(crate) fn componenti_rgb(b: &mut [u8]) -> Result<(), String> {
+    let mut i = 2;
+    let (mut sof, mut sos) = (false, false);
+    while i + 4 <= b.len() && b[i] == 0xFF {
+        let m = b[i + 1];
+        let n = u16::from_be_bytes([b[i + 2], b[i + 3]]) as usize;
+        if i + 2 + n > b.len() {
+            break;
+        }
+        match m {
+            0xC0 if b[i + 9] == 3 => {
+                for k in 0..3 {
+                    b[i + 10 + 3 * k] = b"RGB"[k];
+                }
+                sof = true;
+            }
+            0xDA if b[i + 4] == 3 => {
+                for k in 0..3 {
+                    b[i + 5 + 2 * k] = b"RGB"[k];
+                }
+                sos = true;
+                break;
+            }
+            _ => {}
+        }
+        i += 2 + n;
+    }
+    if sof && sos {
+        Ok(())
+    } else {
+        Err("JPEG della tessera inatteso".into())
+    }
+}
+
 /// Una tessera del vetrino (vedi `jpeg_rgb`).
 fn jpeg(px: &[u8], qualita: u8) -> Result<Vec<u8>, String> {
     jpeg_rgb(px, LATO as u16, LATO as u16, qualita)
@@ -701,9 +740,11 @@ mod prove {
         use zune_core::colorspace::ColorSpace;
         let mut dec = zune_jpeg::JpegDecoder::new(zune_core::bytestream::ZCursor::new(b));
         dec.decode_headers().unwrap();
-        // Senza marcatori il decodificatore pensa YCbCr: chiedendo YCbCr non converte niente.
-        assert_eq!(dec.input_colorspace(), Some(ColorSpace::YCbCr));
-        dec.set_options(zune_core::options::DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::YCbCr));
+        // Senza marcatori il decodificatore pensa YCbCr (con gli id R, G, B pensa RGB): chiedendo
+        // quello che pensa non converte niente.
+        let dentro = dec.input_colorspace().unwrap();
+        assert!(matches!(dentro, ColorSpace::YCbCr | ColorSpace::RGB), "{dentro:?}");
+        dec.set_options(zune_core::options::DecoderOptions::default().jpeg_set_out_colorspace(dentro));
         dec.decode().unwrap()
     }
 
@@ -736,6 +777,24 @@ mod prove {
                 assert!((v[p + k] as i32 - c[k] as i32).abs() <= 3, "colore {c:?} letto {:?}", &v[p..p + 3]);
             }
         }
+    }
+
+    #[test]
+    fn componenti_rgb_si_leggono_uguali() {
+        let px: Vec<u8> = (0..LATO * LATO).flat_map(|i| [(i % 251) as u8, (i % 97) as u8 * 2, 200]).collect();
+        let a = jpeg(&px, 90).unwrap();
+        let mut b = a.clone();
+        componenti_rgb(&mut b).unwrap();
+        assert_eq!(a.len(), b.len());
+        let sof = b.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+        assert_eq!([b[sof + 10], b[sof + 13], b[sof + 16]], *b"RGB");
+        let sos = b.windows(2).position(|w| w == [0xFF, 0xDA]).unwrap();
+        assert_eq!([b[sos + 5], b[sos + 7], b[sos + 9]], *b"RGB");
+        assert_eq!(valori_grezzi(&a), valori_grezzi(&b));
+        // Chi guarda solo il JPEG ora lo prende per RGB.
+        let mut dec = zune_jpeg::JpegDecoder::new(zune_core::bytestream::ZCursor::new(&b[..]));
+        dec.decode_headers().unwrap();
+        assert_eq!(dec.input_colorspace(), Some(zune_core::colorspace::ColorSpace::RGB));
     }
 
     #[test]
