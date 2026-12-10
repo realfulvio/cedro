@@ -169,7 +169,7 @@ pub fn start() -> i32 {
         }
         match launch_open {
             Open::Settings => open_settings_window(app),
-            Open::Guide => linux_settings::open_guide(app),
+            Open::Guide => open_guide_page(app),
             Open::Conversions => open_panel(app),
             Open::Viewer => {
                 if let Some(p) = VIEWER_FILE.lock().ok().and_then(|mut f| f.take()) {
@@ -199,7 +199,7 @@ pub fn start() -> i32 {
             }
             match ASKED.lock().ok().and_then(|mut slot| slot.take()) {
                 Some(Asked::Settings) => open_settings_window(&app),
-                Some(Asked::Guide) => linux_settings::open_guide(&app),
+                Some(Asked::Guide) => open_guide_page(&app),
                 Some(Asked::Conversions) => open_panel(&app),
                 Some(Asked::Compact) => crate::linux_ui2::open_compact(&app),
                 None => {}
@@ -238,6 +238,12 @@ fn open_panel(app: &Application) {
 /// Le Impostazioni: una pagina della finestra principale.
 pub(crate) fn open_settings_window(app: &Application) {
     cedro::ui::impostazioni::chiedi();
+    crate::linux_ui2::open(app);
+}
+
+/// La Guida: una pagina della finestra principale.
+pub(crate) fn open_guide_page(app: &Application) {
+    cedro::ui::guida::chiedi();
     crate::linux_ui2::open(app);
 }
 

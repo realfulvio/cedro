@@ -177,7 +177,7 @@ impl Platform for Plat {
     }
 
     fn open_guide(&mut self) {
-        crate::guida_win::open();
+        open_guide();
     }
 
     fn open_settings(&mut self) {
@@ -320,6 +320,16 @@ pub fn open() {
 /// la finestrella compatta e il visualizzatore).
 pub fn open_settings() {
     cedro::ui::impostazioni::chiedi();
+    open_surface(Surface::Main);
+    let main = HWND(MAIN.load(Ordering::Relaxed) as *mut _);
+    if !main.0.is_null() {
+        redraw(main);
+    }
+}
+
+/// Apre la finestra principale sulla Guida (menu dell'icona, `cedro guida`, la finestrella compatta).
+pub fn open_guide() {
+    cedro::ui::guida::chiedi();
     open_surface(Surface::Main);
     let main = HWND(MAIN.load(Ordering::Relaxed) as *mut _);
     if !main.0.is_null() {
@@ -821,6 +831,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 VK_A if ctrl() && !alt() => Some(Key::SelectAll),
                 VK_Z if ctrl() && !alt() => Some(if shift() { Key::Redo } else { Key::Undo }),
                 VK_Y if ctrl() && !alt() => Some(Key::Redo),
+                VK_F1 => Some(Key::F1),
                 VK_F9 => Some(Key::F9),
                 VK_F10 => Some(Key::F10),
                 _ => None,

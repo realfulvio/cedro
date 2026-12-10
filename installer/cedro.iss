@@ -12,7 +12,7 @@
   #define BuildDir "..\target\release"
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.71.2"
+  #define AppVersion "0.72.0"
 #endif
 
 [Setup]
@@ -65,7 +65,7 @@ italian.TaskAutostart=Avvia Cedro all'accesso a Windows
 italian.GroupStartup=Avvio:
 italian.RunView=Scegli come usare Cedro (Semplice o Completa)
 italian.RunStart=Avvia Cedro
-italian.RunGuide=Guarda come funziona (guida animata)
+italian.RunGuide=Apri la Guida di Cedro
 italian.ThemeTitle=Come lavori con Cedro?
 italian.ThemeDesc=Scegli l'aspetto con cui parte. Lo cambi quando vuoi in Impostazioni, Aspetto.
 italian.ThemeStd=Cedro standard
@@ -78,7 +78,7 @@ english.TaskAutostart=Start Cedro when Windows starts
 english.GroupStartup=Startup:
 english.RunView=Choose how to use Cedro (Simple or Full)
 english.RunStart=Start Cedro
-english.RunGuide=See how it works (animated guide)
+english.RunGuide=Open the Cedro Guide
 english.ThemeTitle=How do you work with Cedro?
 english.ThemeDesc=Choose the look Cedro starts with. You can change it any time in Settings, Appearance.
 english.ThemeStd=Cedro standard

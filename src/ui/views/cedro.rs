@@ -294,7 +294,7 @@ pub(super) fn frame(f: &mut Frame, app: &App) {
     for (k, (label, icon, act)) in items.into_iter().enumerate() {
         let r = (12.0, f.h - PAD - 132.0 + k as f32 * 44.0, rail_w(f) - 24.0, 40.0);
         let h = f.hover_t(&act, true);
-        let lit = k == 2 && f.ui.imp.as_ref().is_some_and(|i| i.open);
+        let lit = (k == 2 && f.ui.imp.as_ref().is_some_and(|i| i.open)) || (k == 1 && f.ui.guida.as_ref().is_some_and(|g| g.open));
         if lit {
             f.p.rrect(r.0, r.1, r.2, r.3, 10.0, Some(mix(t.ink, t.frame, 0.86)), Some((mix(t.ink, t.frame, 0.7), 1.0)));
         } else if h > 0.01 {
@@ -330,7 +330,7 @@ fn running_on(app: &App) -> Option<(Lab, f32)> {
 fn rail_item(f: &mut Frame, app: &App, t: &Tint, y: f32, lab: Lab) {
     let (deep, bright) = page_colors(lab);
     let act = Act::Lab(lab);
-    let on = app.lab == lab && !f.ui.imp.as_ref().is_some_and(|i| i.open);
+    let on = app.lab == lab && !f.ui.imp.as_ref().is_some_and(|i| i.open) && !f.ui.guida.as_ref().is_some_and(|g| g.open);
     let small = f.ui.rail_small;
     let r = (12.0, y, rail_w(f) - 24.0, 50.0);
     if on {

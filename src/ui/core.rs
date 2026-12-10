@@ -65,6 +65,8 @@ pub enum Field {
     /// Impostazioni: la ricerca in alto e quella dei componenti.
     ImpCerca,
     ImpCrediti,
+    /// La Guida: la ricerca in alto.
+    GuidaCerca,
     /// Cedro 4 Labs, «Inizio»: la ricerca dei formati e degli strumenti.
     LabsCerca,
     /// Video dal web, registrazioni GoToWebinar: 0 nome, 1 cognome, 2 email.
@@ -126,6 +128,8 @@ pub enum Scroll {
     /// Impostazioni: la pagina e l'elenco dei componenti.
     Imp,
     ImpCrediti,
+    /// La Guida: la pagina dei capitoli.
+    Guida,
 }
 
 /// Cosa fa un clic.
@@ -134,6 +138,8 @@ pub enum Act {
     Activity(Activity),
     /// La pagina delle Impostazioni.
     Imp(super::impostazioni::ImpAct),
+    /// La pagina della Guida.
+    Guida(super::guida::GuidaAct),
     /// Cedro 4 Labs: una pagina della barra di sinistra; e una pagina con la voce già scelta.
     Lab(super::model::Lab),
     LabGo(super::model::Lab, &'static str),
@@ -585,6 +591,8 @@ pub struct UiState {
     pub calm: bool,
     /// La pagina delle Impostazioni (None = mai aperta o chiusa senza modifiche).
     pub imp: Option<Box<super::impostazioni::Imp>>,
+    /// La pagina della Guida (None = mai aperta).
+    pub guida: Option<Box<super::guida::Guida>>,
     /// Dove sta il mouse adesso (unità logiche).
     pub mouse: (f32, f32),
     /// Altezza dell'ultimo fotogramma disegnato, in unità logiche.

@@ -4267,6 +4267,262 @@ NDPI (Hamamatsu)	NDPI (Hamamatsu)
 vetrino a livelli: NDP.view, QuPath	lâmina piramidal: NDP.view, QuPath
 SVS · NDPI · MRXS · DICOM WSI	SVS · NDPI · MRXS · DICOM WSI
 TapeStation · Bioanalyzer · Fragment Analyzer	TapeStation · Bioanalyzer · Fragment Analyzer
+# Guida (rifatta 2026-12)
+Per cominciare	Para começar
+Cedro	Cedro
+Cedro 4 Labs	Cedro 4 Labs
+Il resto	Todo o resto
+Il file di partenza non si tocca mai: il risultato è sempre una copia nuova, nella stessa cartella (o dove scegli in Impostazioni › Salvataggio).	O ficheiro de partida nunca é alterado: o resultado é sempre uma cópia nova, na mesma pasta (ou onde escolheres em Definições › Gravação).
+Apri Cedro	Abre o Cedro
+Clic sull'icona vicino all'orologio, oppure dal menu Start. Cedro resta lì anche a finestra chiusa.	Clica no ícone junto ao relógio, ou no menu Iniciar. O Cedro fica lá mesmo com a janela fechada.
+Porta dentro i file	Traz os ficheiros
+Trascinali nella finestra, incollali con Ctrl+V oppure «Scegli file». Anche tanti e di tipi diversi: si mettono in coda.	Arrasta-os para a janela, cola-os com Ctrl+V ou usa «Escolher ficheiros». Também muitos e de tipos diferentes: entram na fila.
+Scegli a destra, poi il pulsante	Escolhe à direita e depois o botão
+Formato e opzioni stanno nel pannello di destra; al centro vedi sempre l'anteprima del file. Il pulsante in fondo al pannello parte.	O formato e as opções estão no painel da direita; ao centro vês sempre a pré-visualização do ficheiro. O botão no fundo do painel arranca.
+Il file c'è già?	O ficheiro já existe?
+Cedro chiede: sostituisci, tieni entrambi o salta.	O Cedro pergunta: substituir, manter ambos ou saltar.
+Riga in alto a destra	Linha no canto superior direito
+Dice se sta usando la scheda video e quali componenti sta scaricando.	Diz se a placa gráfica está a ser usada e que componentes estão a ser descarregados.
+Niente esce dal PC	Nada sai do PC
+Conversioni, OCR, trascrizione e riassunto girano qui. Internet serve solo per aggiornamenti, componenti e video dal web.	Conversões, OCR, transcrição e resumo correm aqui. A internet só serve para atualizações, componentes e vídeos da web.
+Primi passi	Primeiros passos
+Trascini un file nella finestra, Cedro apre l'attività giusta e la copia nasce accanto all'originale, che resta com'era.	Arrastas um ficheiro para a janela, o Cedro abre a atividade certa e a cópia aparece ao lado do original, que fica como estava.
+Freccia indietro, o Ctrl+Z	Seta para trás, ou Ctrl+Z
+Annulla l'ultima cosa fatta: una modifica al PDF, una pagina girata, un gate, una correzione in Rivedi, un file tolto dalla coda.	Desfaz a última coisa feita: uma alteração ao PDF, uma página rodada, um gate, uma correção em Rever, um ficheiro tirado da fila.
+Freccia avanti, o Ctrl+Y	Seta para a frente, ou Ctrl+Y
+Rimette quello che hai appena annullato.	Repõe o que acabaste de desfazer.
+Dentro un campo di testo	Dentro de um campo de texto
+Ctrl+Z e Ctrl+Y lavorano a parole su quello che stai scrivendo.	Ctrl+Z e Ctrl+Y trabalham palavra a palavra no que estás a escrever.
+Tutto Cedro	Todo o Cedro
+Torna indietro di un passo	Volta um passo atrás
+Rifà il passo annullato	Refaz o passo desfeito
+Incolla file o link	Cola ficheiros ou links
+Chiude menu, Guida e finestrelle	Fecha menus, o Guia e janelinhas
+Passa al comando dopo	Passa ao comando seguinte
+Invio	Enter
+Preme il comando scelto	Carrega no comando escolhido
+Apre questa Guida	Abre este Guia
+Solo l'immagine, e ritorno	Só a imagem, e voltar
+Riapre il pannello delle opzioni	Reabre o painel de opções
+Zoom sul vetrino	Zoom na lâmina
+Detta dal vivo: pausa e riprendi	Ditado ao vivo: pausa e retomar
+Detta dal vivo: fine	Ditado ao vivo: terminar
+In Cedro 4 Labs	No Cedro 4 Labs
+Le frecce stanno subito prima di «Lavori».	As setas estão logo antes de «Trabalhos».
+Nell'editor PDF	No editor de PDF
+C'è anche «Annulla tutto», che si annulla a sua volta con Ctrl+Z.	Há também «Anular tudo», que por sua vez se desfaz com Ctrl+Z.
+Annulla, ripeti e tasti	Desfazer, refazer e teclas
+Le due frecce in alto a destra tornano indietro e avanti, come Ctrl+Z e Ctrl+Y. Valgono in tutto Cedro.	As duas setas no canto superior direito andam para trás e para a frente, como Ctrl+Z e Ctrl+Y. Valem em todo o Cedro.
+Con una scheda video compatibile (NVIDIA, AMD, Intel) i video si fanno con quella: molto più in fretta.	Com uma placa gráfica compatível (NVIDIA, AMD, Intel) os vídeos fazem-se com ela: muito mais depressa.
+Trascina i file	Arrasta os ficheiros
+Si mettono in coda con il loro stato e l'anteprima; la spunta sceglie quali convertire.	Entram na fila com o seu estado e pré-visualização; o visto escolhe quais converter.
+Scegli il formato	Escolhe o formato
+Le tessere colorate in alto nel pannello: JPEG, PNG, PDF, MP4, MP3… solo quelli che hanno senso per quel file.	Os mosaicos coloridos no topo do painel: JPEG, PNG, PDF, MP4, MP3… só os que fazem sentido para esse ficheiro.
+Regola, se vuoi	Ajusta, se quiseres
+Qualità, dimensioni, ritaglio del video, togli GPS e dati nascosti. Poi «Converti».	Qualidade, tamanho, corte do vídeo, tirar GPS e dados ocultos. Depois «Converter».
+Tanti file	Muitos ficheiros
+Quelli dello stesso tipo prendono le stesse scelte: «vale per tutti».	Os do mesmo tipo recebem as mesmas escolhas: «vale para todos».
+Pannello largo o stretto	Painel largo ou estreito
+Trascina il suo bordo: la larghezza resta salvata.	Arrasta a sua borda: a largura fica guardada.
+Foto, audio, video e documenti nel formato che ti serve. Più file insieme, anche di tipi diversi.	Fotos, áudio, vídeo e documentos no formato de que precisas. Vários ficheiros de uma vez, até de tipos diferentes.
+In Word	Para Word
+Colonne, titoli, tabelle ed elenchi veri. Sulle scansioni Cedro raddrizza la pagina e legge il testo (OCR).	Colunas, títulos, tabelas e listas a sério. Nas digitalizações o Cedro endireita a página e lê o texto (OCR).
+Trascina il PDF	Arrasta o PDF
+Si apre la scheda PDF con le miniature delle pagine.	Abre-se o separador PDF com as miniaturas das páginas.
+Scegli cosa fare	Escolhe o que fazer
+Word, Excel, immagini, PDF/A; oppure Unisci, Dividi, Pagine, Comprimi, Modifica.	Word, Excel, imagens, PDF/A; ou Juntar, Dividir, Páginas, Comprimir, Editar.
+Controlla e salva	Verifica e grava
+Unisci: trascina per l'ordine e scegli le pagine di ogni file. Comprimi: vedi la stima prima, e non esce mai più pesante.	Juntar: arrasta para a ordem e escolhe as páginas de cada ficheiro. Comprimir: vês a estimativa antes, e nunca sai mais pesado.
+Entra	Entra
+PDF scansionati	PDF digitalizados
+Esce	Sai
+Da PDF a Word ed Excel modificabili, e poi unisci, dividi, riordina, comprimi. Anche le scansioni.	De PDF para Word e Excel editáveis, e ainda juntar, dividir, reordenar, comprimir. Também digitalizações.
+Il PDF di partenza resta com'era: esce «…-modificato.pdf». In alto «← Torna al PDF».	O PDF de partida fica como estava: sai «…-modificato.pdf». No topo, «← Voltar ao PDF».
+Clic su una riga e riscrivi dentro il file, con lo stesso carattere.	Clica numa linha e reescreve dentro do ficheiro, com o mesmo tipo de letra.
+Commenti · Immagini e forme	Comentários · Imagens e formas
+Evidenzia, sottolinea, note, matita, timbri; rettangoli, frecce; sposta, ridimensiona o sostituisci le immagini che ci sono già.	Realça, sublinha, notas, lápis, carimbos; retângulos, setas; move, redimensiona ou substitui as imagens que já lá estão.
+Moduli · Pagine · OCR	Formulários · Páginas · OCR
+Compila e crea campi; gira, togli e riordina le pagine; rendi cercabile una scansione.	Preenche e cria campos; roda, tira e reordena páginas; torna pesquisável uma digitalização.
+Cerca una parola o disegna un riquadro: il testo sparisce dal file, non è solo coperto.	Procura uma palavra ou desenha um retângulo: o texto desaparece do ficheiro, não fica só tapado.
+Torna al PDF com'era in un passo; Ctrl+Z lo rimette.	Volta ao PDF como estava num passo; Ctrl+Z repõe.
+Parole incerte dell'OCR	Palavras incertas do OCR
+Restano evidenziate finché non le controlli.	Ficam realçadas até as verificares.
+Modifica un PDF	Editar um PDF
+L'editor dentro Cedro: sette schede per scrivere, commentare, compilare, sistemare le pagine e oscurare davvero.	O editor dentro do Cedro: sete separadores para escrever, comentar, preencher, arrumar páginas e rasurar a sério.
+In PDF	Para PDF
+I fogli escono come li stamperebbe il loro programma, con l'area di stampa e le intestazioni.	As folhas saem como o seu programa as imprimiria, com a área de impressão e os cabeçalhos.
+Word, ODT, RTF, DOC	Word, ODT, RTF, DOC
+In PDF con tabelle, grassetti, elenchi, intestazioni e piè di pagina; oppure in Word, ODT, HTML, Markdown, testo.	Para PDF com tabelas, negritos, listas, cabeçalhos e rodapés; ou para Word, ODT, HTML, Markdown, texto.
+Excel, ODS, XLS	Excel, ODS, XLS
+In PDF, un foglio dopo l'altro, come dal loro programma.	Para PDF, uma folha a seguir à outra, como no seu programa.
+Foto HEIC e HEIF	Fotos HEIC e HEIF
+Quelle dell'iPhone: in JPEG o PNG come le altre foto.	As do iPhone: para JPEG ou PNG como as outras fotos.
+Documenti d'ufficio	Documentos de escritório
+Word, Excel e foto dell'iPhone senza avere Office: PDF fedeli all'originale, pagina per pagina.	Word, Excel e fotos do iPhone sem ter o Office: PDF fiéis ao original, página a página.
+Il modello si scarica la prima volta; poi funziona anche senza internet.	O modelo descarrega-se na primeira vez; depois funciona também sem internet.
+Trascina l'audio o il video	Arrasta o áudio ou o vídeo
+Anche vocali .opus e registrazioni lunghe.	Também mensagens de voz .opus e gravações longas.
+Scegli lingua, qualità e uscita	Escolhe idioma, qualidade e saída
+Veloce per una bozza, Massima per la precisione. Word, testo o sottotitoli SRT. «Chi parla» riconosce le voci.	Rápida para um rascunho, Máxima para a precisão. Word, texto ou legendas SRT. «Quem fala» reconhece as vozes.
+Audio e testo insieme: play per frase, i punti dubbi in evidenza, dai un nome a ogni voce e correggi.	Áudio e texto juntos: tocar por frase, os pontos duvidosos realçados, dá um nome a cada voz e corrige.
+In breve, decisioni e cose da fare. Gira sul tuo PC, non su internet.	Em resumo, decisões e coisas a fazer. Corre no teu PC, não na internet.
+Termini tecnici	Termos técnicos
+Dopo la trascrizione Cedro corregge le parole del mestiere (medicina, veterinaria, anatomia patologica).	Depois da transcrição o Cedro corrige as palavras do ofício (medicina, veterinária, anatomia patológica).
+Se c'è, la usa: la trascrizione va molto più veloce.	Se houver, usa-a: a transcrição fica muito mais rápida.
+Dalla voce al testo, sul tuo PC: vocali, riunioni, l'audio dei video. Poi rivedi frase per frase.	Da voz ao texto, no teu PC: mensagens de voz, reuniões, o áudio dos vídeos. Depois revê frase a frase.
+yt-dlp, ffmpeg e deno si scaricano da soli la prima volta e si tengono aggiornati.	yt-dlp, ffmpeg e deno descarregam-se sozinhos na primeira vez e mantêm-se atualizados.
+Incolla uno o più link	Cola um ou mais links
+Ctrl+V nella pagina, uno per riga. Anche playlist intere.	Ctrl+V na página, um por linha. Também playlists inteiras.
+Video o Solo audio	Vídeo ou Só áudio
+Risoluzione, formato, sottotitoli, capitoli, salta gli sponsor, volume uniforme.	Resolução, formato, legendas, capítulos, saltar patrocínios, volume uniforme.
+A blocchi paralleli: va al massimo della tua linea. Salta quelli che hai già.	Em blocos paralelos: vai ao máximo da tua linha. Salta os que já tens.
+Registrazioni GoToWebinar	Gravações GoToWebinar
+Nome, cognome ed email da dare all'organizzatore si mettono una volta in Impostazioni.	Nome, apelido e email a dar ao organizador põem-se uma vez em Definições.
+Incolla un link (YouTube o quasi ogni altro sito) e scegli video o solo audio.	Cola um link (YouTube ou quase qualquer outro site) e escolhe vídeo ou só áudio.
+Firma CAdES (.p7m) o PAdES dentro il PDF. Il PIN resta tra te e la smart card.	Assinatura CAdES (.p7m) ou PAdES dentro do PDF. O PIN fica entre ti e o cartão inteligente.
+Inserisci la smart card	Insere o cartão inteligente
+O la chiavetta. Cedro la trova da solo e mostra il certificato.	Ou a pen USB. O Cedro encontra-a sozinho e mostra o certificado.
+Trascina il file	Arrasta o ficheiro
+Scegli .p7m o firma nel PDF, poi il PIN.	Escolhe .p7m ou assinatura no PDF, depois o PIN.
+Trascina un .p7m o un PDF firmato: chi ha firmato, quando, se il certificato era valido. Dal .p7m estrai il documento.	Arrasta um .p7m ou um PDF assinado: quem assinou, quando, se o certificado era válido. Do .p7m extrais o documento.
+Firma con la CNS o la chiavetta USB e verifica i file firmati che ricevi.	Assina com o cartão ou a pen USB e verifica os ficheiros assinados que recebes.
+Le tessere dei lavori. Scrivi «fcs», «tecan» o «ab1» nella ricerca e Cedro ti dice dove si apre; trascina un file e va da solo nella pagina giusta.	Os mosaicos dos trabalhos. Escreve «fcs», «tecan» ou «ab1» na pesquisa e o Cedro diz-te onde se abre; arrasta um ficheiro e vai sozinho para a página certa.
+L'immagine prima di tutto	A imagem primeiro
+Barra a icone che si apre al passaggio del mouse («Tieni aperta» la fissa). Tab = solo l'immagine.	Barra de ícones que se abre ao passar o rato («Manter aberta» fixa-a). Tab = só a imagem.
+Il pannello delle opzioni	O painel de opções
+Galleggia in alto a destra: lo sposti, lo allarghi, lo riduci al solo pulsante, lo agganci come colonna, «Rimetti com'era». Nascosto, torna con «Opzioni» o col tasto O.	Flutua no canto superior direito: move-lo, alarga-lo, reduze-lo ao botão, encaixa-lo como coluna, «Repor como estava». Escondido, volta com «Opções» ou a tecla O.
+Caso e Lavori	Caso e Trabalhos
+Dai un caso o un campione ai file; in «Lavori» c'è il registro di tutto quello che hai fatto.	Dá um caso ou uma amostra aos ficheiros; em «Trabalhos» está o registo de tudo o que fizeste.
+La scritta in alto lo ricorda: immagini e dati dei pazienti restano qui.	O aviso no topo lembra-o: imagens e dados dos doentes ficam aqui.
+È una beta	É uma beta
+Se la usi in laboratorio controlla i risultati e dicci cosa non torna.	Se a usares no laboratório, verifica os resultados e diz-nos o que não bate certo.
+Com'è fatto Cedro 4 Labs	Como é o Cedro 4 Labs
+Lo stesso Cedro, con le attività del laboratorio al posto dei tipi di file. Si sceglie in Impostazioni › Aspetto.	O mesmo Cedro, com as atividades do laboratório em vez dos tipos de ficheiro. Escolhe-se em Definições › Aspeto.
+Esce anche in SVS, NDPI (si apre in NDP.view), DICOM WSI, TIFF e PNG.	Também sai em SVS, NDPI (abre no NDP.view), DICOM WSI, TIFF e PNG.
+Apri il vetrino	Abre a lâmina
+Panoramica in alto a sinistra, − / + / Intero / 5–40×, barra di scala presa dal file.	Vista geral no canto superior esquerdo, − / + / Inteira / 5–40×, barra de escala tirada do ficheiro.
+Annotazioni di QuPath	Anotações do QuPath
+Un .geojson con lo stesso nome si abbina da solo: le regioni compaiono sul vetrino, ogni classe si accende o spegne con un clic.	Um .geojson com o mesmo nome associa-se sozinho: as regiões aparecem na lâmina, cada classe liga-se ou desliga-se com um clique.
+Il vetrino intero o una regione; con le annotazioni: misure in Excel, ritagli TIFF, GeoJSON di ritorno.	A lâmina inteira ou uma região; com as anotações: medidas em Excel, recortes TIFF, GeoJSON de volta.
+Vetrini digitali e file del microscopio con zoom vero, canali, piani Z e valori originali. Anche le cartelle DICOM dei CD.	Lâminas digitais e ficheiros do microscópio com zoom real, canais, planos Z e valores originais. Também as pastas DICOM dos CD.
+Via nome, data di nascita, codici; da PDF, Office e foto anche autori, GPS e dati nascosti.	Fora nome, data de nascimento, códigos; de PDF, Office e fotos também autores, GPS e dados ocultos.
+Anche una cartella intera di un CD DICOM.	Também uma pasta inteira de um CD DICOM.
+Scegli cosa togliere	Escolhe o que tirar
+Dati del paziente, autori, GPS e dati nascosti: le voci sono nel pannello a destra.	Dados do doente, autores, GPS e dados ocultos: as opções estão no painel da direita.
+Salva la copia anonima	Guarda a cópia anónima
+L'originale resta dov'è.	O original fica onde está.
+Una copia senza i dati del paziente: DICOM, PDF, Office e foto.	Uma cópia sem os dados do doente: DICOM, PDF, Office e fotos.
+La barra in µm viene dalla misura del pixel registrata dal microscopio, non a occhio.	A barra em µm vem do tamanho do píxel registado pelo microscópio, não a olho.
+Trascina le immagini	Arrasta as imagens
+Una per pannello, nell'ordine che vuoi.	Uma por painel, pela ordem que quiseres.
+Scegli la disposizione	Escolhe a disposição
+Righe e colonne, lettere A B C, barra di scala.	Linhas e colunas, letras A B C, barra de escala.
+TIFF, PNG o PDF alla risoluzione della rivista.	TIFF, PNG ou PDF à resolução da revista.
+Pannelli pronti per l'articolo, con la barra di scala calcolata dalla misura scritta nel file.	Painéis prontos para o artigo, com a barra de escala calculada a partir da medida guardada no ficheiro.
+Anche pacchetti BagIt con SHA-256 per l'archivio, e Allotrope.	Também pacotes BagIt com SHA-256 para arquivo, e Allotrope.
+Trascina l'export	Arrasta a exportação
+Lettori di piastre, qPCR, spettrofotometri, contacellule, multiplex.	Leitores de placas, qPCR, espetrofotómetros, contadores de células, multiplex.
+Guarda la mappa	Vê o mapa
+I pozzetti colorati per valore; clic su un pozzetto per il dettaglio.	Poços coloridos por valor; clica num poço para o detalhe.
+Esci in Excel o CSV	Sai em Excel ou CSV
+Un foglio pulito, una riga per pozzetto.	Uma folha limpa, uma linha por poço.
+Trascini l'export di uno strumento e vedi la piastra a colori con i valori veri. 34 formati, da Tecan a NanoDrop.	Arrastas a exportação de um instrumento e vês a placa a cores com os valores reais. 34 formatos, do Tecan ao NanoDrop.
+RIN, RINe, DIN e GQN si vedono solo se lo strumento li ha scritti nel file.	RIN, RINe, DIN e GQN só aparecem se o instrumento os escreveu no ficheiro.
+Esporta in XML dallo strumento	Exporta em XML a partir do instrumento
+I file nativi (.xad, .D1000) sono chiusi: Cedro spiega come fare l'export.	Os ficheiros nativos (.xad, .D1000) são fechados: o Cedro explica como exportar.
+Scorri le schede	Percorre os separadores
+Elettroferogramma, Gel, Picchi, Campioni, Strumento.	Eletroferograma, Gel, Picos, Amostras, Instrumento.
+Excel, rapporto PDF, PNG, CSV lungo, Allotrope.	Excel, relatório PDF, PNG, CSV longo, Allotrope.
+Elettroforesi Agilent	Eletroforese Agilent
+TapeStation, Bioanalyzer e Fragment Analyzer: elettroferogramma, gel, picchi e campioni in una pagina.	TapeStation, Bioanalyzer e Fragment Analyzer: eletroferograma, gel, picos e amostras numa página.
+La compensazione scritta nel file si applica da sola.	A compensação guardada no ficheiro aplica-se sozinha.
+Trascina l'FCS	Arrasta o FCS
+Dot plot e istogramma; scegli i canali sugli assi, scala logaritmica o biesponenziale.	Dot plot e histograma; escolhe os canais nos eixos, escala logarítmica ou biexponencial.
+Disegna i gate	Desenha os gates
+Trascina un rettangolo; dentro un gate puoi farne un altro. Ctrl+Z toglie l'ultimo.	Arrasta um retângulo; dentro de um gate podes fazer outro. Ctrl+Z tira o último.
+Eventi, percentuali, mediana e CV in Excel; eventi in CSV; il grafico in PNG; una copia anonima.	Eventos, percentagens, mediana e CV em Excel; eventos em CSV; o gráfico em PNG; uma cópia anónima.
+FCS anonimo	FCS anónimo
+Apri il file del citometro e vedi subito il dot plot. Gate anche uno dentro l'altro.	Abre o ficheiro do citómetro e vê logo o dot plot. Gates, até um dentro do outro.
+Taglio sotto Q20 e complemento inverso, se li vuoi.	Corte abaixo de Q20 e complemento inverso, se os quiseres.
+Trascina AB1 o SCF	Arrasta AB1 ou SCF
+Le quattro tracce colorate, la qualità sotto ogni base, la linea Q20.	As quatro curvas coloridas, a qualidade sob cada base, a linha Q20.
+Scegli il tratto	Escolhe o trecho
+Cedro propone quello buono; lo allarghi o stringi a mano.	O Cedro propõe o bom; alargas ou estreitas à mão.
+FASTA, FASTQ, Excel, o un PDF da allegare.	FASTA, FASTQ, Excel, ou um PDF para anexar.
+Il cromatogramma Sanger a colori, con la qualità di ogni base e il tratto buono trovato da solo.	O cromatograma Sanger a cores, com a qualidade de cada base e o trecho bom encontrado sozinho.
+Da qui anche «Detta il referto»: parti dalla voce invece che da un file.	Daqui também «Ditar o relatório»: começa pela voz em vez de um ficheiro.
+Trascina il referto	Arrasta o relatório
+Word o PDF: diventa PDF/A, il formato da archivio.	Word ou PDF: passa a PDF/A, o formato de arquivo.
+CNS o chiavetta, PIN, ed esce il .p7m.	Cartão ou pen USB, PIN, e sai o .p7m.
+Manda	Envia
+Il file firmato è accanto all'originale, pronto da allegare.	O ficheiro assinado está ao lado do original, pronto para anexar.
+Il referto in PDF/A, firmato con la smart card e pronto da spedire.	O relatório em PDF/A, assinado com o cartão inteligente e pronto a enviar.
+Detta	Dita
+L'audio si salva su disco mentre registri, il testo a ogni frase: se va via la corrente non perdi niente.	O áudio grava-se no disco enquanto falas, o texto a cada frase: se faltar a luz não perdes nada.
+Scheda «Detta dal vivo»	Separador «Ditado ao vivo»
+Accanto a «Da un file audio». Scegli il modello di documento (referto istologico…).	Ao lado de «De um ficheiro de áudio». Escolhe o modelo de documento (relatório histológico…).
+Registra, Pausa, Fine	Gravar, Pausa, Fim
+O F9 e F10, anche da pedale. La frase è grigia mentre parli e diventa definitiva alla pausa.	Ou F9 e F10, também por pedal. A frase fica cinzenta enquanto falas e passa a definitiva na pausa.
+Le mie parole	As minhas palavras
+Clic su una parola sbagliata, correggila: Cedro se la ricorda per le prossime volte.	Clica numa palavra errada e corrige-a: o Cedro lembra-se dela nas próximas vezes.
+Una seconda lettura più precisa: parte da «Nessuna», la accendi in Regola se il PC ha una scheda video.	Uma segunda leitura mais precisa: começa em «Nenhuma», ligas em Ajustar se o PC tiver placa gráfica.
+Resta bozza	Fica rascunho
+Numeri e parole decisive vanno confermati prima che il referto sia finito.	Números e palavras decisivas têm de ser confirmados antes de o relatório ficar pronto.
+Trascrivi e detta dal vivo	Transcrever e ditar ao vivo
+Detta al microfono e vedi il testo mentre parli. Esce già impaginato, con i termini tecnici corretti.	Dita ao microfone e vê o texto enquanto falas. Sai já paginado, com os termos técnicos corrigidos.
+Shift + clic destro	Shift + clique direito
+Converti: JPEG, PDF, MP4…	Converter: JPEG, PDF, MP4…
+Ctrl + clic destro	Ctrl + clique direito
+Modifica: comprimi, ruota, OCR, metadati; sui PDF anche unisci e dividi.	Editar: comprimir, rodar, OCR, metadados; nos PDF também juntar e dividir.
+Alt + clic destro	Alt + clique direito
+Azioni sul file: duplica, copia il percorso, ZIP.	Ações no ficheiro: duplicar, copiar o caminho, ZIP.
+Clic sulla fetta	Clique na fatia
+La copia nasce accanto all'originale, come dalla finestra.	A cópia aparece ao lado do original, como a partir da janela.
+Senza aprire Cedro: tieni premuto un tasto e fai clic destro sul file. Va accesa in Impostazioni › Ruota.	Sem abrir o Cedro: mantém uma tecla premida e clica com o botão direito no ficheiro. Liga-se em Definições › Roda.
+Cedro, Notte, Bosco, Carta, Cedro 4 Labs (e Comune di Bondeno); vista Semplice o Completa; caratteri più grandi.	Cedro, Noite, Bosque, Papel, Cedro 4 Labs (e Comune di Bondeno); vista Simples ou Completa; letra maior.
+Italiano, English, Deutsch, Español, Français, Português, o quella del sistema.	Italiano, English, Deutsch, Español, Français, Português, ou a do sistema.
+Salvataggio e qualità	Gravação e qualidade
+Dove nascono le copie, nomi dei file, qualità di partenza di foto e video, lingua dell'OCR.	Onde nascem as cópias, nomes dos ficheiros, qualidade inicial de fotos e vídeo, idioma do OCR.
+Il conto delle modifiche da salvare è accanto al pulsante.	O número de alterações por gravar está ao lado do botão.
+Impostazioni e aspetto	Definições e aspeto
+In fondo alla barra. Tutte le sezioni in una pagina che scorre, con la ricerca in alto.	No fundo da barra. Todas as secções numa página que desliza, com a pesquisa no topo.
+Installatore per il tuo utente, senza diritti di amministratore. O la portable: estrai lo ZIP e apri cedro.exe.	Instalador para o teu utilizador, sem direitos de administrador. Ou a portátil: extrai o ZIP e abre o cedro.exe.
+Wayland con KDE Plasma o GNOME: ./install.sh, senza sudo.	Wayland com KDE Plasma ou GNOME: ./install.sh, sem sudo.
+Cosa c'è di nuovo	O que há de novo
+«Novità di ogni versione», qui sotto, apre l'elenco completo. In Impostazioni › Sistema vedi processore, scheda video e memoria.	«Novidades de cada versão», aqui em baixo, abre a lista completa. Em Definições › Sistema vês processador, placa gráfica e memória.
+Aggiornamenti e versioni	Atualizações e versões
+Cedro si tiene aggiornato da solo, in silenzio, e i componenti (modelli, ffmpeg, yt-dlp) pure.	O Cedro mantém-se atualizado sozinho, em silêncio, e os componentes (modelos, ffmpeg, yt-dlp) também.
+Cedro cambia il file originale?	O Cedro altera o ficheiro original?
+No. Crea sempre una copia accanto all'originale, che resta com'era.	Não. Cria sempre uma cópia ao lado do original, que fica como estava.
+I miei file vengono caricati da qualche parte?	Os meus ficheiros são enviados para algum lado?
+No. Tutto gira sul tuo computer. Internet serve per gli aggiornamenti, per scaricare i componenti la prima volta e per i video dal web.	Não. Tudo corre no teu computador. A internet serve para as atualizações, para descarregar os componentes da primeira vez e para os vídeos da web.
+Posso usarlo senza internet?	Posso usá-lo sem internet?
+Sì, una volta scaricati i componenti che ti servono (per esempio il modello della trascrizione).	Sim, depois de descarregados os componentes de que precisas (por exemplo o modelo de transcrição).
+Perché la prima volta scarica qualcosa?	Porque é que da primeira vez descarrega alguma coisa?
+Modelli di trascrizione e riassunto, ffmpeg e yt-dlp sono grandi: arrivano solo se li usi e poi si aggiornano da soli.	Os modelos de transcrição e resumo, o ffmpeg e o yt-dlp são grandes: só chegam se os usares e depois atualizam-se sozinhos.
+Windows dice «ha protetto il PC»	O Windows diz «protegeu o PC»
+L'installatore non ha ancora la firma digitale: «Ulteriori informazioni», poi «Esegui comunque».	O instalador ainda não tem assinatura digital: «Mais informações», depois «Executar mesmo assim».
+Cedro 4 Labs è un altro programma?	O Cedro 4 Labs é outro programa?
+No, è lo stesso Cedro con un aspetto per i laboratori. Si cambia in Impostazioni › Aspetto, e si torna indietro in un clic.	Não, é o mesmo Cedro com um aspeto para laboratórios. Muda-se em Definições › Aspeto, e volta-se atrás num clique.
+Qualcosa non va	Algo não está bem
+«Segnala un problema» in fondo alla Guida apre la pagina per scriverci; in Impostazioni › Sistema «Copia informazioni» prepara i dati del PC da incollare nella segnalazione.	«Reportar um problema» no fundo do Guia abre a página para nos escrever; em Definições › Sistema, «Copiar informações» prepara os dados do PC para colar no relatório.
+Domande	Perguntas
+Quello che chiedono tutti.	O que toda a gente pergunta.
+Scegli Cedro 4 Labs	Escolher Cedro 4 Labs
+Apri {}	Abrir {}
+tutto quello che sa fare, passo per passo	tudo o que sabe fazer, passo a passo
+Cerca: «oscura», «fcs», «sottotitoli»…	Pesquisar: «rasurar», «fcs», «legendas»…
+Tutto gira su questo computer	Tudo corre neste computador
+Novità di ogni versione	Novidades de cada versão
+Segnala un problema	Reportar um problema
+apre la Guida da qualsiasi punto	abre o Guia de qualquer lado
+la chiude	fecha-o
+Esempio	Exemplo
+il tuo file	o teu ficheiro
+la copia nuova	a cópia nova
+Niente nella Guida per	Nada no Guia para
+Prova con un'altra parola, o un formato come «pdf» o «fcs».	Tenta outra palavra, ou um formato como «pdf» ou «fcs».
+Linux	Linux
 Annulla tutto: torna com'era	Anular tudo: como estava
 Tolta la modifica: il PDF è tornato com'era. La freccia Annulla la rimette.	Alteração removida: o PDF voltou ao que era. A seta Anular repõe-a.
 Tolte tutte le {#} modifiche: il PDF è tornato com'era. La freccia Annulla le rimette.	Removidas as {} alterações: o PDF voltou ao que era. A seta Anular repõe-as.
