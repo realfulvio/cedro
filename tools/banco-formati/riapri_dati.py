@@ -39,18 +39,40 @@ def leggi_csv(p):
     return testa, np.array([[num(x) for x in r] for r in corpo], dtype=float)
 
 
+def scala_pne(meta, n, x):
+    """I valori «di scala» per l'amplificazione logaritmica $PnE (FCS 3.1: solo per i dati interi; per
+    i dati in virgola mobile $PnE non si applica). Il guadagno $PnG e il $TIMESTEP non si applicano:
+    li lasciano fuori anche fcsparser e flowCore, e Cedro esporta i valori del file."""
+    if str(meta.get("$DATATYPE", "I")).strip().upper() != "I":
+        return x
+    e = str(meta.get(f"$P{n}E", "0,0")).split(",")
+    try:
+        f1, f2 = float(e[0]), float(e[1]) if len(e) > 1 else 0.0
+    except ValueError:
+        f1, f2 = 0.0, 0.0
+    r = float(meta.get(f"$P{n}R", 0) or 0)
+    if f1 > 0 and r > 0:
+        return 10 ** (f1 * x / r) * (f2 if f2 else 1.0)
+    return x
+
+
 def excel_ok(p):
+    """Numeri scritti come testo in una tabella di numeri (righe miste): Excel non li somma e non li ordina.
+    Le righe chiave/valore (le chiavi FCS dello strumento) restano testo: è giusto così."""
     import openpyxl
     wb = openpyxl.load_workbook(p, read_only=True, data_only=True)
     testo_numerico = 0
     for ws in wb.worksheets:
-        for riga in ws.iter_rows(max_row=200, values_only=True):
+        for riga in ws.iter_rows(max_row=500, values_only=True):
+            numeri = sum(1 for v in riga if isinstance(v, (int, float)) and not isinstance(v, bool))
+            if not numeri:
+                continue
             for v in riga:
                 if isinstance(v, str):
-                    t = v.strip().replace(",", ".")
+                    t = v.strip()
                     try:
-                        float(t)
-                        if t and t[0].isdigit() and len(t) < 15 and not t.startswith("0") and ":" not in t:
+                        float(t.replace(",", "."))
+                        if t and (t[0].isdigit() or t[0] == "-") and ":" not in t and not t.startswith("0"):
                             testo_numerico += 1
                     except ValueError:
                         pass
@@ -70,16 +92,17 @@ def citometria(uscite, base):
         if not os.path.exists(orig):
             continue
         try:
-            meta0, dati0 = fcsparser.parse(orig, reformat_meta=True)
+            meta0, dati0 = fcsparser.parse(orig, reformat_meta=True, channel_naming="$PnN")
         except Exception:
             continue  # fcsparser stesso non lo legge: il confronto non ha senso (lo giudica la prova dei rifiuti)
         vals0 = dati0.values.astype(float)
+        meta0 = fcsparser.parse(orig, meta_data_only=True, reformat_meta=False)
         anon = glob.glob(os.path.join(rel_dir, "*_anonimo.fcs"))
         if not anon:
             male(nome, "manca la copia anonima")
             continue
         try:
-            meta1, dati1 = fcsparser.parse(anon[0], reformat_meta=True)
+            meta1, dati1 = fcsparser.parse(anon[0], reformat_meta=True, channel_naming="$PnN")
             v1 = dati1.values.astype(float)
             if v1.shape != vals0.shape or not np.array_equal(np.nan_to_num(v1), np.nan_to_num(vals0)):
                 male(nome, f"copia anonima: eventi diversi per fcsparser {vals0.shape}→{v1.shape}")
@@ -104,6 +127,8 @@ def citometria(uscite, base):
         for c in glob.glob(os.path.join(rel_dir, "*_eventi.csv")):
             try:
                 testa, m = leggi_csv(c)
+                # Cedro intesta «nome · descrizione»: il nome ($PnN) è la parte prima del punto.
+                testa = [h.split(" · ")[0].strip() for h in testa]
                 cols = [i for i, h in enumerate(testa) if h in list(dati0.columns)]
                 if m.shape[0] != vals0.shape[0]:
                     male(nome, f"CSV: {m.shape[0]} righe invece di {vals0.shape[0]} eventi")
@@ -111,7 +136,7 @@ def citometria(uscite, base):
                 peggio = 0.0
                 for i in cols:
                     a = m[:, i]
-                    b = dati0[testa[i]].values.astype(float)
+                    b = scala_pne(meta0, list(dati0.columns).index(testa[i]) + 1, dati0[testa[i]].values.astype(float))
                     s = np.abs(a - b) / np.maximum(1.0, np.abs(b))
                     peggio = max(peggio, float(np.nanmax(s)) if len(s) else 0)
                 if not cols:
@@ -149,7 +174,7 @@ def citometria(uscite, base):
         if flowutils is None or not os.path.exists(orig):
             continue
         try:
-            meta0, dati0 = fcsparser.parse(orig, reformat_meta=False)
+            meta0, dati0 = fcsparser.parse(orig, reformat_meta=False, channel_naming="$PnN")
         except Exception:
             continue
         spill = next((meta0[k] for k in ("$SPILLOVER", "SPILL", "$SPILL", "SPILLOVER") if k in meta0), None)
@@ -159,8 +184,17 @@ def citometria(uscite, base):
             parti = [x.strip() for x in str(spill).split(",")]
             n = int(parti[0])
             nomi = parti[1:1 + n]
-            mat = np.array([float(x) for x in parti[1 + n:1 + n + n * n]]).reshape(n, n)
+            valori = parti[1 + n:1 + n + n * n]
             colonne = list(dati0.columns)
+            if len(valori) != n * n:
+                # Matrice incompleta: Cedro non deve compensare (i valori restano quelli del file).
+                for c in glob.glob(os.path.join(rel_dir, "*_eventi.csv")):
+                    testa, m = leggi_csv(c)
+                    testa = [h.split(" · ")[0].strip() for h in testa]
+                    peggio = max((float(np.nanmax(np.abs(m[:, testa.index(h)] - dati0[h].values.astype(float)) / np.maximum(1.0, np.abs(dati0[h].values.astype(float))))) for h in colonne if h in testa), default=0)
+                    (male(nome, f"matrice di compensazione incompleta ma i valori sono cambiati ({peggio:.2g})") if peggio > 1e-4 else bene())
+                continue
+            mat = np.array([float(x) for x in valori]).reshape(n, n)
             idx = [colonne.index(x) for x in nomi if x in colonne]
             if len(idx) != n:
                 # $PnN contro $PnS: flowutils vuole gli indici dei canali, li cerco anche per nome breve.
@@ -168,6 +202,7 @@ def citometria(uscite, base):
             atteso = flowutils.compensate.compensate(dati0.values.astype(float), mat, idx)
             for c in glob.glob(os.path.join(rel_dir, "*_eventi.csv")):
                 testa, m = leggi_csv(c)
+                testa = [h.split(" · ")[0].strip() for h in testa]
                 peggio = 0.0
                 for j, i in enumerate(idx):
                     h = colonne[i]
@@ -223,9 +258,10 @@ def sequenze(uscite, base):
             if res.returncode != 0:
                 male(nome, f"SCF di Cedro rifiutato da io_lib: {res.stderr.strip()[:200]}")
             else:
-                basi = "".join(l.split()[0] for l in res.stdout.split("[Bases]")[-1].splitlines()[1:] if l.strip() and not l.startswith("["))
-                if basi and basi.upper().replace("-", "N") != seq.upper().replace("-", "N")[:len(basi)] and len(basi) != len(seq):
-                    male(nome, f"SCF: io_lib legge {len(basi)} basi invece di {len(seq)}")
+                sezione = res.stdout.split("[Bases]")[-1].split("\n[")[0]
+                basi = "".join(l.split()[0] for l in sezione.splitlines() if l.strip())
+                if basi.upper() != seq.upper():
+                    male(nome, f"SCF: io_lib legge {len(basi)} basi diverse dalle {len(seq)} di Biopython")
                 else:
                     bene()
         for x in glob.glob(os.path.join(rel_dir, "*.xlsx")):
@@ -252,8 +288,20 @@ def main():
     if os.path.exists(rif):
         for riga in open(rif).read().splitlines():
             # Un file buono rifiutato da Cedro è un errore; i file rovinati apposta devono essere rifiutati.
-            if riga and not any(x in riga.lower() for x in ("corrupt", "fake", "empty", "error", "bitmask")):
-                male("rifiutato", riga)
+            if not riga or any(x in riga.lower() for x in ("corrupt", "fake", "empty", "error", "bitmask")):
+                continue
+            # Rifiutato anche da fcsparser / Biopython: è davvero rovinato.
+            f = riga.split(" (")[0].split(": ")[0]
+            try:
+                if f.lower().endswith((".fcs", ".lmd")):
+                    import fcsparser
+                    fcsparser.parse(f)
+                else:
+                    from Bio import SeqIO
+                    SeqIO.read(f, "abi")
+            except Exception:
+                continue
+            male("rifiutato da Cedro ma letto altrove", riga)
     if a.json:
         json.dump({"controllati": CONTROLLATI, "errori": ERRORI}, open(a.json, "w"), indent=1)
     print(f"== banco dati: {CONTROLLATI} controlli passati, {len(ERRORI)} che non tornano")

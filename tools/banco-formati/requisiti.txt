@@ -1,6 +1,6 @@
 # I lettori indipendenti del banco «riapri altrove» (versioni fissate: un aggiornamento si prova apposta).
 numpy==2.5.3
-pillow==13.0.0.post1
+pillow==13.0.0
 tifffile==2026.11.26
 imagecodecs==2026.11.11
 openslide-python==1.4.7

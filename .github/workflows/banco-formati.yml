@@ -14,6 +14,10 @@ on:
     branches: ["claude/**"]
     paths: ["tools/banco-formati/**", "tests/banco_scritti.rs", ".github/workflows/banco-formati.yml"]
 
+concurrency:
+  group: banco-formati-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 env:
   CARGO_TERM_COLOR: always
   BIOFORMATS: "8.5.0"
