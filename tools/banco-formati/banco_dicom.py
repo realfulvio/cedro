@@ -30,6 +30,13 @@ def rgb_pydicom(ds):
     a = ds.pixel_array
     pi = str(ds.PhotometricInterpretation)
     if pi == "PALETTE COLOR":
+        if not ds.file_meta.TransferSyntaxUID.is_little_endian:
+            # pydicom 3.0.2 legge le tavolozze OW dei file big endian come little endian (bianco a 255
+            # invece che a 65280): si girano i byte prima, così il confronto è con i colori veri.
+            for t in (0x00281201, 0x00281202, 0x00281203):
+                if t in ds and isinstance(ds[t].value, bytes):
+                    b = ds[t].value
+                    ds[t].value = b"".join(b[i + 1:i + 2] + b[i:i + 1] for i in range(0, len(b) - 1, 2))
         a = apply_color_lut(a, ds)
         if a.dtype != np.uint8:
             a = (a / 257).round().astype(np.uint8)

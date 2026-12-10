@@ -401,7 +401,17 @@ fn palette(f: &DicomFile, idx: &[i32]) -> Result<Vec<u8>, String> {
     let mut luts = Vec::new();
     for (dt, lt) in [(0x0028_1101, 0x0028_1201), (0x0028_1102, 0x0028_1202), (0x0028_1103, 0x0028_1203)] {
         let (entries, first, bits) = desc(dt)?;
-        let data = f.get(lt).ok_or("tavolozza mancante")?.bytes();
+        let Some(el) = f.get(lt) else {
+            // Tavolozza «segmentata» (0028,1221-1223), come negli ecografi Aloka (PS3.3 C.7.9.2).
+            let seg = f.get(lt + 0x20).ok_or("tavolozza mancante")?.bytes();
+            let w = segmentata(&words(seg), None, None);
+            if w.is_empty() {
+                return Err("tavolozza non valida".into());
+            }
+            luts.push((first, w.iter().map(|v| if bits <= 8 { (*v & 0xFF) as u8 } else { (*v >> 8) as u8 }).collect()));
+            continue;
+        };
+        let data = el.bytes();
         let vals: Vec<u8> = if bits == 8 && data.len() >= entries && data.len() < entries * 2 {
             data[..entries].to_vec()
         } else {
@@ -418,6 +428,46 @@ fn palette(f: &DicomFile, idx: &[i32]) -> Result<Vec<u8>, String> {
         }
     }
     Ok(rgb)
+}
+
+/// Espande una tavolozza segmentata (PS3.3 C.7.9.2): segmenti discreti (0), lineari (1) e indiretti (2).
+fn segmentata(d: &[u16], quanti: Option<usize>, ultimo: Option<u16>) -> Vec<u16> {
+    let mut lut: Vec<u16> = Vec::new();
+    let (mut i, mut letti) = (0usize, 0usize);
+    while i + 1 < d.len() && lut.len() <= 1 << 20 {
+        let (op, n) = (d[i], d[i + 1] as usize);
+        i += 2;
+        match op {
+            0 => {
+                let fine = (i + n).min(d.len());
+                lut.extend_from_slice(&d[i..fine]);
+                i = fine;
+            }
+            1 => {
+                let Some(y0) = lut.last().copied().or(ultimo) else { break };
+                let Some(&y1) = d.get(i) else { break };
+                i += 1;
+                let passo = (y1 as f64 - y0 as f64) / n.max(1) as f64;
+                lut.extend((1..=n).map(|k| (y0 as f64 + passo * k as f64).round().clamp(0.0, 65535.0) as u16));
+            }
+            2 => {
+                let (Some(&lo), Some(&hi), Some(&prima)) = (d.get(i), d.get(i + 1), lut.last()) else { break };
+                i += 2;
+                let da = ((hi as usize) << 16) | lo as usize;
+                if da >= d.len() || quanti.is_some() {
+                    break; // niente indiretti dentro indiretti: un file rovinato non gira all'infinito
+                }
+                let sotto = segmentata(&d[da..], Some(n), Some(prima));
+                lut.extend(sotto);
+            }
+            _ => break,
+        }
+        letti += 1;
+        if Some(letti) == quanti {
+            break;
+        }
+    }
+    lut
 }
 
 fn decode_compressed(f: &DicomFile, info: &Info, data: &[u8]) -> Result<Frame, String> {
@@ -771,6 +821,16 @@ mod prove {
     use super::super::prove::ct;
     use super::super::Syntax;
     use super::*;
+
+    #[test]
+    fn tavolozza_segmentata_discreta_lineare_indiretta() {
+        // discreto [0, 100], lineare fino a 400 in 3 passi, indiretto: ripete 1 segmento dall'inizio
+        let d = [0u16, 2, 0, 100, 1, 3, 400, 2, 1, 0, 0];
+        assert_eq!(segmentata(&d, None, None), vec![0, 100, 200, 300, 400, 0, 100]);
+        // lineare in testa o indiretto che punta fuori: niente panico
+        assert!(segmentata(&[1, 4, 10], None, None).is_empty());
+        assert_eq!(segmentata(&[0, 1, 5, 2, 1, 0xFFFF, 0xFFFF], None, None), vec![5]);
+    }
 
     #[test]
     fn la_tc_si_vede_con_la_finestra_del_file_e_con_quella_dell_osso() {

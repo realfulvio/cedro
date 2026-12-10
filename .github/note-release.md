@@ -17,3 +17,4 @@ Correzione importante per chi salva i vetrini da Cedro 4 Labs.
 - **Vetrini salvati in DICOM**: ora si aprono anche in OpenSlide (e nei programmi che lo usano), che prima li rifiutava.
 - **Copia anonima dei file FCS**: con i file di alcuni citometri (es. CyFlow Cube) la copia anonima usciva illeggibile negli altri programmi (FlowIO). Corretto.
 - **Messaggi di Cedro 4 Labs tradotti**: vetrini, annotazioni QuPath, tessere e copie anonime DICOM mostravano ancora frasi in italiano nelle altre lingue; in inglese ora i decimali usano il punto.
+- **Ecografie DICOM a tavolozza segmentata** (es. ecografi Aloka): prima Cedro non le apriva, ora sì.
