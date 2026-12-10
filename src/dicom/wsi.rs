@@ -796,7 +796,8 @@ fn scrivi_file(out: &Path, c: &Comune, tipo: Tipo, numero: u32, (w, h): (u32, u3
         seq(tag(0x0020, 0x9221), vec![vec![testo(tag(0x0020, 0x9164), b"UI", &c.dimensioni)]]),
         testo(tag(0x0020, 0x9311), b"CS", "TILED_FULL"),
         us(tag(0x0028, 0x0002), 3),
-        testo(tag(0x0028, 0x0004), b"CS", "YBR_FULL"),
+        // RGB come le tessere della piramide (JPEG senza trasformazione, vedi `piramide::jpeg_rgb`).
+        testo(tag(0x0028, 0x0004), b"CS", "RGB"),
         us(tag(0x0028, 0x0006), 0),
         testo(tag(0x0028, 0x0008), b"IS", &n.to_string()),
         us(tag(0x0028, 0x0010), th as u16),
@@ -874,10 +875,7 @@ fn scrivi_immagine(out: &Path, c: &Comune, tipo: Tipo, numero: u32, img: &image:
     } else {
         img.clone()
     };
-    let mut jpg = Vec::new();
-    let mut enc = jpeg_encoder::Encoder::new(&mut jpg, qualita);
-    enc.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_4_4);
-    enc.encode(img.as_raw(), img.width() as u16, img.height() as u16, jpeg_encoder::ColorType::Rgb).map_err(|e| format!("JPEG non scritto: {e}"))?;
+    let jpg = crate::piramide::jpeg_rgb(img.as_raw(), img.width() as u16, img.height() as u16, qualita)?;
     let l = jpg.len() as u64;
     let mut jpg = Some(jpg);
     scrivi_file(out, c, tipo, numero, (img.width(), img.height()), (img.width(), img.height()), 1, |_| jpg.take().ok_or_else(|| "immagine già scritta".to_string()), &[l])
@@ -885,7 +883,7 @@ fn scrivi_immagine(out: &Path, c: &Comune, tipo: Tipo, numero: u32, img: &image:
 
 /// Scrive il vetrino `path` (letto in `s`) come DICOM WSI: `out` è il file del livello pieno, gli
 /// altri livelli e le immagini in più vanno accanto (stessa cartella, stesso nome con un numero).
-/// La piramide si costruisce come per gli SVS (tessere JPEG 256 × 256, YCbCr 4:4:4) in un file di
+/// La piramide si costruisce come per gli SVS (tessere JPEG 256 × 256 in RGB 4:4:4) in un file di
 /// passaggio, poi le tessere si copiano così come sono nei fotogrammi DICOM: nessuna ricompressione in più.
 pub fn scrivi(s: &crate::svs::Slide, path: &Path, out: &Path, scelte: crate::piramide::Scelte, avanzamento: &dyn Fn(f32)) -> Result<Scritto, String> {
     let cartella = out.parent().ok_or("cartella di uscita mancante")?;

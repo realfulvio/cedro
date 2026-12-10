@@ -5,7 +5,9 @@
 //!
 //! Si scrive tutto a strisce, senza mai aprire il vetrino intero: il livello pieno arriva una fila
 //! di tessere alla volta (`Slide::read_rows`), si taglia in tessere da 256 × 256 che si codificano in
-//! JPEG (YCbCr 4:4:4: i colori restano netti ai bordi delle cellule) su tutti i core e si scrivono subito. Ogni fascia di 256
+//! JPEG su tutti i core e si scrivono subito. Le tessere sono JPEG «RGB» come quelle degli scanner
+//! Aperio: i tre canali così come sono, 4:4:4, senza intestazione JFIF e con fotometria RGB nel TIFF
+//! (vedi `jpeg`). Ogni fascia di 256
 //! righe, ridotta di 4 volte (media dei 4 × 4 pixel), passa al livello sotto, e così via fino a un
 //! livello di circa 2000 pixel di lato: la piramide esce in una sola lettura del vetrino. Le tessere
 //! tutte di un colore (il vetro vuoto, le zone non fotografate) si scrivono una volta sola e si
@@ -356,7 +358,8 @@ impl<W: Write + Seek> Scrittore<W> {
             (257, 4, 1, l.h.to_le_bytes().to_vec()),
             (258, 3, 3, [8u16, 8, 8].iter().flat_map(|v| v.to_le_bytes()).collect()),
             (259, 3, 1, 7u16.to_le_bytes().to_vec()),
-            (262, 3, 1, 6u16.to_le_bytes().to_vec()),
+            // RGB come negli Aperio veri: con YCbCr (6) ImageScope convertiva i colori due volte.
+            (262, 3, 1, 2u16.to_le_bytes().to_vec()),
             (277, 3, 1, 3u16.to_le_bytes().to_vec()),
             (284, 3, 1, 1u16.to_le_bytes().to_vec()),
             (305, 2, 6, b"Cedro\0".to_vec()),
@@ -364,7 +367,6 @@ impl<W: Write + Seek> Scrittore<W> {
             (323, 4, 1, LATO.to_le_bytes().to_vec()),
             (324, lungo, l.tessere.len() as u64, offs),
             (325, lungo, l.tessere.len() as u64, counts),
-            (530, 3, 2, [1u16, 1].iter().flat_map(|v| v.to_le_bytes()).collect()),
         ];
         if !descrizione.is_empty() {
             v.push(ascii(270, descrizione));
@@ -527,13 +529,55 @@ fn ome_xml(immagini: &[(&str, u32, u32)], mpp: Option<f32>, roi: Option<&(String
     x
 }
 
-/// Una tessera in JPEG YCbCr 4:4:4 (con 4:2:0 i bordi colorati dei nuclei perdevano fino a 100 livelli).
-fn jpeg(px: &[u8], qualita: u8) -> Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity(px.len() / 10);
+/// Una tessera in JPEG come le scrivono gli scanner Aperio («JPEG/RGB»): i valori R, G e B entrano
+/// nel JPEG così come sono, senza passare da YCbCr, tutti e tre a piena risoluzione (4:4:4) e con la
+/// stessa tabella di quantizzazione; componenti 0, 1, 2 e nessun marcatore di colore, byte per byte
+/// come le tessere di un Aperio vero. Senza l'intestazione JFIF (che vuol dire «YCbCr»): i colori li
+/// dà la fotometria RGB del TIFF, come per gli Aperio. Niente segmento Adobe: zune-jpeg (e quindi
+/// Cedro fino alla 0.72.2) con «Adobe, trasformazione 0» non legge più la tessera.
+///
+/// Fino alla 0.72.2 le tessere erano JFIF YCbCr con fotometria YCbCr: OpenSlide e Cedro le leggevano
+/// giuste, ma Aperio ImageScope e Bio-Formats (QuPath, Fiji, OMERO) convertivano due volte e il vetro
+/// diventava fucsia e i nuclei verdi.
+pub(crate) fn jpeg_rgb(px: &[u8], w: u16, h: u16, qualita: u8) -> Result<Vec<u8>, String> {
+    use jpeg_encoder::QuantizationTableType::Custom;
+    let mut out = Vec::with_capacity(px.len() / 8);
     let mut enc = jpeg_encoder::Encoder::new(&mut out, qualita);
     enc.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_4_4);
-    enc.encode(px, LATO as u16, LATO as u16, jpeg_encoder::ColorType::Rgb).map_err(|e| format!("JPEG non scritto: {e}"))?;
-    Ok(out)
+    let t = tabella_qualita(qualita);
+    enc.set_quantization_tables(Custom(Box::new(t)), Custom(Box::new(t)));
+    // «Ycbcr» per il codificatore vuol dire «prendi i tre valori come sono»: sono R, G e B.
+    enc.encode(px, w, h, jpeg_encoder::ColorType::Ycbcr).map_err(|e| format!("JPEG non scritto: {e}"))?;
+    senza_jfif(out)
+}
+
+/// La tabella di quantizzazione della luminanza (JPEG, allegato K) alla qualità `q`, con la stessa
+/// scala di libjpeg: è quella che il codificatore usa per la luminanza, qui per tutti e tre i canali.
+fn tabella_qualita(q: u8) -> [u16; 64] {
+    const LUMA: [u16; 64] = [
+        16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99,
+    ];
+    let q = q.clamp(1, 100) as u32;
+    let scala = if q < 50 { 5000 / q } else { 200 - q * 2 };
+    LUMA.map(|v| ((v as u32 * scala + 50) / 100).clamp(1, 255) as u16)
+}
+
+/// Il JPEG senza il segmento APP0 «JFIF» che il codificatore mette subito dopo l'inizio.
+fn senza_jfif(mut b: Vec<u8>) -> Result<Vec<u8>, String> {
+    if b.len() < 6 || b[..4] != [0xFF, 0xD8, 0xFF, 0xE0] {
+        return Err("JPEG non scritto: intestazione inattesa".into());
+    }
+    let n = u16::from_be_bytes([b[4], b[5]]) as usize;
+    if b.len() < 4 + n || !b[6..].starts_with(b"JFIF\0") {
+        return Err("JPEG non scritto: intestazione inattesa".into());
+    }
+    b.drain(2..4 + n);
+    Ok(b)
+}
+
+/// Una tessera del vetrino (vedi `jpeg_rgb`).
+fn jpeg(px: &[u8], qualita: u8) -> Result<Vec<u8>, String> {
+    jpeg_rgb(px, LATO as u16, LATO as u16, qualita)
 }
 
 /// La fascia (`righe` righe, `w` pixel utili, `passo` byte per riga) ridotta di `PASSO` volte con la
@@ -612,6 +656,16 @@ mod prove {
                 let dopo = t.read_level(&out, 0).unwrap();
                 let diff = prima.as_raw().iter().zip(dopo.as_raw()).map(|(a, b)| (*a as i32 - *b as i32).abs() as u64).sum::<u64>() as f64 / prima.as_raw().len() as f64;
                 assert!(diff < 6.0, "differenza media {diff}");
+                // Come gli Aperio veri: fotometria RGB e tessere senza JFIF (niente «YCbCr» da nessuna parte).
+                for l in &t.levels {
+                    assert_eq!((l.compression, l.photometric), (crate::svs::JPEG, 2));
+                    assert!(l.tables.is_none());
+                }
+                let bytes = std::fs::read(&out).unwrap();
+                let l = &t.levels[0];
+                let tessera = &bytes[l.offsets[0] as usize..(l.offsets[0] + l.counts[0]) as usize];
+                assert_eq!(&tessera[..2], &[0xFF, 0xD8]);
+                assert!(!tessera.windows(4).any(|w| w == b"JFIF"), "la tessera dice ancora JFIF");
                 if let Ok(d) = std::env::var("CEDRO_PIRAMIDE_TENGO") { let _ = std::fs::copy(&out, Path::new(&d).join("x.svs")); }
             } else {
                 // Il lettore TIFF di base vede la pagina piena a tessere.
@@ -639,6 +693,48 @@ mod prove {
             let q = std::env::var("CEDRO_PIRAMIDE_Q").ok().and_then(|q| q.parse().ok()).unwrap_or(82);
             let f = scrivi(&s, src, &out, stile, Scelte { qualita: q, etichetta: true, macro_: true }, &|_| {}).unwrap();
             println!("{ext}: {:?} {} byte in {:.1} s", f.livelli, f.byte, t.elapsed().as_secs_f32());
+        }
+    }
+
+    /// Decodifica una tessera senza nessuna conversione di colore: i valori che ci sono dentro.
+    fn valori_grezzi(b: &[u8]) -> Vec<u8> {
+        use zune_core::colorspace::ColorSpace;
+        let mut dec = zune_jpeg::JpegDecoder::new(zune_core::bytestream::ZCursor::new(b));
+        dec.decode_headers().unwrap();
+        // Senza marcatori il decodificatore pensa YCbCr: chiedendo YCbCr non converte niente.
+        assert_eq!(dec.input_colorspace(), Some(ColorSpace::YCbCr));
+        dec.set_options(zune_core::options::DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::YCbCr));
+        dec.decode().unwrap()
+    }
+
+    #[test]
+    fn la_tessera_tiene_i_colori_puri_in_rgb() {
+        // Quadrati di colori puri e due tinte da vetrino (vetro bianco, nucleo viola scuro, eosina).
+        let colori: [[u8; 3]; 8] = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255], [0, 0, 0], [40, 30, 100], [230, 150, 200], [255, 0, 255]];
+        let lato = LATO as usize;
+        let mut px = vec![0u8; lato * lato * 3];
+        for y in 0..lato {
+            for x in 0..lato {
+                let c = colori[(y / 64) * 4 % 8 + (x / 64) % 4];
+                px[(y * lato + x) * 3..(y * lato + x) * 3 + 3].copy_from_slice(&c);
+            }
+        }
+        let b = jpeg(&px, 90).unwrap();
+        // Niente JFIF né Adobe: dopo l'inizio subito le tabelle e il resto, come le tessere Aperio.
+        assert_eq!(&b[..2], &[0xFF, 0xD8]);
+        assert!(!b.windows(2).any(|w| w == [0xFF, 0xE0] || w == [0xFF, 0xEE]));
+        // Componenti 0, 1, 2 a piena risoluzione, come nelle tessere Aperio.
+        let sof = b.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+        assert_eq!(b[sof + 9], 3);
+        assert_eq!([b[sof + 10], b[sof + 11], b[sof + 13], b[sof + 14], b[sof + 16], b[sof + 17]], [0, 0x11, 1, 0x11, 2, 0x11]);
+        // Dentro ci sono i valori RGB, non YCbCr: al centro di ogni quadrato il colore è quello.
+        let v = valori_grezzi(&b);
+        for (i, c) in colori.iter().enumerate() {
+            let (qy, qx) = ((i / 4) % 2, i % 4);
+            let p = ((qy * 64 + 32) * lato + qx * 64 + 32) * 3;
+            for k in 0..3 {
+                assert!((v[p + k] as i32 - c[k] as i32).abs() <= 3, "colore {c:?} letto {:?}", &v[p..p + 3]);
+            }
         }
     }
 
