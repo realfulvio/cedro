@@ -125,6 +125,36 @@ def leggi_bioformats(p, fmt, bftools, W, H):
     return out, {}
 
 
+def leggi_ingenuo(p, fmt):
+    """DICOM: i frame JPEG decodificati SOLO dai loro marcatori (Pillow/libjpeg), senza guardare la
+    fotometria del DICOM: è quello che fanno i visori web che passano il frame al browser (Slim, OHIF)."""
+    import io, pydicom
+    from PIL import Image
+    from pydicom.encaps import generate_frames
+    cart = p if os.path.isdir(p) else os.path.dirname(p)
+    livelli = []
+    for x in sorted(os.listdir(cart)):
+        try:
+            d = pydicom.dcmread(os.path.join(cart, x))
+        except Exception:
+            continue
+        if "VOLUME" not in list(d.get("ImageType", [])) or not d.file_meta.TransferSyntaxUID.is_compressed:
+            continue
+        W, H = int(d.TotalPixelMatrixColumns), int(d.TotalPixelMatrixRows)
+        if W * H > 64e6:
+            continue
+        tw, th = int(d.Columns), int(d.Rows)
+        nx = -(-W // tw)
+        img = np.zeros((-(-H // th) * th, nx * tw, 3), np.uint8)
+        for i, fr in enumerate(generate_frames(d.PixelData, number_of_frames=int(d.NumberOfFrames))):
+            a = np.asarray(Image.open(io.BytesIO(fr)).convert("RGB"))
+            y, x0 = (i // nx) * th, (i % nx) * tw
+            img[y:y + a.shape[0], x0:x0 + a.shape[1]] = a
+        livelli.append((W, img[:H, :W]))
+    livelli.sort(key=lambda t: -t[0])
+    return [l for _, l in livelli], {}
+
+
 def leggi_wsidicom(p, fmt):
     from wsidicom import WsiDicom
     cart = p if os.path.isdir(p) else os.path.dirname(p)
@@ -300,7 +330,7 @@ def main():
         "svs": ["openslide", "tifffile", "libtiff", "pillow", "bioformats"],
         "ometiff": ["tifffile", "libtiff", "pillow", "bioformats"],
         "ndpi": ["openslide", "tifffile", "bioformats"],
-        "dicom": ["openslide", "wsidicom", "bioformats"],
+        "dicom": ["openslide", "wsidicom", "ingenuo", "bioformats"],
     }[a.formato]
     if a.lettori:
         lettori = [x for x in a.lettori.split(",") if x]
