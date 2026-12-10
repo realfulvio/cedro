@@ -289,12 +289,15 @@ def colore_jpeg(f):
     if f.get("componenti") is None:
         return None
     if f.get("adobe") is not None:
-        return {0: "RGB (Adobe transform 0)", 1: "YCbCr (Adobe transform 1)"}.get(f["adobe"], f"Adobe {f['adobe']}")
+        return {0: "RGB", 1: "YCbCr"}.get(f["adobe"], f"Adobe {f['adobe']}")
     if f.get("jfif"):
-        return "YCbCr (JFIF)"
+        return "YCbCr"
     if f.get("componenti") == [82, 71, 66]:
-        return "RGB (componenti R G B)"
-    return f"nessun marcatore, componenti {f.get('componenti')}"
+        return "RGB"
+    if f.get("componenti") == [1, 2, 3]:
+        return "YCbCr"
+    # Senza marcatori e con altri id libjpeg tira a indovinare (YCbCr): vale solo se il contenitore lo dice.
+    return f"ambiguo, componenti {f.get('componenti')}"
 
 
 def confronta_forma(nostro, vero):
@@ -355,7 +358,12 @@ def main():
         nostro = forma_dicom(a.file) if a.formato == "dicom" else forma_tiff(a.file)
         if a.vero.endswith(".json"):
             # Il profilo del produttore salvato una volta da un file vero (produttori.json, chiave = formato).
-            vero = json.load(open(a.vero))[a.formato]["forma"]
+            voce = json.load(open(a.vero))[a.formato]
+            vero = voce["forma"]
+            # Più forme valide dello stesso produttore (DICOM: VOLUME in YCbCr, OVERVIEW in RGB).
+            for alt in voce.get("altre_forme", []):
+                if not confronta_forma(forma_dicom(a.file) if a.formato == "dicom" else forma_tiff(a.file), alt):
+                    vero = alt
         else:
             vero = forma_dicom(a.vero) if a.formato == "dicom" else forma_tiff(a.vero)
         diff = confronta_forma(nostro, vero)

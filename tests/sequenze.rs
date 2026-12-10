@@ -49,7 +49,10 @@ fn come_biopython() {
             }
             let (a, z) = s.taglio(0.05);
             let mia = if z > a { &seq[a..z] } else { "" };
-            if let Some(t) = v["tagliata"].as_str() {
+            // Senza qualità (tutte a 0, come il vecchio 310) Cedro non taglia: Biopython invece
+            // le prende per Q0 e butta tutta la corsa. Scelta voluta: la sequenza resta intera.
+            let senza_qualita = q.iter().all(|&x| x == 0);
+            if let Some(t) = v["tagliata"].as_str().map(|t| if senza_qualita { seq } else { t }) {
                 if mia != t {
                     errori.push(format!("{nome}: taglio {a}..{z} ({} basi) invece di {} basi", mia.len(), t.len()));
                 }

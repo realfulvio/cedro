@@ -64,6 +64,25 @@
     17,
     17
    ]
-  }
+  },
+  "altre_forme": [
+   {
+    "PhotometricInterpretation": "RGB",
+    "TransferSyntax": "1.2.840.10008.1.2.4.50",
+    "jfif": false,
+    "adobe": 0,
+    "componenti": [
+     82,
+     71,
+     66
+    ],
+    "campionamento": [
+     17,
+     17,
+     17
+    ]
+   }
+  ],
+  "nota": "forma = livelli VOLUME di Leica-4 (YBR_FULL_422, JFIF); altre_forme = l'OVERVIEW RGB dello stesso file (Adobe transform 0, componenti R G B)"
  }
 }

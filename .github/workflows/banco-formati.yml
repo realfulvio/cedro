@@ -24,6 +24,7 @@ env:
   # I file d'esempio pubblici, fermi a un commit preciso.
   FCSPARSER_COMMIT: da70aaa7ec92ff3bd9ce00aec4eea7c77ee8c096
   BIOPYTHON_COMMIT: 013379bd48beeb722421998c2dc92ce4e4e92d1c
+  ALLOTROPY_COMMIT: 5bcc4c92b5eba5b2b1febe6efbc98bab6a3b5685
 
 jobs:
   banco:
@@ -37,7 +38,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgtk-4-dev libdbus-1-dev libasound2-dev pkg-config cmake clang \
-            libtiff-tools staden-io-lib-utils qpdf default-jre-headless
+            libtiff-tools staden-io-lib-utils qpdf default-jre-headless dcmtk
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet -r tools/banco-formati/requisiti.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
@@ -57,6 +58,10 @@ jobs:
       - name: Vetrini (Cedro scrive, OpenSlide, Bio-Formats, libtiff, tifffile, Pillow e wsidicom rileggono)
         run: tools/banco-formati/banco_vetrini.sh target/release/cedro "$RUNNER_TEMP/banco-vetrini" "$RUNNER_TEMP/bftools"
 
+      - name: DICOM (colori e anonimizzazione contro pydicom e dcmtk, tutti i file d'esempio di pydicom)
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/banco-formati/banco_dicom.py target/release/cedro "$RUNNER_TEMP/banco-dicom" --json "$RUNNER_TEMP/banco-dicom/rapporto.json"
+
       - name: Dati (FCS, CSV, Excel, FASTA, FASTQ, SCF, PDF)
         if: ${{ !cancelled() }}
         run: |
@@ -72,6 +77,15 @@ jobs:
           CEDRO_BANCO_OUT="$RUNNER_TEMP/banco-dati" CEDRO_FCSPARSER="$FCS" CEDRO_BIOPYTHON="$ABI" cargo test --release --test banco_scritti
           python3 -I tools/banco-formati/riapri_dati.py "$RUNNER_TEMP/banco-dati" "$FCS" "$ABI" --json "$RUNNER_TEMP/banco-dati/rapporto.json"
 
+      - name: Allotrope (ogni file ASM scritto da Cedro contro gli schemi JSON ufficiali)
+        if: ${{ !cancelled() }}
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Benchling-Open-Source/allotropy.git "$RUNNER_TEMP/allotropy"
+          git -C "$RUNNER_TEMP/allotropy" sparse-checkout set tests/parsers src/allotropy/allotrope/schemas
+          git -C "$RUNNER_TEMP/allotropy" checkout --quiet "$ALLOTROPY_COMMIT"
+          CEDRO_ALLOTROPY="$RUNNER_TEMP/allotropy" CEDRO_ASM_OUT="$RUNNER_TEMP/banco-asm" cargo test --release --test strumenti le_uscite_si_scrivono
+          python3 -I tools/banco-formati/valida_asm.py "$RUNNER_TEMP/banco-asm" "$RUNNER_TEMP/allotropy/src/allotropy/allotrope/schemas" --json "$RUNNER_TEMP/banco-asm/rapporto.json"
+
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
@@ -79,5 +93,7 @@ jobs:
           path: |
             ${{ runner.temp }}/banco-vetrini/rapporti
             ${{ runner.temp }}/banco-dati/rapporto.json
+            ${{ runner.temp }}/banco-asm/rapporto.json
+            ${{ runner.temp }}/banco-dicom/rapporto.json
             ${{ runner.temp }}/banco-dati/rifiutati.txt
           if-no-files-found: ignore
