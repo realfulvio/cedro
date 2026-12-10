@@ -13,8 +13,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 Versione di manutenzione: i componenti interni di Cedro sono aggiornati alle ultime versioni, con le loro correzioni di sicurezza e di stabilità. Il modo di usare Cedro non cambia.
 
-- **PDF in testo** (Converti › Testo): su alcuni PDF il testo usciva a pezzi o con simboli strani, ora esce giusto. Succedeva per esempio con le pubblicazioni del fisco americano, con le lettere accentate e con le legature come «fi».
-- **PDF**: aggiornati sia il motore che disegna le pagine sia la libreria che le modifica e le salva. Leggono meglio i PDF cifrati, quelli rovinati e i caratteri cinesi, giapponesi e coreani. Le pagine e i file Word che escono sono uguali a prima.
-- **SVG rovinati**: un SVG con misure assurde non fa più chiudere Cedro, mostra un errore.
-- **Foto HEIC** dell'iPhone, **Excel** esportati e documenti **Word .doc** vecchi: librerie aggiornate. Alcuni .doc rovinati che prima non si aprivano ora si convertono.
+- **PDF in testo** (Converti › Testo): il testo cinese, giapponese e coreano esce tutto (prima a volte solo la prima riga), e alcuni PDF che uscivano con simboli strani ora escono giusti.
+- **PDF**: aggiornati sia il motore che disegna le pagine sia la libreria che le modifica e le salva. Recuperano di più dai PDF rovinati (per esempio i campi di un modulo danneggiato). Pagine, Word, Excel e PDF modificati escono uguali a prima.
+- **SVG e foto HEIC più veloci**: un SVG senza testo si converte in circa un settimo del tempo, una foto HEIC grande in PNG in meno della metà.
+- **SVG rovinati**: un SVG con misure assurde ora dice «misure non valide» invece di un errore interno, e da riga di comando non si chiude più.
+- **Excel** esportati e documenti **Word .doc** vecchi: librerie aggiornate.
 - **Sicurezza**: chiusi tre avvisi sui file JSON costruiti apposta e uno sugli indirizzi web. Tolta una libreria delle date che non è più mantenuta.
