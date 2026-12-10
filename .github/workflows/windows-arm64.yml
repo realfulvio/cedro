@@ -699,10 +699,17 @@ jobs:
           if ($errori.Count) { throw "Senza il runtime di Visual C++: $($errori -join '; ')" }
           'Tutto parte anche senza il runtime di Visual C++.'
 
+  # «Riapri altrove»: i vetrini e i dati che Cedro 4 Labs scrive si devono riaprire uguali in OpenSlide,
+  # Bio-Formats (QuPath, Fiji), libtiff, wsidicom, fcsparser, Biopython… Se no la release non esce.
+  banco:
+    name: Banco formati
+    if: ${{ !inputs.solo_pulizia && !inputs.solo_arm }}
+    uses: ./.github/workflows/banco-formati.yml
+
   pubblica:
     name: Pubblica la release
-    if: ${{ always() && inputs.tag != '' && (!(inputs.arm || inputs.solo_arm) || (needs.app.result == 'success' && needs.motori.result == 'success')) && (inputs.solo_arm || (needs.x64.result == 'success' && needs.x64-installa.result == 'success' && needs.x64-senza-vcruntime.result == 'success')) }}
-    needs: [app, motori, vulkan, x64, x64-installa, x64-senza-vcruntime]
+    if: ${{ always() && inputs.tag != '' && (!(inputs.arm || inputs.solo_arm) || (needs.app.result == 'success' && needs.motori.result == 'success')) && (inputs.solo_arm || (needs.x64.result == 'success' && needs.x64-installa.result == 'success' && needs.x64-senza-vcruntime.result == 'success' && needs.banco.result == 'success')) }}
+    needs: [app, motori, vulkan, x64, x64-installa, x64-senza-vcruntime, banco]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
