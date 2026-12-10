@@ -11,10 +11,10 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**La Guida è rifatta da zero.** Non è più una finestra a parte con pochi argomenti che girano da soli: è una pagina dentro Cedro, come le Impostazioni, con un capitolo per ogni funzione.
+Versione di manutenzione: i componenti interni di Cedro sono aggiornati alle ultime versioni, con le correzioni di sicurezza e di stabilità che portano. Niente cambia nel modo di usare Cedro.
 
-- **23 capitoli** in quattro gruppi: Per cominciare, Cedro, Cedro 4 Labs e Il resto. In Cedro 4 Labs i capitoli del laboratorio vengono per primi.
-- **Ogni capitolo** ha un pulsante «Apri…» che porta all'attività (o alla sezione giusta delle Impostazioni), un esempio animato, i passi numerati, i consigli, i tasti, i formati e le domande frequenti.
-- **Ricerca** in alto: scrivi «oscura», «fcs» o «sottotitoli» e restano solo i capitoli che c'entrano, con le parole evidenziate.
-- **F1 da ovunque** apre e chiude la Guida. Si apre anche dalla barra, dal menu dell'icona vicino all'orologio e con `cedro guida`.
-- In tutte e sei le lingue di Cedro.
+- **PDF**: il motore che disegna le pagine è nuovo (più veloce e più preciso), legge meglio i PDF cifrati o rovinati e i caratteri cinesi, giapponesi e coreani. Anche la libreria che modifica e salva i PDF è nuova: legge meglio il testo dei PDF con caratteri particolari e i segnalibri rovinati.
+- **Immagini SVG**: i filtri (sfocature, ombre) si disegnano più in fretta.
+- **Foto HEIC** dell'iPhone, **Excel** esportati e documenti **Word .doc** vecchi: librerie aggiornate.
+- **Sicurezza**: chiusi tre avvisi su file JSON costruiti apposta e uno sugli indirizzi web; tolta una libreria delle date non più mantenuta.
+- La trascrizione usa la stessa versione del motore di calcolo dell'OCR.
