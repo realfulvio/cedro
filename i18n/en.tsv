@@ -4540,3 +4540,48 @@ Tolta la modifica: il PDF è tornato com'era. La freccia Annulla la rimette.	Cha
 Tolte tutte le {#} modifiche: il PDF è tornato com'era. La freccia Annulla le rimette.	All {} changes removed: the PDF is back as it was. The Undo arrow puts them back.
 Ripassata: sì	Review: on
 Ripassata: no	Review: off
+# Labs: messaggi di vetrini, QuPath, tessere e DICOM trovati non tradotti dal banco (2026-12-10)
+SVS Aperio {#}×{#}, {}, {}	Aperio SVS {}×{}, {}, {}
+OME-TIFF {#}×{#}, {}, {}	OME-TIFF {}×{}, {}, {}
+NDPI Hamamatsu {#}×{#}, {}, {}	Hamamatsu NDPI {}×{}, {}, {}
+DICOM WSI {#}×{#}, {} in {#} file, {}	DICOM WSI {}×{}, {} in {} files, {}
+{#} livelli	{} levels
+1 livello	1 level
+~ regioni di QuPath	 QuPath regions
+~ regione di QuPath	 QuPath region
+ a {#} µm per pixel	 at {} µm per pixel
+ ({#} di vetro vuoto lasciate fuori)	 ({} of empty glass left out)
+Vetrino anonimo {}: tolti {}	Anonymous slide {}: removed {}
+Vetrino copiato come {}: non c'era niente da togliere	Slide copied as {}: there was nothing to remove
+~nome, data e utente dalle descrizioni	name, date and user from the descriptions
+~foto del vetrino con l'etichetta	slide photo with the label
+~foto del vetrino	slide photo
+~etichetta	label
+~codice del vetrino	slide code
+~autore, computer e XMP	author, computer and XMP
+~nome, progetto, data, codici e identificativo del vetrino da Slidedat.ini	name, project, date, codes and slide ID from Slidedat.ini
+~codici a barre	barcodes
+~data della scansione	scan date
+~nome del vetrino, scanner e autore	slide name, scanner and author
+Misure di {} · {}	Measurements of {} · {}
+{#} oggetti in {#} classi	{} objects in {} classes
+{#} oggetti in 1 classe	{} objects in 1 class
+1 oggetto in 1 classe	1 object in 1 class
+aree in mm²	areas in mm²
+misure in pixel: il vetrino non dice la risoluzione	measurements in pixels: the slide doesn't state the resolution
+GeoJSON per QuPath: {}	GeoJSON for QuPath: {}
+{#} ritagli delle regioni di QuPath{}	{} crops of the QuPath regions{}
+1 ritaglio di una regione di QuPath{}	1 crop of a QuPath region{}
+ · {#} troppo grandi per la piena risoluzione, da un livello ridotto	 · {} too big for full resolution, from a reduced level
+Restano specie, razza, sesso, età e peso.	Species, breed, sex, age and weight are kept.
+Codice del paziente: {}.	Patient code: {}.
+Attenzione: in questo tipo di immagine il nome può essere scritto dentro i pixel; controllala prima di condividerla	Warning: in this kind of image the name may be written in the pixels; check it before sharing
+Questa immagine può avere nome o data scritti dentro i pixel (ecografie, radiografie, catture dello schermo): controllala prima di condividerla.	This image may have the name or date written in the pixels (ultrasounds, X-rays, screen captures): check it before sharing.
+~date e orari (spostati tutti insieme)	dates and times (all shifted together)
+~descrizioni dell'esame e della serie	exam and series descriptions
+~fuso orario	time zone
+~mezzo di contrasto	contrast agent
+~centro della sperimentazione clinica	clinical trial site
+~miniatura dell'immagine	image thumbnail
+~sovrapposizioni (overlay) con possibili scritte	overlays with possible text
+immagine di {#}×{#} invece di {#}×{#}	image of {}×{} instead of {}×{}

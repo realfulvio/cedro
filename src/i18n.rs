@@ -479,7 +479,7 @@ fn tr_plain(s: &str) -> Cow<'_, str> {
         if let Some(v) = c.get(s) {
             return Cow::Owned(v.clone());
         }
-        let v = translate(s, 0);
+        let v = virgole_inglesi(translate(s, 0), lang());
         note_miss(s, &v);
         if c.len() >= 512 {
             c.clear();
@@ -499,6 +499,32 @@ fn tr_plain(s: &str) -> Cow<'_, str> {
     }
     c.insert(s.to_string(), v.clone());
     Cow::Owned(v)
+}
+
+/// In inglese i decimali vanno col punto: «1,9 MB» → «1.9 MB», «0,50 µm» → «0.50 µm». Solo una o due cifre dopo
+/// la virgola (con tre è un migliaio, «1,234») e mai in un elenco («1,2,3»); le altre lingue usano la virgola.
+fn virgole_inglesi(s: String, l: Lang) -> String {
+    if l != Lang::En || !s.contains(',') {
+        return s;
+    }
+    let c: Vec<char> = s.chars().collect();
+    let cifra = |i: usize| c.get(i).is_some_and(|ch| ch.is_ascii_digit());
+    let mut out = String::with_capacity(s.len());
+    for (i, &ch) in c.iter().enumerate() {
+        if ch == ',' && i > 0 && cifra(i - 1) {
+            let dopo = (i + 1..c.len()).take_while(|&k| cifra(k)).count();
+            // Le cifre prima: un elenco «1,2» ha una virgola anche prima del numero.
+            let inizio = (0..i).rev().take_while(|&k| cifra(k)).last().unwrap_or(i);
+            let elenco_prima = inizio >= 2 && c[inizio - 1] == ',' && cifra(inizio - 2);
+            let elenco_dopo = c.get(i + 1 + dopo) == Some(&',') && cifra(i + 2 + dopo);
+            if (1..=2).contains(&dopo) && !elenco_prima && !elenco_dopo {
+                out.push('.');
+                continue;
+            }
+        }
+        out.push(ch);
+    }
+    out
 }
 
 /// Per i controlli: un testo rimasto in italiano.
@@ -526,6 +552,14 @@ mod tests {
     fn user_text_stays_as_it_is() {
         let t = lit("Foto e altri ricordi.jpg");
         assert_eq!(tr(&t), "Foto e altri ricordi.jpg");
+    }
+
+    #[test]
+    fn i_decimali_inglesi_hanno_il_punto() {
+        assert_eq!(virgole_inglesi("1,9 MB a 0,50 µm".into(), Lang::En), "1.9 MB a 0.50 µm");
+        assert_eq!(virgole_inglesi("1,234 rows, 3 pages".into(), Lang::En), "1,234 rows, 3 pages");
+        assert_eq!(virgole_inglesi("pages 1,2,3".into(), Lang::En), "pages 1,2,3");
+        assert_eq!(virgole_inglesi("1,9 MB".into(), Lang::De), "1,9 MB");
     }
 
     #[test]

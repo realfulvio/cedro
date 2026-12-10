@@ -49,6 +49,8 @@ def lettore_tifffile(p, fmt):
     import tifffile, zarr
     t = tifffile.TiffFile(p)
     z = zarr.open(t.series[0].levels[0].aszarr(), mode="r")
+    if not hasattr(z, "shape"):  # tifffile recente: un gruppo con i livelli, il pieno è «0»
+        z = z["0"]
     shp = z.shape
 
     def leggi(x, y):

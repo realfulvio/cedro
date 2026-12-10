@@ -4528,3 +4528,48 @@ Tolta la modifica: il PDF è tornato com'era. La freccia Annulla la rimette.	Mod
 Tolte tutte le {#} modifiche: il PDF è tornato com'era. La freccia Annulla le rimette.	Les {} modifications retirées : le PDF est revenu comme avant. La flèche Annuler les remet.
 Ripassata: sì	Relecture : oui
 Ripassata: no	Relecture : non
+# Labs: messaggi di vetrini, QuPath, tessere e DICOM trovati non tradotti dal banco (2026-12-10)
+SVS Aperio {#}×{#}, {}, {}	SVS Aperio {}×{}, {}, {}
+OME-TIFF {#}×{#}, {}, {}	OME-TIFF {}×{}, {}, {}
+NDPI Hamamatsu {#}×{#}, {}, {}	NDPI Hamamatsu {}×{}, {}, {}
+DICOM WSI {#}×{#}, {} in {#} file, {}	DICOM WSI {}×{}, {} en {} fichiers, {}
+{#} livelli	{} niveaux
+1 livello	1 niveau
+~ regioni di QuPath	 régions QuPath
+~ regione di QuPath	 région QuPath
+ a {#} µm per pixel	 à {} µm par pixel
+ ({#} di vetro vuoto lasciate fuori)	 ({} de verre vide écartées)
+Vetrino anonimo {}: tolti {}	Lame anonyme {} : supprimé {}
+Vetrino copiato come {}: non c'era niente da togliere	Lame copiée sous le nom {} : il n'y avait rien à supprimer
+~nome, data e utente dalle descrizioni	nom, date et utilisateur des descriptions
+~foto del vetrino con l'etichetta	photo de la lame avec l'étiquette
+~foto del vetrino	photo de la lame
+~etichetta	étiquette
+~codice del vetrino	code de la lame
+~autore, computer e XMP	auteur, ordinateur et XMP
+~nome, progetto, data, codici e identificativo del vetrino da Slidedat.ini	nom, projet, date, codes et identifiant de la lame de Slidedat.ini
+~codici a barre	codes-barres
+~data della scansione	date de numérisation
+~nome del vetrino, scanner e autore	nom de la lame, scanner et auteur
+Misure di {} · {}	Mesures de {} · {}
+{#} oggetti in {#} classi	{} objets dans {} classes
+{#} oggetti in 1 classe	{} objets dans 1 classe
+1 oggetto in 1 classe	1 objet dans 1 classe
+aree in mm²	surfaces en mm²
+misure in pixel: il vetrino non dice la risoluzione	mesures en pixels : la lame n'indique pas la résolution
+GeoJSON per QuPath: {}	GeoJSON pour QuPath : {}
+{#} ritagli delle regioni di QuPath{}	{} découpes des régions QuPath{}
+1 ritaglio di una regione di QuPath{}	1 découpe d'une région QuPath{}
+ · {#} troppo grandi per la piena risoluzione, da un livello ridotto	 · {} trop grandes pour la pleine résolution, depuis un niveau réduit
+Restano specie, razza, sesso, età e peso.	L'espèce, la race, le sexe, l'âge et le poids sont conservés.
+Codice del paziente: {}.	Code du patient : {}.
+Attenzione: in questo tipo di immagine il nome può essere scritto dentro i pixel; controllala prima di condividerla	Attention : dans ce type d'image, le nom peut être écrit dans les pixels ; vérifiez avant de partager
+Questa immagine può avere nome o data scritti dentro i pixel (ecografie, radiografie, catture dello schermo): controllala prima di condividerla.	Cette image peut avoir le nom ou la date écrits dans les pixels (échographies, radiographies, captures d'écran) : vérifiez avant de partager.
+~date e orari (spostati tutti insieme)	dates et heures (toutes décalées ensemble)
+~descrizioni dell'esame e della serie	descriptions de l'examen et de la série
+~fuso orario	fuseau horaire
+~mezzo di contrasto	produit de contraste
+~centro della sperimentazione clinica	centre de l'essai clinique
+~miniatura dell'immagine	miniature de l'image
+~sovrapposizioni (overlay) con possibili scritte	superpositions (overlay) pouvant contenir du texte
+immagine di {#}×{#} invece di {#}×{#}	image de {}×{} au lieu de {}×{}
