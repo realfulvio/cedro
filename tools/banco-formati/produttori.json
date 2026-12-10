@@ -1,0 +1,88 @@
+{
+ "svs": {
+  "da": "CMU-1-Small-Region.svs",
+  "forma": {
+   "Compression": 7,
+   "PhotometricInterpretation": 2,
+   "YCbCrSubSampling": [
+    2,
+    2
+   ],
+   "JPEGTables": true,
+   "jfif": false,
+   "adobe": null,
+   "componenti": [
+    0,
+    1,
+    2
+   ],
+   "campionamento": [
+    17,
+    17,
+    17
+   ]
+  }
+ },
+ "ndpi": {
+  "da": "CMU-1.ndpi",
+  "forma": {
+   "Compression": 7,
+   "PhotometricInterpretation": 6,
+   "YCbCrSubSampling": [
+    1,
+    1
+   ],
+   "JPEGTables": false,
+   "jfif": true,
+   "adobe": null,
+   "componenti": [
+    0,
+    1,
+    2
+   ],
+   "campionamento": [
+    17,
+    17,
+    17
+   ]
+  }
+ },
+ "dicom": {
+  "da": "leica4",
+  "forma": {
+   "PhotometricInterpretation": "YBR_FULL_422",
+   "TransferSyntax": "1.2.840.10008.1.2.4.50",
+   "jfif": true,
+   "adobe": null,
+   "componenti": [
+    1,
+    2,
+    3
+   ],
+   "campionamento": [
+    34,
+    17,
+    17
+   ]
+  },
+  "altre_forme": [
+   {
+    "PhotometricInterpretation": "RGB",
+    "TransferSyntax": "1.2.840.10008.1.2.4.50",
+    "jfif": false,
+    "adobe": 0,
+    "componenti": [
+     82,
+     71,
+     66
+    ],
+    "campionamento": [
+     17,
+     17,
+     17
+    ]
+   }
+  ],
+  "nota": "forma = livelli VOLUME di Leica-4 (YBR_FULL_422, JFIF); altre_forme = l'OVERVIEW RGB dello stesso file (Adobe transform 0, componenti R G B)"
+ }
+}

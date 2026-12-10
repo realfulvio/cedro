@@ -1,0 +1,99 @@
+name: Banco formati
+
+# «Riapri altrove»: Cedro 4 Labs scrive vetrini (SVS, OME-TIFF, NDPI, DICOM WSI, copie anonime) e dati
+# (FCS, CSV, Excel, FASTA, FASTQ, SCF, PDF), e programmi che NON sono Cedro li riaprono e li confrontano
+# pixel per pixel e valore per valore: OpenSlide, Bio-Formats (il motore di QuPath e Fiji), libtiff,
+# tifffile, Pillow, wsidicom, fcsparser, FlowIO, flowutils, Biopython, io_lib, openpyxl, qpdf.
+# Nato dal vetrino SVS salvato da Cedro che un laboratorio ha riaperto col bianco fucsia (2026-12-10).
+# Lo chiama il workflow delle release: se il banco è rosso la release NON si pubblica.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/banco-formati/**", "tests/banco_scritti.rs", ".github/workflows/banco-formati.yml"]
+
+concurrency:
+  group: banco-formati-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  BIOFORMATS: "8.5.0"
+  # I file d'esempio pubblici, fermi a un commit preciso.
+  FCSPARSER_COMMIT: da70aaa7ec92ff3bd9ce00aec4eea7c77ee8c096
+  BIOPYTHON_COMMIT: 013379bd48beeb722421998c2dc92ce4e4e92d1c
+  ALLOTROPY_COMMIT: 5bcc4c92b5eba5b2b1febe6efbc98bab6a3b5685
+
+jobs:
+  banco:
+    name: Riapri altrove (vetrini e dati di Labs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Librerie di sistema e lettori indipendenti
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libdbus-1-dev libasound2-dev pkg-config cmake clang \
+            libtiff-tools staden-io-lib-utils qpdf default-jre-headless dcmtk
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r tools/banco-formati/requisiti.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Bio-Formats ${{ env.BIOFORMATS }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bftools.zip" "https://downloads.openmicroscopy.org/bio-formats/$BIOFORMATS/artifacts/bftools.zip"
+          unzip -q "$RUNNER_TEMP/bftools.zip" -d "$RUNNER_TEMP"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: banco-formati
+
+      - name: Cedro
+        run: cargo build --release --bin cedro
+
+      - name: Vetrini (Cedro scrive, OpenSlide, Bio-Formats, libtiff, tifffile, Pillow e wsidicom rileggono)
+        run: tools/banco-formati/banco_vetrini.sh target/release/cedro "$RUNNER_TEMP/banco-vetrini" "$RUNNER_TEMP/bftools"
+
+      - name: DICOM (colori e anonimizzazione contro pydicom e dcmtk, tutti i file d'esempio di pydicom)
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/banco-formati/banco_dicom.py target/release/cedro "$RUNNER_TEMP/banco-dicom" --json "$RUNNER_TEMP/banco-dicom/rapporto.json"
+
+      - name: Dati (FCS, CSV, Excel, FASTA, FASTQ, SCF, PDF)
+        if: ${{ !cancelled() }}
+        run: |
+          git clone --quiet https://github.com/eyurtsev/fcsparser.git "$RUNNER_TEMP/fcsparser"
+          git -C "$RUNNER_TEMP/fcsparser" checkout --quiet "$FCSPARSER_COMMIT"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/biopython/biopython.git "$RUNNER_TEMP/biopython"
+          git -C "$RUNNER_TEMP/biopython" sparse-checkout set Tests/Abi
+          git -C "$RUNNER_TEMP/biopython" checkout --quiet "$BIOPYTHON_COMMIT"
+          FCS="$RUNNER_TEMP/fcsparser/fcsparser/tests/data/FlowCytometers"
+          ABI="$RUNNER_TEMP/biopython/Tests/Abi"
+          # Anche i lettori contro fcsparser e Biopython, che senza le variabili si saltano.
+          CEDRO_FCSPARSER="$FCS" CEDRO_BIOPYTHON="$ABI" cargo test --release --test citometria --test sequenze
+          CEDRO_BANCO_OUT="$RUNNER_TEMP/banco-dati" CEDRO_FCSPARSER="$FCS" CEDRO_BIOPYTHON="$ABI" cargo test --release --test banco_scritti
+          python3 -I tools/banco-formati/riapri_dati.py "$RUNNER_TEMP/banco-dati" "$FCS" "$ABI" --json "$RUNNER_TEMP/banco-dati/rapporto.json"
+
+      - name: Allotrope (ogni file ASM scritto da Cedro contro gli schemi JSON ufficiali)
+        if: ${{ !cancelled() }}
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/Benchling-Open-Source/allotropy.git "$RUNNER_TEMP/allotropy"
+          git -C "$RUNNER_TEMP/allotropy" sparse-checkout set tests/parsers src/allotropy/allotrope/schemas
+          git -C "$RUNNER_TEMP/allotropy" checkout --quiet "$ALLOTROPY_COMMIT"
+          CEDRO_ALLOTROPY="$RUNNER_TEMP/allotropy" CEDRO_ASM_OUT="$RUNNER_TEMP/banco-asm" cargo test --release --test strumenti le_uscite_si_scrivono
+          python3 -I tools/banco-formati/valida_asm.py "$RUNNER_TEMP/banco-asm" "$RUNNER_TEMP/allotropy/src/allotropy/allotrope/schemas" --json "$RUNNER_TEMP/banco-asm/rapporto.json"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: banco-formati-rapporti
+          path: |
+            ${{ runner.temp }}/banco-vetrini/rapporti
+            ${{ runner.temp }}/banco-dati/rapporto.json
+            ${{ runner.temp }}/banco-asm/rapporto.json
+            ${{ runner.temp }}/banco-dicom/rapporto.json
+            ${{ runner.temp }}/banco-dati/rifiutati.txt
+          if-no-files-found: ignore

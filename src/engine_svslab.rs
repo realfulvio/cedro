@@ -8,6 +8,15 @@ use super::{err, reserve, stem, CedroResult, Options, Output};
 /// Le voci che valgono solo per i vetrini.
 pub const SOLO_VETRINI: &[&str] = &["svs", "ometiff", "ndpi", "dicomwsi", "tiles", "mitosi", "consult", "qpmisure", "qpritagli", "qpgeojson"];
 
+/// «1 livello», «3 livelli».
+fn livelli(n: usize) -> String {
+    if n == 1 {
+        "1 livello".into()
+    } else {
+        format!("{n} livelli")
+    }
+}
+
 /// Le voci che vogliono le annotazioni di QuPath abbinate al vetrino.
 pub const CON_ANNOTAZIONI: &[&str] = &["qpmisure", "qpritagli", "qpgeojson"];
 
@@ -45,13 +54,13 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
             };
             let f = crate::piramide::scrivi_con_roi(&s, path, &out, stile, scelte, regioni.as_ref().map(|r| &r.0), &report).map_err(err)?;
             let (w, h) = f.livelli[0];
-            let mut message = format!("{nome} {w}×{h}, {} livelli, {}", f.livelli.len(), super::size_words(f.byte));
+            let mut message = format!("{nome} {w}×{h}, {}, {}", livelli(f.livelli.len()), super::size_words(f.byte));
             let con: Vec<&str> = [(f.etichetta, "etichetta"), (f.macro_, "foto del vetrino")].iter().filter(|c| c.0).map(|c| c.1).collect();
             if !con.is_empty() {
                 message.push_str(&format!(" · con {}", con.join(" e ")));
             }
             if let Some((_, n)) = regioni {
-                message.push_str(&format!(" · {n} regioni di QuPath"));
+                message.push_str(&if n == 1 { " · 1 regione di QuPath".to_string() } else { format!(" · {n} regioni di QuPath") });
             }
             Ok(Output { path: out, message })
         }
@@ -108,7 +117,7 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
                         super::write_bytes(&out, &crate::qupath::tiff(&img, mpp.map(|m| m * rid)).map_err(err)?)?;
                         primo.get_or_insert(out);
                     }
-                    let mut message = format!("{} ritagli delle regioni di QuPath", regioni.len());
+                    let mut message = if regioni.len() == 1 { "1 ritaglio di una regione di QuPath".to_string() } else { format!("{} ritagli delle regioni di QuPath", regioni.len()) };
                     if ridotti > 0 {
                         message.push_str(&format!(" · {ridotti} troppo grandi per la piena risoluzione, da un livello ridotto"));
                     }
@@ -138,7 +147,7 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
                 err(e)
             })?;
             let (w, h) = f.livelli[0];
-            let mut message = format!("DICOM WSI {w}×{h}, {} livelli in {} file, {}", f.livelli.len(), f.file.len(), super::size_words(f.byte));
+            let mut message = format!("DICOM WSI {w}×{h}, {} in {} file, {}", livelli(f.livelli.len()), f.file.len(), super::size_words(f.byte));
             let con: Vec<&str> = [(f.etichetta, "etichetta"), (f.macro_, "foto del vetrino")].iter().filter(|c| c.0).map(|c| c.1).collect();
             if !con.is_empty() {
                 message.push_str(&format!(" · con {}", con.join(" e ")));
@@ -152,7 +161,7 @@ pub fn perform(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Option
             let scelte = crate::ndpi_scrivi::Scelte { qualita: quality.max(90), macro_: opts.slide_macro };
             let f = crate::ndpi_scrivi::scrivi(&s, path, &out, scelte, &report).map_err(err)?;
             let (w, h) = f.livelli[0];
-            let mut message = format!("NDPI Hamamatsu {w}×{h}, {} livelli, {}", f.livelli.len(), super::size_words(f.byte));
+            let mut message = format!("NDPI Hamamatsu {w}×{h}, {}, {}", livelli(f.livelli.len()), super::size_words(f.byte));
             if f.macro_ {
                 message.push_str(" · con foto del vetrino");
             }

@@ -4526,3 +4526,48 @@ Tolta la modifica: il PDF è tornato com'era. La freccia Annulla la rimette.	Cam
 Tolte tutte le {#} modifiche: il PDF è tornato com'era. La freccia Annulla le rimette.	Quitados los {} cambios: el PDF ha vuelto a como estaba. La flecha Deshacer los recupera.
 Ripassata: sì	Revisión: sí
 Ripassata: no	Revisión: no
+# Labs: messaggi di vetrini, QuPath, tessere e DICOM trovati non tradotti dal banco (2026-12-10)
+SVS Aperio {#}×{#}, {}, {}	SVS Aperio {}×{}, {}, {}
+OME-TIFF {#}×{#}, {}, {}	OME-TIFF {}×{}, {}, {}
+NDPI Hamamatsu {#}×{#}, {}, {}	NDPI Hamamatsu {}×{}, {}, {}
+DICOM WSI {#}×{#}, {} in {#} file, {}	DICOM WSI {}×{}, {} en {} archivos, {}
+{#} livelli	{} niveles
+1 livello	1 nivel
+~ regioni di QuPath	 regiones de QuPath
+~ regione di QuPath	 región de QuPath
+ a {#} µm per pixel	 a {} µm por píxel
+ ({#} di vetro vuoto lasciate fuori)	 ({} de vidrio vacío descartadas)
+Vetrino anonimo {}: tolti {}	Preparación anónima {}: quitado {}
+Vetrino copiato come {}: non c'era niente da togliere	Preparación copiada como {}: no había nada que quitar
+~nome, data e utente dalle descrizioni	nombre, fecha y usuario de las descripciones
+~foto del vetrino con l'etichetta	foto de la preparación con la etiqueta
+~foto del vetrino	foto de la preparación
+~etichetta	etiqueta
+~codice del vetrino	código de la preparación
+~autore, computer e XMP	autor, ordenador y XMP
+~nome, progetto, data, codici e identificativo del vetrino da Slidedat.ini	nombre, proyecto, fecha, códigos e identificador de la preparación de Slidedat.ini
+~codici a barre	códigos de barras
+~data della scansione	fecha del escaneo
+~nome del vetrino, scanner e autore	nombre de la preparación, escáner y autor
+Misure di {} · {}	Medidas de {} · {}
+{#} oggetti in {#} classi	{} objetos en {} clases
+{#} oggetti in 1 classe	{} objetos en 1 clase
+1 oggetto in 1 classe	1 objeto en 1 clase
+aree in mm²	áreas en mm²
+misure in pixel: il vetrino non dice la risoluzione	medidas en píxeles: la preparación no indica la resolución
+GeoJSON per QuPath: {}	GeoJSON para QuPath: {}
+{#} ritagli delle regioni di QuPath{}	{} recortes de las regiones de QuPath{}
+1 ritaglio di una regione di QuPath{}	1 recorte de una región de QuPath{}
+ · {#} troppo grandi per la piena risoluzione, da un livello ridotto	 · {} demasiado grandes para la resolución completa, de un nivel reducido
+Restano specie, razza, sesso, età e peso.	Se conservan especie, raza, sexo, edad y peso.
+Codice del paziente: {}.	Código del paciente: {}.
+Attenzione: in questo tipo di immagine il nome può essere scritto dentro i pixel; controllala prima di condividerla	Atención: en este tipo de imagen el nombre puede estar escrito en los píxeles; compruébalo antes de compartir
+Questa immagine può avere nome o data scritti dentro i pixel (ecografie, radiografie, catture dello schermo): controllala prima di condividerla.	Esta imagen puede tener el nombre o la fecha escritos en los píxeles (ecografías, radiografías, capturas de pantalla): compruébalo antes de compartir.
+~date e orari (spostati tutti insieme)	fechas y horas (todas desplazadas juntas)
+~descrizioni dell'esame e della serie	descripciones del examen y de la serie
+~fuso orario	zona horaria
+~mezzo di contrasto	medio de contraste
+~centro della sperimentazione clinica	centro del ensayo clínico
+~miniatura dell'immagine	miniatura de la imagen
+~sovrapposizioni (overlay) con possibili scritte	superposiciones (overlay) con posibles textos
+immagine di {#}×{#} invece di {#}×{#}	imagen de {}×{} en lugar de {}×{}

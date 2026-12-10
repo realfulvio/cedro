@@ -210,7 +210,11 @@ fn leggi_con(b: &[u8], scala: bool, grezzo: bool) -> Result<(Fcs, Option<Grezzo>
         let k = Chiavi::nuove(&chiavi);
         if let (Some(s0), Some(s1)) = (k.num("$BEGINSTEXT"), k.num("$ENDSTEXT")) {
             let (s0, s1) = (s0 as usize, s1 as usize);
-            if s0 > 0 && s1 > s0 && s1 < b.len() && (s0 > t1 || s1 < t0) {
+            // Il TEXT supplementare comincia con lo stesso separatore del TEXT ed è testo: qualche citometro
+            // (CyFlow Cube) ci fa puntare un archivio zip, che letto come testo finiva nelle chiavi della copia
+            // anonima come byte rovinati (e FlowIO non la riapriva più).
+            let testo = |seg: &[u8]| seg.first() == Some(&delim) && !seg.contains(&0);
+            if s0 > 0 && s1 > s0 && s1 < b.len() && (s0 > t1 || s1 < t0) && testo(&b[s0..=s1]) {
                 if let Ok((_, piu)) = coppie(&b[s0..=s1]) {
                     let gia: std::collections::HashSet<String> = chiavi.iter().map(|(k, _)| k.to_ascii_uppercase()).collect();
                     let nuove: Vec<(String, String)> = piu.into_iter().filter(|(k, _)| !gia.contains(&k.to_ascii_uppercase())).collect();
@@ -687,6 +691,28 @@ mod prove {
         assert!((f.v(0, 2) as f64 - b).abs() < 1e-3, "{}", f.v(0, 2));
         // FSC non è nella matrice e non cambia.
         assert_eq!(f.v(0, 0), 100.0);
+    }
+
+    #[test]
+    fn un_archivio_al_posto_del_text_supplementare_non_entra_nella_copia() {
+        // Come i CyFlow Cube: $BEGINSTEXT punta a uno zip dopo i dati (con dentro un NUL e un «/»).
+        let testa_len = 58;
+        let text = |s0: usize, s1: usize| format!("/$PAR/1/$TOT/2/$DATATYPE/I/$MODE/L/$BYTEORD/1,2/$P1N/FSC/$P1B/16/$P1R/1024/$BEGINSTEXT/{s0:05}/$ENDSTEXT/{s1:05}/");
+        let tl = text(0, 0).len();
+        let (t0, t1) = (testa_len, testa_len + tl - 1);
+        let (d0, d1) = (t1 + 1, t1 + 4);
+        let zip: &[u8] = b"PK\x03\x04\x00\x01/OPERATORE/Mario Rossi/\x00\xff\xfe";
+        let (s0, s1) = (d1 + 1, d1 + zip.len());
+        let mut b = format!("FCS3.1    {t0:>8}{t1:>8}{d0:>8}{d1:>8}{:>8}{:>8}", 0, 0).into_bytes();
+        b.extend_from_slice(text(s0, s1).as_bytes());
+        b.extend_from_slice(&[1, 0, 2, 0]);
+        b.extend_from_slice(zip);
+        let f = leggi_byte(&b).unwrap();
+        assert_eq!(f.eventi, 2);
+        let (copia, _) = copia_anonima(&b).unwrap();
+        assert!(!copia.windows(5).any(|w| w == b"Mario") && !copia.contains(&0xff), "lo zip è finito nel TEXT della copia");
+        let g = leggi_byte(&copia).unwrap();
+        assert_eq!((g.eventi, g.v(1, 0)), (2, 2.0));
     }
 
     #[test]

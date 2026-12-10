@@ -1,0 +1,19 @@
+# I lettori indipendenti del banco «riapri altrove» (versioni fissate: un aggiornamento si prova apposta).
+numpy==2.5.3
+pillow==13.0.0
+tifffile==2026.11.26
+imagecodecs==2026.11.11
+openslide-python==1.4.7
+openslide-bin==4.0.1.2
+pydicom==3.0.2
+pylibjpeg==2.1.0
+pylibjpeg-libjpeg==2.5.0
+wsidicom==0.38.0
+biopython==1.88
+fcsparser==0.2.4
+FlowIO==1.4.0
+FlowUtils==1.2.2
+openpyxl==3.1.5
+zarr==3.4.2
+jsonschema==4.26.0
+referencing==0.37.0

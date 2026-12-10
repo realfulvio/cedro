@@ -11,7 +11,9 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-Versione di correzioni: il testo dei PDF esce giusto.
+Correzione importante per chi salva i vetrini da Cedro 4 Labs.
 
-- **PDF in testo** (Converti › Testo): ora Cedro legge il PDF come fa per «PDF in Word». I PDF salvati da Word che uscivano a pezzi, una o due lettere per riga, danno parole e paragrafi interi. I caratteri dei font incorporati e le legature come «fi» escono giusti invece che come simboli strani. Le righe di un paragrafo tornano un paragrafo solo, le tabelle escono una riga per riga con le celle separate da tabulazioni, le colonne una dopo l'altra. Restano il testo invisibile dei PDF scansionati ricercabili e le scritte ruotate a margine.
-- **PDF in Word ed Excel**: le parole non si attaccano più nel testo giustificato stretto (PDF fatti da Word con Acrobat, articoli scritti in LaTeX). Le intestazioni di tabella con celle unite non spezzano più le parole. Il testo in grassetto degli articoli LaTeX, scritto con caratteri a puntini, non sparisce più.
+- **Vetrini salvati in SVS con i colori giusti**: i vetrini salvati da Cedro in SVS e in OME-TIFF (dalla 0.68.0 alla 0.72.2) si aprivano giusti in Cedro, OpenSlide e QuPath con OpenSlide, ma in Aperio ImageScope e nei programmi che usano Bio-Formats (QuPath, Fiji, OMERO) uscivano con il vetro fucsia e i nuclei verdi. Ora le tessere sono scritte come quelle degli scanner Aperio (JPEG in RGB) e i colori sono giusti ovunque. I file già salvati con le versioni precedenti vanno salvati di nuovo: dal vetrino originale (MRXS, NDPI, CZI…) è meglio; se c'è solo l'SVS vecchio, aprilo in Cedro (che lo legge giusto) e salvalo di nuovo in SVS.
+- **Vetrini salvati in DICOM**: ora si aprono anche in OpenSlide (e nei programmi che lo usano), che prima li rifiutava.
+- **Copia anonima dei file FCS**: con i file di alcuni citometri (es. CyFlow Cube) la copia anonima usciva illeggibile negli altri programmi (FlowIO). Corretto.
+- **Messaggi di Cedro 4 Labs tradotti**: vetrini, annotazioni QuPath, tessere e copie anonime DICOM mostravano ancora frasi in italiano nelle altre lingue; in inglese ora i decimali usano il punto.
