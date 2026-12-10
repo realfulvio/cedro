@@ -78,6 +78,57 @@ struct Collector {
     /// Le aree di ritaglio aperte, e se sono rettangoli: quel che sta fuori non si vede.
     clips: Vec<(Rect, bool)>,
     drawn: usize,
+    /// Solo il testo (per «Converti in testo»): si tiene anche quello invisibile (lo strato OCR
+    /// delle scansioni ricercabili) e quello ruotato, che nel Word resta un disegno.
+    text_only: bool,
+    rotated: Vec<RotGlyph>,
+}
+
+/// Un carattere di una scritta ruotata (letto solo per il testo): origine, direzione della riga,
+/// avanzamento e corpo.
+struct RotGlyph {
+    text: String,
+    x: f64,
+    y: f64,
+    ux: f64,
+    uy: f64,
+    adv: f64,
+    size: f64,
+}
+
+/// Le scritte ruotate in ordine di disegno, una per riga: un carattere continua la riga se sta
+/// sulla stessa linea, nella stessa direzione e poco più avanti del precedente.
+fn rotated_lines(glyphs: &[RotGlyph]) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut prev: Option<&RotGlyph> = None;
+    let mut cur = String::new();
+    for g in glyphs {
+        let joined = prev.is_some_and(|p| {
+            let (ex, ey) = (p.x + p.adv * p.ux, p.y + p.adv * p.uy);
+            let along = (g.x - ex) * p.ux + (g.y - ey) * p.uy;
+            let across = (-(g.x - p.x) * p.uy + (g.y - p.y) * p.ux).abs();
+            let size = p.size.max(g.size);
+            g.ux * p.ux + g.uy * p.uy > 0.99 && across < 0.5 * size && along > -0.5 * size && along < 3.0 * size
+        });
+        if joined {
+            let p = prev.unwrap();
+            let (ex, ey) = (p.x + p.adv * p.ux, p.y + p.adv * p.uy);
+            let along = (g.x - ex) * p.ux + (g.y - ey) * p.uy;
+            if along > 0.25 * p.size.max(g.size) && !cur.ends_with(' ') && !g.text.starts_with(' ') {
+                cur.push(' ');
+            }
+        } else if !cur.trim().is_empty() {
+            lines.push(std::mem::take(&mut cur));
+        } else {
+            cur.clear();
+        }
+        cur.push_str(&g.text);
+        prev = Some(g);
+    }
+    if !cur.trim().is_empty() {
+        lines.push(cur);
+    }
+    lines.into_iter().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect()
 }
 
 impl Collector {
@@ -194,7 +245,7 @@ impl<'a> Device<'a> for Collector {
     }
 
     fn draw_glyph_run(&mut self, run: &GlyphRun<'_, 'a>, props: DrawProps<'a>, mode: &DrawMode) {
-        if matches!(mode, DrawMode::Invisible) {
+        if matches!(mode, DrawMode::Invisible) && !self.text_only {
             return;
         }
         let color = match &props.paint {
@@ -202,7 +253,14 @@ impl<'a> Device<'a> for Collector {
             _ => [0, 0, 0],
         };
         for glyph in run.glyphs() {
-            let Some(unicode) = glyph.as_unicode() else { continue };
+            // I font Type3 senza tabella (i caratteri bitmap di TeX, nomi come /a97) usano i codici ASCII.
+            let fallback = || match &**glyph {
+                hayro::hayro_interpret::font::Glyph::Type3(_) => {
+                    char::from_u32(glyph.char_code()).filter(|c| (' '..='~').contains(c)).map(hayro::hayro_interpret::hayro_cmap::BfString::Char)
+                }
+                _ => None,
+            };
+            let Some(unicode) = glyph.as_unicode().or_else(fallback) else { continue };
             let text = match unicode {
                 hayro::hayro_interpret::hayro_cmap::BfString::Char(c) => c.to_string(),
                 hayro::hayro_interpret::hayro_cmap::BfString::String(s) => s,
@@ -214,6 +272,20 @@ impl<'a> Device<'a> for Collector {
             let t = props.transform * glyph.transform();
             let [a, b, c, d, e, f] = t.as_coeffs();
             if b.abs() > 0.01 * a.abs() || c.abs() > 0.01 * d.abs() {
+                if self.text_only {
+                    // Per il testo conta cosa dice: si legge lungo la sua direzione.
+                    let sx = (a * a + b * b).sqrt();
+                    let size = (c * c + d * d).sqrt() * 1000.0;
+                    if sx > 0.0 && size >= 1.0 && e.is_finite() && f.is_finite() {
+                        let adv = match &**glyph {
+                            hayro::hayro_interpret::font::Glyph::Outline(o) => o.advance_width().map_or(0.0, |w| w as f64) * sx,
+                            _ => 0.0,
+                        };
+                        let adv = if adv > 0.0 { adv } else { size * 0.5 * text.chars().count() as f64 };
+                        self.rotated.push(RotGlyph { text, x: e, y: f, ux: a / sx, uy: b / sx, adv, size });
+                    }
+                    continue;
+                }
                 // Testo ruotato (le scritte a margine dei moduli): resta un disegno, come si vede.
                 if let hayro::hayro_interpret::font::Glyph::Outline(o) = &**glyph {
                     let q = t * o.outline();
@@ -356,8 +428,34 @@ fn group_lines(glyphs: Vec<Glyph>, gap: f64) -> Vec<Line> {
         let mut after_space = false;
         // Gli spazi si rimettono dai vuoti tra le parole: quelli del PDF possono riempire una
         // casella intera (moduli scritti a spazi) e mescolarsi con le scritte vicine.
-        row.retain(|g| !g.text.trim().is_empty());
-        for g in row {
+        // Resta però scritto se tra due caratteri c'era uno spazio: nel testo giustificato stretto
+        // (Word con PDFMaker) il vuoto tra le parole è più piccolo di quello che basta da solo.
+        let mut spaced: Vec<bool> = Vec::with_capacity(row.len());
+        let mut pending = false;
+        row.retain(|g| {
+            if g.text.trim().is_empty() {
+                pending = true;
+                false
+            } else {
+                spaced.push(std::mem::take(&mut pending));
+                true
+            }
+        });
+        // Il vuoto che fa uno spazio si misura sulla riga: tra le lettere di una parola di solito
+        // non c'è vuoto (o c'è la spaziatura del testo spaziato), tra le parole del testo giustificato
+        // stretto di LaTeX resta anche solo 0,17 em.
+        let mut gaps: Vec<f64> = row
+            .windows(2)
+            .map(|w| (w[1].x - (w[0].x + w[0].adv)) / w[1].size.max(1.0))
+            .filter(|g| g.is_finite() && *g > -0.5 && *g < 1.0)
+            .collect();
+        let word_gap = if gaps.len() >= 6 {
+            gaps.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            (gaps[gaps.len() / 2].max(0.0) + 0.1).max(0.12)
+        } else {
+            0.2
+        };
+        for (g, spaced) in row.into_iter().zip(spaced) {
             // Nel testo a passo fisso gli spazi tengono le colonne: si rimettono tutti.
             let cell = 0.6 * g.size * g.stretch as f64 / 100.0;
             let mono = g.font == "Courier" && cur.as_ref().and_then(|l| l.runs.last()).is_some_and(|r| r.font == "Courier");
@@ -375,7 +473,7 @@ fn group_lines(glyphs: Vec<Glyph>, gap: f64) -> Vec<Line> {
             let blank = g.text.trim().is_empty();
             let has_text = line.runs.iter().any(|r| !r.text.trim().is_empty());
             // Un vuoto largo come una parola, senza spazio nel PDF, diventa uno spazio.
-            let gap = g.x - last_end > 0.2 * g.size && line.end > line.x;
+            let gap = (g.x - last_end > word_gap * g.size || (spaced && g.x - last_end > 0.05 * g.size)) && line.end > line.x;
             if gap && !g.text.starts_with(' ') {
                 if let Some(run) = line.runs.last_mut() {
                     if mono {
@@ -618,7 +716,8 @@ fn find_tables(shapes: &[Shape2], page: (f64, f64), glyphs: &mut Vec<Glyph>) -> 
             let mut cols: Vec<f64> = vec![gx0, gx1];
             for v in verticals.iter().filter(|v| v.a < bottom - 1.0 && v.b > top + 1.0) {
                 // Il bordo di uno sfondo che sta dentro la cella (a due punti dalla linea vera) non è una colonna.
-                if !v.visible && verticals.iter().any(|w| w.visible && (w.pos - v.pos).abs() < 4.5 && w.a < bottom && w.b > top) {
+                // Word lascia 5,4 punti di margine nella cella: lo sfondo comincia lì.
+                if !v.visible && verticals.iter().any(|w| w.visible && (w.pos - v.pos).abs() < 6.5 && w.a < bottom && w.b > top) {
                     continue;
                 }
                 cols.push(v.pos);
@@ -749,9 +848,30 @@ fn build_table(ys: &[f64], cols: &[f64], hs: &[Seg], verticals: &[&Seg], fills: 
         let (ry0, ry1) = (w[0], w[1]);
         let mid = (ry0 + ry1) / 2.0;
         // Limiti di colonna aperti in questa riga: la cella si unisce alla vicina.
-        let open: Vec<bool> = (1..cols.len() - 1)
+        let mut open: Vec<bool> = (1..cols.len() - 1)
             .map(|j| !verticals.iter().any(|v| (v.pos - cols[j]).abs() < 1.5 && v.a - 1.0 <= mid && mid <= v.b + 1.0))
             .collect();
+        let (in_row, rest): (Vec<Glyph>, Vec<Glyph>) = mine.into_iter().partition(|g| g.y > ry0 && g.y <= ry1 + 1.5);
+        mine = rest;
+        // Una parola che passa sopra il limite di una colonna dove la linea non c'è (l'intestazione
+        // «Risultati» sopra le sue due sottocolonne, in una riga che la tabella non divide): il
+        // limite lì è aperto, la parola resta intera nella sua cella.
+        let mut by_line: Vec<&Glyph> = in_row.iter().filter(|g| !g.text.trim().is_empty()).collect();
+        by_line.sort_by(|a, b| (a.y * 2.0).round().partial_cmp(&(b.y * 2.0).round()).unwrap_or(std::cmp::Ordering::Equal).then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal)));
+        for w in by_line.windows(2) {
+            let (g, h) = (w[0], w[1]);
+            let size = g.size.max(h.size);
+            if (g.y - h.y).abs() > 0.3 * size || h.x - (g.x + g.adv) > 0.25 * size {
+                continue;
+            }
+            let mid_y = g.y - 0.3 * size;
+            for j in 1..cols.len() - 1 {
+                let edge = cols[j] - 0.5;
+                if g.x < edge && h.x >= edge && !verticals.iter().any(|v| (v.pos - cols[j]).abs() < 1.5 && v.a - 1.0 <= mid_y && mid_y <= v.b + 1.0) {
+                    open[j - 1] = true;
+                }
+            }
+        }
         let mut bounds: Vec<(usize, usize)> = Vec::new(); // (prima colonna, numero di colonne)
         for c in 0..cols.len() - 1 {
             if c > 0 && open[c - 1] {
@@ -760,8 +880,6 @@ fn build_table(ys: &[f64], cols: &[f64], hs: &[Seg], verticals: &[&Seg], fills: 
                 bounds.push((c, 1));
             }
         }
-        let (in_row, rest): (Vec<Glyph>, Vec<Glyph>) = mine.into_iter().partition(|g| g.y > ry0 && g.y <= ry1 + 1.5);
-        mine = rest;
         let mut cells = Vec::new();
         for (c0, span) in bounds {
             let (cx0, cx1) = (cols[c0], cols[c0 + span]);
@@ -1589,6 +1707,8 @@ pub struct FormPage {
     /// Le immagini vere della pagina, con la loro posizione.
     pics: Vec<(Pic, Vec<u8>, &'static str)>,
     lines: Vec<Line>,
+    /// Le scritte ruotate (solo leggendo il testo).
+    aside: Vec<String>,
 }
 
 /// Le caselle piene di scritte brevi possono essere le celle di una tabella (un calendario): la
@@ -1616,6 +1736,8 @@ pub struct ScanPage {
     width: f64,
     height: f64,
     jpeg: Vec<u8>,
+    /// Le scritte ruotate (solo leggendo il testo).
+    aside: Vec<String>,
 }
 
 impl Page {
@@ -1629,6 +1751,8 @@ pub struct FlowPage {
     width: f64,
     height: f64,
     segments: Vec<Segment>,
+    /// Le scritte ruotate (solo leggendo il testo).
+    aside: Vec<String>,
 }
 
 impl FlowPage {
@@ -1643,6 +1767,7 @@ struct RawPage {
     height: f64,
     regions: Vec<(Region, Vec<Vec<Line>>)>,
     others: Vec<Block>,
+    aside: Vec<String>,
 }
 
 /// Quel che si raccoglie da una pagina: testo, disegni, immagini.
@@ -1652,16 +1777,19 @@ struct Gathered {
     glyphs: Vec<Glyph>,
     shapes: Vec<Shape2>,
     pics: Vec<Pic>,
+    /// Le scritte ruotate (solo leggendo il testo).
+    rotated: Vec<String>,
 }
 
-fn gather<'a>(page: &'a hayro::hayro_syntax::page::Page<'a>, interp_cache: &InterpreterCache<'a>, settings: &InterpreterSettings) -> Gathered {
+fn gather<'a>(page: &'a hayro::hayro_syntax::page::Page<'a>, interp_cache: &InterpreterCache<'a>, settings: &InterpreterSettings, text_only: bool) -> Gathered {
     let (w, h) = page.render_dimensions();
     let (w, h) = (w as f64, h as f64);
     let ctm = page.initial_transform(true).to_kurbo();
     let mut ctx = Context::new(ctm, Rect::new(0.0, 0.0, w, h), interp_cache, page.xref(), settings.clone());
-    let mut collector = Collector::default();
+    let mut collector = Collector { text_only, ..Collector::default() };
     interpret_page(page, &mut ctx, &mut collector);
-    let Collector { mut glyphs, shapes, pics, stems, .. } = collector;
+    let Collector { mut glyphs, shapes, pics, stems, rotated, .. } = collector;
+    let rotated = rotated_lines(&rotated);
     // Il testo scritto fuori dal foglio non si vede: non va nel Word.
     glyphs.retain(|g| g.x >= -1.0 && g.x < w && g.y > 0.0 && g.y - g.size < h);
     for g in &mut glyphs {
@@ -1691,7 +1819,7 @@ fn gather<'a>(page: &'a hayro::hayro_syntax::page::Page<'a>, interp_cache: &Inte
             }
         }
     }
-    Gathered { w, h, glyphs, shapes, pics }
+    Gathered { w, h, glyphs, shapes, pics, rotated }
 }
 
 /// Cosa ricostruire leggendo il PDF (le opzioni di «PDF in Word»).
@@ -1702,11 +1830,14 @@ pub struct ReadOptions {
     pub columns: bool,
     /// Una tabella che continua sulla pagina dopo diventa una tabella sola.
     pub merge: bool,
+    /// Serve solo il testo: niente immagini disegnate (scansioni, figure), il testo dentro le
+    /// figure resta testo, e si legge anche quello invisibile e quello ruotato.
+    pub text_only: bool,
 }
 
 impl Default for ReadOptions {
     fn default() -> Self {
-        ReadOptions { tables: true, columns: true, merge: true }
+        ReadOptions { tables: true, columns: true, merge: true, text_only: false }
     }
 }
 
@@ -1722,7 +1853,7 @@ pub fn read_pages(bytes: &[u8], read: &ReadOptions, want: impl Fn(usize) -> bool
     let mut size_chars: HashMap<i64, usize> = HashMap::new();
     // Prima tutte le pagine: se il documento è un modulo, lo sono anche le sue pagine più semplici.
     let gathered: Vec<Option<Gathered>> =
-        original.pages().iter().enumerate().map(|(i, page)| want(i).then(|| gather(page, &interp_cache, &settings))).collect();
+        original.pages().iter().enumerate().map(|(i, page)| want(i).then(|| gather(page, &interp_cache, &settings, read.text_only))).collect();
     let text_pages = gathered.iter().flatten().filter(|g| !g.glyphs.is_empty()).count();
     // Una volta sola per pagina: serve qui per il documento e sotto per la pagina.
     let page_form: Vec<bool> =
@@ -1730,11 +1861,18 @@ pub fn read_pages(bytes: &[u8], read: &ReadOptions, want: impl Fn(usize) -> bool
     let form_pages = page_form.iter().filter(|f| **f).count();
     let form_doc = form_pages > 0 && form_pages * 2 > text_pages;
     for ((page, g), page_is_form) in original.pages().iter().zip(gathered).zip(page_form) {
-        let Some(Gathered { w, h, mut glyphs, mut shapes, pics }) = g else {
+        let Some(Gathered { w, h, mut glyphs, mut shapes, pics, rotated }) = g else {
             raw.push(None);
             special.push(Some(Page::Merged));
             continue;
         };
+        if glyphs.is_empty() && read.text_only {
+            // Senza testo diritto: le scritte ruotate contano se non c'è una scansione da leggere con l'OCR.
+            let aside = if pics.is_empty() { rotated } else { Vec::new() };
+            raw.push(None);
+            special.push(Some(Page::Scan(ScanPage { width: w, height: h, jpeg: Vec::new(), aside })));
+            continue;
+        }
         if glyphs.is_empty() {
             // Una scansione: la pagina intera diventa un'immagine, come la vede chi legge.
             let scale = (2000.0 / w.max(h).max(1.0)) as f32;
@@ -1745,13 +1883,13 @@ pub fn read_pages(bytes: &[u8], read: &ReadOptions, want: impl Fn(usize) -> bool
             if rgb.pixels().all(|p| p.0.iter().all(|&c| c >= 250)) {
                 // Pagina bianca: resta una pagina vuota, non un'immagine.
                 special.push(None);
-                raw.push(Some(RawPage { width: w, height: h, regions: Vec::new(), others: Vec::new() }));
+                raw.push(Some(RawPage { width: w, height: h, regions: Vec::new(), others: Vec::new(), aside: rotated }));
                 continue;
             }
             let mut jpeg = Vec::new();
             image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 80).encode_image(&rgb).map_err(|e| e.to_string())?;
             raw.push(None);
-            special.push(Some(Page::Scan(ScanPage { width: w, height: h, jpeg })));
+            special.push(Some(Page::Scan(ScanPage { width: w, height: h, jpeg, aside: Vec::new() })));
             continue;
         }
         if form_doc || page_is_form {
@@ -1778,7 +1916,7 @@ pub fn read_pages(bytes: &[u8], read: &ReadOptions, want: impl Fn(usize) -> bool
             }
             // Le immagini vere si ritagliano dalla pagina disegnata senza testo.
             let mut cut = Vec::new();
-            if !pics.is_empty() {
+            if !pics.is_empty() && !read.text_only {
                 // 200 dpi, ma una tavola A0 o una mappa non diventa una pixmap da gigabyte (come per le figure).
                 let scale = (200.0 / 72.0f32).min(3200.0 / (w.max(h).max(1.0) as f32));
                 let pixmap = PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE };
@@ -1799,14 +1937,14 @@ pub fn read_pages(bytes: &[u8], read: &ReadOptions, want: impl Fn(usize) -> bool
                 }
             }
             raw.push(None);
-            special.push(Some(Page::Form(FormPage { width: w, height: h, shapes, pics: cut, lines })));
+            special.push(Some(Page::Form(FormPage { width: w, height: h, shapes, pics: cut, lines, aside: rotated })));
             continue;
         }
         shapes.retain(|s| !s.text);
         special.push(None);
         let tables = if read.tables { find_tables(&shapes, (w, h), &mut glyphs) } else { Vec::new() };
         // Senza tabelle anche i riquadri e i bordi non diventano figure: il testo resta testo.
-        let mut figures = find_figures(if read.tables { &shapes[..] } else { &[] }, &pics, &tables, (w, h));
+        let mut figures = if read.text_only { Vec::new() } else { find_figures(if read.tables { &shapes[..] } else { &[] }, &pics, &tables, (w, h)) };
         let page_body = median(glyphs.iter().map(|g| g.size).collect());
         absorb_labels(&mut figures, &glyphs, page_body);
         // Un riquadro colorato con frasi dentro (schede, intestazioni) è uno sfondo, non un grafico:
@@ -1862,7 +2000,7 @@ pub fn read_pages(bytes: &[u8], read: &ReadOptions, want: impl Fn(usize) -> bool
                 (r, lines)
             })
             .collect();
-        raw.push(Some(RawPage { width: w, height: h, regions, others }));
+        raw.push(Some(RawPage { width: w, height: h, regions, others, aside: rotated }));
     }
     // Corpo e titoli si decidono sul documento intero: una pagina di sole tabelle non ha corpo.
     let body = size_chars.into_iter().max_by_key(|(s, n)| (*n, -*s)).map_or(11.0, |(s, _)| s as f64 / 4.0);
@@ -2044,7 +2182,7 @@ fn layout_page(p: RawPage, sizes: &TextSizes, keep_columns: bool) -> FlowPage {
     if !after.is_empty() || segments.is_empty() {
         segments.push(Segment { cols: Vec::new(), columns: vec![after] });
     }
-    FlowPage { width: p.width, height: p.height, segments }
+    FlowPage { width: p.width, height: p.height, segments, aside: p.aside }
 }
 
 /// Una tabella che continua sulla pagina dopo diventa una tabella sola, con la riga
@@ -3361,6 +3499,68 @@ fn ruled_scan_tables(read: &crate::ocr::ScanRead, page: usize) -> (Vec<SheetTabl
     (tables, used)
 }
 
+/// Il testo di ogni pagina del PDF, in ordine di lettura: un paragrafo per riga (le righe
+/// spezzate e le parole sillabate tornano intere), le righe delle tabelle con le celle separate
+/// da tabulazioni, le colonne una dopo l'altra. È la lettura di «PDF in Word»: i caratteri
+/// passano per la loro tabella ToUnicode e i PDF scritti un carattere alla volta (Word, Chrome)
+/// danno parole intere. Vuoto per le pagine senza testo (le scansioni, da leggere con l'OCR).
+pub fn page_texts(bytes: &[u8]) -> Result<Vec<String>, String> {
+    let read = ReadOptions { tables: true, columns: true, merge: false, text_only: true };
+    Ok(read_pages(bytes, &read, |_| true)?.iter().map(page_text).collect())
+}
+
+fn page_text(page: &Page) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    let aside = match page {
+        Page::Flow(flow) => {
+            for b in flow.blocks() {
+                match b {
+                    Block::Para(p) => lines.push(para_line(p)),
+                    Block::Table(t) => {
+                        for (_, cells) in &t.rows {
+                            let row: Vec<String> = cells.iter().map(|c| c.paras.iter().map(para_line).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ")).collect();
+                            lines.push(row.join("\t").trim_end_matches('\t').to_string());
+                        }
+                    }
+                    Block::Image { .. } => {}
+                }
+            }
+            &flow.aside
+        }
+        Page::Form(form) => {
+            lines.extend(join_tabbed(&form.lines).iter().map(|l| l.text()));
+            &form.aside
+        }
+        Page::Scan(scan) => &scan.aside,
+        Page::Merged => return String::new(),
+    };
+    lines.extend(aside.iter().cloned());
+    lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
+}
+
+/// Un paragrafo su una riga, col punto elenco o il numero che il Word rimette da sé.
+fn para_line(p: &Para) -> String {
+    let text: String = p.runs.iter().map(|r| r.text.as_str()).collect();
+    let text = text.trim();
+    let prefix = match (p.marker, p.list) {
+        (Some(Marker::Bullet(c)), _) => format!("{c} "),
+        (Some(Marker::Number(n, fmt, delim, _)), Some(_)) => {
+            let n = match fmt {
+                NumFmt::Decimal => n.to_string(),
+                NumFmt::LowerLetter => char::from_u32('a' as u32 + n.saturating_sub(1) % 26).unwrap_or('a').to_string(),
+                NumFmt::UpperLetter => char::from_u32('A' as u32 + n.saturating_sub(1) % 26).unwrap_or('A').to_string(),
+            };
+            format!("{n}{delim} ")
+        }
+        _ => String::new(),
+    };
+    if text.is_empty() {
+        String::new()
+    } else {
+        format!("{prefix}{text}")
+    }
+}
+
 /// Le tabelle del PDF per il foglio di calcolo, nell'ordine del documento, e il testo che resta
 /// fuori. `scan_read` dà le righe lette con l'OCR delle pagine scansionate (vuote se non ci sono):
 /// anche da quelle si ritrovano le tabelle.
@@ -3764,7 +3964,7 @@ mod tests {
 
     #[test]
     fn ocr_text_of_a_scan_keeps_its_paragraphs() {
-        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: vec![0xFF, 0xD8, 0xFF, 0xD9] })];
+        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: vec![0xFF, 0xD8, 0xFF, 0xD9], aside: Vec::new() })];
         let docx = docx(&pages, |_| "Fine del primo.\nInizio <del> secondo".to_string());
         let dir = std::env::temp_dir().join(format!("cedro-descr-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -3796,7 +3996,7 @@ mod tests {
             row(220.0, &[("Totale", 50.0), ("200,50", 400.0)]),
             row(300.0, &[("Scansione dell'archivio comunale", 50.0)]),
         ];
-        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: Vec::new() })];
+        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: Vec::new(), aside: Vec::new() })];
         let (tables, texts) = sheet_contents(&pages, |_| crate::ocr::ScanRead { lines: lines.clone(), rules: Default::default() });
         assert_eq!(tables.len(), 1);
         let t = &tables[0];
@@ -3840,7 +4040,7 @@ mod tests {
             line(310.0, &[("PC-PORTATILE", 50.0), ("2026-06 Update", 400.0)]),
             line(370.0, &[("SERVER-TEST", 50.0), ("2026-09 Update", 400.0)]),
         ];
-        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: Vec::new() })];
+        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: Vec::new(), aside: Vec::new() })];
         let (tables, _) = sheet_contents(&pages, |_| crate::ocr::ScanRead { lines: lines.clone(), rules: Default::default() });
         assert_eq!(tables.len(), 1);
         let t = &tables[0];
@@ -3872,7 +4072,7 @@ mod tests {
             line(340.0, 60.0, "Pulizie"),
             line(340.0, 260.0, "80,00"),
         ];
-        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: Vec::new() })];
+        let pages = vec![Page::Scan(ScanPage { width: 595.0, height: 842.0, jpeg: Vec::new(), aside: Vec::new() })];
         let rules = Rules { horizontal: hs.to_vec(), vertical: vs.to_vec() };
         let (tables, texts) = sheet_contents(&pages, |_| crate::ocr::ScanRead { lines: lines.clone(), rules: rules.clone() });
         assert!(texts.is_empty(), "{:?}", texts.iter().map(|t| &t.lines).collect::<Vec<_>>());
@@ -3909,4 +4109,218 @@ fn font_key_of(glyph: &hayro::hayro_interpret::font::OutlineGlyph) -> u128 {
     let mut h = First::default();
     glyph.identifier().hash(&mut h);
     h.0.unwrap_or_else(|| h.1.finish() as u128)
+}
+
+#[cfg(test)]
+mod text_tests {
+    use super::page_texts;
+
+    /// Un PDF di una pagina A4 con il contenuto e le risorse dati, oggetti dal 4 in poi in `extra`.
+    fn pdf(content: &str, fonts: &str, extra: &[Vec<u8>]) -> Vec<u8> {
+        let mut objects: Vec<Vec<u8>> = vec![
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << {fonts} >> >> /Contents {} 0 R >>", 4 + extra.len()).into_bytes(),
+        ];
+        objects.extend(extra.iter().cloned());
+        objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len() + 1).into_bytes());
+        let mut out = b"%PDF-1.7\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, body) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+            out.extend_from_slice(body);
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+        for o in &offsets {
+            out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+        out
+    }
+
+    /// Un font qualunque con tutti i caratteri larghi mezzo em: le posizioni si calcolano facili.
+    fn font() -> String {
+        let widths = vec!["500"; 95].join(" ");
+        format!("/F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [{widths}] >>")
+    }
+
+    /// Come scrive Word certi PDF: ogni carattere al suo posto, ciascuno in un blocco di testo a sé,
+    /// gli spazi solo come vuoti tra le lettere.
+    fn one_glyph_at_a_time(lines: &[(&str, f64)], size: f64) -> String {
+        let mut c = String::new();
+        for (text, y) in lines {
+            for (k, ch) in text.chars().enumerate() {
+                if ch == ' ' {
+                    continue;
+                }
+                let x = 72.0 + k as f64 * 0.5 * size;
+                c.push_str(&format!("BT /F1 {size} Tf 1 0 0 1 {x:.2} {y} Tm ({ch}) Tj ET\n"));
+            }
+        }
+        c
+    }
+
+    #[test]
+    fn a_pdf_written_one_glyph_at_a_time_gives_whole_words() {
+        let body = [
+            ("Contratto integrativo decentrato", 760.0),
+            ("Art. 1 - Campo di applicazione", 730.0),
+            ("Il presente contratto si applica al personale", 710.0),
+        ];
+        let bytes = pdf(&one_glyph_at_a_time(&body, 11.0), &font(), &[]);
+        let pages = page_texts(&bytes).unwrap();
+        assert_eq!(pages.len(), 1);
+        for (line, _) in body {
+            assert!(pages[0].contains(line), "manca «{line}» in {:?}", pages[0]);
+        }
+        assert!(pages[0].lines().all(|l| l.chars().count() > 3), "{:?}", pages[0]);
+    }
+
+    #[test]
+    fn identity_h_text_goes_through_its_to_unicode_map_ligatures_included() {
+        // Codici a due byte senza senso da soli: solo la tabella ToUnicode dice cosa sono, e il
+        // codice 2 è la legatura «ff».
+        let glyphs = ["A", "ff", "i", "d", "a", "m", "e", "n", "t", "o", " ", "u", "c"];
+        let hex = |s: &str| s.encode_utf16().map(|u| format!("{u:04X}")).collect::<String>();
+        let map: String = glyphs.iter().enumerate().map(|(i, g)| format!("<{:04X}> <{}>\n", i + 1, hex(g))).collect();
+        let cmap = format!(
+            "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def /CMapType 2 def\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n{} beginbfchar\n{map}endbfchar\nendcmap CMapName currentdict /CMap defineresource pop end end",
+            glyphs.len()
+        );
+        let text = "Affidamento uffici";
+        let mut codes = String::new();
+        let mut rest = text;
+        while !rest.is_empty() {
+            let (i, g) = glyphs.iter().enumerate().filter(|(_, g)| rest.starts_with(**g)).max_by_key(|(_, g)| g.len()).unwrap();
+            codes.push_str(&format!("{:04X}", i + 1));
+            rest = &rest[g.len()..];
+        }
+        // Un font incorporato vero (un sottoinsieme, come fanno Word e PyMuPDF): i codici scelgono
+        // i suoi glifi a caso, il testo lo dice solo la ToUnicode.
+        let ttf: &[u8] = include_bytes!("../assets/fonts/tema/atkinson-regular.ttf");
+        let mut file = format!("<< /Length {} /Length1 {} >>\nstream\n", ttf.len(), ttf.len()).into_bytes();
+        file.extend_from_slice(ttf);
+        file.extend_from_slice(b"\nendstream");
+        let extra = [
+            b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Atkinson /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 5 0 R /DW 500 /CIDToGIDMap /Identity >>".to_vec(),
+            b"<< /Type /FontDescriptor /FontName /AAAAAA+Atkinson /Flags 32 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 7 0 R >>".to_vec(),
+            format!("<< /Length {} >>\nstream\n{cmap}\nendstream", cmap.len() + 1).into_bytes(),
+            file,
+        ];
+        let fonts = "/F1 << /Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Atkinson /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 6 0 R >>";
+        let bytes = pdf(&format!("BT /F1 12 Tf 72 700 Td <{codes}> Tj ET"), fonts, &extra);
+        let pages = page_texts(&bytes).unwrap();
+        assert_eq!(pages, vec![text.to_string()]);
+    }
+
+    #[test]
+    fn a_type3_font_without_a_table_is_read_as_ascii() {
+        // Come i caratteri bitmap di TeX nei PDF di arXiv: nomi /a72 /a105 senza ToUnicode.
+        let glyph = "500 0 0 0 400 600 d1 0 0 400 600 re f";
+        let extra = [
+            b"<< /a72 5 0 R /a105 5 0 R /a111 5 0 R >>".to_vec(),
+            format!("<< /Length {} >>\nstream\n{glyph}\nendstream", glyph.len() + 1).into_bytes(),
+        ];
+        let widths = vec!["500"; 111 - 72 + 1].join(" ");
+        let fonts = format!(
+            "/F1 << /Type /Font /Subtype /Type3 /FontBBox [0 0 500 700] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs 4 0 R /Encoding << /Type /Encoding /Differences [72 /a72 105 /a105 111 /a111] >> /FirstChar 72 /LastChar 111 /Widths [{widths}] >>"
+        );
+        let pages = page_texts(&pdf("BT /F1 10 Tf 72 700 Td (Hi) Tj 15 0 Td (Hio) Tj ET", &fonts, &extra)).unwrap();
+        assert_eq!(pages, vec!["Hi Hio".to_string()]);
+    }
+
+    /// Parole a carattere singolo con lo spazio scritto, ma il vuoto tra le parole stretto come nel
+    /// testo giustificato di PDFMaker per Word.
+    fn tight_words(words: &[&str], x: f64, y: f64, size: f64, gap: f64) -> String {
+        let mut c = String::new();
+        let mut x = x;
+        for w in words {
+            for ch in w.chars() {
+                c.push_str(&format!("BT /F1 {size} Tf 1 0 0 1 {x:.2} {y} Tm ({ch}) Tj ET\n"));
+                x += 0.5 * size;
+            }
+            c.push_str(&format!("BT /F1 {size} Tf 1 0 0 1 {x:.2} {y} Tm ( ) Tj ET\n"));
+            x += gap * size;
+        }
+        c
+    }
+
+    #[test]
+    fn a_written_space_separates_words_even_when_the_gap_is_tight() {
+        let content = tight_words(&["Sempre", "a", "far", "data", "dalla", "data"], 72.0, 700.0, 12.0, 0.18);
+        let pages = page_texts(&pdf(&content, &font(), &[])).unwrap();
+        assert_eq!(pages, vec!["Sempre a far data dalla data".to_string()]);
+    }
+
+    #[test]
+    fn tight_justified_latex_lines_keep_their_word_gaps() {
+        // pdfTeX non scrive gli spazi e nelle righe giustificate strette li riduce a 0,17-0,19 em.
+        let content = tight_words(&["networks", "are", "easier", "to", "optimize,", "and", "can", "gain"], 72.0, 700.0, 10.0, 0.18).replace("( )", "()");
+        let pages = page_texts(&pdf(&content, &font(), &[])).unwrap();
+        assert_eq!(pages, vec!["networks are easier to optimize, and can gain".to_string()]);
+    }
+
+    #[test]
+    fn a_heading_over_two_sub_columns_stays_one_word() {
+        let y = |v: f64| 842.0 - v;
+        let mut c = String::from("0.5 w\n");
+        for v in [100.0, 140.0, 160.0, 180.0] {
+            c.push_str(&format!("72 {} m 372 {} l S\n", y(v), y(v)));
+        }
+        c.push_str(&format!("272 {} m 372 {} l S\n", y(120.0), y(120.0)));
+        for x in [72.0, 172.0, 272.0, 372.0] {
+            c.push_str(&format!("{x} {} m {x} {} l S\n", y(100.0), y(180.0)));
+        }
+        // La linea tra le due sottocolonne c'è solo sotto «Results».
+        c.push_str(&format!("322 {} m 322 {} l S\n", y(120.0), y(180.0)));
+        let text = |c: &mut String, x: f64, v: f64, t: &str| c.push_str(&format!("BT /F1 10 Tf 1 0 0 1 {x} {} Tm ({t}) Tj ET\n", y(v)));
+        text(&mut c, 80.0, 132.0, "Category");
+        text(&mut c, 180.0, 132.0, "Count");
+        text(&mut c, 300.0, 115.0, "Results");
+        text(&mut c, 280.0, 135.0, "Mean");
+        text(&mut c, 330.0, 135.0, "Max");
+        text(&mut c, 80.0, 155.0, "Alpha");
+        text(&mut c, 180.0, 155.0, "3");
+        text(&mut c, 280.0, 155.0, "1.5");
+        text(&mut c, 330.0, 155.0, "2");
+        text(&mut c, 80.0, 175.0, "Beta");
+        text(&mut c, 180.0, 175.0, "4");
+        text(&mut c, 280.0, 175.0, "2.5");
+        text(&mut c, 330.0, 175.0, "6");
+        let pages = page_texts(&pdf(&c, &font(), &[])).unwrap();
+        let lines: Vec<&str> = pages[0].lines().collect();
+        assert!(lines[0].contains("Results"), "{lines:?}");
+        assert!(lines[0].starts_with("Category\tCount\t"), "{lines:?}");
+        assert_eq!(&lines[1..], ["Alpha\t3\t1.5\t2", "Beta\t4\t2.5\t6"]);
+    }
+
+    #[test]
+    fn rotated_writing_in_the_margin_is_read_along_its_direction() {
+        let mut content = one_glyph_at_a_time(&[("Determinazione dirigenziale", 760.0)], 11.0);
+        content.push_str("BT /F1 8 Tf 0 1 -1 0 30 200 Tm (Copia conforme) Tj ET\n");
+        let pages = page_texts(&pdf(&content, &font(), &[])).unwrap();
+        assert_eq!(pages[0].lines().collect::<Vec<_>>(), ["Determinazione dirigenziale", "Copia conforme"]);
+    }
+
+    #[test]
+    fn a_page_without_text_is_empty_to_be_read_by_ocr() {
+        let pages = page_texts(&pdf("0 0 1 rg 100 100 200 200 re f", &font(), &[])).unwrap();
+        assert_eq!(pages, vec![String::new()]);
+    }
+
+    #[test]
+    fn a_broken_paragraph_comes_back_whole_on_one_line() {
+        let lines = [
+            ("Il dirigente, visto il regolamento comunale sui contratti pubblici e la", 760.0),
+            ("normativa vigente, dispone l'affidamento del servizio di manutenzione.", 747.0),
+            ("Seconda parte.", 720.0),
+        ];
+        let pages = page_texts(&pdf(&one_glyph_at_a_time(&lines, 9.0), &font(), &[])).unwrap();
+        let got: Vec<&str> = pages[0].lines().collect();
+        assert_eq!(got[0], "Il dirigente, visto il regolamento comunale sui contratti pubblici e la normativa vigente, dispone l'affidamento del servizio di manutenzione.", "{got:?}");
+        assert_eq!(got.last(), Some(&"Seconda parte."));
+    }
 }

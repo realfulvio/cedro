@@ -193,7 +193,8 @@ pub fn slices(kind: Kind, mode: Mode) -> &'static [Slice] {
 /// Testo di un PDF: quello incorporato, e l'OCR solo per le pagine che ne sono prive.
 /// Ritorna il testo, le pagine lette via OCR e quelle da leggere rimaste fuori dal limite.
 fn pdf_text_with_ocr(path: &Path, opts: &Options) -> Result<(String, usize, usize), String> {
-    let all: Vec<String> = crate::doctext::pdf_page_texts(path)?.iter().map(|p| crate::ocr::paragraphs_from_text(p)).collect();
+    // Le pagine arrivano già a paragrafi interi, uno per riga.
+    let all: Vec<String> = crate::doctext::pdf_page_texts(path)?;
     let selected = pages_of(&opts.pages, all.len());
     if selected.is_empty() {
         return Err("nessuna pagina in questo intervallo".into());
@@ -2067,7 +2068,7 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
         let out = reserve(&dir, &stem(path), "docx")?;
         let bytes = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
         let want = |i: usize| opts.pages.as_ref().is_none_or(|s| s.contains(i));
-        let read = crate::pdflayout::ReadOptions { tables: opts.tables, columns: opts.columns, merge: true };
+        let read = crate::pdflayout::ReadOptions { tables: opts.tables, columns: opts.columns, merge: true, text_only: false };
         let every = crate::pdflayout::read_pages(&bytes, &read, want).map_err(err)?;
         let selected = pages_of(&opts.pages, every.len());
         if selected.is_empty() {
@@ -2106,7 +2107,7 @@ fn perform_inner(path: &Path, action: &str, quality: u8, out_dir: Option<&Path>,
         let out = reserve(&dir, &stem(path), "xlsx")?;
         let bytes = crate::input_file::read(path).map_err(|e| err(e.to_string()))?;
         let want = |i: usize| opts.pages.as_ref().is_none_or(|s| s.contains(i));
-        let read = crate::pdflayout::ReadOptions { tables: true, columns: true, merge: opts.merge_tables };
+        let read = crate::pdflayout::ReadOptions { tables: true, columns: true, merge: opts.merge_tables, text_only: false };
         let every = crate::pdflayout::read_pages(&bytes, &read, want).map_err(err)?;
         let selected = pages_of(&opts.pages, every.len());
         if selected.is_empty() {
