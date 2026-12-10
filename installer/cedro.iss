@@ -12,7 +12,7 @@
   #define BuildDir "..\target\release"
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.72.1"
+  #define AppVersion "0.72.2"
 #endif
 
 [Setup]

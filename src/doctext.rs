@@ -364,8 +364,16 @@ pub fn pdf_text(path: &Path) -> Result<String, String> {
 }
 
 /// Il testo incorporato di ogni pagina, in ordine. Vuoto se la pagina non ne ha.
+/// Lo legge come «PDF in Word» (ToUnicode, PDF scritti un carattere alla volta, colonne, tabelle),
+/// un paragrafo per riga; solo se quella lettura non riesce, con la lettura semplice di lopdf.
 pub fn pdf_page_texts(path: &Path) -> Result<Vec<String>, String> {
-    let doc = lopdf::Document::load_mem(&crate::input_file::read(path).map_err(|e|e.to_string())?).map_err(|e| format!("PDF non letto: {e}"))?;
+    let bytes = crate::input_file::read(path).map_err(|e| e.to_string())?;
+    // Un PDF ostile non deve chiudere il programma: se la lettura completa cade, resta quella semplice.
+    let laid = std::panic::catch_unwind(|| crate::pdflayout::page_texts(&bytes)).ok().and_then(Result::ok);
+    if let Some(pages) = laid.filter(|p| !p.is_empty()) {
+        return Ok(pages);
+    }
+    let doc = lopdf::Document::load_mem(&bytes).map_err(|e| format!("PDF non letto: {e}"))?;
     // Da lopdf 0.46 un PDF con la password di apertura, letto senza, non ha pagine: lo si dice chiaro.
     if doc.is_encrypted() && doc.get_pages().is_empty() {
         return Err("il PDF è protetto da una password di apertura".into());
@@ -375,7 +383,8 @@ pub fn pdf_page_texts(path: &Path) -> Result<Vec<String>, String> {
     Ok(pages
         .into_iter()
         // Si tengono i pezzi leggibili: un solo font non decodificabile non deve far perdere la pagina.
-        .map(|page| doc.extract_text_chunks(&[page]).into_iter().filter_map(Result::ok).collect::<String>().trim().to_string())
+        // Le righe spezzate tornano paragrafi, come nella lettura completa.
+        .map(|page| crate::ocr::paragraphs_from_text(doc.extract_text_chunks(&[page]).into_iter().filter_map(Result::ok).collect::<String>().trim()))
         .collect())
 }
 

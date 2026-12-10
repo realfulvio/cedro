@@ -11,11 +11,7 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-Versione di manutenzione: i componenti interni di Cedro sono aggiornati alle ultime versioni, con le loro correzioni di sicurezza e di stabilità. Il modo di usare Cedro non cambia.
+Versione di correzioni: il testo dei PDF esce giusto.
 
-- **PDF in testo** (Converti › Testo): il testo cinese, giapponese e coreano esce tutto (prima a volte solo la prima riga), e alcuni PDF che uscivano con simboli strani ora escono giusti.
-- **PDF**: aggiornati sia il motore che disegna le pagine sia la libreria che le modifica e le salva. Recuperano di più dai PDF rovinati (per esempio i campi di un modulo danneggiato). Pagine, Word, Excel e PDF modificati escono uguali a prima.
-- **SVG e foto HEIC più veloci**: un SVG senza testo si converte in circa un settimo del tempo, una foto HEIC grande in PNG in meno della metà.
-- **SVG rovinati**: un SVG con misure assurde ora dice «misure non valide» invece di un errore interno, e da riga di comando non si chiude più.
-- **Excel** esportati e documenti **Word .doc** vecchi: librerie aggiornate.
-- **Sicurezza**: chiusi tre avvisi sui file JSON costruiti apposta e uno sugli indirizzi web. Tolta una libreria delle date che non è più mantenuta.
+- **PDF in testo** (Converti › Testo): ora Cedro legge il PDF come fa per «PDF in Word». I PDF salvati da Word che uscivano a pezzi, una o due lettere per riga, danno parole e paragrafi interi. I caratteri dei font incorporati e le legature come «fi» escono giusti invece che come simboli strani. Le righe di un paragrafo tornano un paragrafo solo, le tabelle escono una riga per riga con le celle separate da tabulazioni, le colonne una dopo l'altra. Restano il testo invisibile dei PDF scansionati ricercabili e le scritte ruotate a margine.
+- **PDF in Word ed Excel**: le parole non si attaccano più nel testo giustificato stretto (PDF fatti da Word con Acrobat, articoli scritti in LaTeX). Le intestazioni di tabella con celle unite non spezzano più le parole. Il testo in grassetto degli articoli LaTeX, scritto con caratteri a puntini, non sparisce più.
