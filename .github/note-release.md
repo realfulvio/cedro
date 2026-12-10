@@ -11,10 +11,10 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-Versione di manutenzione: i componenti interni di Cedro sono aggiornati alle ultime versioni, con le correzioni di sicurezza e di stabilità che portano. Niente cambia nel modo di usare Cedro.
+Versione di manutenzione: i componenti interni di Cedro sono aggiornati alle ultime versioni, con le loro correzioni di sicurezza e di stabilità. Il modo di usare Cedro non cambia.
 
-- **PDF**: il motore che disegna le pagine è nuovo (più veloce e più preciso), legge meglio i PDF cifrati o rovinati e i caratteri cinesi, giapponesi e coreani. Anche la libreria che modifica e salva i PDF è nuova: legge meglio il testo dei PDF con caratteri particolari e i segnalibri rovinati.
-- **Immagini SVG**: i filtri (sfocature, ombre) si disegnano più in fretta.
-- **Foto HEIC** dell'iPhone, **Excel** esportati e documenti **Word .doc** vecchi: librerie aggiornate.
-- **Sicurezza**: chiusi tre avvisi su file JSON costruiti apposta e uno sugli indirizzi web; tolta una libreria delle date non più mantenuta.
-- La trascrizione usa la stessa versione del motore di calcolo dell'OCR.
+- **PDF in testo** (Converti › Testo): su alcuni PDF il testo usciva a pezzi o con simboli strani, ora esce giusto. Succedeva per esempio con le pubblicazioni del fisco americano, con le lettere accentate e con le legature come «fi».
+- **PDF**: aggiornati sia il motore che disegna le pagine sia la libreria che le modifica e le salva. Leggono meglio i PDF cifrati, quelli rovinati e i caratteri cinesi, giapponesi e coreani. Le pagine e i file Word che escono sono uguali a prima.
+- **SVG rovinati**: un SVG con misure assurde non fa più chiudere Cedro, mostra un errore.
+- **Foto HEIC** dell'iPhone, **Excel** esportati e documenti **Word .doc** vecchi: librerie aggiornate. Alcuni .doc rovinati che prima non si aprivano ora si convertono.
+- **Sicurezza**: chiusi tre avvisi sui file JSON costruiti apposta e uno sugli indirizzi web. Tolta una libreria delle date che non è più mantenuta.
