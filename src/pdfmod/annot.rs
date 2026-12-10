@@ -12,7 +12,7 @@ use super::{Color, MarkKind, Rect, ShapeKind};
 use crate::pdfedit::num;
 
 pub(crate) fn rgb(c: Color) -> Object {
-    Object::Array(c.iter().map(|v| Object::Real(*v as f32 / 255.0)).collect())
+    Object::Array(c.iter().map(|v| Object::from(*v as f32 / 255.0)).collect())
 }
 
 pub(crate) fn fill_op(c: Color) -> String {
@@ -36,14 +36,14 @@ pub(crate) fn text_obj(s: &str) -> Object {
 }
 
 fn rect_obj(r: [f32; 4]) -> Object {
-    Object::Array(r.iter().map(|v| Object::Real(*v)).collect())
+    Object::Array(r.iter().map(|v| Object::from(*v)).collect())
 }
 
 /// Un oggetto «Form» (un disegno riusabile) con il suo riquadro e le sue risorse.
 pub(crate) fn form_xobject(doc: &mut Document, bbox: [f32; 4], matrix: Option<[f32; 6]>, content: String, res: Dictionary) -> ObjectId {
     let mut d = lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => rect_obj(bbox), "Resources" => Object::Dictionary(res) };
     if let Some(m) = matrix {
-        d.set("Matrix", Object::Array(m.iter().map(|v| Object::Real(*v)).collect()));
+        d.set("Matrix", Object::Array(m.iter().map(|v| Object::from(*v)).collect()));
     }
     let mut s = Stream::new(d, content.into_bytes());
     let _ = s.compress();
@@ -148,8 +148,8 @@ pub fn mark(doc: &mut Document, page: ObjectId, geom: &Geom, kind: MarkKind, rec
     for r in rects {
         let (tl, tr, bl, br) = (geom.to_file(r.x, r.y), geom.to_file(r.right(), r.y), geom.to_file(r.x, r.bottom()), geom.to_file(r.right(), r.bottom()));
         for p in [tl, tr, bl, br] {
-            quad.push(Object::Real(p.0));
-            quad.push(Object::Real(p.1));
+            quad.push(Object::from(p.0));
+            quad.push(Object::from(p.1));
             x0 = x0.min(p.0);
             y0 = y0.min(p.1);
             x1 = x1.max(p.0);
@@ -241,8 +241,8 @@ pub fn pen(doc: &mut Document, page: ObjectId, geom: &Geom, points: &[(f32, f32)
     let mut ink = Vec::new();
     for p in points {
         let f = geom.to_file(p.0, p.1);
-        ink.push(Object::Real(f.0));
-        ink.push(Object::Real(f.1));
+        ink.push(Object::from(f.0));
+        ink.push(Object::from(f.1));
     }
     let mut d = base_dict("Ink", file, color);
     d.set("InkList", Object::Array(vec![Object::Array(ink)]));
@@ -313,7 +313,7 @@ pub fn shape(doc: &mut Document, page: ObjectId, geom: &Geom, kind: ShapeKind, a
                 d.set("IC", rgb(f));
             }
             let infl = w + head;
-            d.set("RD", Object::Array(vec![Object::Real(infl); 4]));
+            d.set("RD", Object::Array(vec![Object::from(infl); 4]));
             d.set("AP", ap_dict(ap));
         }
         ShapeKind::Line | ShapeKind::Arrow => {
@@ -334,7 +334,7 @@ pub fn shape(doc: &mut Document, page: ObjectId, geom: &Geom, kind: ShapeKind, a
             let (ap, file) = view_ap(doc, geom, view, c, Dictionary::new());
             d = base_dict("Line", file, color);
             let (fa, fb) = (geom.to_file(a.0, a.1), geom.to_file(b.0, b.1));
-            d.set("L", Object::Array(vec![Object::Real(fa.0), Object::Real(fa.1), Object::Real(fb.0), Object::Real(fb.1)]));
+            d.set("L", Object::Array(vec![Object::from(fa.0), Object::from(fa.1), Object::from(fb.0), Object::from(fb.1)]));
             d.set("BS", Object::Dictionary(lopdf::dictionary! { "W" => w }));
             if kind == ShapeKind::Arrow {
                 d.set("LE", Object::Array(vec![Object::Name(b"None".to_vec()), Object::Name(b"OpenArrow".to_vec())]));

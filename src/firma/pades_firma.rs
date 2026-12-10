@@ -208,7 +208,7 @@ fn ser(out: &mut Vec<u8>, o: &Object) {
         Object::Null => out.extend(b"null"),
         Object::Boolean(b) => out.extend(if *b { &b"true"[..] } else { &b"false"[..] }),
         Object::Integer(i) => out.extend(i.to_string().as_bytes()),
-        Object::Real(f) => out.extend(real(*f).as_bytes()),
+        Object::Real(f) => out.extend(real(*f as f32).as_bytes()),
         Object::Name(n) => name_bytes(out, n),
         Object::String(s, _) => hex(out, s),
         Object::Array(a) => {
@@ -460,7 +460,7 @@ pub fn sign(data: &[u8], key: &dyn Key, place: &Place, look: &Look) -> R<Vec<u8>
             }
             d.set("T", text_string(&format!("Firma{n}")));
             d.set("V", Object::Reference(sig_id));
-            d.set("Rect", Object::Array(rect.iter().map(|v| Object::Real(*v)).collect()));
+            d.set("Rect", Object::Array(rect.iter().map(|v| Object::from(*v)).collect()));
             d.set("P", Object::Reference(page_id));
             d
         }

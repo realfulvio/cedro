@@ -1229,7 +1229,7 @@ fn decode_jp2k(compression: u16, raw: &[u8]) -> Result<(Vec<u8>, usize, usize), 
         .decode(&mut ctx)
         .map_err(|e| format!("JPEG 2000: {e:?}"))?;
     let comps = decoded.components().len();
-    let mut px = decoded.data_u8();
+    let mut px = decoded.data_u8().map_err(|e| format!("JPEG 2000: {e:?}"))?;
     match comps {
         1 => px = px.iter().flat_map(|&g| [g, g, g]).collect(),
         3 => {

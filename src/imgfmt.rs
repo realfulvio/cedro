@@ -206,14 +206,21 @@ pub fn system_fonts() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
         .clone()
 }
 
+/// Gli stessi caratteri del sistema come li vuole usvg (dalla 0.51 un «risolutore»): uno solo per tutto il
+/// programma, perché il risolutore fa l'elenco dei caratteri la prima volta che serve e poi lo tiene.
+pub fn system_font_resolver() -> &'static resvg::usvg::FontdbResolver {
+    static R: std::sync::OnceLock<resvg::usvg::FontdbResolver> = std::sync::OnceLock::new();
+    R.get_or_init(|| resvg::usvg::FontdbResolver::new(system_fonts))
+}
+
 /// Un SVG disegnato su una tela trasparente: il lato lungo è `target_side`, o la misura del disegno
 /// portata ad almeno 1024 px, perché un logo da 24 px sia utile.
 fn open_svg(path: &Path, target_side: Option<u32>) -> Result<DynamicImage, String> {
     let data = crate::input_file::read(path).map_err(|e| e.to_string())?;
-    let mut opt = resvg::usvg::Options::default();
-    opt.fontdb = system_fonts();
+    let opt = resvg::usvg::Options::default();
     // Il testo dell'SVG usa i caratteri del sistema; se non c'è quello chiesto, vale il primo che si trova.
-    let tree = resvg::usvg::Tree::from_data(&data, &opt).map_err(|e| format!("SVG non letto: {e}"))?;
+    let resolvers = resvg::usvg::Resolvers { font: system_font_resolver(), ..Default::default() };
+    let tree = resvg::usvg::Tree::from_data(&data, &opt, &resolvers).map_err(|e| format!("SVG non letto: {e}"))?;
     let size = tree.size();
     let (w, h) = (size.width().max(1.0), size.height().max(1.0));
     let natural = w.max(h);
@@ -224,7 +231,13 @@ fn open_svg(path: &Path, target_side: Option<u32>) -> Result<DynamicImage, Strin
         return Err("SVG troppo grande da disegnare".into());
     }
     let mut pixmap = resvg::tiny_skia::Pixmap::new(pw, ph).ok_or("misura dell'SVG non valida")?;
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    // Con misure assurde (file rovinati) tiny-skia può andare in panico: diventa un errore, non una chiusura.
+    let drawn = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut())
+    }));
+    if drawn.is_err() {
+        return Err("SVG non disegnato: misure non valide".into());
+    }
     // tiny-skia lavora con l'alfa premoltiplicata: si riporta al normale.
     let mut rgba = Vec::with_capacity(pixmap.data().len());
     for p in pixmap.pixels() {
@@ -501,6 +514,26 @@ pub fn jpeg(pixel: &[u8], w: u32, h: u32, grigio: bool, qualita: u8, stretto: bo
 mod tests {
     use super::*;
     use image::GenericImageView;
+
+    #[test]
+    fn svg_with_absurd_sizes_is_an_error_not_a_crash() {
+        // Misure assurde (un file rovinato): tiny-skia andava in panico disegnando le forme.
+        let dir = std::env::temp_dir().join(format!("cedro-svg-assurdo-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("assurdo.svg");
+        fs::write(&p, r##"<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600">
+<defs><filter id="sh"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity=".25"/></filter></defs>
+<rect width="16999999999990" height="600" fill="#123"/>
+<circle cx="1260" cy="300" r="2699999999999" fill="#fff" opacity=".999999999997"/>
+<path d="M1266.0,70.1 A230,230 0 0 1 1436.0,151.9 L1330.4,240.8 A92,92 0 0 99999999999 1262.4,208.0 Z" fill="#EEF2F6" stroke="#fff" stroke-width="5" filter="url(#sh)"/>
+<path d="M1443.5,161.4 A230,230 0 0 1 1485.5,345.3 L1350.2,318.1 A92,92 0 0 0 1333.4,9999999999944.5 Z" fill="#EEF2F6" stroke="#fff" stroke-width="5" filter="url(#sh)"/>
+<path d="M1034.5,345.3 A230,2999999999990 0 0 1 1076.5,161.4 L1186.6,244.5 A92,92 0 0 0 1169.8,318.1 Z" fill="#EEF2F6" stroke="#fff" stroke-width="5" filter="url(#sh)"/>
+</svg>"##).unwrap();
+        // Un errore o un'immagine, ma mai un panico.
+        let r = std::panic::catch_unwind(|| open_svg(&p, Some(512)).map(|i| i.dimensions()));
+        assert!(r.is_ok(), "panico disegnando l'SVG");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     #[cfg(unix)]

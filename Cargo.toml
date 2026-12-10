@@ -1,6 +1,6 @@
 [package]
 name = "cedro"
-version = "0.72.0"
+version = "0.72.1"
 edition = "2021"
 license = "MIT"
 description = "Converti e modifica file in locale, con una ruota al cursore. Windows e Linux."
@@ -12,16 +12,16 @@ android-worker = ["dep:serde"]
 [dependencies]
 # Le codifiche a 8 bit e a due byte dei vecchi formati (RTF, DOC).
 encoding_rs = "0.8"
-cfb = "0.16"
+cfb = "0.17"
 hound = "3.5"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "bmp", "webp", "tiff", "ico", "tga", "qoi", "pnm", "hdr", "exr", "dds"] }
-hayro = "0.9"
+hayro = "0.10"
 jpeg-decoder = { version = "0.3", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-lopdf = "0.47"
-rust_xlsxwriter = { version = "0.102", default-features = false, features = ["constant_memory"] }
+lopdf = { version = "0.48", default-features = false, features = ["rayon"] }
+rust_xlsxwriter = { version = "0.105", default-features = false, features = ["constant_memory"] }
 mp4 = "0.14"
-skrifa = "0.49"
+skrifa = "0.50"
 # I PDF da Word ed Excel incorporano solo i caratteri usati dei font del sistema (Calibri, Arial…): file piccoli.
 subsetter = { version = "0.2", default-features = false }
 mp3lame-encoder = "0.3"
@@ -43,25 +43,25 @@ ureq = "2"
 # I modelli delle voci (chi parla) arrivano in un .tar.bz2: bzip2 in Rust (libbz2-rs-sys), niente C.
 bzip2 = "0.6"
 # Formati di foto in più, tutti in Rust: SVG (resvg), AVIF (ravif per scrivere, avif-decode/rav1d per leggere), JPEG XL (jxl-oxide per leggere, zune-jpegxl per scrivere); FLAC in scrittura (flacenc).
-resvg = { version = "0.49", default-features = false, features = ["text", "system-fonts", "raster-images"] }
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "raster-images"] }
 ravif = { version = "0.13", default-features = false }
 avif-decode = { version = "3", default-features = false }
 jxl-oxide = { version = "0.12", default-features = false }
 zune-jpegxl = { version = "0.5", default-features = false, features = ["std"] }
 zune-core = { version = "0.5", default-features = false }
 # Foto HEIC/HEIF (iPhone): heifer, decodificatore HEVC in Rust senza unsafe; i colori Display P3 passano a sRGB.
-heifer = { version = "0.5", default-features = false }
+heifer = { version = "1.3", default-features = false, features = ["heic"] }
 # Vetrini digitali (.svs): pagine TIFF/BigTIFF a tessere JPEG (zune-jpeg) e JPEG 2000 (hayro-jpeg2000), già dentro Cedro per image e hayro.
 tiff = "0.11"
 zune-jpeg = "0.5"
-hayro-jpeg2000 = { version = "0.5", default-features = false, features = ["simd"] }
+hayro-jpeg2000 = { version = "0.6", default-features = false, features = ["simd"] }
 # Zeiss CZI (microscopia): tessere zstd (ruzstd), JPEG XR (openreadout-jpegxr, decoder di jxrlib in Rust senza unsafe, versione fissata) e LZW (weezl, già dentro per tiff).
 ruzstd = "0.9"
 openreadout-jpegxr = "=0.4.0"
-weezl = "0.1"
+weezl = "0.2"
 flacenc = { version = "0.5", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate"] }
-tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 # Ridimensionare le foto: pic-scale (SIMD e più thread), già dentro Cedro con hayro: 10-20 volte più veloce di `image`.
 pic-scale = { version = "0.7.12", default-features = false, features = ["sse", "avx", "neon", "threading"] }
 # I JPEG in uscita: jpeg-encoder con AVX2, circa il doppio più veloce, stessa qualità e stesso 4:4:4 di prima.
@@ -80,7 +80,7 @@ roxmltree = "0.21"
 # I flussi HLS cifrati (AES-128) di «Video dal web»: stessi crate che lopdf usa già per i PDF protetti.
 aes = "0.9"
 cbc = "0.2"
-base64 = "0.22"
+base64 = "0.23"
 
 # Opus (audio dei WebM, vocali di WhatsApp e Telegram): libopus compilata dentro il programma.
 [target.'cfg(any(windows, target_os = "linux", target_os = "android"))'.dependencies]

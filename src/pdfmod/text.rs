@@ -904,7 +904,7 @@ fn rebuild_tj(items: &[Object], remove: &std::collections::HashSet<(Cont, usize,
     let push_shift = |out: &mut Vec<Object>, shift: &mut f32| {
         if *shift != 0.0 {
             // in un TJ un numero positivo sposta a sinistra: tolto un carattere largo w, si torna avanti di w
-            out.push(Object::Real(-*shift));
+            out.push(Object::from(-*shift));
             *shift = 0.0;
         }
     };

@@ -204,7 +204,7 @@ fn blank_page(doc: &mut Document, w: f32, h: f32) -> ObjectId {
     let content = doc.add_object(Stream::new(Dictionary::new(), Vec::new()));
     let mut d = Dictionary::new();
     d.set("Type", Object::Name(b"Page".to_vec()));
-    d.set("MediaBox", Object::Array(vec![0.into(), 0.into(), Object::Real(w), Object::Real(h)]));
+    d.set("MediaBox", Object::Array(vec![0.into(), 0.into(), Object::from(w), Object::from(h)]));
     d.set("Resources", Object::Dictionary(Dictionary::new()));
     d.set("Contents", Object::Reference(content));
     doc.add_object(Object::Dictionary(d))
@@ -261,7 +261,7 @@ pub fn finish(doc: &mut Document, plan: &[PageRef]) -> Result<(), String> {
         if let Some(c) = r.crop {
             let g = Geom::of(doc, *id);
             let b = g.rect_to_file(&c);
-            doc.get_dictionary_mut(*id).map_err(|e| e.to_string())?.set("CropBox", Object::Array(b.iter().map(|v| Object::Real(*v)).collect()));
+            doc.get_dictionary_mut(*id).map_err(|e| e.to_string())?.set("CropBox", Object::Array(b.iter().map(|v| Object::from(*v)).collect()));
         }
     }
     Ok(())

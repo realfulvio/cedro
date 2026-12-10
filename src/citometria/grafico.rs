@@ -147,17 +147,17 @@ pub fn pixmap_da_svg(svg: &str, scala: f32) -> Result<resvg::tiny_skia::Pixmap, 
 /// L'SVG letto, con Figtree.
 fn albero(svg: &str) -> Result<resvg::usvg::Tree, String> {
     use resvg::usvg;
-    static DB: std::sync::OnceLock<std::sync::Arc<usvg::fontdb::Database>> = std::sync::OnceLock::new();
-    let db = DB
-        .get_or_init(|| {
+    static R: std::sync::OnceLock<usvg::FontdbResolver> = std::sync::OnceLock::new();
+    let font = R.get_or_init(|| {
+        usvg::FontdbResolver::new(|| {
             let mut db = usvg::fontdb::Database::new();
             db.load_font_data(include_bytes!("../../assets/fonts/Figtree-Regular.ttf").to_vec());
             db.load_font_data(include_bytes!("../../assets/fonts/Figtree-Bold.ttf").to_vec());
-            std::sync::Arc::new(db)
+            db
         })
-        .clone();
-    let opt = usvg::Options { fontdb: db, ..Default::default() };
-    usvg::Tree::from_str(svg, &opt).map_err(|e| e.to_string())
+    });
+    let resolvers = usvg::Resolvers { font, ..Default::default() };
+    usvg::Tree::from_str(svg, &usvg::Options::default(), &resolvers).map_err(|e| e.to_string())
 }
 
 /// Le scritte dell'SVG, con il riquadro che occupano nell'immagine fatta da `pixmap_da_svg` con la stessa

@@ -11,10 +11,11 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-**La Guida è rifatta da zero.** Non è più una finestra a parte con pochi argomenti che girano da soli: è una pagina dentro Cedro, come le Impostazioni, con un capitolo per ogni funzione.
+Versione di manutenzione: i componenti interni di Cedro sono aggiornati alle ultime versioni, con le loro correzioni di sicurezza e di stabilità. Il modo di usare Cedro non cambia.
 
-- **23 capitoli** in quattro gruppi: Per cominciare, Cedro, Cedro 4 Labs e Il resto. In Cedro 4 Labs i capitoli del laboratorio vengono per primi.
-- **Ogni capitolo** ha un pulsante «Apri…» che porta all'attività (o alla sezione giusta delle Impostazioni), un esempio animato, i passi numerati, i consigli, i tasti, i formati e le domande frequenti.
-- **Ricerca** in alto: scrivi «oscura», «fcs» o «sottotitoli» e restano solo i capitoli che c'entrano, con le parole evidenziate.
-- **F1 da ovunque** apre e chiude la Guida. Si apre anche dalla barra, dal menu dell'icona vicino all'orologio e con `cedro guida`.
-- In tutte e sei le lingue di Cedro.
+- **PDF in testo** (Converti › Testo): il testo cinese, giapponese e coreano esce tutto (prima a volte solo la prima riga), e alcuni PDF che uscivano con simboli strani ora escono giusti.
+- **PDF**: aggiornati sia il motore che disegna le pagine sia la libreria che le modifica e le salva. Recuperano di più dai PDF rovinati (per esempio i campi di un modulo danneggiato). Pagine, Word, Excel e PDF modificati escono uguali a prima.
+- **SVG e foto HEIC più veloci**: un SVG senza testo si converte in circa un settimo del tempo, una foto HEIC grande in PNG in meno della metà.
+- **SVG rovinati**: un SVG con misure assurde ora dice «misure non valide» invece di un errore interno, e da riga di comando non si chiude più.
+- **Excel** esportati e documenti **Word .doc** vecchi: librerie aggiornate.
+- **Sicurezza**: chiusi tre avvisi sui file JSON costruiti apposta e uno sugli indirizzi web. Tolta una libreria delle date che non è più mantenuta.
