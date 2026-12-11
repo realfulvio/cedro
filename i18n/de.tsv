@@ -4506,7 +4506,7 @@ L'installatore non ha ancora la firma digitale: «Ulteriori informazioni», poi 
 Cedro 4 Labs è un altro programma?	Ist Cedro 4 Labs ein anderes Programm?
 No, è lo stesso Cedro con un aspetto per i laboratori. Si cambia in Impostazioni › Aspetto, e si torna indietro in un clic.	Nein, es ist dasselbe Cedro mit einem Aussehen für Labore. Umschalten unter Einstellungen › Aussehen, zurück mit einem Klick.
 Qualcosa non va	Etwas stimmt nicht
-«Segnala un problema» in fondo alla Guida apre la pagina per scriverci; in Impostazioni › Sistema «Copia informazioni» prepara i dati del PC da incollare nella segnalazione.	«Problem melden» unten in der Anleitung öffnet die Seite, um uns zu schreiben; unter Einstellungen › System bereitet «Informationen kopieren» die PC-Daten zum Einfügen in die Meldung vor.
+Il fumetto corallo «Segnala un problema» (accanto a Guida e Impostazioni, e in fondo alla Guida) apre una finestrella: scrivi due righe e parte da sola, con la foto della finestra, il registro e i dati del PC se li lasci accesi. Senza rete aspetta e parte appena torna.	Die korallenrote Sprechblase «Problem melden» (neben Hilfe und Einstellungen und unten in der Hilfe) öffnet ein kleines Fenster: ein paar Zeilen schreiben und die Meldung geht raus, mit Bild des Fensters, Protokoll und PC-Daten, wenn du sie eingeschaltet lässt. Ohne Netz wartet sie und geht raus, sobald es wieder da ist.
 Domande	Fragen
 Quello che chiedono tutti.	Was alle fragen.
 Scegli Cedro 4 Labs	Cedro 4 Labs wählen
@@ -4574,3 +4574,54 @@ Questa immagine può avere nome o data scritti dentro i pixel (ecografie, radiog
 ~miniatura dell'immagine	Vorschaubild
 ~sovrapposizioni (overlay) con possibili scritte	Überlagerungen (Overlay) mit möglichem Text
 immagine di {#}×{#} invece di {#}×{#}	Bild mit {}×{} statt {}×{}
+Segnala un problema · 1 aspetta la rete	Problem melden · 1 wartet auf das Netz
+Segnala un problema · {#} aspettano la rete	Problem melden · {} warten auf das Netz
+Cedro ha già preparato quel che serve: aggiungi due righe se vuoi.	Cedro hat schon alles Nötige vorbereitet: schreib ein paar Zeilen dazu, wenn du willst.
+Arriva diretta a chi fa Cedro. Bastano due righe.	Geht direkt an die Leute, die Cedro machen. Ein paar Zeilen genügen.
+Un'idea	Eine Idee
+Una domanda	Eine Frage
+Chiusura improvvisa	Plötzlich beendet
+Oggetto	Betreff
+In breve: cosa non va	Kurz: was nicht stimmt
+Cosa è successo	Was ist passiert
+cosa facevi, cosa ti aspettavi, cosa è uscito invece	was du gemacht hast, was du erwartet hast, was stattdessen kam
+Scrivi qui. Va bene anche in due parole.	Schreib hier. Ein paar Worte reichen auch.
+Cosa allego	Was ich anhänge
+niente, solo il testo	nichts, nur der Text
+1 cosa · {}	1 Anhang · {}
+{#} cose · {}	{} Anhänge · {}
+La tua email	Deine E-Mail
+solo se vuoi una risposta; Cedro se la ricorda	nur wenn du eine Antwort willst; Cedro merkt sie sich
+Parte solo quello che è acceso qui sopra.	Nur was oben eingeschaltet ist, wird gesendet.
+I tuoi file non partono mai.	Deine Dateien werden nie gesendet.
+Mando…	Wird gesendet…
+Manda la segnalazione	Meldung senden
+Foto della finestra di Cedro	Bild des Cedro-Fensters
+Non c'è: la finestra di allora non si vede più.	Nicht vorhanden: das Fenster von damals ist nicht mehr zu sehen.
+Solo la finestra di Cedro, non lo schermo intero. Puoi coprire i dati dei pazienti.	Nur das Cedro-Fenster, nicht der ganze Bildschirm. Patientendaten kannst du abdecken.
+Registro di Cedro	Cedro-Protokoll
+Le ultime {#} righe di log.txt: cosa ha fatto Cedro e gli errori.	Die letzten {} Zeilen von log.txt: was Cedro getan hat und die Fehler.
+Dati del PC	PC-Daten
+Guarda	Ansehen
+Copri una parte	Einen Teil abdecken
+Guarda cosa parte	Ansehen, was gesendet wird
+Trascina sopra i nomi e i dati dei pazienti per coprirli. Un clic su una parte coperta la scopre.	Zieh über Namen und Daten der Patienten, um sie abzudecken. Ein Klick auf einen abgedeckten Teil deckt ihn wieder auf.
+È proprio quello che parte: le righe in rosso sono gli errori.	Genau das wird gesendet: die roten Zeilen sind die Fehler.
+È proprio quello che parte con la segnalazione.	Genau das wird mit der Meldung gesendet.
+Togli le coperture	Abdeckungen entfernen
+Mandata, grazie	Gesendet, danke
+È arrivata a chi fa Cedro. Se hai lasciato l'email ti rispondono lì. Se ne riparli, cita questo codice:	Sie ist bei den Leuten angekommen, die Cedro machen. Wenn du deine E-Mail angegeben hast, antworten sie dort. Wenn du darauf zurückkommst, nenne diesen Code:
+Sei senza rete	Du bist offline
+La segnalazione resta in coda e parte da sola appena torna la rete, anche se chiudi Cedro. Il suo codice:	Die Meldung bleibt in der Warteschlange und geht von selbst raus, sobald das Netz wieder da ist, auch wenn du Cedro schließt. Ihr Code:
+Non è partita	Nicht gesendet
+Il servizio ha risposto: {}	Der Dienst hat geantwortet: {}
+Torna alla segnalazione	Zurück zur Meldung
+L'ultima volta Cedro si è chiuso di colpo	Beim letzten Mal wurde Cedro plötzlich beendet
+Era il {#}/{#} alle {#}:{#}. La segnalazione è già pronta con il punto dell'errore: ti basta mandarla, se vuoi aggiungi due righe.	Das war am {1}.{2}. um {3}:{4}. Die Meldung ist schon fertig, mit der Stelle des Fehlers: einfach senden, wenn du willst, schreib ein paar Zeilen dazu.
+No, grazie	Nein, danke
+Guarda e manda	Ansehen und senden
+Cedro si è chiuso da solo il {#}/{#} alle {#}:{#}.	Cedro wurde am {1}.{2}. um {3}:{4} von selbst beendet.
+Tema: {}	Design: {}
+semplificata	vereinfacht
+Lingua: {}	Sprache: {}
+Versione portable	Portable Version

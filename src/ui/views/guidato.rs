@@ -33,7 +33,10 @@ fn chrome(f: &mut Frame, app: &App) {
     f.icon(ic::HELP, hx, 10.0, 28.0, pal.text);
     f.hit((hx - 8.0, 4.0, 44.0, 40.0), Act::OpenGuide);
     // Annulla e Ripeti, prima della guida: per quel che si vede (come Ctrl+Z e Ctrl+Y).
-    super::undo_arrows(f, app, hx - 14.0, 24.0, pal.text, pal.alt);
+    // «Segnala un problema»: la piastrella corallo accanto a Guida e Impostazioni.
+    let sx = hx - 30.0;
+    crate::ui::segnala::icon_button(f, sx, 24.0);
+    super::undo_arrows(f, app, sx - 32.0, 24.0, pal.text, pal.alt);
 }
 
 fn stepper(f: &mut Frame, y: f32, step: u8, reach: u8) {

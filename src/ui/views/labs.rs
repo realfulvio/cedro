@@ -236,7 +236,7 @@ fn rail(f: &mut Frame, app: &App) {
     }
     // Le voci si stringono un poco se la finestra è bassa: tutte restano visibili, sopra i pulsanti in fondo.
     let voci = (1 + Lab::LAB.len() + Lab::STANDARD.len()) as f32;
-    let room = f.h - PAD - STATUS - 132.0 - (TOP + 4.0) - 2.0 * 38.0 - 6.0;
+    let room = f.h - PAD - STATUS - 180.0 - (TOP + 4.0) - 2.0 * 38.0 - 6.0;
     let step = (room / voci).clamp(44.0, 54.0).floor();
     let mut y = TOP + 4.0;
     rail_item(f, y, step, Lab::Home, Lab::Home.name(), app.lab == Lab::Home, Act::Lab(Lab::Home));
@@ -260,6 +260,8 @@ fn rail(f: &mut Frame, app: &App) {
     }
     let small = rail_icons(f);
     let (toggle_label, toggle_icon) = if f.ui.lab_pin { ("Solo icone", ICON_SOLO_ICONE) } else { ("Tieni aperta", ICON_FISSA) };
+    // «Segnala un problema» sopra le voci di fondo (ridotta: la piastrella, il nome col mouse).
+    crate::ui::segnala::rail_item(f, (12.0, f.h - PAD - STATUS - 180.0, rw - 24.0, 44.0), small, LABS_INK, WHITE, 16.0);
     let items = [(toggle_label, toggle_icon, Act::LabRailPin), ("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)];
     for (k, (label, icon, act)) in items.into_iter().enumerate() {
         let r = (12.0, f.h - PAD - STATUS - 132.0 + k as f32 * 44.0, rw - 24.0, 40.0);

@@ -51,7 +51,9 @@ fn nav(f: &mut Frame, app: &App) {
         item(f, y, a.icon(), a.name(), app.activity == *a, Act::Activity(*a), tint);
     }
     let bottom = f.h - 1024.0;
-    f.hline(28.0, 835.0 + bottom, 214.0);
+    f.hline(28.0, 778.0 + bottom, 214.0);
+    // «Segnala un problema»: la piastrella corallo sopra Guida e Impostazioni.
+    crate::ui::segnala::rail_item(f, (12.0, 794.0 + bottom, 242.0, 54.0), false, pal.text, pal.text, 19.0);
     item(f, 862.0 + bottom, ic::HELP, "Guida", false, Act::OpenGuide, None);
     item(f, 930.0 + bottom, ic::SETTINGS, "Impostazioni", false, Act::OpenSettings, None);
 }

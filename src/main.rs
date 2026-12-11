@@ -38,6 +38,8 @@ fn main() {
     let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
     // La lingua si sceglie subito: anche le finestre che partono da sole (guida, vista) la usano.
     let _ = cedro::read_settings();
+    // Registro con l'avvio, cattura delle chiusure improvvise, coda delle segnalazioni senza rete.
+    cedro::segnala::installa();
     #[cfg(windows)]
     {
         if args.first().is_some_and(|a| a == "conversioni") {

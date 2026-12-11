@@ -58,6 +58,7 @@ pub mod settings;
 pub mod tema;
 pub mod ui;
 pub mod sysinfo;
+pub mod segnala;
 pub mod mrxs;
 pub mod ndpi;
 pub mod ndpi_scrivi;

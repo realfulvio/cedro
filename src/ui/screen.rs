@@ -129,6 +129,10 @@ impl Screen {
         if s.simple {
             app.action = app.default_action(true);
         }
+        // L'ultima volta Cedro si è chiuso di colpo: la finestra principale chiede se mandare la segnalazione.
+        if surface == Surface::Main && !cfg!(test) {
+            app.crash = crate::segnala::crash_precedente();
+        }
         Screen {
             app,
             ui: UiState {
@@ -208,6 +212,10 @@ impl Screen {
             self.ui.scroll.insert(Scroll::Review, to);
         }
         self.imp_pending();
+        if self.surface == Surface::Main {
+            self.richiesta_segnala();
+        }
+        self.segnala_sync();
         self.clamp_scrolls();
         let fonts = Fonts::for_theme(self.theme);
         self.cache.trim(scale);
@@ -234,6 +242,8 @@ impl Screen {
         // «Detta dal vivo»: l'orologio, il volume e l'onda si muovono mentre si registra.
         let dettando = self.app.dett_tick();
         views::draw(&mut f, &self.app, self.surface);
+        // «Segnala un problema» appena aperta: la foto è questo fotogramma, prima della finestrella.
+        let foto = self.app.segnala.as_ref().is_some_and(|s| s.fase == super::segnala::Fase::Foto).then(|| super::segnala::foto_da(&f.p.pixmap));
         views::overlays(&mut f, &self.app);
         // L'editor dei PDF chiede al suo thread le pagine, le miniature e il testo che ha visto servire.
         self.app.ed_flush();
@@ -258,6 +268,15 @@ impl Screen {
         self.scrolls = std::mem::take(&mut f.scrolls);
         self.focusables = self.hits.iter().filter(|h| !matches!(h.act, Act::Nothing | Act::MenuPick(_) | Act::Minimize | Act::Maximize | Act::Close)).map(|h| h.act.clone()).collect();
         self.focusables.dedup();
+        // Con la finestrella aperta il Tab gira solo tra i suoi comandi.
+        if self.app.segnala.is_some() || self.app.crash.is_some() {
+            self.focusables.retain(|a| matches!(a, Act::Segnala(_) | Act::Edit(Field::SegnalaOggetto | Field::SegnalaTesto | Field::SegnalaEmail)));
+        }
+        if let (Some(foto), Some(s)) = (foto, self.app.segnala.as_mut()) {
+            s.metti_foto(foto);
+            self.animating = true;
+            self.vivace = true;
+        }
         // Una zona scorsa oltre la fine (file tolti, pagina più corta) va riportata nei limiti:
         // lo fa il prossimo fotogramma, che si chiede subito.
         if self.scrolls.iter().any(|(_, which, max)| self.ui.scroll(*which) > *max) {
@@ -382,7 +401,7 @@ impl Screen {
     /// Vero se al giro del timer va disegnato un fotogramma nuovo: subito per le animazioni vive, al passo
     /// `CALMO` per le rotelline e i lavori in corso.
     pub fn wants_frame(&self) -> bool {
-        (self.surface == Surface::Main && (super::impostazioni::richiesta() || super::guida::richiesta())) || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
+        (self.surface == Surface::Main && (super::impostazioni::richiesta() || super::guida::richiesta() || super::segnala::richiesta())) || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
     }
 
     /// Vero mentre si muove un'animazione breve (mouse sopra, pressione, schede): va ridisegnata
@@ -448,7 +467,7 @@ impl Screen {
         self.ui.mouse = (x, y);
         let barra = self.lab_rail_hover(x, y);
         if let Some((act, r)) = self.ui.drag.clone() {
-            if matches!(act, Act::RowDrag(..) | Act::PageDrag(..)) {
+            if matches!(act, Act::RowDrag(..) | Act::PageDrag(..) | Act::Segnala(super::segnala::SegAct::Copri)) {
                 self.ui.drag_y.1 = y;
                 self.ui.drag_x.1 = x;
                 return true;
@@ -716,7 +735,7 @@ impl Screen {
         }
         if let Some((act, HitKind::Slider, r)) = hit {
             self.ui.drag = Some((act.clone(), r));
-            if matches!(act, Act::RowDrag(..) | Act::PageDrag(..)) {
+            if matches!(act, Act::RowDrag(..) | Act::PageDrag(..) | Act::Segnala(super::segnala::SegAct::Copri)) {
                 self.ui.drag_y = (y, y);
                 self.ui.drag_x = (x, x);
             } else if act == Act::FirmaBox {
@@ -757,6 +776,11 @@ impl Screen {
 
     pub fn pointer_up(&mut self, x: f32, y: f32, plat: &mut dyn Platform) {
         if let Some((act, drag_r)) = self.ui.drag.take() {
+            if act == Act::Segnala(super::segnala::SegAct::Copri) {
+                self.segnala_copri(drag_r, x, y);
+                self.ui.pressed = None;
+                return;
+            }
             if let Act::Ed(a) = &act {
                 self.ed_drag(a, drag_r, x, y, super::pdfedact::Phase::Up);
                 self.ui.pressed = None;
@@ -1187,6 +1211,16 @@ impl Screen {
             self.guida_act(a, plat);
             return;
         }
+        if let Act::Segnala(a) = act {
+            // Dalla finestrella compatta: la segnalazione si fa nella finestra principale.
+            if self.surface != Surface::Main && a == super::segnala::SegAct::Apri {
+                super::segnala::chiedi();
+                plat.open_full();
+                return;
+            }
+            self.segnala_act(a, plat);
+            return;
+        }
         if matches!(act, Act::Activity(_) | Act::Lab(_) | Act::LabGo(..)) && self.impostazioni_aperte() {
             self.chiudi_impostazioni();
         }
@@ -1196,7 +1230,7 @@ impl Screen {
         let simple = self.simple;
         let app = &mut self.app;
         match act {
-            Act::Nothing | Act::MenuPick(_) | Act::Imp(_) | Act::Guida(_) => {}
+            Act::Nothing | Act::MenuPick(_) | Act::Imp(_) | Act::Guida(_) | Act::Segnala(_) => {}
             Act::Activity(a) => {
                 app.activity = a;
                 if a == Activity::Transcribe || a == Activity::Convert {
@@ -2609,6 +2643,9 @@ impl Screen {
             Field::CasoCodice => self.app.caso_bozza.0.clone(),
             Field::DettParola => self.app.dett.correzione.clone(),
             Field::CasoNota => self.app.caso_bozza.1.clone(),
+            Field::SegnalaOggetto => self.app.segnala.as_ref().map(|s| s.oggetto.clone()).unwrap_or_default(),
+            Field::SegnalaTesto => self.app.segnala.as_ref().map(|s| s.testo.clone()).unwrap_or_default(),
+            Field::SegnalaEmail => self.app.segnala.as_ref().map(|s| s.email.clone()).unwrap_or_default(),
             Field::Ed(f) => self.app.ed.as_ref().map(|e| e.field_text(f)).unwrap_or_default(),
             Field::FirmaDate => self.app.firma.viewer.as_ref().map(|v| v.at_text.clone()).unwrap_or_default(),
             Field::FirmaPin => self.app.firma.sign.pin.clone(),
@@ -2752,6 +2789,15 @@ impl Screen {
             Field::CasoCodice => self.app.caso_bozza.0 = text,
             Field::DettParola => self.app.dett.correzione = text,
             Field::CasoNota => self.app.caso_bozza.1 = text,
+            Field::SegnalaOggetto | Field::SegnalaTesto | Field::SegnalaEmail => {
+                if let Some(s) = self.app.segnala.as_mut() {
+                    match field {
+                        Field::SegnalaOggetto => s.oggetto = text.chars().take(200).collect(),
+                        Field::SegnalaTesto => s.testo = text.chars().take(20_000).collect(),
+                        _ => s.email = text.chars().take(200).collect(),
+                    }
+                }
+            }
             Field::Ed(f) => {
                 if let Some(ed) = self.app.ed.as_mut() {
                     ed.set_field_text(f, text);
@@ -2842,6 +2888,10 @@ impl Screen {
 
     /// Un testo scritto (o incollato) nel campo con il cursore.
     pub fn text_input(&mut self, s: &str) {
+        // Con la finestrella aperta le lettere non arrivano ai comandi da tastiera che stanno sotto.
+        if self.ui.edit.is_none() && self.segnala_aperta() {
+            return;
+        }
         if self.ui.edit.is_none() && self.lab_tasto(s) {
             return;
         }
@@ -2860,7 +2910,7 @@ impl Screen {
         let mut chars: Vec<char> = self.field_text(field).chars().collect();
         let at = self.ui.caret.min(chars.len());
         // Nel testo che si scrive dentro la pagina (e nei campi a più righe) l'a capo resta.
-        let lines = matches!(field, Field::Ed(EdField::Text)) || (matches!(field, Field::Ed(EdField::FieldText)) && self.app.ed.as_ref().and_then(|e| e.field.as_ref()).is_some_and(|f| f.multiline));
+        let lines = matches!(field, Field::Ed(EdField::Text) | Field::SegnalaTesto) || (matches!(field, Field::Ed(EdField::FieldText)) && self.app.ed.as_ref().and_then(|e| e.field.as_ref()).is_some_and(|f| f.multiline));
         let ins: Vec<char> = s.chars().filter(|c| !c.is_control() || (lines && *c == '\n')).collect();
         let n = ins.len();
         chars.splice(at..at, ins);
@@ -2956,7 +3006,7 @@ impl Screen {
                 Key::End => self.ui.caret = chars.len(),
                 Key::Paste => {
                     if let Some(t) = plat.paste_text() {
-                        let one_line = if matches!(field, Field::Ed(EdField::Text)) { t.replace("\r\n", "\n").replace('\r', "\n") } else { t.replace(['\r', '\n'], " ") };
+                        let one_line = if matches!(field, Field::Ed(EdField::Text) | Field::SegnalaTesto) { t.replace("\r\n", "\n").replace('\r', "\n") } else { t.replace(['\r', '\n'], " ") };
                         self.text_input(&one_line);
                     }
                     return true;
@@ -2975,6 +3025,16 @@ impl Screen {
                 // Dentro un campo Ctrl+Z e Ctrl+Y valgono per quel che si è scritto lì.
                 Key::Undo | Key::Redo => {
                     self.field_undo(field, key == Key::Undo);
+                    return true;
+                }
+                // Nel testo della segnalazione Invio va a capo; nell'oggetto passa al testo.
+                Key::Enter if field == Field::SegnalaTesto => {
+                    chars.insert(at, '\n');
+                    self.ui.caret = at + 1;
+                }
+                Key::Enter if field == Field::SegnalaOggetto => {
+                    self.ui.edit = Some(Field::SegnalaTesto);
+                    self.ui.caret = self.field_text(Field::SegnalaTesto).chars().count();
                     return true;
                 }
                 Key::Enter => {
@@ -3022,6 +3082,23 @@ impl Screen {
             if !matches!(key, Key::Tab | Key::ShiftTab) {
                 self.set_field_text(field, chars.into_iter().collect());
                 return true;
+            }
+        }
+        // La finestrella della segnalazione prende tutti i tasti: Tab gira tra i suoi comandi, Esc la chiude.
+        if self.segnala_aperta() {
+            match key {
+                Key::Escape => {
+                    self.segnala_escape(plat);
+                    return true;
+                }
+                Key::Tab | Key::ShiftTab => {}
+                Key::Enter | Key::Space => {
+                    if let Some(a) = self.ui.focus_act.clone().filter(|a| matches!(a, Act::Segnala(_) | Act::Edit(_))) {
+                        self.act(a, plat);
+                    }
+                    return true;
+                }
+                _ => return true,
             }
         }
         if key == Key::Escape && self.guida_escape() {

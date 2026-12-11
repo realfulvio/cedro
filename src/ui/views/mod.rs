@@ -226,6 +226,8 @@ pub fn overlays(f: &mut Frame, app: &App) {
     if app.caso_aperto {
         labs::caso_dialog(f, app);
     }
+    // «Segnala un problema» sta sopra a tutto.
+    crate::ui::segnala::draw(f, app);
 }
 
 /// Il consiglio sotto i numeri della finestrella «Quante persone parlano?».
