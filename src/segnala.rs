@@ -395,7 +395,12 @@ pub fn installa() {
         }
         prima(info);
     }));
-    crate::append_log(&format!("avvio: Cedro {} · {}", crate::update::CURRENT, crate::sysinfo::info().os));
+    // L'avvio nel registro da un thread a parte: leggere l'hardware su Windows passa da Media Foundation, che
+    // mette il thread in COM «multithread»; sul thread principale poi OleInitialize fallirebbe e la finestra
+    // non partirebbe più.
+    let _ = std::thread::Builder::new().name("cedro-avvio".into()).spawn(|| {
+        crate::append_log(&format!("avvio: Cedro {} · {}", crate::update::CURRENT, crate::sysinfo::info().os));
+    });
     if in_coda() > 0 {
         avvia_coda();
     }
