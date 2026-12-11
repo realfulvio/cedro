@@ -4,3 +4,6 @@ trascrivi/target*/
 riassumi/target*/
 /android/target
 __pycache__/
+/servizi/segnala/.dev.vars
+/servizi/segnala/.wrangler
+/servizi/segnala/node_modules

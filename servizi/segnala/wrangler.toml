@@ -1,0 +1,15 @@
+# Servizio delle segnalazioni di Cedro: https://segnala.cedrolabs.app
+# Pubblicare: npx wrangler deploy (da questa cartella, con l'account Cloudflare di cedrolabs.app).
+name = "cedro-segnala"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "segnala.cedrolabs.app", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cedro-segnala"
+database_id = "256188a2-0c28-49ad-a728-eea20776a8b3"
+
+[observability]
+enabled = true

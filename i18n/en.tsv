@@ -4517,7 +4517,7 @@ L'installatore non ha ancora la firma digitale: «Ulteriori informazioni», poi 
 Cedro 4 Labs è un altro programma?	Is Cedro 4 Labs a different program?
 No, è lo stesso Cedro con un aspetto per i laboratori. Si cambia in Impostazioni › Aspetto, e si torna indietro in un clic.	No, it's the same Cedro with a look made for labs. You switch in Settings › Appearance, and switch back in one click.
 Qualcosa non va	Something's wrong
-«Segnala un problema» in fondo alla Guida apre la pagina per scriverci; in Impostazioni › Sistema «Copia informazioni» prepara i dati del PC da incollare nella segnalazione.	«Report a problem» at the bottom of Help opens the page to write to us; in Settings › System, «Copy information» prepares the PC details to paste into the report.
+Il fumetto corallo «Segnala un problema» (accanto a Guida e Impostazioni, e in fondo alla Guida) apre una finestrella: scrivi due righe e parte da sola, con la foto della finestra, il registro e i dati del PC se li lasci accesi. Senza rete aspetta e parte appena torna.	The coral «Report a problem» bubble (next to Help and Settings, and at the bottom of Help) opens a small window: write a couple of lines and it is sent, with a picture of the window, the log and the PC details if you leave them on. Offline, it waits and is sent as soon as the network is back.
 Domande	Questions
 Quello che chiedono tutti.	What everyone asks.
 Scegli Cedro 4 Labs	Choose Cedro 4 Labs
@@ -4585,3 +4585,54 @@ Questa immagine può avere nome o data scritti dentro i pixel (ecografie, radiog
 ~miniatura dell'immagine	image thumbnail
 ~sovrapposizioni (overlay) con possibili scritte	overlays with possible text
 immagine di {#}×{#} invece di {#}×{#}	image of {}×{} instead of {}×{}
+Segnala un problema · 1 aspetta la rete	Report a problem · 1 waiting for the network
+Segnala un problema · {#} aspettano la rete	Report a problem · {} waiting for the network
+Cedro ha già preparato quel che serve: aggiungi due righe se vuoi.	Cedro has already prepared what's needed: add a couple of lines if you like.
+Arriva diretta a chi fa Cedro. Bastano due righe.	It goes straight to the people who make Cedro. A couple of lines is enough.
+Un'idea	An idea
+Una domanda	A question
+Chiusura improvvisa	Sudden close
+Oggetto	Subject
+In breve: cosa non va	In short: what's wrong
+Cosa è successo	What happened
+cosa facevi, cosa ti aspettavi, cosa è uscito invece	what you were doing, what you expected, what you got instead
+Scrivi qui. Va bene anche in due parole.	Write here. A few words are fine too.
+Cosa allego	What I'm attaching
+niente, solo il testo	nothing, just the text
+1 cosa · {}	1 item · {}
+{#} cose · {}	{} items · {}
+La tua email	Your email
+solo se vuoi una risposta; Cedro se la ricorda	only if you want a reply; Cedro remembers it
+Parte solo quello che è acceso qui sopra.	Only what's switched on above is sent.
+I tuoi file non partono mai.	Your files are never sent.
+Mando…	Sending…
+Manda la segnalazione	Send the report
+Foto della finestra di Cedro	Picture of the Cedro window
+Non c'è: la finestra di allora non si vede più.	Not available: that window can no longer be seen.
+Solo la finestra di Cedro, non lo schermo intero. Puoi coprire i dati dei pazienti.	Only the Cedro window, not the whole screen. You can cover patient data.
+Registro di Cedro	Cedro log
+Le ultime {#} righe di log.txt: cosa ha fatto Cedro e gli errori.	The last {} lines of log.txt: what Cedro did and the errors.
+Dati del PC	PC details
+Guarda	View
+Copri una parte	Cover a part
+Guarda cosa parte	See what is sent
+Trascina sopra i nomi e i dati dei pazienti per coprirli. Un clic su una parte coperta la scopre.	Drag over patient names and data to cover them. Click a covered part to uncover it.
+È proprio quello che parte: le righe in rosso sono gli errori.	This is exactly what is sent: the red lines are the errors.
+È proprio quello che parte con la segnalazione.	This is exactly what is sent with the report.
+Togli le coperture	Remove the covers
+Mandata, grazie	Sent, thank you
+È arrivata a chi fa Cedro. Se hai lasciato l'email ti rispondono lì. Se ne riparli, cita questo codice:	It reached the people who make Cedro. If you left your email, they'll reply there. If you mention it again, quote this code:
+Sei senza rete	You're offline
+La segnalazione resta in coda e parte da sola appena torna la rete, anche se chiudi Cedro. Il suo codice:	The report stays in the queue and is sent by itself as soon as the network is back, even if you close Cedro. Its code:
+Non è partita	It wasn't sent
+Il servizio ha risposto: {}	The service replied: {}
+Torna alla segnalazione	Back to the report
+L'ultima volta Cedro si è chiuso di colpo	Last time Cedro closed suddenly
+Era il {#}/{#} alle {#}:{#}. La segnalazione è già pronta con il punto dell'errore: ti basta mandarla, se vuoi aggiungi due righe.	It was on {1}/{2} at {3}:{4}. The report is already prepared with where the error happened: just send it, add a couple of lines if you like.
+No, grazie	No, thanks
+Guarda e manda	Review and send
+Cedro si è chiuso da solo il {#}/{#} alle {#}:{#}.	Cedro closed by itself on {1}/{2} at {3}:{4}.
+Tema: {}	Theme: {}
+semplificata	simplified
+Lingua: {}	Language: {}
+Versione portable	Portable version
