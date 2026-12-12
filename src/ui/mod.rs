@@ -30,6 +30,7 @@ pub mod model;
 pub mod core;
 pub mod dett;
 pub mod screen;
+pub mod segnala;
 pub mod sezioni;
 pub mod strumenti;
 pub mod vetrino;

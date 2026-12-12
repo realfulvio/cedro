@@ -2691,7 +2691,10 @@ pub fn append_log(line: &str) {
     }
     if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
         use std::io::Write;
-        let _ = writeln!(file, "{line}");
+        // Ogni riga con data e ora: chi legge una segnalazione capisce cosa è successo e quando.
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let t = crate::nametemplate::local(now);
+        let _ = writeln!(file, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} {line}", t.year, t.month, t.day, t.hour, t.minute, t.second);
     }
 }
 

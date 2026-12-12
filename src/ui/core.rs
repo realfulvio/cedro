@@ -75,6 +75,10 @@ pub enum Field {
     DettParola,
     /// L'elettroforesi: 0 la regione, 1 la soglia del verde, 2 quella del giallo.
     Elet(u8),
+    /// «Segnala un problema»: l'oggetto, il testo (su più righe) e l'email.
+    SegnalaOggetto,
+    SegnalaTesto,
+    SegnalaEmail,
 }
 
 /// Le parti che si aprono e si chiudono («Altre opzioni»…).
@@ -130,6 +134,8 @@ pub enum Scroll {
     ImpCrediti,
     /// La Guida: la pagina dei capitoli.
     Guida,
+    /// «Segnala un problema»: il registro o i dati del PC aperti in grande.
+    Segnala,
 }
 
 /// Cosa fa un clic.
@@ -140,6 +146,8 @@ pub enum Act {
     Imp(super::impostazioni::ImpAct),
     /// La pagina della Guida.
     Guida(super::guida::GuidaAct),
+    /// «Segnala un problema»: il fumetto e la sua finestrella.
+    Segnala(super::segnala::SegAct),
     /// Cedro 4 Labs: una pagina della barra di sinistra; e una pagina con la voce già scelta.
     Lab(super::model::Lab),
     LabGo(super::model::Lab, &'static str),

@@ -290,6 +290,8 @@ pub(super) fn frame(f: &mut Frame, app: &App) {
     }
     let small = f.ui.rail_small;
     let (toggle_label, toggle_icon) = rail_toggle(small);
+    // «Segnala un problema» sopra le voci di fondo: la piastrella corallo si trova subito.
+    crate::ui::segnala::rail_item(f, (12.0, f.h - PAD - 180.0, rail_w(f) - 24.0, 44.0), small, t.ink, t.hover, 15.0);
     let items = [(toggle_label, toggle_icon, Act::RailToggle), ("Guida", ic::HELP, Act::OpenGuide), ("Impostazioni", ic::SETTINGS, Act::OpenSettings)];
     for (k, (label, icon, act)) in items.into_iter().enumerate() {
         let r = (12.0, f.h - PAD - 132.0 + k as f32 * 44.0, rail_w(f) - 24.0, 40.0);

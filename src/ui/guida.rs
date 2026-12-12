@@ -39,7 +39,6 @@ pub fn richiesta() -> bool {
 /// Le pagine con le novità di ogni versione e quella per segnalare un problema.
 const NOVITA: &str = "https://cedrolabs.app/novita.html";
 const NOVITA_EN: &str = "https://cedrolabs.app/en/novita.html";
-const PROBLEMA: &str = "https://github.com/realfulvio/cedro/issues";
 
 // ---------------------------------------------------------------------------------------------
 // I capitoli
@@ -385,7 +384,7 @@ const CAPS: [Cap; 23] = [
             ("Perché la prima volta scarica qualcosa?", "Modelli di trascrizione e riassunto, ffmpeg e yt-dlp sono grandi: arrivano solo se li usi e poi si aggiornano da soli."),
             ("Windows dice «ha protetto il PC»", "L'installatore non ha ancora la firma digitale: «Ulteriori informazioni», poi «Esegui comunque»."),
             ("Cedro 4 Labs è un altro programma?", "No, è lo stesso Cedro con un aspetto per i laboratori. Si cambia in Impostazioni › Aspetto, e si torna indietro in un clic."),
-            ("Qualcosa non va", "«Segnala un problema» in fondo alla Guida apre la pagina per scriverci; in Impostazioni › Sistema «Copia informazioni» prepara i dati del PC da incollare nella segnalazione."),
+            ("Qualcosa non va", "Il fumetto corallo «Segnala un problema» (accanto a Guida e Impostazioni, e in fondo alla Guida) apre una finestrella: scrivi due righe e parte da sola, con la foto della finestra, il registro e i dati del PC se li lasci accesi. Senza rete aspetta e parte appena torna."),
         ],
         ..cap(Gruppo::Resto, "Domande", "Quello che chiedono tutti.", I_FAQ, 0xD97706, 0xFBBF24, Apri::No)
     },
@@ -576,7 +575,7 @@ impl Screen {
                 let url = if crate::i18n::lang() == crate::i18n::Lang::It { NOVITA } else { NOVITA_EN };
                 super::impostazioni::apri_link(url, plat);
             }
-            GuidaAct::Problema => super::impostazioni::apri_link(PROBLEMA, plat),
+            GuidaAct::Problema => self.apri_segnala(),
             GuidaAct::Anchor(_) => {}
         }
     }

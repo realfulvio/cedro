@@ -55,7 +55,10 @@ fn top_bar(f: &mut Frame, app: &App) {
     f.p.rrect(a.0 + (b.0 - a.0) * k, BAR - 5.0, a.1 + (b.1 - a.1) * k, 4.0, 2.0, Some(mix(a.2, b.2, k)), None);
     f.window_controls(f.w, 0.0, 48.0, pal.text, pal.alt);
     // Annulla e Ripeti, accanto ai pulsanti della finestra: per quel che si vede (come Ctrl+Z e Ctrl+Y).
-    super::undo_arrows(f, app, f.w - 3.0 * 46.0 - 16.0, 26.0, pal.text, pal.alt);
+    // «Segnala un problema»: la piastrella corallo accanto ai pulsanti della finestra.
+    let sx = f.w - 3.0 * 46.0 - 16.0 - 24.0;
+    crate::ui::segnala::icon_button(f, sx, 26.0);
+    super::undo_arrows(f, app, sx - 34.0, 26.0, pal.text, pal.alt);
 }
 
 fn categories(f: &mut Frame, app: &App, bottom: f32) {

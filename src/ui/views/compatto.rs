@@ -47,7 +47,10 @@ fn header(f: &mut Frame, app: &App, full: bool, x: f32, w: f32) {
     f.icon(ic::SETTINGS, right - 26.0, 19.0, 24.0, pal.text);
     f.hit((right - 38.0, 10.0, 40.0, 40.0), gear);
     // Annulla e Ripeti, prima delle impostazioni: per quel che si vede (come Ctrl+Z e Ctrl+Y).
-    super::undo_arrows(f, app, right - 44.0, 31.0, pal.text, pal.alt);
+    // «Segnala un problema»: la piastrella corallo accanto alle impostazioni (si apre nella finestra grande).
+    let sx = right - 62.0;
+    crate::ui::segnala::icon_button(f, sx, 31.0);
+    super::undo_arrows(f, app, sx - 32.0, 31.0, pal.text, pal.alt);
 }
 
 /// Una scheda a due, tre o quattro segmenti: ogni voce ha il colore della sua attività (l'icona),

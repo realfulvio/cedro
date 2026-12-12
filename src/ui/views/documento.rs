@@ -19,10 +19,17 @@ fn top_bar(f: &mut Frame, app: &App, simple: bool) -> bool {
     f.caption((0.0, 0.0, f.w, BAR));
     f.brand(24.0, 14.0, 38.0, 30.0, 12.0, None);
     let mut x = LIST_W - 4.0;
+    // Le schede si stringono un poco se non ci stanno prima di Annulla/Ripeti, del fumetto, della Guida e
+    // delle Impostazioni (finestra al minimo, lingue con parole lunghe).
+    let fine = f.w - 3.0 * 46.0 - 52.0 - 46.0 - 30.0 - 32.0 - 84.0 - 12.0;
+    let testi: f32 = Activity::ALL.iter().map(|a| f.measure(a.name(), 17.0, if app.activity == *a { SEMI } else { SANS })).sum();
+    let n = Activity::ALL.len() as f32;
+    let pad = ((fine - x - testi - 10.0 * (n - 1.0)) / n).clamp(56.0, 78.0);
+    let dentro = (78.0 - pad) / 2.0;
     for a in Activity::ALL {
         let on = app.activity == a;
         let tw = f.measure(a.name(), 17.0, if on { SEMI } else { SANS });
-        let w = tw + 78.0;
+        let w = tw + pad;
         let act = Act::Activity(a);
         let r = (x, 4.0, w, BAR - 5.0);
         // Ogni attività ha il suo colore: l'icona, il fondo e la linea della scheda scelta.
@@ -34,8 +41,8 @@ fn top_bar(f: &mut Frame, app: &App, simple: bool) -> bool {
             f.p.rrect(r.0, r.1, r.2, r.3 - 6.0, 8.0, Some(mix(pal.alt, pal.surface, 0.5)), None);
         }
         let c = pal.text;
-        f.icon(a.icon(), x + 18.0, 18.0, 28.0, ac);
-        f.text(a.name(), x + 56.0, 0.0, tw + 6.0, BAR - 3.0, 17.0, if on { SEMI } else { SANS }, c);
+        f.icon(a.icon(), x + 18.0 - dentro, 18.0, 28.0, ac);
+        f.text(a.name(), x + 56.0 - dentro, 0.0, tw + 6.0, BAR - 3.0, 17.0, if on { SEMI } else { SANS }, c);
         f.focus_ring(r, 8.0, &act);
         f.hit(r, act);
         x += w + 10.0;
@@ -51,7 +58,10 @@ fn top_bar(f: &mut Frame, app: &App, simple: bool) -> bool {
         f.hit((cx - 8.0, 4.0, 44.0, 40.0), act);
     }
     // Annulla e Ripeti, prima della guida: per quel che si vede (come Ctrl+Z e Ctrl+Y).
-    let ax = super::undo_arrows(f, app, gx - 46.0 - 14.0, 24.0, pal.text, pal.alt);
+    // «Segnala un problema»: la piastrella corallo accanto a Guida e Impostazioni.
+    let sx = gx - 46.0 - 30.0;
+    crate::ui::segnala::icon_button(f, sx, 24.0);
+    let ax = super::undo_arrows(f, app, sx - 32.0, 24.0, pal.text, pal.alt);
     if simple && app.activity == Activity::Convert {
         // Si stringe, fino a un minimo, se le schede (coi caratteri più grandi) arrivano vicino agli strumenti;
         // se nemmeno così ci sta (finestra stretta) non copre le schede: va nel piede, che in Semplificata è libero.

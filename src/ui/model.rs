@@ -532,6 +532,9 @@ pub struct App {
     /// La finestrella del caso è aperta, con quel che c'è scritto nei due campi (codice, nota).
     pub caso_aperto: bool,
     pub caso_bozza: (String, String),
+    /// «Segnala un problema»: la finestrella aperta, e la domanda dopo una chiusura improvvisa.
+    pub segnala: Option<Box<super::segnala::Segnala>>,
+    pub crash: Option<crate::segnala::Crash>,
     /// «Inizio»: la ricerca dei formati.
     pub labs_cerca: String,
     /// Si guarda l'elenco dei lavori invece della pagina scelta.
@@ -673,6 +676,8 @@ impl App {
             lavori: crate::caso::lavori(),
             caso_aperto: false,
             caso_bozza: (String::new(), String::new()),
+            segnala: None,
+            crash: None,
             lavori_aperti: false,
             lab_miniature: false,
             strum: Default::default(),
