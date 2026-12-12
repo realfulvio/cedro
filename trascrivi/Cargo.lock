@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "cedro-trascrivi"
-version = "0.72.3"
+version = "0.73.0"
 dependencies = [
  "kaldi-native-fbank",
  "libc",

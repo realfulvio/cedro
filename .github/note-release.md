@@ -11,10 +11,7 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-Correzione importante per chi salva i vetrini da Cedro 4 Labs.
-
-- **Vetrini salvati in SVS con i colori giusti**: i vetrini salvati da Cedro in SVS e in OME-TIFF (dalla 0.68.0 alla 0.72.2) si aprivano giusti in Cedro, OpenSlide e QuPath con OpenSlide, ma in Aperio ImageScope e nei programmi che usano Bio-Formats (QuPath, Fiji, OMERO) uscivano con il vetro fucsia e i nuclei verdi. Ora le tessere sono scritte come quelle degli scanner Aperio (JPEG in RGB) e i colori sono giusti ovunque. I file già salvati con le versioni precedenti vanno salvati di nuovo: dal vetrino originale (MRXS, NDPI, CZI…) è meglio; se c'è solo l'SVS vecchio, aprilo in Cedro (che lo legge giusto) e salvalo di nuovo in SVS.
-- **Vetrini salvati in DICOM**: ora si aprono anche in OpenSlide (e nei programmi che lo usano), che prima li rifiutava.
-- **Copia anonima dei file FCS**: con i file di alcuni citometri (es. CyFlow Cube) la copia anonima usciva illeggibile negli altri programmi (FlowIO). Corretto.
-- **Messaggi di Cedro 4 Labs tradotti**: vetrini, annotazioni QuPath, tessere e copie anonime DICOM mostravano ancora frasi in italiano nelle altre lingue; in inglese ora i decimali usano il punto.
-- **Ecografie DICOM a tavolozza segmentata** (es. ecografi Aloka): prima Cedro non le apriva, ora sì.
+- **Segnala un problema, a un clic**: il fumetto corallo accanto a Guida e Impostazioni (in tutti i temi, anche in Cedro 4 Labs) apre una finestrella dove scrivi due righe e premi «Manda la segnalazione». Arriva direttamente a chi fa Cedro, senza email né account. Puoi allegare la foto della sola finestra di Cedro (coprendo trascinando i dati dei pazienti), le ultime righe del registro e i dati del PC: ognuno ha la sua levetta e «Guarda», e parte solo quello che lasci acceso. I tuoi file non partono mai.
+- **Anche senza rete**: la segnalazione resta in coda e parte da sola appena torna la rete, anche dopo aver chiuso Cedro.
+- **Dopo una chiusura improvvisa**: alla riapertura Cedro propone la segnalazione già pronta con il punto dell'errore.
+- **Registro più utile**: ogni riga di log.txt ha l'orario e gli errori gravi ci finiscono con il punto in cui sono successi.
