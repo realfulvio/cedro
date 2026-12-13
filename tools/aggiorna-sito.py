@@ -97,8 +97,10 @@ def desktop(html, arg):
         print("versione attuale non trovata nella pagina")
         sys.exit(1)
     vecchia = m.group(1)
-    # Tutte le occorrenze tranne quelle Android (android-v0.64.0/cedro-0.64.0.apk), che hanno una parte a sé.
-    html = re.sub(r"(?<!android-v)(?<![\d.])" + re.escape(vecchia) + r"(?!\.apk)(?!\.?\d)", nuova, html)
+    # Aggiorna solo i campi della versione corrente. I riferimenti storici (es. la
+    # prima versione corretta per SVS), le ancore delle novità e gli APK restano fissi.
+    campi = r'("softwareVersion":\s*"|Novità di Cedro |What’s new in Cedro |Ultima versione: |Latest version: |/download/v|Cedro-Setup-|Cedro-Portable-|cedro-(?=[\d.]+-linux-x64))'
+    html = re.sub(campi + re.escape(vecchia) + r"(?!\.?\d)", lambda m: m[1] + nuova, html)
     for n in modelli.values():
         html = re.sub(re.escape(n) + r" · \d+ MB", f"{n} · {round(asset[n] / 1048576)} MB", html)
     d = datetime.fromisoformat(rel["published_at"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Rome"))

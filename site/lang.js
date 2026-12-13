@@ -6,7 +6,10 @@
   // Una scelta esplicita col selettore IT | EN viene ricordata.
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('.lang a[hreflang]');
-    if (a) set(a.getAttribute('hreflang'));
+    if (!a) return;
+    set(a.getAttribute('hreflang'));
+    // Mantieni la sezione aperta anche passando alla pagina nell’altra lingua.
+    a.hash = location.hash;
   });
 
   // Redirect SOLO se l'utente ha scelto EN col selettore (scelta salvata). Nessun redirect

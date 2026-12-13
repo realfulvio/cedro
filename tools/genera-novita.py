@@ -5,7 +5,7 @@ Uso: genera-novita.py CARTELLA_SITO [releases.json]
 CARTELLA_SITO è la cartella del sito (quella con index.html e formati.html: si copia da lì lo stile).
 Senza il secondo argomento legge le release con `gh api` (serve GH_TOKEN). Per ogni release desktop
 (tag vX.Y.Z, non bozza) prende la sezione «## Novità della X» delle note. Le note sono in italiano:
-la pagina inglese ha l'interfaccia in inglese e le note com'erano scritte.
+la pagina inglese usa le traduzioni disponibili e indica la lingua delle altre note.
 Se la rete non risponde non scrive niente e esce con 0 (resta la pagina che c'è, se c'è).
 """
 import html, json, os, re, subprocess, sys
@@ -72,6 +72,15 @@ def markdown(md):
     return "\n".join(out)
 
 
+NOTE_EN = {
+    "v0.73.1": """- **Cedro 4 Labs · SVS copies and consultation ZIPs.** Cedro now clears personal metadata from removed pages and recognises uppercase LABEL and MACRO entries.
+- **Olympus cellSens VSI.** Pixel size stays with the correct scan even when it follows the scan name. The 16-bit export message now reflects whether calibration is available.
+- **Data packages.** Replacing, skipping or numbering a ZIP now applies to its checksum file too. Saving a ZIP in the source folder no longer includes the ZIP itself.
+- **BagIt verification.** Cedro flags damaged manifests and duplicate entries. It also checks the tag manifest when present.
+- **Command line.** `strumento --senza-excel --piatto` exports just the flat CSV in either option order. Add `--allotrope` for an Allotrope file.
+- **Linux.** Fixed an intermittent crash when short commands finished, even after the output had been saved."""
+}
+
 CSS = """
 .nh{background:radial-gradient(900px 520px at 90% -10%,#6A33BE 0%,transparent 60%),radial-gradient(700px 480px at -5% 110%,#8A3F12 0%,transparent 55%),linear-gradient(180deg,var(--night),var(--night2));color:var(--nink)}
 .nh .wrap{padding-block:54px 40px}
@@ -82,11 +91,11 @@ CSS = """
 .nh .lead a{color:var(--nink)}
 .main{padding-block:36px 72px}
 .cols{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px;align-items:start}
-.ind{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);display:grid;gap:4px;max-height:calc(100vh - 110px);overflow:auto}
+.ind{margin:0;position:sticky;top:calc(env(safe-area-inset-top,0px) + 110px);display:grid;gap:4px;max-height:calc(100vh - 120px);overflow:auto}
 .ind a{text-decoration:none;font-weight:700;font-size:15px;padding:6px 12px;border-radius:10px;color:var(--mut);display:flex;justify-content:space-between;gap:10px}
-.ind a small{font:500 12px var(--mono);opacity:.8;align-self:center}
+.ind a small{font:500 12px var(--mono);align-self:center}
 .ind a:hover,.ind a.on{background:var(--alt);color:var(--ink)}
-.rel{background:var(--sf);border:1px solid var(--line);border-radius:22px;padding:26px 28px;margin-bottom:22px;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 80px)}
+.rel{background:var(--sf);border:1px solid var(--line);border-radius:22px;padding:26px 28px;margin-bottom:22px;overflow-wrap:anywhere}
 .rel header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px}
 .rel h2{font-size:30px;font-weight:900;letter-spacing:-.03em}
 .rel time{font:500 13px var(--mono);color:var(--mut)}
@@ -95,32 +104,46 @@ CSS = """
 .rel ul{margin:10px 0;padding-left:22px;display:grid;gap:8px}
 .rel code{font:500 .92em var(--mono);background:var(--alt);padding:1px 6px;border-radius:6px}
 .rel a{color:var(--brand)}
+.rel .svs{margin:16px 0;padding:16px 18px;background:#FFF3CC;color:var(--labs-ink);border-radius:14px;border-left:5px solid var(--labs)}
+.rel .svs a{display:inline-block;font-weight:800;color:inherit;text-underline-offset:.2em}
 .rel footer{background:none;padding:0;margin-top:14px;font-size:14.5px;color:var(--mut)}
 .rel footer a{color:var(--brand)}
 .vuoto{color:var(--mut);padding:20px 0}
-@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.ind{position:static;display:flex;flex-wrap:wrap;max-height:112px}.ind a small{display:none}}
+@media (max-width:860px){
+ .main{padding-top:24px}
+ .cols{grid-template-columns:minmax(0,1fr);gap:22px}
+ .ind{position:static;display:flex;flex-wrap:nowrap;max-height:none;overflow-x:auto}
+ .ind a small,.picker:not([hidden])+.ind{display:none}
+ .picker:not([hidden]){display:flex;align-items:center;gap:12px;font-weight:700}
+ .picker select,.picker button{min-height:44px;font:700 16px var(--f);border-radius:12px}
+ .picker select{flex:1;min-width:0;background:var(--sf);color:var(--ink);border:1px solid var(--mut);padding:0 12px}
+ .picker button{border:0;background:var(--brand);color:var(--brand-ink);padding:0 20px;cursor:pointer}
+}
+@media (min-width:861px){.picker{display:none}}
 @media (max-width:520px){nav a{padding:6px 9px;font-size:14px}.rel{padding:20px 18px}}
 """
 
 TESTI = {
     "it": dict(
+        scegli="Versione", vai="Vai", sezioni="Sezioni", svs="Prima di condividere un file SVS o uno ZIP di consulto, verifica anche le etichette e le scritte impresse nell’immagine. Possono contenere identificativi anche dopo la rimozione dei metadati.", labs="Vai a Cedro 4 Labs",
         lang="it", pref="", altro_href="en/novita.html", altro_lang="en",
         title="Novità di Cedro: cosa cambia a ogni versione",
         desc="Le novità di ogni versione di Cedro, dalla più recente alla più vecchia: cosa è cambiato, cosa è stato corretto, cosa si può fare in più.",
         og_loc="it_IT", canon="https://cedrolabs.app/novita.html", eye="Novità",
         h1="Cosa c'è di <em>nuovo.</em>",
-        lead='Le novità di ogni versione, dalla più recente. Cedro si aggiorna da solo: qui vedi cosa è cambiato. Il testo completo di ogni versione sta anche nella <a href="https://github.com/realfulvio/cedro/releases">pagina delle release</a>.',
+        lead='Novità e correzioni, a partire dalla versione più recente. Trovi i file e le note complete nella <a href="https://github.com/realfulvio/cedro/releases">pagina delle release</a>.',
         nuova="Ultima", vuoto="Le novità non si leggono in questo momento. Le trovi nella pagina delle release su GitHub.",
         scarica="Scarica questa versione", mesi=MESI_IT, aria_ind="Versioni",
         nav=[("index.html#cosa-fa", "Cosa fa"), ("formati.html", "Formati"), ("novita.html", "Novità"), ("index.html#labs", "Cedro 4 Labs"), ("index.html#domande", "Domande")],
         scarica_cta="Scarica", foot="Cedro · gratis e open source, licenza MIT", tutte="Tutte le versioni", segnala="Segnala un problema", aria_lang="Lingua"),
     "en": dict(
+        scegli="Version", vai="Go", sezioni="Sections", svs="If you made anonymised SVS copies or consultation ZIPs with earlier versions, recreate them from the originals using Cedro 0.73.1 or later. Check labels and text embedded in the image before sharing.", labs="Go to Cedro 4 Labs",
         lang="en", pref="../", altro_href="../novita.html", altro_lang="it",
         title="What's new in Cedro: changes in every version",
         desc="What changed in every version of Cedro, newest first: new features, fixes and improvements.",
         og_loc="en_US", canon="https://cedrolabs.app/en/novita.html", eye="What's new",
         h1="What's <em>new.</em>",
-        lead='What changed in every version, newest first. Cedro updates itself; here you can see what is different. The release notes are written in Italian. The full text of each version is also on the <a href="https://github.com/realfulvio/cedro/releases">releases page</a>.',
+        lead='Changes and fixes, newest first. Some notes are only available in Italian. See the full history on the <a href="https://github.com/realfulvio/cedro/releases">releases page</a>.',
         nuova="Latest", vuoto="The notes cannot be read right now. You can find them on the releases page on GitHub.",
         scarica="Download this version", mesi=MESI_EN, aria_ind="Versions",
         nav=[("index.html#cosa-fa", "Features"), ("formati.html", "Formats"), ("novita.html", "What's new"), ("index.html#labs", "Cedro 4 Labs"), ("index.html#domande", "FAQ")],
@@ -143,10 +166,14 @@ def pagina(t, stile, versioni):
         schede = []
         for i, (v, d, corpo) in enumerate(versioni):
             nuova = f'<span class="nuova">{t["nuova"]}</span>' if i == 0 else ""
+            if v == "0.73.1":
+                corpo = f'<p class="svs">{t["svs"]} <a href="index.html#copie-svs">{t["labs"]}</a></p>\n' + corpo
             schede.append(
                 f'<article class="rel" id="v{v}"><header><h2>{v}</h2><time>{d}</time>{nuova}</header>\n{corpo}\n'
                 f'<footer><a href="https://github.com/{REPO}/releases/tag/v{v}">{t["scarica"]}</a></footer></article>')
-        corpo = f'<div class="cols"><nav class="ind" aria-label="{t["aria_ind"]}">{indice}</nav><div>{"".join(schede)}</div></div>'
+        selettore = (f'<form hidden class="picker"><label for="versione">{t["scegli"]}</label>'
+                     f'<select id="versione"></select><button type="submit">{t["vai"]}</button></form>')
+        corpo = f'<div class="cols">{selettore}<nav class="ind" aria-label="{t["aria_ind"]}">{indice}</nav><div>{"".join(schede)}</div></div>'
     else:
         corpo = f'<p class="vuoto">{t["vuoto"]}</p>'
     altro = f'{t["altro_href"]}'
@@ -186,7 +213,7 @@ def pagina(t, stile, versioni):
 <body>
 <header class="top"><div class="wrap">
   <a class="logo" href="index.html"><img src="{p}img/icona-96.png" alt="" width="32" height="32">Cedro</a>
-  <nav aria-label="Sezioni">{nav}</nav>
+  <nav aria-label="{t["sezioni"]}">{nav}</nav>
   <div class="lang" role="group" aria-label="{t["aria_lang"]}">{link_lang}</div>
 </div></header>
 <main>
@@ -199,7 +226,21 @@ def pagina(t, stile, versioni):
 </main>
 <footer><div class="wrap"><span>{t["foot"]}</span><span><a href="https://github.com/realfulvio/cedro">GitHub</a> · <a href="https://github.com/{REPO}/releases">{t["tutte"]}</a> · <a href="https://github.com/{REPO}/issues">{t["segnala"]}</a></span></div></footer>
 <script>
-(function(){{var a=[].slice.call(document.querySelectorAll('.ind a'));if(!a.length||!('IntersectionObserver' in window))return;
+(function(){{var a=[].slice.call(document.querySelectorAll('.ind a'));if(!a.length)return;
+var select=document.getElementById('versione');
+a.forEach(function(link){{select.add(new Option(link.firstChild.textContent,link.hash))}});
+function sync(){{select.value=location.hash;if(select.selectedIndex<0)select.selectedIndex=0}}
+sync();window.addEventListener('hashchange',sync);
+select.form.addEventListener('submit',function(e){{
+  e.preventDefault();
+  var article=document.getElementById(select.value.slice(1));
+  location.hash=select.value;
+  article.tabIndex=-1;
+  article.focus({{preventScroll:true}});
+  article.scrollIntoView();
+}});
+select.form.hidden=false;
+if(!('IntersectionObserver' in window))return;
 var o=new IntersectionObserver(function(e){{e.forEach(function(x){{if(x.isIntersecting){{a.forEach(function(l){{l.classList.toggle('on',l.getAttribute('href')==='#'+x.target.id)}})}}}})}},{{rootMargin:'-20% 0px -70% 0px'}});
 document.querySelectorAll('.rel').forEach(function(s){{o.observe(s)}})}})();
 </script>
@@ -225,7 +266,11 @@ def main():
         for r in rel:
             testo = novita(r.get("body"))
             if testo:
-                versioni.append((r["tag_name"][1:], data(r, t["mesi"], lingua), markdown(testo)))
+                tag = r["tag_name"]
+                corpo = markdown(testo)
+                if lingua == "en":
+                    corpo = markdown(NOTE_EN[tag]) if tag in NOTE_EN else f'<div lang="it">{corpo}</div>'
+                versioni.append((tag[1:], data(r, t["mesi"], lingua), corpo))
         dest = os.path.join(cartella, "novita.html" if lingua == "it" else os.path.join("en", "novita.html"))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         open(dest, "w", encoding="utf-8").write(pagina(t, stile, versioni))
