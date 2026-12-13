@@ -12,6 +12,7 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 ## Novità della {versione}
 
 - **Cedro 4 Labs, copie anonime SVS e pacchetti di consulto.** Cedro cancella anche i metadati personali delle pagine eliminate e riconosce le diciture LABEL e MACRO in maiuscolo. Per i file già esportati con versioni precedenti, rifai la copia partendo dall’originale e controllala prima di condividerla.
+- **Cedro 4 Labs, creazione dei pacchetti dati.** La scelta di sostituire, saltare o numerare una copia vale anche per il file di impronta accanto allo ZIP. Salvando nella cartella dei dati, il pacchetto non include più sé stesso.
 - **Cedro 4 Labs, verifica dei pacchetti dati.** Se l’elenco delle impronte BagIt è danneggiato o contiene righe duplicate, Cedro lo segnala. Controlla anche il file che protegge l’elenco, quando è presente.
 - **Esportazione da riga di comando.** Con `strumento --senza-excel --piatto` ottieni solo il CSV piatto, in qualunque ordine scrivi le due opzioni. Per aggiungere il file Allotrope usa `--allotrope`.
 - **Linux.** Risolto un arresto che poteva verificarsi alla fine dei comandi brevi, anche quando il file era già stato salvato correttamente.

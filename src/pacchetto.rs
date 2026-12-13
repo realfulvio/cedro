@@ -27,7 +27,7 @@ pub struct Fatto {
 
 /// I file da mettere: i file come sono, le cartelle con tutto quello che c'è dentro (il nome della
 /// cartella resta). Ordinati per nome, così due pacchetti degli stessi dati sono uguali.
-fn raccogli(paths: &[PathBuf]) -> Result<Vec<(PathBuf, String)>, String> {
+pub(crate) fn raccogli(paths: &[PathBuf]) -> Result<Vec<(PathBuf, String)>, String> {
     fn giu(dir: &Path, rel: &str, out: &mut Vec<(PathBuf, String)>) -> Result<(), String> {
         let mut voci: Vec<_> = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.filter_map(Result::ok).collect();
         voci.sort_by_key(|e| e.file_name());
@@ -101,7 +101,10 @@ fn oggi() -> String {
 
 /// Fa il pacchetto `out` (uno ZIP) con i file e le cartelle dati. `nome` è la cartella dentro lo ZIP.
 pub fn crea(paths: &[PathBuf], out: &Path, nome: &str, avanzamento: &dyn Fn(f32)) -> Result<Fatto, String> {
-    let voci = raccogli(paths)?;
+    crea_da_voci(raccogli(paths)?, out, nome, avanzamento)
+}
+
+pub(crate) fn crea_da_voci(voci: Vec<(PathBuf, String)>, out: &Path, nome: &str, avanzamento: &dyn Fn(f32)) -> Result<Fatto, String> {
     let totale: u64 = voci.iter().filter_map(|(p, _)| fs::metadata(p).ok()).map(|m| m.len()).sum();
     let fatto = (|| -> Result<(u64, Vec<(String, String)>), String> {
         let file = fs::File::create(out).map_err(|e| e.to_string())?;
