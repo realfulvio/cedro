@@ -389,20 +389,29 @@ pub fn is_vsi(path: &Path) -> bool {
 }
 
 /// Le immagini nominate dentro il .vsi, in ordine, con i micron per pixel (campo 2019, due double
-/// subito prima del nome, campo 2030). Maschere e mappe di fuoco non hanno pixel: si saltano.
+/// nello stesso blocco del nome, campo 2030). Maschere e mappe di fuoco non hanno pixel: si saltano.
 fn nomi(vsi: &[u8]) -> Vec<(String, Option<f64>)> {
     const NOME: [u8; 8] = [0x00, 0x20, 0x00, 0x00, 0xee, 0x07, 0x00, 0x00];
     const PIXEL: [u8; 8] = [0x04, 0x01, 0x00, 0x00, 0xe3, 0x07, 0x00, 0x00];
+    // cellSens scrive la scala prima o dopo il nome. L'offset del campo
+    // successivo è relativo all'inizio del blocco. Così una scansione senza
+    // misura non eredita quella della scansione accanto.
+    let blocco = |i: usize, n: usize| {
+        let fine = u32_at(vsi, i + 8)? as usize;
+        (i + 16 + n).checked_sub(fine).filter(|&p| p <= i)
+    };
     let mut out = Vec::new();
-    let mut ultimo_px: Option<(usize, f64)> = None;
+    let mut scale = HashMap::new();
     let mut i = 0;
     while i + 16 <= vsi.len() {
-        if vsi[i..i + 8] == PIXEL && u32_at(vsi, i + 12) == Some(16) {
-            let v = f64::from_le_bytes(vsi[i + 16..i + 24].try_into().unwrap_or([0; 8]));
-            if v.is_finite() && v > 0.0 && v < 1000.0 {
-                ultimo_px = Some((i, v));
+        if vsi[i..i + 8] == PIXEL && u32_at(vsi, i + 12) == Some(16) && i + 32 <= vsi.len() {
+            if let Some(p) = blocco(i, 16) {
+                let v = f64::from_le_bytes(vsi[i + 16..i + 24].try_into().unwrap_or([0; 8]));
+                if v.is_finite() && v > 0.0 && v < 1000.0 {
+                    scale.insert(p, v);
+                }
             }
-            i += 24;
+            i += 32;
             continue;
         }
         if vsi[i..i + 8] == NOME {
@@ -412,18 +421,15 @@ fn nomi(vsi: &[u8]) -> Vec<(String, Option<f64>)> {
                 let nome = String::from_utf16_lossy(&u).trim_end_matches('\0').trim().to_string();
                 let senza_pixel = ["Sample Mask", "FocusMap", "FocusPoints", "Focus Map", "Focus Points"].iter().any(|s| nome.contains(s));
                 if !nome.is_empty() && !senza_pixel {
-                    // I micron per pixel valgono se stanno poco prima del nome (nello stesso blocco).
-                    let um = ultimo_px.filter(|(p, _)| i - p < 16384).map(|(_, v)| v);
-                    out.push((nome, um));
+                    out.push((nome, blocco(i, n)));
                 }
-                ultimo_px = None;
                 i += 16 + n;
                 continue;
             }
         }
         i += 1;
     }
-    out
+    out.into_iter().map(|(nome, p)| (nome, p.and_then(|k| scale.get(&k).copied()))).collect()
 }
 
 /// Il ruolo dal nome: «Label» e «Overview» sono le foto della fotocamera del vetrino.
@@ -866,6 +872,31 @@ pub fn scene(path: &Path) -> Result<Vec<Scena>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_scala_puo_seguire_il_nome_ma_deve_essere_nello_stesso_blocco() {
+        fn campo(b: &mut Vec<u8>, tipo: u32, tag: u32, valore: &[u8]) {
+            let fine = (b.len() + 16 + valore.len()) as u32;
+            for x in [tipo, tag, fine, valore.len() as u32] {
+                b.extend(x.to_le_bytes());
+            }
+            b.extend(valore);
+        }
+        let mut a = vec![0; 24];
+        let mut b = a.clone();
+        let mut c = a.clone();
+        let nome = |b: &mut Vec<u8>, n: u8| campo(b, 0x2000, 2030, &[n, 0]);
+        let scala = |b: &mut Vec<u8>, v: f64| campo(b, 0x104, 2019, &v.to_le_bytes().repeat(2));
+        nome(&mut a, b'A');
+        campo(&mut a, 7, 2015, &[0; 8]);
+        scala(&mut a, 0.10833333333333334);
+        nome(&mut b, b'B');
+        scala(&mut c, 0.25);
+        nome(&mut c, b'C');
+        assert_eq!(nomi(&[a.clone(), b, c].concat()), [("A".into(), Some(0.10833333333333334)), ("B".into(), None), ("C".into(), Some(0.25))]);
+        a.truncate(a.len() - 12);
+        assert_eq!(nomi(&a), [("A".into(), None)]);
+    }
 
     /// Un .ets finto: tessere grezze a 16 bit, assi (t, z, c), livello in fondo alle coordinate.
     pub(crate) fn ets_finto(path: &Path, w: u32, h: u32, tile: u32, assi: &[u32], valore: impl Fn(u32, u32, u32, u32) -> u16) {

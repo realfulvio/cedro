@@ -229,7 +229,11 @@ fn run(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Options) -> Ce
             v.push(format!("{} immagini del progetto", pile.len()));
         }
         if sedici {
-            v.push("valori originali a 16 bit, un file per canale, con la misura del pixel (OME-XML nel TIFF)".to_string());
+            let mut nota = "valori originali a 16 bit, un file per canale".to_string();
+            if pile.iter().all(|p| p.um_per_px.is_some_and(|u| u.is_finite() && u > 0.0)) {
+                nota.push_str(", con la misura del pixel (OME-XML nel TIFF)");
+            }
+            v.push(nota);
         } else {
             match (opts.micro_channels, pila.canali.len()) {
                 (_, 1) => {}
@@ -617,6 +621,16 @@ mod prove_revisione {
         let r = dec.read_info().unwrap();
         let dims = r.info().pixel_dims.unwrap();
         assert_eq!((dims.xppu, dims.unit), (2_000_000, png::Unit::Meter));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn non_promette_la_scala_quando_manca() {
+        let (d, p) = copia("unita-pixel.ome.tif", "senza-scala");
+        let o = Options { micro_16bit: true, ..Options::default() };
+        let out = perform_with(&p, "tiff", 80, None, &o).unwrap();
+        assert!(!out.message.contains("con la misura del pixel"), "{}", out.message);
+        assert_eq!(crate::microscopia::Pila::open(&out.path).unwrap().um_per_px, None);
         let _ = std::fs::remove_dir_all(&d);
     }
 
