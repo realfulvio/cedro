@@ -565,9 +565,15 @@ fn the_arrows_bring_back_a_removed_file_in_every_theme() {
     // Le frecce stanno in alto a destra in tutti i temi.
     for theme in cedro::ui::theme::THEMES {
         s.request_appearance(theme, false);
-        let _ = s.render(1536, 1024, 1.0);
-        let (r, _) = s.button_of(&Act::UndoHere(true)).unwrap_or_else(|| panic!("niente freccia «Annulla» nel tema {theme:?}"));
-        assert!(r.1 < 70.0 && r.0 > 900.0, "la freccia del tema {theme:?} non è in alto a destra: {r:?}");
+        // A destra delle frecce c'è il nome della GPU, diverso su ogni PC.
+        // Controlla la posizione rispetto alla finestra e il bersaglio del clic.
+        for w in [1536, 1920] {
+            let _ = s.render(w, 1024, 1.0);
+            let (r, azione) = s.button_of(&Act::UndoHere(true)).unwrap_or_else(|| panic!("niente freccia «Annulla» nel tema {theme:?}"));
+            assert_eq!(azione, Act::UndoHere(true), "freccia coperta nel tema {theme:?}");
+            assert!(r.1 >= 0.0 && r.1 + r.3 <= 70.0 && r.0 > w as f32 / 2.0 && r.0 + r.2 <= w as f32,
+                "la freccia del tema {theme:?} non è in alto a destra a larghezza {w}: {r:?}");
+        }
     }
     // Togliere un file si annulla e si ripete; anche aggiungerlo si annulla.
     s.act(Act::Remove(0), &mut plat);

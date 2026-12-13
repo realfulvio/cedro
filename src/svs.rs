@@ -230,6 +230,13 @@ pub fn is_slide(path: &Path) -> bool {
         .is_ok_and(|s| s.starts_with("Aperio"))
 }
 
+/// Aperio indica il tipo di immagine prima dei campi "|chiave = valore".
+/// Il campo Label o un nome di file contenente "macro" non identifica una pagina.
+pub(crate) fn pagina_extra(desc: &str, tipo: &str) -> bool {
+    let intestazione = desc.split('|').next().unwrap_or_default();
+    intestazione.as_bytes().windows(tipo.len()).any(|s| s.eq_ignore_ascii_case(tipo.as_bytes()))
+}
+
 /// Il valore di un campo della descrizione Aperio: `|MPP = 0.4990|AppMag = 20|`.
 fn field(desc: &str, key: &str) -> Option<f32> {
     desc.split('|')
@@ -328,9 +335,9 @@ impl Slide {
                 } else {
                     slide.levels.push(level);
                 }
-            } else if desc.contains("label") {
+            } else if pagina_extra(&desc, "label") {
                 slide.label = Some(ifd);
-            } else if desc.contains("macro") {
+            } else if pagina_extra(&desc, "macro") {
                 slide.macro_image = Some(ifd);
             } else if ifd == 1 {
                 slide.thumbnail = Some(ifd);

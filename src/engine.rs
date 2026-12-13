@@ -1290,6 +1290,42 @@ pub fn package_paths(paths: &[PathBuf], out_dir: Option<&Path>) -> CedroResult<O
     package_with(paths, out_dir, &Options { exists, ..Options::default() })
 }
 
+/// Lo ZIP e la sua impronta hanno un solo nome di base. Anche un'impronta rimasta
+/// da sola conta per «Chiedi», «Salta» e la numerazione delle copie.
+fn reserve_package(dir: &Path, base: &str, voci: &[(PathBuf, String)]) -> CedroResult<(PathBuf, PathBuf, String)> {
+    let base = templated_stem(base);
+    let mut i = 1;
+    loop {
+        let nome = if i == 1 { base.clone() } else { format!("{base}-{i}") };
+        let zip = dir.join(format!("{nome}.zip"));
+        let sha = dir.join(format!("{nome}.zip.sha256"));
+        let presente = |p: &Path| fs::symlink_metadata(p).is_ok();
+        let esistenti = [presente(&zip), presente(&sha)];
+        if esistenti[0] || esistenti[1] {
+            let scelta = if i == 1 { choice_for(if esistenti[0] { &zip } else { &sha }) } else { ExistsChoice::KeepBoth };
+            if scelta == ExistsChoice::Skip {
+                return Err(err("il file esiste già: saltato"));
+            }
+            if scelta == ExistsChoice::KeepBoth || voci.iter().any(|(p, _)| same_file(&zip, p) || same_file(&sha, p)) {
+                i += 1;
+                continue;
+            }
+        }
+        let prenota = |p: PathBuf, esiste: bool, ext: &str| {
+            if esiste && p.is_file() {
+                let tmp = replacement_for(dir, &nome, ext, p.clone());
+                if tmp != p {
+                    return Ok(tmp);
+                }
+            } else if !esiste && claim(&p) {
+                return Ok(p);
+            }
+            Err(err(format!("impossibile riservare il file {}", p.display())))
+        };
+        return Ok((prenota(zip, esistenti[0], "zip")?, prenota(sha, esistenti[1], "zip.sha256")?, nome));
+    }
+}
+
 /// Il pacchetto dei dati (BagIt): uno ZIP con l'impronta SHA-256 di ogni file e il LEGGIMI, più
 /// accanto un `.sha256` con l'impronta dello ZIP intero. Il nome viene dal primo file o cartella.
 pub fn package_with(paths: &[PathBuf], out_dir: Option<&Path>, opts: &Options) -> CedroResult<Output> {
@@ -1308,11 +1344,11 @@ pub fn package_with(paths: &[PathBuf], out_dir: Option<&Path>, opts: &Options) -
             None => output_dir(first, &crate::settings::read_settings())?,
         };
         let base = if first.is_dir() { first.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "dati".into()) } else { stem(first) };
-        let out = reserve(&dir, &format!("{base}-pacchetto"), "zip")?;
-        let nome = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "pacchetto".into());
-        let fatto = crate::pacchetto::crea(paths, &out, &nome, &|p| crate::progress::report(p)).map_err(err)?;
-        let zip_name = file_label(&out);
-        let _ = fs::write(out.with_file_name(format!("{zip_name}.sha256")), format!("{}  {zip_name}\n", fatto.impronta));
+        // La destinazione può stare tra le sorgenti. Non raccogliere lo ZIP che stiamo creando.
+        let voci = crate::pacchetto::raccogli(paths).map_err(err)?;
+        let (out, impronta, nome) = reserve_package(&dir, &format!("{base}-pacchetto"), &voci)?;
+        let fatto = crate::pacchetto::crea_da_voci(voci, &out, &nome, &|p| crate::progress::report(p)).map_err(err)?;
+        write_bytes(&impronta, format!("{}  {nome}.zip\n", fatto.impronta).as_bytes())?;
         let message = format!(
             "Pacchetto con {} file ({}), impronta SHA-256 di ognuno. Impronta dello ZIP: {}… (nel file .sha256 accanto). Per firmarlo: Firma digitale.",
             fatto.file,

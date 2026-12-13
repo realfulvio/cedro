@@ -161,7 +161,24 @@ fn platform() -> Info {
         .map(|kb| gigabytes(kb * 1024))
         .unwrap_or_default();
 
-    let release = fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let os = linux_os();
+    let gpu = match &crate::accel::hardware().gpu {
+        Some(encoder) => {
+            let name = encoder.split(" · ").next().unwrap_or(encoder);
+            let integrated = fs::read_dir("/sys/class/drm")
+                .map(|dir| dir.flatten().any(|e| e.file_name().to_string_lossy().starts_with("card")))
+                .unwrap_or(false);
+            if integrated && is_integrated(name) { format!("{name} (integrata)") } else { name.to_string() }
+        }
+        None => drm_gpu().unwrap_or_else(|| "Scheda video sconosciuta".into()),
+    };
+    Info { cpu, cpu_detail: detail, ram, gpu, gpu_detail: String::new(), os, isa: Vec::new() }
+}
+
+/// Nome del sistema per il registro, senza inizializzare la scheda video.
+#[cfg(target_os = "linux")]
+pub(crate) fn linux_os() -> String {
+    let release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let field = |key: &str| {
         release.lines().find_map(|l| l.strip_prefix(&format!("{key}="))).map(|v| v.trim_matches('"').to_string())
     };
@@ -178,19 +195,7 @@ fn platform() -> Info {
         Ok("x11") => " (X11)",
         _ => "",
     };
-    let os = if desktop.is_empty() { distro } else { format!("{distro} · {desktop}{session}") };
-
-    let gpu = match &crate::accel::hardware().gpu {
-        Some(encoder) => {
-            let name = encoder.split(" · ").next().unwrap_or(encoder);
-            let integrated = fs::read_dir("/sys/class/drm")
-                .map(|dir| dir.flatten().any(|e| e.file_name().to_string_lossy().starts_with("card")))
-                .unwrap_or(false);
-            if integrated && is_integrated(name) { format!("{name} (integrata)") } else { name.to_string() }
-        }
-        None => drm_gpu().unwrap_or_else(|| "Scheda video sconosciuta".into()),
-    };
-    Info { cpu, cpu_detail: detail, ram, gpu, gpu_detail: String::new(), os, isa: Vec::new() }
+    if desktop.is_empty() { distro } else { format!("{distro} · {desktop}{session}") }
 }
 
 /// Il nome del driver è l'unico indizio: «AMD Radeon Graphics» e «Intel Gen Graphics» sono grafiche integrate.

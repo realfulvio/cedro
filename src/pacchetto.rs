@@ -27,7 +27,7 @@ pub struct Fatto {
 
 /// I file da mettere: i file come sono, le cartelle con tutto quello che c'è dentro (il nome della
 /// cartella resta). Ordinati per nome, così due pacchetti degli stessi dati sono uguali.
-fn raccogli(paths: &[PathBuf]) -> Result<Vec<(PathBuf, String)>, String> {
+pub(crate) fn raccogli(paths: &[PathBuf]) -> Result<Vec<(PathBuf, String)>, String> {
     fn giu(dir: &Path, rel: &str, out: &mut Vec<(PathBuf, String)>) -> Result<(), String> {
         let mut voci: Vec<_> = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.filter_map(Result::ok).collect();
         voci.sort_by_key(|e| e.file_name());
@@ -101,7 +101,10 @@ fn oggi() -> String {
 
 /// Fa il pacchetto `out` (uno ZIP) con i file e le cartelle dati. `nome` è la cartella dentro lo ZIP.
 pub fn crea(paths: &[PathBuf], out: &Path, nome: &str, avanzamento: &dyn Fn(f32)) -> Result<Fatto, String> {
-    let voci = raccogli(paths)?;
+    crea_da_voci(raccogli(paths)?, out, nome, avanzamento)
+}
+
+pub(crate) fn crea_da_voci(voci: Vec<(PathBuf, String)>, out: &Path, nome: &str, avanzamento: &dyn Fn(f32)) -> Result<Fatto, String> {
     let totale: u64 = voci.iter().filter_map(|(p, _)| fs::metadata(p).ok()).map(|m| m.len()).sum();
     let fatto = (|| -> Result<(u64, Vec<(String, String)>), String> {
         let file = fs::File::create(out).map_err(|e| e.to_string())?;
@@ -236,6 +239,24 @@ impl Verifica {
     }
 }
 
+fn riga_impronta(riga: &str) -> Option<(&str, String)> {
+    let (h, rel) = riga.split_once(char::is_whitespace)?;
+    let rel = rel.trim_start().trim_start_matches('*');
+    let rel = rel.strip_prefix("./").unwrap_or(rel);
+    (h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()) && !rel.is_empty()).then(|| (h, da_manifesto(rel)))
+}
+
+fn impronta_corretta(mut voce: impl Read, buf: &mut [u8], attesa: &str) -> bool {
+    let mut hs = Sha256::new();
+    loop {
+        match voce.read(buf) {
+            Ok(0) => return esadecimale(&hs.finalize()).eq_ignore_ascii_case(attesa),
+            Ok(n) => hs.update(&buf[..n]),
+            Err(_) => return false,
+        }
+    }
+}
+
 /// Controlla un pacchetto ZIP: ogni file di data/ deve avere l'impronta scritta nel manifesto.
 /// Vanno anche gli ZIP con un `SHA256SUMS` o un `manifest-sha256.txt` fatti da altri programmi.
 pub fn verifica(zip_path: &Path, avanzamento: &dyn Fn(f32)) -> Result<Verifica, String> {
@@ -254,48 +275,31 @@ pub fn verifica(zip_path: &Path, avanzamento: &dyn Fn(f32)) -> Result<Verifica, 
     let radice = manifesto.rsplit_once('/').map(|(d, _)| format!("{d}/")).unwrap_or_default();
     let mut testo = String::new();
     z.by_name(&manifesto).map_err(|e| e.to_string())?.read_to_string(&mut testo).map_err(|e| e.to_string())?;
-    let mut attesi: Vec<(String, String)> = Vec::new();
-    for riga in testo.lines() {
-        let riga = riga.trim_end_matches('\r');
-        let Some((h, rel)) = riga.split_once(char::is_whitespace) else { continue };
-        let rel = da_manifesto(rel.trim_start().trim_start_matches('*'));
-        let rel = rel.strip_prefix("./").unwrap_or(&rel).to_string();
-        if h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()) {
-            attesi.push((h.to_ascii_lowercase(), rel));
-        }
-    }
     let bagit = manifesto.ends_with("manifest-sha256.txt");
-    if bagit {
-        // In un BagIt il manifesto elenca solo i dati, e ognuno una volta.
-        let mut visti = std::collections::HashSet::new();
-        attesi.retain(|(_, rel)| rel.starts_with("data/") && visti.insert(rel.clone()));
+    let mut attesi = Vec::new();
+    let mut visti = std::collections::HashSet::new();
+    let mut v = Verifica::default();
+    for riga in testo.lines().filter(|r| !r.trim().is_empty()) {
+        match riga_impronta(riga) {
+            Some((h, rel)) if !bagit || (rel.starts_with("data/") && visti.insert(rel.clone())) => attesi.push((h, rel)),
+            // SHA256SUMS può contenere commenti. In BagIt ignorare righe rotte o doppie
+            // farebbe invece passare per integro un manifesto danneggiato.
+            _ if bagit && v.diversi.is_empty() => v.diversi.push("manifest-sha256.txt".into()),
+            _ => {}
+        }
     }
     if attesi.is_empty() {
         return Err("l'elenco delle impronte è vuoto".into());
     }
-    let mut v = Verifica::default();
     let mut buf = vec![0u8; 1 << 20];
     for (i, (h, rel)) in attesi.iter().enumerate() {
         avanzamento(i as f32 / attesi.len() as f32);
         let nome = format!("{radice}{rel}");
-        let Ok(mut voce) = z.by_name(&nome) else {
+        let Ok(voce) = z.by_name(&nome) else {
             v.mancanti.push(rel.clone());
             continue;
         };
-        let mut hs = Sha256::new();
-        let mut rotto = false;
-        loop {
-            match voce.read(&mut buf) {
-                Ok(0) => break,
-                Ok(n) => hs.update(&buf[..n]),
-                // Un file rovinato dentro lo ZIP è un file cambiato: si va avanti con gli altri.
-                Err(_) => {
-                    rotto = true;
-                    break;
-                }
-            }
-        }
-        if !rotto && esadecimale(&hs.finalize()) == *h {
+        if impronta_corretta(voce, &mut buf, h) {
             v.integri += 1;
         } else {
             v.diversi.push(rel.clone());
@@ -303,25 +307,31 @@ pub fn verifica(zip_path: &Path, avanzamento: &dyn Fn(f32)) -> Result<Verifica, 
     }
     // Il tagmanifest protegge il manifesto stesso: chi cambia un dato e la sua riga si vede qui.
     if bagit {
-        let mut testo = String::new();
-        if z.by_name(&format!("{radice}tagmanifest-sha256.txt")).is_ok_and(|mut f| f.read_to_string(&mut testo).is_ok()) {
-            for riga in testo.lines() {
-                let Some((h, rel)) = riga.trim_end_matches('\r').split_once(char::is_whitespace) else { continue };
-                let rel = da_manifesto(rel.trim_start());
-                let mut dati = Vec::new();
-                let ok = z.by_name(&format!("{radice}{rel}")).is_ok_and(|mut f| f.read_to_end(&mut dati).is_ok());
-                if !ok || !esadecimale(&Sha256::digest(&dati)).eq_ignore_ascii_case(h) {
+        let tag = format!("{radice}tagmanifest-sha256.txt");
+        // È facoltativo, ma se presente deve essere leggibile e proteggere il manifesto.
+        if nomi.contains(&tag) {
+            let mut testo = String::new();
+            let leggibile = z.by_name(&tag).is_ok_and(|mut f| f.read_to_string(&mut testo).is_ok());
+            let mut elencati = std::collections::HashSet::new();
+            let valido = leggibile && testo.lines().filter(|r| !r.trim().is_empty()).all(|riga| {
+                let Some((h, rel)) = riga_impronta(riga) else { return false };
+                if !elencati.insert(rel.clone()) {
+                    return false;
+                }
+                if !z.by_name(&format!("{radice}{rel}")).is_ok_and(|f| impronta_corretta(f, &mut buf, h)) {
                     v.diversi.push(rel);
                 }
+                true
+            });
+            if !valido || !elencati.contains("manifest-sha256.txt") {
+                v.diversi.push("tagmanifest-sha256.txt".into());
             }
         }
-    }
-    // Nei pacchetti BagIt tutto quello che sta in data/ deve stare nel manifesto.
-    if bagit {
+        // Nei pacchetti BagIt tutto quello che sta in data/ deve stare nel manifesto.
         let dati = format!("{radice}data/");
         for n in &nomi {
             if let Some(rel) = n.strip_prefix(&radice) {
-                if n.starts_with(&dati) && !n.ends_with('/') && !attesi.iter().any(|(_, r)| r == rel) {
+                if n.starts_with(&dati) && !n.ends_with('/') && !visti.contains(rel) {
                     v.in_piu.push(rel.to_string());
                 }
             }
@@ -368,6 +378,38 @@ mod prove {
         assert!(v.tutto_bene() && v.integri == 3, "{v:?}");
         assert!(v.messaggio().starts_with("Pacchetto integro: 3 file"));
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn un_manifesto_bagit_danneggiato_non_passa_la_verifica() {
+        let d = cartella("manifesti");
+        let path = d.join("dati.zip");
+        let h = esadecimale(&Sha256::digest(b"uno"));
+        let man = format!("{h}  data/a.txt\n");
+        let tag = format!("{}  manifest-sha256.txt\n", esadecimale(&Sha256::digest(man.as_bytes())));
+        let prova = |manifesto: &str, tagmanifesto: Option<&[u8]>| {
+            let mut zw = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+            let o = zip::write::SimpleFileOptions::default();
+            zw.start_file("data/a.txt", o).unwrap();
+            zw.write_all(b"uno").unwrap();
+            zw.start_file("manifest-sha256.txt", o).unwrap();
+            zw.write_all(manifesto.as_bytes()).unwrap();
+            if let Some(t) = tagmanifesto {
+                zw.start_file("tagmanifest-sha256.txt", o).unwrap();
+                zw.write_all(t).unwrap();
+            }
+            drop(zw.finish().unwrap());
+            verifica(&path, &|_| {}).is_ok_and(|v| v.tutto_bene())
+        };
+        assert!(prova(&man, None));
+        assert!(prova(&man, Some(tag.as_bytes())));
+        for rotto in [b"".as_slice(), b"troncato", b"\xff", format!("{tag}rotto").as_bytes()] {
+            assert!(!prova(&man, Some(rotto)), "{rotto:?}");
+        }
+        for riga in ["troncato".to_string(), format!("{h}  a.txt"), format!("{h}  data/a.txt")] {
+            assert!(!prova(&format!("{man}{riga}\n"), None), "{riga}");
+        }
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

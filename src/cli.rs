@@ -309,10 +309,7 @@ fn strumento(cmd: &str, args: &[OsString], opts: &cedro::Options) -> i32 {
         match a.as_str() {
             "--csv" => s.csv = true,
             "--allotrope" | "--asm" => s.asm = true,
-            "--piatto" => {
-                s.asm = s.asm || !s.excel;
-                s.piatto = true;
-            }
+            "--piatto" => s.piatto = true,
             "--senza-excel" => s.excel = false,
             // Solo per le corse di elettroforesi (TapeStation, Bioanalyzer, Fragment Analyzer).
             "--pdf" => el_pdf = Some(true),

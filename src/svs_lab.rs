@@ -227,24 +227,27 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
         };
         let desc = String::from_utf8_lossy(&desc_byte).into_owned();
         let tessere = p.voci.iter().any(|v| v.tag == 322);
-        let etichetta = !tessere && i > 0 && desc.contains("label");
-        let macro_ = !tessere && i > 0 && desc.contains("macro");
+        let etichetta = !tessere && i > 0 && crate::svs::pagina_extra(&desc, "label");
+        let macro_ = !tessere && i > 0 && crate::svs::pagina_extra(&desc, "macro");
         if etichetta || macro_ {
             tolti.push(if etichetta { "etichetta" } else { "foto del vetrino" });
             // I pixel diventano zeri: anche chi legge il file a mano non li ritrova.
+            let fine = f.metadata().map_err(|e| e.to_string())?.len();
             let off = p.voci.iter().find(|v| v.tag == 273 || v.tag == 324);
             let cnt = p.voci.iter().find(|v| v.tag == 279 || v.tag == 325);
             if let (Some(o), Some(c)) = (off, cnt) {
                 let (o, c) = (interi(&mut f, &t, o)?, interi(&mut f, &t, c)?);
-                let fine = f.metadata().map_err(|e| e.to_string())?.len();
                 for (o, c) in o.iter().zip(&c) {
                     azzera(&mut f, *o, *c, fine)?;
                 }
             }
+            // Scollegare la pagina lascia i metadati nei byte del file. Cancella
+            // tutta la descrizione e pulisci anche qui i tag personali e la data.
+            if let Some(v) = desc_voce {
+                azzera(&mut f, v.pos_valore, v.n, fine)?;
+            }
             via.push(i);
-            continue;
-        }
-        if let Some(v) = desc_voce {
+        } else if let Some(v) = desc_voce {
             let pulita = pulisci_byte(&desc_byte);
             if pulita != desc_byte && desc_byte.len() == v.n as usize {
                 scrivi_a(&mut f, v.pos_valore, &pulita)?;
@@ -1222,6 +1225,38 @@ mod prove_revisione {
         assert!(!pulita.windows(5).any(|w| w == b"Rossi") && !pulita.windows(3).any(|w| w == b"Jos"));
         assert!(pulita.windows(10).any(|w| w == b"MPP = 0.5\0") && pulita.ends_with(b"\0"));
         d.clear();
+    }
+
+    #[test]
+    fn le_pagine_tolte_non_lasciano_pixel_ne_dati_personali_nel_file() {
+        use tiff::{encoder::{colortype::RGB8, TiffEncoder}, tags::Tag};
+        let d = cartella("dati-etichette");
+        let p = d.join("a.svs");
+        {
+            let mut enc = TiffEncoder::new(File::create(&p).unwrap()).unwrap();
+            enc.write_image::<RGB8>(4, 4, &[37; 48]).unwrap();
+            for nome in ["label", "MACRO"] {
+                let mut img = enc.new_image::<RGB8>(4, 4).unwrap();
+                let desc = format!("Aperio Image Library v12\r\n{nome} 4x4|Barcode = CODICE-TEST");
+                img.encoder().write_tag(Tag::ImageDescription, desc.as_str()).unwrap();
+                img.encoder().write_tag(Tag::Artist, "AUTORE-TEST").unwrap();
+                img.encoder().write_tag(Tag::DateTime, "2026:12:09 03:23:01").unwrap();
+                img.write_data(&[143; 48]).unwrap();
+            }
+        }
+        let out = d.join("copia.svs");
+        let originale = fs::read(&p).unwrap();
+        let tolti = copia_anonima(&p, &out).unwrap();
+        let b = fs::read(&out).unwrap();
+        for dato in ["CODICE-TEST", "AUTORE-TEST", "2026:12:09"] {
+            assert!(!b.windows(dato.len()).any(|w| w == dato.as_bytes()), "{dato}");
+        }
+        assert!(tolti.contains(&"etichetta") && tolti.contains(&"foto del vetrino"));
+        assert!(!b.windows(48).any(|w| w == [143; 48]));
+        assert!(b.windows(48).any(|w| w == [37; 48]));
+        assert_eq!(pagine(&mut File::open(&out).unwrap()).unwrap().1.len(), 1);
+        assert_eq!(fs::read(&p).unwrap(), originale);
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

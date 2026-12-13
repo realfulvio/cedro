@@ -229,7 +229,11 @@ fn run(path: &Path, action: &str, quality: u8, dir: &Path, opts: &Options) -> Ce
             v.push(format!("{} immagini del progetto", pile.len()));
         }
         if sedici {
-            v.push("valori originali a 16 bit, un file per canale, con la misura del pixel (OME-XML nel TIFF)".to_string());
+            let mut nota = "valori originali a 16 bit, un file per canale".to_string();
+            if pile.iter().all(|p| p.um_per_px.is_some_and(|u| u.is_finite() && u > 0.0)) {
+                nota.push_str(", con la misura del pixel (OME-XML nel TIFF)");
+            }
+            v.push(nota);
         } else {
             match (opts.micro_channels, pila.canali.len()) {
                 (_, 1) => {}
@@ -506,6 +510,54 @@ mod prove {
     }
 
     #[test]
+    fn zip_e_impronta_hanno_lo_stesso_nome_anche_con_sostituisci() {
+        use super::super::{package_with, Exists};
+        use sha2::{Digest, Sha256};
+        let d = cartella("impronta-pacchetto");
+        let f = d.join("dati.csv");
+        let zip = d.join("dati-pacchetto.zip");
+        let sha = d.join("dati-pacchetto.zip.sha256");
+        let scrivi = |exists| package_with(std::slice::from_ref(&f), None, &Options { exists, ..Options::default() });
+        let controlla = |p: &std::path::Path| {
+            let hash: String = Sha256::digest(std::fs::read(p).unwrap()).iter().map(|b| format!("{b:02x}")).collect();
+            let nome = p.file_name().unwrap().to_str().unwrap();
+            assert_eq!(std::fs::read_to_string(p.with_extension("zip.sha256")).unwrap(), format!("{hash}  {nome}\n"));
+            let mut archivio = zip::ZipArchive::new(std::fs::File::open(p).unwrap()).unwrap();
+            let radice = p.file_stem().unwrap().to_str().unwrap();
+            assert!(archivio.by_name(&format!("{radice}/manifest-sha256.txt")).is_ok());
+        };
+        std::fs::write(&f, "A1;0,2").unwrap();
+        std::fs::write(&sha, "da tenere").unwrap();
+        assert!(scrivi(Exists::Skip).is_err());
+        assert!(!zip.exists());
+        let copia = scrivi(Exists::Number).unwrap();
+        assert!(copia.path.ends_with("dati-pacchetto-2.zip"));
+        controlla(&copia.path);
+        assert_eq!(std::fs::read_to_string(&sha).unwrap(), "da tenere");
+        assert_eq!(scrivi(Exists::Replace).unwrap().path, zip);
+        controlla(&zip);
+        std::fs::write(&f, "A1;0,3").unwrap();
+        assert_eq!(scrivi(Exists::Replace).unwrap().path, zip);
+        controlla(&zip);
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 5);
+        let originale = std::fs::read(&sha).unwrap();
+        let altro = package_with(&[f, sha.clone()], None, &Options { exists: Exists::Replace, ..Options::default() }).unwrap();
+        assert!(altro.path.ends_with("dati-pacchetto-3.zip"));
+        assert_eq!(std::fs::read(sha).unwrap(), originale);
+        controlla(&altro.path);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn lo_zip_non_include_se_stesso() {
+        let d = cartella("zip-nella-sorgente");
+        std::fs::write(d.join("misura.txt"), "42").unwrap();
+        let out = super::super::package_with(std::slice::from_ref(&d), Some(&d), &Options::default()).unwrap();
+        assert_eq!(crate::pacchetto::verifica(&out.path, &|_| {}).unwrap().integri, 1);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
     fn il_pacchetto_dei_dati_si_fa_e_si_verifica() {
         let d = cartella("pacchetto");
         std::fs::create_dir_all(d.join("piastra")).unwrap();
@@ -569,6 +621,16 @@ mod prove_revisione {
         let r = dec.read_info().unwrap();
         let dims = r.info().pixel_dims.unwrap();
         assert_eq!((dims.xppu, dims.unit), (2_000_000, png::Unit::Meter));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn non_promette_la_scala_quando_manca() {
+        let (d, p) = copia("unita-pixel.ome.tif", "senza-scala");
+        let o = Options { micro_16bit: true, ..Options::default() };
+        let out = perform_with(&p, "tiff", 80, None, &o).unwrap();
+        assert!(!out.message.contains("con la misura del pixel"), "{}", out.message);
+        assert_eq!(crate::microscopia::Pila::open(&out.path).unwrap().um_per_px, None);
         let _ = std::fs::remove_dir_all(&d);
     }
 
