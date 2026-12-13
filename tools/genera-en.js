@@ -22,6 +22,10 @@ const META = {
   },
 };
 const ALT = [
+  ['aria-label="Sezioni"', 'aria-label="Sections"'],
+  ['aria-label="Attività"', 'aria-label="Activities"'],
+  ['aria-label="Tipo di file"', 'aria-label="File type"'],
+  ['aria-label="Funzioni e limiti di Cedro 4 Labs"', 'aria-label="Cedro 4 Labs features and limitations"'],
   ['alt="La finestra di Cedro sulla pagina Converti: il file al centro e i formati a destra"', 'alt="The Cedro window on the Convert page: the file in the middle and the formats on the right"'],
   ['alt="Cedro 4 Labs: la finestra con le attività di laboratorio"', 'alt="Cedro 4 Labs: the window with the laboratory activities"'],
   ['content="La finestra di Cedro sulla pagina Converti"', 'content="The Cedro window on the Convert page"'],
