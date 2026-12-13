@@ -53,3 +53,40 @@ fn una_cartella_al_posto_del_file_e_un_errore_chiaro() {
     assert!(!t.to_lowercase().contains("os error"), "niente messaggi del sistema operativo: {t}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn il_csv_piatto_non_aggiunge_allotrope_in_base_all_ordine_dei_flag() {
+    let d = cartella("piatto");
+    let mut riferimento = None;
+    for (i, flag) in [
+        ["--senza-excel", "--piatto"],
+        ["--piatto", "--senza-excel"],
+    ].iter().enumerate() {
+        let dir = d.join(i.to_string());
+        std::fs::create_dir(&dir).unwrap();
+        let f = dir.join("cfx.csv");
+        std::fs::copy(fixture("cfx-maestro-esempio.csv"), &f).unwrap();
+        let esito = std::process::Command::new(env!("CARGO_BIN_EXE_cedro"))
+            .env("HOME", &d).env("APPDATA", &d)
+            .arg("strumento").arg(&f).args(flag).status().unwrap();
+        assert!(esito.success(), "{flag:?}: {esito}");
+        let csv = std::fs::read(dir.join("cfx_piatto.csv")).unwrap();
+        assert!(!csv.is_empty());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "{flag:?}");
+        assert_eq!(&csv, riferimento.get_or_insert_with(|| csv.clone()));
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn il_registro_di_avvio_e_completo_anche_per_un_comando_breve() {
+    let d = cartella("avvio");
+    let esito = std::process::Command::new(env!("CARGO_BIN_EXE_cedro"))
+        .env("HOME", &d).env_remove("APPDATA")
+        .arg("--help").output().unwrap();
+    assert!(esito.status.success(), "{esito:?}");
+    let log = std::fs::read_to_string(d.join(".config/cedro/log.txt")).unwrap();
+    assert!(log.contains(&format!("avvio: Cedro {} · ", env!("CARGO_PKG_VERSION"))));
+    std::fs::remove_dir_all(d).unwrap();
+}

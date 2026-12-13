@@ -395,9 +395,14 @@ pub fn installa() {
         }
         prima(info);
     }));
+    // Nei comandi brevi Linux può già chiudere LLVM mentre il thread di avvio carica VA-API.
+    // Per il registro basta il nome del sistema, letto subito senza sondare l'hardware.
+    #[cfg(target_os = "linux")]
+    crate::append_log(&format!("avvio: Cedro {} · {}", crate::update::CURRENT, crate::sysinfo::linux_os()));
     // L'avvio nel registro da un thread a parte: leggere l'hardware su Windows passa da Media Foundation, che
     // mette il thread in COM «multithread»; sul thread principale poi OleInitialize fallirebbe e la finestra
     // non partirebbe più.
+    #[cfg(not(target_os = "linux"))]
     let _ = std::thread::Builder::new().name("cedro-avvio".into()).spawn(|| {
         crate::append_log(&format!("avvio: Cedro {} · {}", crate::update::CURRENT, crate::sysinfo::info().os));
     });

@@ -11,7 +11,6 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-- **Segnala un problema, a un clic**: il fumetto corallo accanto a Guida e Impostazioni (in tutti i temi, anche in Cedro 4 Labs) apre una finestrella dove scrivi due righe e premi «Manda la segnalazione». Arriva direttamente a chi fa Cedro, senza email né account. Puoi allegare la foto della sola finestra di Cedro (coprendo trascinando i dati dei pazienti), le ultime righe del registro e i dati del PC: ognuno ha la sua levetta e «Guarda», e parte solo quello che lasci acceso. I tuoi file non partono mai.
-- **Anche senza rete**: la segnalazione resta in coda e parte da sola appena torna la rete, anche dopo aver chiuso Cedro.
-- **Dopo una chiusura improvvisa**: alla riapertura Cedro propone la segnalazione già pronta con il punto dell'errore.
-- **Registro più utile**: ogni riga di log.txt ha l'orario e gli errori gravi ci finiscono con il punto in cui sono successi.
+- **Cedro 4 Labs, verifica dei pacchetti dati.** Se l’elenco delle impronte BagIt è danneggiato o contiene righe duplicate, Cedro lo segnala. Controlla anche il file che protegge l’elenco, quando è presente.
+- **Esportazione da riga di comando.** Con `strumento --senza-excel --piatto` ottieni solo il CSV piatto, in qualunque ordine scrivi le due opzioni. Per aggiungere il file Allotrope usa `--allotrope`.
+- **Linux.** Risolto un arresto che poteva verificarsi alla fine dei comandi brevi, anche quando il file era già stato salvato correttamente.
