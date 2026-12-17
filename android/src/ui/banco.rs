@@ -682,7 +682,7 @@ impl App {
             p.icon(ICO_LAB, x + 10.0, y + (rh - 20.0) / 2.0, 20.0, colore::LAB.1);
             let (testo, sotto, bottone) = match &self.labs.caso {
                 Some(c) => (format!("{} {}", cedro::i18n::tr("Caso"), c.code), if c.note.trim().is_empty() { String::new() } else { format!("· {}", c.note.lines().next().unwrap_or("")) }, "Cambia"),
-                None => (cedro::i18n::tr_string("Nessun caso"), cedro::i18n::tr_string("· i file restano senza codice"), "Scegli"),
+                None => (cedro::i18n::tr_string("Nessun caso"), cedro::i18n::tr_string("· file senza codice"), "Scegli"),
             };
             let bw = p.measure(bottone, 13.5, Weight::Bold) + 26.0;
             let tx = x + 38.0;

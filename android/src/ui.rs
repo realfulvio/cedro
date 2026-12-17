@@ -2275,7 +2275,13 @@ impl App {
                 let s = self.ora.duration_since(l.inizio).as_secs();
                 if m <= 1000 {
                     p.rrect(bx, by, (bw * m as f32 / 1000.0).max(8.0), 8.0, 4.0, Some(pal.primary), None);
-                    let resto = if m >= 50 { format!(" · circa {} s alla fine", (s as f32 * (1000 - m) as f32 / m as f32).round() as u64) } else { String::new() };
+                    // La stima solo quando ha senso: dopo un paio di secondi, mai «circa 0 s», oltre il minuto in minuti.
+                    let r = (s as f32 * (1000 - m) as f32 / m.max(1) as f32).round() as u64;
+                    let resto = match r {
+                        _ if m < 50 || s < 2 || r == 0 => String::new(),
+                        1..=59 => format!(" · circa {r} s alla fine"),
+                        _ => format!(" · circa {} min alla fine", r.div_ceil(60)),
+                    };
                     p.text(&format!("{}%{resto}", m / 10), x + 14.0, y + 58.0, w - 28.0, 24.0, 13.0, Weight::Regular, pal.muted, Align::Left);
                 } else {
                     p.push_clip(bx, by, bw, 8.0);
