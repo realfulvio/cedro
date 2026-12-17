@@ -465,6 +465,9 @@ impl App {
             BanAz::Caso => return self.azione_labs(super::labs::LabAz::Caso),
             BanAz::Indietro => {
                 self.indietro_banco();
+                if self.banco.is_none() {
+                    self.torna_alla_guida();
+                }
             }
             BanAz::Lavori | BanAz::Avviso => {
                 b.nascosto = true;

@@ -1199,6 +1199,10 @@ impl App {
         }
         if self.labs.caso_aperto {self.labs.caso_aperto=false;self.scorri=0.0;return true;}
         if self.banco_visibile() && self.indietro_banco() {
+            // Il banco chiuso: se ci aveva portato la Guida, si torna al capitolo.
+            if self.banco.is_none() {
+                self.torna_alla_guida();
+            }
             return true;
         }
         if self.firma.viewer.is_some() {
@@ -1229,7 +1233,14 @@ impl App {
                 return true;
             }
             if self.casa.guida || self.sopra.is_some() {
+                let lavori = !self.casa.guida;
                 self.azione_casa(casa::CasaAz::Indietro);
+                if lavori {
+                    self.torna_alla_guida();
+                }
+                return true;
+            }
+            if self.torna_alla_guida() {
                 return true;
             }
             if self.tema.is_cedro() && !self.casa.inizio {

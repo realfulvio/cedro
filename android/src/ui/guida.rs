@@ -49,6 +49,9 @@ pub enum Apri {
     Lavori,
     /// Il banco di Cedro 4 Labs.
     Banco,
+    /// Un'attività del banco, come la sua tessera (0 Vetrini, 1 Dati e piastre, 2 Elettroforesi, 3 Citometria,
+    /// 4 Sequenze, 5 Detta, 6 Foto, 7 Togli i nomi).
+    Attivita(u8),
     Impostazioni,
 }
 
@@ -78,6 +81,8 @@ pub struct StatoGuida {
     demo: Option<Instant>,
     /// Dove era l'elenco: tornando dal capitolo si ritrova lì.
     scorri_lista: f32,
+    /// «Apri X» dal capitolo: col tasto indietro si torna lì (capitolo, ricerca, posizione dell'elenco).
+    pub(super) ritorno: Option<(usize, String, f32)>,
 }
 
 /// I colori della Guida, dal tema: scura sulle tinte scure, chiara su Carta e sui temi chiari.
@@ -210,6 +215,18 @@ impl App {
         self.scorri = 0.0;
     }
 
+    /// Tornando indietro da dove ha portato «Apri X»: si riapre il capitolo. Falso se non si veniva dalla Guida.
+    pub(super) fn torna_alla_guida(&mut self) -> bool {
+        let Some((k, cerca, lista)) = self.gui.ritorno.take() else { return false };
+        self.banco = None;
+        self.casa_aperta = true;
+        self.apri_guida();
+        self.gui.cerca = cerca;
+        self.gui.scorri_lista = lista;
+        self.gui.cap = Some(k);
+        true
+    }
+
     /// Il tasto indietro (e la freccia) dentro un capitolo: torna all'elenco. Falso se non c'era un capitolo.
     pub(super) fn indietro_guida(&mut self) -> bool {
         if !self.casa.guida || self.gui.cap.take().is_none() {
@@ -241,16 +258,25 @@ impl App {
                 self.scorri = 0.0;
             }
             GuiAz::Apri => {
-                let Some((_, dove)) = self.gui.cap.and_then(|k| CAPITOLI[k].apri) else { return Effetto::Niente };
+                let Some(k) = self.gui.cap else { return Effetto::Niente };
+                let Some((_, dove)) = CAPITOLI[k].apri else { return Effetto::Niente };
+                let ritorno = (k, std::mem::take(&mut self.gui.cerca), self.gui.scorri_lista);
                 self.gui.cap = None;
                 self.casa.guida = false;
                 self.sett.da = false;
-                return match dove {
+                let e = match dove {
                     Apri::Nav(i) => self.azione_casa(CasaAz::Nav(i)),
                     Apri::Lavori => self.azione_casa(CasaAz::Lavori),
                     Apri::Banco => self.azione_banco(super::banco::BanAz::Apri),
-                    Apri::Impostazioni => self.apri_impostazioni(None),
+                    Apri::Attivita(t) => {
+                        let _ = self.azione_banco(super::banco::BanAz::Apri);
+                        self.azione_banco(super::banco::BanAz::Tessera(t))
+                    }
+                    // Le Impostazioni hanno già il loro indietro.
+                    Apri::Impostazioni => return self.apri_impostazioni(None),
                 };
+                self.gui.ritorno = Some(ritorno);
+                return e;
             }
         }
         Effetto::Ridisegna
@@ -754,14 +780,24 @@ mod prove {
         assert_eq!(a.campo, None);
         tocca(&mut a, Azione::Gui(GuiAz::Cap(16)));
         disegna(&mut a);
-        tocca(&mut a, Azione::Gui(GuiAz::Apri));
+        let e = tocca(&mut a, Azione::Gui(GuiAz::Apri));
         assert!(a.banco.is_some() && !a.casa.guida, "un capitolo di Cedro 4 Labs apre il banco");
-        // Converti file: la pagina Converti.
-        a.banco = None;
-        a.azione_casa(CasaAz::Guida);
+        assert!(matches!(e, Effetto::Scegli(_)), "Sequenze: si sceglie subito il file, non la panoramica");
+        // Indietro (anche senza aver scelto il file): si torna al capitolo, con la ricerca di prima.
+        assert!(a.indietro());
+        assert!(a.banco.is_none() && a.casa.guida);
+        assert_eq!((a.gui.cap, a.gui.cerca.as_str()), (Some(16), "sanger"));
+        // Converti file: la pagina Converti, e indietro di nuovo al capitolo.
         a.azione_guida(GuiAz::Cap(4));
         a.azione_guida(GuiAz::Apri);
         assert!(!a.casa.guida && !a.casa.inizio && a.casa.categoria != cedro::Kind::Pdf);
+        assert!(a.indietro());
+        assert_eq!((a.casa.guida, a.gui.cap), (true, Some(4)));
+        // Dalla barra in basso si va altrove: l'indietro non riporta più alla Guida.
+        a.azione_guida(GuiAz::Apri);
+        a.azione_casa(CasaAz::Nav(2));
+        assert!(a.indietro());
+        assert!(!a.casa.guida);
     }
 
     #[test]
@@ -977,7 +1013,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "Vetrini digitali con zoom vero, annotazioni di QuPath e misure. Salvi una vista, un'area o una figura.",
         i: I_SLIDE,
         c: ((0x5B, 0x9B, 0xF5), (0x2B, 0x6F, 0xD3)),
-        apri: Some(("Vetrini", Apri::Banco)),
+        apri: Some(("Vetrini", Apri::Attivita(0))),
         demo: Some(Demo { da: "IST-04471.svs", da_tipo: "SVS", verbo: "Figura", a: "IST-04471_fig.png", a_tipo: "PNG", nota: "La barra di scala si calcola dai µm/px scritti nel vetrino (anche Olympus VSI)." }),
         passi: &[("Apri il vetrino", "Pizzica per ingrandire, trascina per spostarti: la panoramica segue."), ("Annotazioni", "Accendi le regioni di QuPath; un tocco su una regione dà l'area."), ("Salva", "Questa vista, un'area a piena risoluzione (TIFF), la figura con la barra di scala o le misure in Excel.")],
         cons: &[],
@@ -990,7 +1026,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "L'export di uno strumento diventa la piastra a colori con i valori veri. 34 formati, da Tecan a NanoDrop.",
         i: I_PLATE,
         c: ((0x3C, 0xCB, 0x9A), (0x1F, 0x8A, 0x62)),
-        apri: Some(("Dati e piastre", Apri::Banco)),
+        apri: Some(("Dati e piastre", Apri::Attivita(1))),
         demo: None,
         passi: &[("Apri l'export", "Cedro riconosce lo strumento dal contenuto."), ("Ruoli dei pozzetti", "Col dito segni bianchi, standard, controlli."), ("Esci", "Excel, CSV o Allotrope. I valori letti non cambiano mai.")],
         cons: &[],
@@ -1003,7 +1039,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "TapeStation, Bioanalyzer e Fragment Analyzer: traccia, gel, picchi e campioni.",
         i: I_GEL,
         c: ((0x22, 0xD3, 0xEE), (0x0E, 0x74, 0x90)),
-        apri: Some(("Elettroforesi", Apri::Banco)),
+        apri: Some(("Elettroforesi", Apri::Attivita(2))),
         demo: None,
         passi: &[],
         cons: &[],
@@ -1016,7 +1052,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "Il file del citometro e subito il dot plot. Gate col dito, statistiche per popolazione.",
         i: I_CITO,
         c: ((0xA9, 0x82, 0xEE), (0x7A, 0x3F, 0xC8)),
-        apri: Some(("Citometria", Apri::Banco)),
+        apri: Some(("Citometria", Apri::Attivita(3))),
         demo: None,
         passi: &[("Apri l'FCS", "Scegli i parametri dei due assi."), ("Disegna il gate", "Trascina un rettangolo; lo sposti col dito. La freccia lo annulla."), ("Esporta", "Excel (statistiche), PNG (grafico) o CSV (eventi).")],
         cons: &[],
@@ -1029,7 +1065,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "Il cromatogramma Sanger a colori, con la qualità di ogni base e il tratto buono trovato da solo.",
         i: I_SEQ,
         c: ((0xFB, 0x92, 0x3C), (0xC2, 0x41, 0x0C)),
-        apri: Some(("Sequenze", Apri::Banco)),
+        apri: Some(("Sequenze", Apri::Attivita(4))),
         demo: None,
         passi: &[],
         cons: &[],
@@ -1042,7 +1078,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "Detta al microfono e vedi il testo mentre parli; a Fine lo controlli e salvi Word, testo o audio.",
         i: I_MIC,
         c: ((0xFF, 0x8A, 0x3D), (0xD4, 0x57, 0x0E)),
-        apri: Some(("Detta il referto", Apri::Banco)),
+        apri: Some(("Detta il referto", Apri::Attivita(5))),
         demo: None,
         passi: &[("Tocca il microfono", "La prima volta Android chiede il permesso."), ("Parla", "Il testo compare in grigio e diventa giusto quando la frase è chiusa."), ("Fine", "Controlli il referto e lo salvi nel caso; «Manda al PC» apre Condividi.")],
         cons: &[],
@@ -1055,7 +1091,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "Gel, piastre, vetrini al microscopio: scatti, raddrizzi, scrivi sopra e salvi nel caso.",
         i: I_CAM,
         c: ((0xF0, 0x6C, 0xA8), (0xB0, 0x30, 0x6E)),
-        apri: Some(("Foto per il quaderno", Apri::Banco)),
+        apri: Some(("Foto per il quaderno", Apri::Attivita(6))),
         demo: None,
         passi: &[("Scegli cosa fotografi", "Gel, piastra, vetrino o altro: nel mirino compaiono il riquadro e il consiglio giusti."), ("Scatta", "Oppure prendi una foto dalla Galleria; con poca luce accendi la torcia."), ("Raddrizza e ritaglia", "Col dito. Scegli se scrivere caso e data sull'immagine e se togliere la posizione GPS."), ("Salva e manda al PC", "La foto va nel caso con l'impronta; poi si apre Condividi per mandarla al computer.")],
         cons: &[("La fotocamera resta in Cedro", "Si accende solo in questa schermata e non manda niente a nessuno.")],
@@ -1068,7 +1104,7 @@ pub const CAPITOLI: [Cap; 23] = [
         s: "Una copia senza dati personali di foto (GPS), PDF e Word (autori, commenti).",
         i: I_ANON,
         c: ((0xA0, 0xAE, 0xC0), (0x4A, 0x55, 0x68)),
-        apri: Some(("Togli i nomi", Apri::Banco)),
+        apri: Some(("Togli i nomi", Apri::Attivita(7))),
         demo: None,
         passi: &[],
         cons: &[("Vetrini e DICOM", "La copia anonima di SVS, NDPI, MRXS e DICOM si fa sul computer (riscrive il file).")],

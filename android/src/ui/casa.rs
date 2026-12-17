@@ -570,6 +570,8 @@ impl App {
             }
             CasaAz::Guida => self.apri_guida(),
             CasaAz::Nav(i) => {
+                // Un'altra pagina scelta dalla barra: il tasto indietro non riporta più alla Guida.
+                self.gui.ritorno = None;
                 // La barra in basso porta via dal banco: non torna fuori da sé dopo i Lavori.
                 self.banco = None;
                 self.sett.da = false;
