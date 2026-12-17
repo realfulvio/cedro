@@ -1,0 +1,4 @@
+- Segnala un problema: dalla piastrella corallo o da Impostazioni, con foto della schermata (coprendo i dati), registro e dati del telefono; senza rete resta in coda; dopo una chiusura improvvisa è già pronta.
+- Guida nuova: 23 capitoli con ricerca, scene animate e domande.
+- Titoli di Inizio più leggibili, stima dei Lavori in minuti, scritte nuove in cinque lingue.
+- Dal motore 0.73: testo dai PDF più fedele, PDF rovinati recuperati meglio, scala dei vetrini VSI.
