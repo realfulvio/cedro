@@ -108,6 +108,8 @@ pub struct Screen {
     /// Si muove qualcosa che va seguito da vicino (animazioni brevi, audio o video che suona): fotogrammi al
     /// ritmo del timer. Altrimenti (rotelline, percentuali di un lavoro) bastano `CALMO` millisecondi.
     vivace: bool,
+    /// Il fotogramma chiesto per un'ora precisa (in millisecondi da `started`): il cursore che lampeggia.
+    sveglia: Option<u64>,
     /// Quando è finito l'ultimo fotogramma.
     disegnato: Instant,
     focusables: Vec<Act>,
@@ -158,6 +160,7 @@ impl Screen {
             animating: false,
             gliding: false,
             vivace: false,
+            sveglia: None,
             disegnato: Instant::now(),
             focusables: Vec::new(),
         }
@@ -237,6 +240,7 @@ impl Screen {
             ms,
             animating: false,
             gliding: false,
+            sveglia: None,
             tip: None,
         };
         // «Detta dal vivo»: l'orologio, il volume e l'onda si muovono mentre si registra.
@@ -261,6 +265,7 @@ impl Screen {
         self.ui.anim.borrow_mut().end_frame();
         self.animating = f.animating || self.app.busy() || dettando;
         self.gliding = f.gliding;
+        self.sveglia = f.sveglia;
         self.vivace = f.gliding || (dettando && self.app.dett.fase == super::dett::Fase::Registra) || self.app.player.as_ref().is_some_and(|p| p.playing()) || self.app.review_playing();
         self.disegnato = Instant::now();
         self.hits = std::mem::take(&mut f.hits);
@@ -393,7 +398,8 @@ impl Screen {
         }
     }
 
-    /// Vero se la finestra va ridisegnata spesso (rotelline, cursore che lampeggia).
+    /// Vero se la finestra va ridisegnata spesso (rotelline, lavori in corso). Il cursore che lampeggia no: chiede
+    /// solo i suoi fotogrammi (vedi `wants_frame`).
     pub fn animating(&self) -> bool {
         self.animating
     }
@@ -401,7 +407,9 @@ impl Screen {
     /// Vero se al giro del timer va disegnato un fotogramma nuovo: subito per le animazioni vive, al passo
     /// `CALMO` per le rotelline e i lavori in corso.
     pub fn wants_frame(&self) -> bool {
-        (self.surface == Surface::Main && (super::impostazioni::richiesta() || super::guida::richiesta() || super::segnala::richiesta())) || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
+        (self.surface == Surface::Main && (super::impostazioni::richiesta() || super::guida::richiesta() || super::segnala::richiesta()))
+            || self.animating && (self.vivace || self.disegnato.elapsed() >= CALMO)
+            || self.sveglia.is_some_and(|ms| self.started.elapsed().as_millis() as u64 >= ms)
     }
 
     /// Vero mentre si muove un'animazione breve (mouse sopra, pressione, schede): va ridisegnata
@@ -3657,6 +3665,29 @@ mod tests {
             let name = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             s.render(1440, 940, 1.0).save_png(&dir.join(format!("{name}.png"))).unwrap();
         }
+    }
+
+    #[test]
+    fn il_cursore_che_lampeggia_chiede_solo_i_suoi_fotogrammi() {
+        let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+        s.apri_segnala();
+        s.text_input("Il vetrino non si apre");
+        for _ in 0..3 {
+            let _ = s.render(900, 600, 1.0);
+        }
+        // Finite le animazioni d'apertura resta solo il cursore nel campo.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let _ = s.render(900, 600, 1.0);
+        assert!(!s.animating(), "il cursore da solo non deve tenere la finestra in animazione");
+        // Il prossimo fotogramma è chiesto per l'istante in cui il cursore si accende o si spegne (ogni 530 ms).
+        let sveglia = s.sveglia.expect("il cursore chiede il fotogramma in cui cambia");
+        assert_eq!(sveglia % 530, 0);
+        let ora = s.started.elapsed().as_millis() as u64;
+        let vuole = s.wants_frame();
+        let dopo = s.started.elapsed().as_millis() as u64;
+        assert!(vuole == (ora >= sveglia) || vuole == (dopo >= sveglia), "sveglia {sveglia}, ora {ora}");
+        std::thread::sleep(std::time::Duration::from_millis(sveglia.saturating_sub(ora) + 10));
+        assert!(s.wants_frame(), "al cambio del cursore il fotogramma serve");
     }
 
     #[test]

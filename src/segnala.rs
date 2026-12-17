@@ -11,7 +11,7 @@
 //! Dentro Cedro non c'è nessuna chiave: il servizio accetta segnalazioni da chiunque, con i suoi limiti.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -24,6 +24,8 @@ pub const RIGHE_REGISTRO: usize = 400;
 pub const LATO_FOTO: u32 = 1600;
 /// Ogni quanto si riprova la coda mentre Cedro è aperto.
 const RIPROVA: Duration = Duration::from_secs(600);
+/// Una segnalazione che il servizio continua a non accettare per un suo errore esce dalla coda dopo due settimane.
+const SCADENZA_CODA: u64 = 14 * 24 * 3600;
 
 /// Che cosa si segnala: decide il colore nella pagina di chi legge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -156,7 +158,7 @@ pub fn manda_o_accoda(s: &Segnalazione) -> Esito {
             }
             Esito::Mandata(s.codice.clone())
         }
-        Err(Errore::Rete(e)) => {
+        Err(Errore::Rete(e) | Errore::Servizio(e)) => {
             crate::append_log(&format!("segnalazione {} in coda: {e}", s.codice));
             match accoda(s) {
                 Ok(()) => Esito::InCoda(s.codice.clone()),
@@ -171,8 +173,10 @@ pub fn manda_o_accoda(s: &Segnalazione) -> Esito {
 }
 
 enum Errore {
-    /// Da riprovare più tardi.
+    /// Da riprovare più tardi: niente rete, o troppe segnalazioni in poco tempo (vale per tutte quelle in coda).
     Rete(String),
+    /// Il servizio ha risposto con un suo errore (5xx): si riprova più tardi, ma solo questa; le altre partono.
+    Servizio(String),
     /// Riprovare non serve.
     Rifiutata(String),
 }
@@ -187,7 +191,8 @@ fn manda(s: &Segnalazione) -> Result<(), Errore> {
     match agent.post(&url).set("Content-Type", "application/json").set("X-Cedro", crate::update::CURRENT).send_string(&s.json()) {
         Ok(_) => Ok(()),
         // Troppe in poco tempo o servizio in difficoltà: riprova più tardi dalla coda.
-        Err(ureq::Error::Status(code, r)) if code == 429 || code >= 500 => Err(Errore::Rete(format!("{code} {}", r.into_string().unwrap_or_default().trim()))),
+        Err(ureq::Error::Status(429, r)) => Err(Errore::Rete(format!("429 {}", r.into_string().unwrap_or_default().trim()))),
+        Err(ureq::Error::Status(code, r)) if code >= 500 => Err(Errore::Servizio(format!("{code} {}", r.into_string().unwrap_or_default().trim()))),
         Err(ureq::Error::Status(code, r)) => {
             let body = r.into_string().unwrap_or_default();
             let msg = serde_json::from_str::<serde_json::Value>(&body).ok().and_then(|v| v.get("errore").and_then(|e| e.as_str()).map(str::to_string)).unwrap_or_else(|| format!("errore {code}"));
@@ -237,8 +242,15 @@ pub fn in_coda() -> usize {
 pub fn svuota_coda() -> usize {
     static UNA: Mutex<()> = Mutex::new(());
     let Ok(_g) = UNA.try_lock() else { return 0 };
+    let partite = svuota(&coda_dir(), manda);
+    IN_CODA.store(conta_coda(), Ordering::Relaxed);
+    partite
+}
+
+/// Prova a mandare le segnalazioni della cartella `dir`, in ordine; quante sono partite.
+fn svuota(dir: &Path, manda: impl Fn(&Segnalazione) -> Result<(), Errore>) -> usize {
     let mut partite = 0;
-    let mut files: Vec<PathBuf> = fs::read_dir(coda_dir()).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect()).unwrap_or_default();
+    let mut files: Vec<PathBuf> = fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect()).unwrap_or_default();
     files.sort();
     for p in files {
         let Some(s) = fs::read_to_string(&p).ok().and_then(|t| Segnalazione::da_json(&t)) else {
@@ -257,9 +269,16 @@ pub fn svuota_coda() -> usize {
             }
             // Ancora niente rete: le altre aspettano il prossimo giro.
             Err(Errore::Rete(_)) => break,
+            // Un errore del servizio su questa: le altre partono lo stesso (prima una sola segnalazione così
+            // fermava per sempre tutta la coda). Se dopo due settimane non è ancora passata, si toglie.
+            Err(Errore::Servizio(e)) => {
+                if s.creata > 0 && adesso().saturating_sub(s.creata) > SCADENZA_CODA {
+                    let _ = fs::remove_file(&p);
+                    crate::append_log(&format!("segnalazione {} tolta dalla coda dopo due settimane: {e}", s.codice));
+                }
+            }
         }
     }
-    IN_CODA.store(conta_coda(), Ordering::Relaxed);
     partite
 }
 
@@ -511,6 +530,35 @@ mod tests {
         assert!(a.starts_with("R-"));
         assert!(!a.contains('0') && !a.contains('O') && !a.contains('I') && !a.contains('1'));
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn coda_non_si_ferma_su_un_errore_del_servizio() {
+        let dir = std::env::temp_dir().join(format!("cedro-coda-{}", caso()));
+        fs::create_dir_all(&dir).unwrap();
+        let metti = |codice: &str, creata: u64| {
+            let s = Segnalazione { codice: codice.into(), testo: "prova".into(), creata, ..Default::default() };
+            fs::write(dir.join(format!("{codice}.json")), s.json()).unwrap();
+        };
+        // La prima in ordine fa sempre 500: le altre due devono partire lo stesso.
+        metti("R-AAAAAA", adesso());
+        metti("R-BBBBBB", adesso());
+        metti("R-CCCCCC", adesso());
+        let servizio = |s: &Segnalazione| if s.codice == "R-AAAAAA" { Err(Errore::Servizio("500".into())) } else { Ok(()) };
+        assert_eq!(svuota(&dir, servizio), 2);
+        assert!(dir.join("R-AAAAAA.json").exists() && !dir.join("R-BBBBBB.json").exists() && !dir.join("R-CCCCCC.json").exists());
+        // Senza rete si ferma subito e non tocca niente.
+        metti("R-DDDDDD", adesso());
+        assert_eq!(svuota(&dir, |_| Err(Errore::Rete("niente rete".into()))), 0);
+        assert!(dir.join("R-AAAAAA.json").exists() && dir.join("R-DDDDDD.json").exists());
+        // Dopo due settimane di errori del servizio esce dalla coda; senza rete invece resta.
+        metti("R-AAAAAA", adesso() - SCADENZA_CODA - 60);
+        metti("R-DDDDDD", adesso() - SCADENZA_CODA - 60);
+        assert_eq!(svuota(&dir, |_| Err(Errore::Rete("niente rete".into()))), 0);
+        assert!(dir.join("R-AAAAAA.json").exists());
+        assert_eq!(svuota(&dir, |_| Err(Errore::Servizio("500".into()))), 0);
+        assert!(!dir.join("R-AAAAAA.json").exists() && !dir.join("R-DDDDDD.json").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

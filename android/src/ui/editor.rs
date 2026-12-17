@@ -933,10 +933,12 @@ impl App {
                 ms,
                 animating: false,
                 gliding: false,
+                sveglia: None,
                 tip: None,
             };
             cedro::ui::views::editor_pages(&mut f, &e.s.app, (0.0, 0.0, zona.2, zona.3));
-            if f.animating {
+            // Il cursore che lampeggia chiede il suo fotogramma con `sveglia`: qui si continua come prima.
+            if f.animating || f.sveglia.is_some() {
                 e.animando = true;
             }
             let hits: Vec<_> = f.hits.drain(..).map(|h| (h.r, h.act, h.kind)).collect();

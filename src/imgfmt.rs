@@ -484,6 +484,30 @@ fn scala<const N: usize>(px: &[u8], sw: u32, sh: u32, dw: u32, dh: u32, f: pic_s
     Some(out)
 }
 
+/// Pixel RGBA già premoltiplicati (come quelli di tiny-skia) da `sw`×`sh` a `dw`×`dh` con il filtro di Mitchell, lo
+/// stesso del bicubico di tiny-skia, per le immagini dell'interfaccia. Il filtro ha i lobi negativi: un colore che
+/// sfora la sua trasparenza si riporta dentro, così il pixel resta premoltiplicato giusto.
+pub(crate) fn scala_premoltiplicata(px: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Option<Vec<u8>> {
+    use pic_scale::{ImageSize, ImageStore, ImageStoreMut, ResamplingFunction, Scaler, ThreadingPolicy};
+    let (sw, sh, dw, dh) = (sw as usize, sh as usize, dw as usize, dh as usize);
+    if sw == 0 || sh == 0 || dw == 0 || dh == 0 || px.len() != sw.checked_mul(sh)?.checked_mul(4)? {
+        return None;
+    }
+    let mut out = vec![0u8; dw.checked_mul(dh)?.checked_mul(4)?];
+    let mut scaler = Scaler::new(ResamplingFunction::MitchellNetravalli);
+    scaler.set_threading_policy(ThreadingPolicy::Adaptive);
+    let src = ImageStore::<u8, 4>::from_slice(px, sw, sh).ok()?;
+    let mut dst = ImageStoreMut::<u8, 4>::from_slice(&mut out, dw, dh).ok()?;
+    scaler.plan_rgba_resampling(ImageSize::new(sw, sh), ImageSize::new(dw, dh), false).ok()?.resample(&src, &mut dst).ok()?;
+    for p in out.chunks_exact_mut(4) {
+        let a = p[3];
+        p[0] = p[0].min(a);
+        p[1] = p[1].min(a);
+        p[2] = p[2].min(a);
+    }
+    Some(out)
+}
+
 /// Un JPEG da pixel RGB (3 byte a punto) o grigi (1 byte), con il codificatore jpeg-encoder (AVX2 dove c'è):
 /// circa il doppio più veloce di quello di `image`, a parità di qualità e con lo stesso campionamento 4:4:4
 /// (i colori non si impastano). `stretto` (per «Comprimi», dove conta il peso): il codificatore di `image` di

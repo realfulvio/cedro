@@ -1057,14 +1057,11 @@ fn cerca_campo(f: &mut Frame, app: &App, r: R) {
         let cx = f.measure(&crate::i18n::lit(&caret), size, SANS);
         let shift = if editing && cx > room - 4.0 { cx - room + 4.0 } else { 0.0 };
         f.p.text(&crate::i18n::lit(text), tx - shift, r.1, room + shift + 400.0, r.3, size, SANS, LABS_INK, Align::Left);
-        if editing && (f.ms / 530).is_multiple_of(2) {
+        if editing && f.lampeggio() {
             f.p.rrect_a(tx - shift + cx, r.1 + r.3 * 0.24, 1.5, r.3 * 0.52, 0.0, LABS_INK, 1.0);
         }
     }
     f.p.pop_clip();
-    if editing {
-        f.animating = true;
-    }
     f.hit_kind(r, Act::Edit(field), crate::ui::core::HitKind::Text);
     if !text.is_empty() {
         let b = (r.0 + r.2 - 38.0, r.1 + (r.3 - 26.0) / 2.0, 26.0, 26.0);

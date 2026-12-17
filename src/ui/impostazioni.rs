@@ -891,14 +891,11 @@ pub(super) fn find_field(f: &mut Frame, r: R, field: Field, text: &str, placehol
         let (asc, desc) = f.p.fonts().extents(super::gfx::text_size(size) * f.p.scale, SANS);
         let base = r.1 + (r.3 - (asc + desc) / f.p.scale) / 2.0 + asc / f.p.scale;
         f.p.text_at(&shown, tx - shift, base, size, SANS, col.txt);
-        if editing && (f.ms / 530).is_multiple_of(2) {
+        if editing && f.lampeggio() {
             f.p.rrect_a(tx - shift + cx, r.1 + r.3 * 0.24, 1.5, r.3 * 0.52, 0.0, col.txt, 1.0);
         }
     }
     f.p.pop_clip();
-    if editing {
-        f.animating = true;
-    }
     f.hit_kind(r, Act::Edit(field), HitKind::Text);
     if !text.is_empty() {
         let b = (r.0 + r.2 - 32.0, r.1 + (r.3 - 22.0) / 2.0, 22.0, 22.0);

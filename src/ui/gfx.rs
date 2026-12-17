@@ -535,7 +535,7 @@ fn simbolo_png(labs: bool, px: u32) -> Option<&'static Image> {
 }
 
 /// Come un'immagine riempie il suo riquadro.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fit {
     /// Copre tutto il riquadro, tagliando quel che avanza.
     Cover,
@@ -748,6 +748,63 @@ fn color(c: Rgb, a: f32) -> Paint<'static> {
     p
 }
 
+/// L'immagine pronta da copiare: scalata a `dw`×`dh` pixel (`Cover` ritagliata al centro, `Contain` centrata
+/// con il vuoto ai lati) e con gli angoli arrotondati di raggio `r` pixel. Si scala con pic-scale (separabile, SIMD,
+/// più thread, e quando rimpicciolisce il filtro si allarga invece di saltare dei pixel) e non con il disegno di
+/// tiny-skia punto per punto: le sei immagini della pagina iniziale di Cedro pesavano più di 200 ms sul primo
+/// fotogramma e su ogni fotogramma mentre si ridimensiona la finestra (ogni misura nuova si rifà da capo).
+fn immagine_scalata(img: &Image, dw: u32, dh: u32, r: f32, fit: Fit) -> Option<Pixmap> {
+    let (iw, ih) = (img.w as f32, img.h as f32);
+    let k = match fit {
+        Fit::Cover => (dw as f32 / iw).max(dh as f32 / ih),
+        Fit::Contain => (dw as f32 / iw).min(dh as f32 / ih),
+    };
+    // Un pixel in più dove serve perché l'avanzo sia pari: così la scalata resta centrata sul pixel intero, senza
+    // mezzo pixel di spostamento.
+    let pari = |s: u32, d: u32| if d.abs_diff(s) % 2 == 1 { s + 1 } else { s };
+    let (sw, sh) = (pari(((iw * k).round() as u32).max(1), dw), pari(((ih * k).round() as u32).max(1), dh));
+    let scalata = crate::imgfmt::scala_premoltiplicata(img.pixmap.data(), img.w, img.h, sw, sh)?;
+    let mut pm = Pixmap::new(dw, dh)?;
+    let mut mask = Mask::new(dw, dh)?;
+    if let Some(path) = rrect_path(0.0, 0.0, dw as f32, dh as f32, r) {
+        mask.fill_path(&path, FillRule::Winding, true, Transform::identity());
+    }
+    // Dove cade la scalata nel riquadro: con `Cover` sporge (spostamento negativo), con `Contain` resta dentro.
+    let (ox, oy) = ((dw as i64 - sw as i64) / 2, (dh as i64 - sh as i64) / 2);
+    let (x0, x1) = (ox.max(0) as usize, (ox + sw as i64).min(dw as i64).max(0) as usize);
+    let (dwu, swu) = (dw as usize, sw as usize);
+    let (m, d) = (mask.data(), pm.data_mut());
+    for y in (oy.max(0) as usize)..((oy + sh as i64).min(dh as i64).max(0) as usize) {
+        let sy = (y as i64 - oy) as usize;
+        for x in x0..x1 {
+            let k = m[y * dwu + x] as u32;
+            if k == 0 {
+                continue;
+            }
+            let so = (sy * swu + (x as i64 - ox) as usize) * 4;
+            let o = (y * dwu + x) * 4;
+            let sp = &scalata[so..so + 4];
+            if k == 255 {
+                d[o..o + 4].copy_from_slice(sp);
+            } else {
+                for i in 0..4 {
+                    d[o + i] = ((sp[i] as u32 * k + 127) / 255) as u8;
+                }
+            }
+        }
+    }
+    Some(pm)
+}
+
+/// La sfumatura verticale da `top` (in `y`) a `bottom` (in `y + h`).
+fn vgrad_shader(y: f32, h: f32, top: Rgb, bottom: Rgb) -> Option<tiny_skia::Shader<'static>> {
+    let stops = vec![
+        tiny_skia::GradientStop::new(0.0, tiny_skia::Color::from_rgba8(top.0, top.1, top.2, 255)),
+        tiny_skia::GradientStop::new(1.0, tiny_skia::Color::from_rgba8(bottom.0, bottom.1, bottom.2, 255)),
+    ];
+    tiny_skia::LinearGradient::new(tiny_skia::Point::from_xy(0.0, y), tiny_skia::Point::from_xy(0.0, y + h), stops, tiny_skia::SpreadMode::Pad, Transform::identity())
+}
+
 /// Un riquadro con gli angoli arrotondati (raggio limitato a metà del lato corto).
 pub fn rrect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
     if w <= 0.0 || h <= 0.0 {
@@ -878,20 +935,7 @@ impl<'a> Painter<'a> {
                 pm.clone()
             }
             None => {
-                let Some(mut pm) = Pixmap::new(dw as u32, dh as u32) else { return false };
-                let (iw, ih) = (img.w as f32, img.h as f32);
-                let k = match fit {
-                    Fit::Cover => (dw / iw).max(dh / ih),
-                    Fit::Contain => (dw / iw).min(dh / ih),
-                };
-                let (ow, oh) = (iw * k, ih * k);
-                let tf = Transform::from_translate((dw - ow) / 2.0, (dh - oh) / 2.0).pre_scale(k, k);
-                let mut mask = Mask::new(dw as u32, dh as u32).expect("maschera");
-                if let Some(path) = rrect_path(0.0, 0.0, dw, dh, r * s) {
-                    mask.fill_path(&path, FillRule::Winding, true, Transform::identity());
-                }
-                let paint = PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() };
-                pm.draw_pixmap(0, 0, img.pixmap.as_ref().as_ref(), &paint, tf, Some(&mask));
+                let Some(pm) = immagine_scalata(img, dw as u32, dh as u32, r * s, fit) else { return false };
                 let pm = Arc::new(pm);
                 self.cache.immagini.insert(chiave, (img.pixmap.clone(), pm.clone(), f));
                 pm
@@ -1211,14 +1255,69 @@ impl<'a> Painter<'a> {
             }
             return;
         }
-        let stops = vec![
-            tiny_skia::GradientStop::new(0.0, tiny_skia::Color::from_rgba8(top.0, top.1, top.2, 255)),
-            tiny_skia::GradientStop::new(1.0, tiny_skia::Color::from_rgba8(bottom.0, bottom.1, bottom.2, 255)),
-        ];
-        let Some(shader) = tiny_skia::LinearGradient::new(tiny_skia::Point::from_xy(0.0, y), tiny_skia::Point::from_xy(0.0, y + h), stops, tiny_skia::SpreadMode::Pad, Transform::identity()) else {
+        // Con gli angoli e grande (il fondo del centro di Cedro 4 Labs, che copre quasi tutta la finestra): la
+        // sfumatura di tiny-skia solo nelle due fasce con gli angoli; le righe in mezzo, che non toccano gli
+        // angoli, a colore pieno come sopra. Le fasce finiscono su un bordo intero di pixel, così non resta
+        // nessuna riga di giunta. Era più di metà del tempo di ogni fotogramma delle pagine di Labs.
+        if w > 0.0 && h > 0.0 && w * h * s * s >= 40_000.0 {
+            let rr = r.min(w / 2.0).min(h / 2.0).max(0.0);
+            let (y0, y1) = ((y + self.dy) * s, (y + h + self.dy) * s);
+            let (ya, yb) = ((y0 + rr * s).ceil(), (y1 - rr * s).floor());
+            if yb - ya >= 8.0 {
+                let (ta, tb) = (ya / s - self.dy, yb / s - self.dy);
+                self.vgrad_fascia(x, y, w, h, rr, top, bottom, (y, ta), true);
+                self.vgrad_fascia(x, y, w, h, rr, top, bottom, (tb, y + h), false);
+                let x0 = (x + self.dx) * s;
+                let (_, cy0, _, cy1) = self.clip_rect();
+                for py in (ya as i32).max(cy0)..(yb as i32).min(cy1) {
+                    let t = (((py as f32 + 0.5) - y0) / (y1 - y0)).clamp(0.0, 1.0);
+                    let ch = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round().clamp(0.0, 255.0) as u8;
+                    let c = (ch(top.0, bottom.0), ch(top.1, bottom.1), ch(top.2, bottom.2));
+                    self.rett_pixel(x0, py as f32, x0 + w * s, py as f32 + 1.0, c, 1.0);
+                }
+                return;
+            }
+        }
+        let Some(shader) = vgrad_shader(y, h, top, bottom) else {
             return self.rrect_a(x, y, w, h, r, bottom, 1.0);
         };
         if let Some(p) = rrect_path(x, y, w, h, r) {
+            let paint = Paint { shader, anti_alias: true, ..Default::default() };
+            let tf = self.tf();
+            let m = maschera_per(&self.clips, p.bounds(), tf, 1.0);
+            self.pixmap.fill_path(&p, &paint, FillRule::Winding, tf, m);
+        }
+    }
+
+    /// Una fascia (da `fascia.0` a `fascia.1`) del riquadro arrotondato `x, y, w, h` con la sfumatura verticale
+    /// del riquadro intero: in alto con i due angoli di sopra, in basso con quelli di sotto.
+    #[allow(clippy::too_many_arguments)]
+    fn vgrad_fascia(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, top: Rgb, bottom: Rgb, fascia: (f32, f32), sopra: bool) {
+        let (f0, f1) = fascia;
+        if f1 <= f0 {
+            return;
+        }
+        let Some(shader) = vgrad_shader(y, h, top, bottom) else { return };
+        let k = 0.552_284_8 * r;
+        let mut pb = PathBuilder::new();
+        if sopra {
+            pb.move_to(x + r, f0);
+            pb.line_to(x + w - r, f0);
+            pb.cubic_to(x + w - r + k, f0, x + w, f0 + r - k, x + w, f0 + r);
+            pb.line_to(x + w, f1);
+            pb.line_to(x, f1);
+            pb.line_to(x, f0 + r);
+            pb.cubic_to(x, f0 + r - k, x + r - k, f0, x + r, f0);
+        } else {
+            pb.move_to(x, f0);
+            pb.line_to(x + w, f0);
+            pb.line_to(x + w, f1 - r);
+            pb.cubic_to(x + w, f1 - r + k, x + w - r + k, f1, x + w - r, f1);
+            pb.line_to(x + r, f1);
+            pb.cubic_to(x + r - k, f1, x, f1 - r + k, x, f1 - r);
+        }
+        pb.close();
+        if let Some(p) = pb.finish() {
             let paint = Paint { shader, anti_alias: true, ..Default::default() };
             let tf = self.tf();
             let m = maschera_per(&self.clips, p.bounds(), tf, 1.0);
@@ -2162,6 +2261,87 @@ mod tests {
         q.fill_rect(Rect::from_xywh(0.0, 0.0, 320.0, 240.0).unwrap(), &Paint { shader, ..Default::default() }, Transform::identity(), None);
         let max = p.pixmap.data().iter().zip(q.data()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
         assert!(max <= 2, "differenza {max}");
+    }
+
+    #[test]
+    fn immagine_scalata_come_tiny_skia() {
+        // Le foto della pagina iniziale: scalate con pic-scale devono venire come col bicubico di tiny-skia di
+        // prima (stesso filtro di Mitchell), angoli arrotondati compresi.
+        let jpg = image::load_from_memory(include_bytes!("../../assets/cedro/immagini.jpg")).unwrap().to_rgba8();
+        let img = Image::from_rgba(jpg.width(), jpg.height(), jpg.as_raw()).unwrap();
+        for &(dw, dh, r, fit) in &[(490u32, 330u32, 20.0f32, Fit::Cover), (612, 412, 20.0, Fit::Cover), (300, 300, 0.0, Fit::Contain), (240, 180, 16.0, Fit::Cover), (960, 400, 24.0, Fit::Cover)] {
+            let nuova = immagine_scalata(&img, dw, dh, r, fit).unwrap();
+            let mut vecchia = Pixmap::new(dw, dh).unwrap();
+            let (iw, ih) = (img.w as f32, img.h as f32);
+            let k = match fit {
+                Fit::Cover => (dw as f32 / iw).max(dh as f32 / ih),
+                Fit::Contain => (dw as f32 / iw).min(dh as f32 / ih),
+            };
+            let tf = Transform::from_translate((dw as f32 - iw * k) / 2.0, (dh as f32 - ih * k) / 2.0).pre_scale(k, k);
+            let mut mask = Mask::new(dw, dh).unwrap();
+            if let Some(path) = rrect_path(0.0, 0.0, dw as f32, dh as f32, r) {
+                mask.fill_path(&path, FillRule::Winding, true, Transform::identity());
+            }
+            vecchia.draw_pixmap(0, 0, img.pixmap.as_ref().as_ref(), &PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() }, tf, Some(&mask));
+            let d: Vec<u32> = nuova.data().iter().zip(vecchia.data()).map(|(a, b)| a.abs_diff(*b) as u32).collect();
+            let media = d.iter().sum::<u32>() as f64 / d.len() as f64;
+            let mut ordinate = d.clone();
+            ordinate.sort_unstable();
+            let p99 = ordinate[ordinate.len() * 99 / 100];
+            // La trasparenza (angoli arrotondati, e con `Contain` le fasce vuote) uguale; con `Contain` tiny-skia
+            // sfuma anche la prima e l'ultima riga dell'immagine, che qui cadono su un pixel intero.
+            let alfa = nuova.data().iter().zip(vecchia.data()).skip(3).step_by(4).filter(|(a, b)| a.abs_diff(**b) > 2).count();
+            let alfa_ok = if fit == Fit::Cover { alfa == 0 } else { alfa <= 2 * (dw + dh) as usize };
+            assert!(media < 1.5 && p99 <= 25 && alfa_ok, "{dw}×{dh} {fit:?}: media {media:.2}, 99° percentile {p99}, trasparenza diversa in {alfa} punti");
+        }
+    }
+
+    #[test]
+    fn fondo_arrotondato_sfumato_veloce_uguale_a_tiny_skia() {
+        // Il fondo del centro di Labs: fasce con gli angoli da tiny-skia, righe in mezzo a colore pieno. Deve
+        // venire come il riquadro intero di tiny-skia, anche a scale frazionarie, spostato e ritagliato.
+        let fonts = Fonts::system();
+        let mut cache = GlyphCache::new();
+        let (top, bottom) = ((246, 248, 252), (226, 232, 244));
+        for &(s, x, y, w, h, r, dx, dy, clip) in &[
+            (1.0f32, 12.0f32, 10.0f32, 290.0f32, 210.0f32, 16.0f32, 0.0f32, 0.0f32, None),
+            (1.25, 7.3, 5.6, 230.0, 170.0, 16.0, 0.0, 0.0, None),
+            (1.5, 3.7, 2.2, 190.0, 140.0, 16.0, 4.5, 3.25, None),
+            (1.25, 7.3, 5.6, 230.0, 170.0, 16.0, 2.0, 1.5, Some((20.0f32, 30.0f32, 150.0f32, 100.0f32))),
+            (2.0, 4.0, 4.0, 150.0, 110.0, 40.0, 0.0, 0.0, None),
+        ] {
+            let (pw, ph) = (320u32, 240u32);
+            let mut p = Painter::new(pw, ph, s, &fonts, &mut cache);
+            p.clear((0, 0, 0));
+            p.dx = dx;
+            p.dy = dy;
+            if let Some((cx, cy, cw, ch)) = clip {
+                p.push_clip(cx, cy, cw, ch);
+            }
+            p.rrect_vgrad(x, y, w, h, r, top, bottom);
+            let mut q = Pixmap::new(pw, ph).unwrap();
+            q.fill(tiny_skia::Color::BLACK);
+            let tf = Transform::from_translate(dx, dy).post_scale(s, s);
+            let path = rrect_path(x, y, w, h, r).unwrap();
+            let paint = Paint { shader: vgrad_shader(y, h, top, bottom).unwrap(), anti_alias: true, ..Default::default() };
+            let m = clip.map(|(cx, cy, cw, ch)| {
+                let mut m = Mask::new(pw, ph).unwrap();
+                let (x0, y0) = ((cx + dx) * s, (cy + dy) * s);
+                let r = Rect::from_ltrb(x0.floor(), y0.floor(), (x0 + cw * s).ceil(), (y0 + ch * s).ceil()).unwrap();
+                m.fill_path(&PathBuilder::from_rect(r), FillRule::Winding, false, Transform::identity());
+                m
+            });
+            q.fill_path(&path, &paint, FillRule::Winding, tf, m.as_ref());
+            // Sulle due colonne di bordo a sinistra e a destra tiny-skia conta la copertura a quarti di pixel,
+            // le righe a colore pieno la contano esatta: lì una differenza fino a un ottavo di pixel è giusta.
+            let (bx0, bx1) = (((x + dx) * s).floor() as u32, ((x + w + dx) * s).floor() as u32);
+            for (i, (a, b)) in p.pixmap.data().iter().zip(q.data()).enumerate() {
+                let (px, py) = ((i / 4) as u32 % pw, (i / 4) as u32 / pw);
+                let tolleranza = if px == bx0 || px == bx1 { 34 } else { 2 };
+                let d = a.abs_diff(*b);
+                assert!(d <= tolleranza, "scala {s}, spostamento {dx},{dy}, ritaglio {clip:?}: differenza {d} nel punto {px},{py}");
+            }
+        }
     }
 }
 

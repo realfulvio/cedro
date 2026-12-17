@@ -263,14 +263,11 @@ pub(super) fn input(f: &mut Frame, e: E, r: R, field: EdField, text: &str, place
         let (asc, desc) = f.p.fonts().extents(crate::ui::gfx::text_size(size) * f.p.scale, SANS);
         let base = r.1 + (r.3 - (asc + desc) / f.p.scale) / 2.0 + asc / f.p.scale;
         f.p.text_at(&shown, r.0 + pad - shift, base, size, SANS, e.ink);
-        if editing && (f.ms / 530).is_multiple_of(2) {
+        if editing && f.lampeggio() {
             f.p.rrect_a(r.0 + pad - shift + caret_x, r.1 + r.3 * 0.22, 1.5, r.3 * 0.56, 0.0, e.ink, 1.0);
         }
     }
     f.p.pop_clip();
-    if editing {
-        f.animating = true;
-    }
     f.hit_kind(r, Act::Edit(Field::Ed(field)), HitKind::Text);
 }
 

@@ -73,6 +73,10 @@ def markdown(md):
 
 
 NOTE_EN = {
+    "v0.73.2": """- **Smoother Cedro 4 Labs.** Pages with the file in the middle (all except Home, reports and transcription) redraw about three times faster: at 1920×1080 a frame drops from about 55 to 16 milliseconds. The look is unchanged.
+- **Start-up and window resizing.** The first screen appears sooner (from about 270 to 80 milliseconds in Cedro, from 260 to 60 in Cedro 4 Labs) and dragging the window edge no longer stutters: each frame drops from over 200 to about 30 milliseconds.
+- **Less work while the window is idle.** With the cursor in a text field Cedro redraws only when the cursor blinks: 6 times in 3 seconds instead of 27. Laptops use less battery.
+- **Report a problem.** If the service rejects a queued report because of its own error, the other reports are still sent. A report that cannot be sent for two weeks is removed from the queue.""",
     "v0.73.1": """- **Cedro 4 Labs · SVS copies and consultation ZIPs.** Cedro now clears personal metadata from removed pages and recognises uppercase LABEL and MACRO entries.
 - **Olympus cellSens VSI.** Pixel size stays with the correct scan even when it follows the scan name. The 16-bit export message now reflects whether calibration is available.
 - **Data packages.** Replacing, skipping or numbering a ZIP now applies to its checksum file too. Saving a ZIP in the source folder no longer includes the ZIP itself.
