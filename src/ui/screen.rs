@@ -3672,13 +3672,17 @@ mod tests {
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
         s.apri_segnala();
         s.text_input("Il vetrino non si apre");
-        for _ in 0..3 {
+        // Finite le animazioni d'apertura e la ricerca della scheda video in sottofondo (sui server della CI
+        // senza scheda può durare qualche secondo) resta solo il cursore nel campo: la finestra deve fermarsi.
+        let t = std::time::Instant::now();
+        loop {
             let _ = s.render(900, 600, 1.0);
+            if !s.animating() {
+                break;
+            }
+            assert!(t.elapsed() < std::time::Duration::from_secs(20), "il cursore da solo non deve tenere la finestra in animazione");
+            std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        // Finite le animazioni d'apertura resta solo il cursore nel campo.
-        std::thread::sleep(std::time::Duration::from_millis(400));
-        let _ = s.render(900, 600, 1.0);
-        assert!(!s.animating(), "il cursore da solo non deve tenere la finestra in animazione");
         // Il prossimo fotogramma è chiesto per l'istante in cui il cursore si accende o si spegne (ogni 530 ms).
         let sveglia = s.sveglia.expect("il cursore chiede il fotogramma in cui cambia");
         assert_eq!(sveglia % 530, 0);
