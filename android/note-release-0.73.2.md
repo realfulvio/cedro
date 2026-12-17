@@ -15,6 +15,9 @@ Cedro per Android si allinea alla 0.73 del computer.
 
 ### Ritocchi
 - I titoli delle tessere di Inizio si leggono anche sopra le foto chiare.
+- Le ombre sotto le schede sfumano senza bande né scalini agli angoli.
+- «Ultimi file» in Inizio prende la tinta del tema (su Carta è chiaro) e il filo colorato segue gli angoli tondi.
+- Dalla Guida, «Apri …» entra dritto nell'attività di Cedro 4 Labs e il tasto Indietro riporta al capitolo.
 - Lavori: la stima del tempo compare solo quando ha senso e oltre il minuto si legge in minuti.
 - Le scritte nuove sono in inglese, spagnolo, tedesco, francese e portoghese.
 
