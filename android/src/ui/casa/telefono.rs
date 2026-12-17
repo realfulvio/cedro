@@ -247,19 +247,29 @@ impl App {
             p.text("Ultimi file", x, y, cw, 20.0, 12.5, Weight::Bold, tinta.muted, Align::Left);
             y += 24.0;
             let cella = (cw - 3.0 * 7.0) / 4.0;
+            // Le tessere prendono la tinta del tema: scure a metà fra cornice e cornice chiara, bianche su Carta
+            // (prima erano melanzana fissa, fuori tono su Notte e Bosco e scure sulla pagina chiara).
+            let fondo = if tinta.light { (255, 255, 255) } else { mix(tinta.frame, tinta.frame_hi, 0.55) };
             for (k, i) in ultimi.iter().copied().enumerate() {
                 let r = self.recenti[i].clone();
                 let rc = (x + k as f32 * (cella + 7.0), y, cella, 58.0);
                 let cb = kind_bright(r.kind);
-                p.rrect(rc.0, rc.1, rc.2, rc.3, 10.0, Some((0x24, 0x1D, 0x2E)), None);
+                p.rrect(rc.0, rc.1, rc.2, rc.3, 10.0, Some(fondo), None);
                 match &r.thumb {
                     Some(img) => p.image(img, rc.0, rc.1, rc.2, rc.3, 10.0, Fit::Cover),
-                    None => p.icon(icona_kind(r.kind), rc.0 + rc.2 / 2.0 - 13.0, rc.1 + rc.3 / 2.0 - 13.0, 26.0, cb),
+                    // Sul bianco il colore acceso si legge poco: lo scurisco verso l'inchiostro.
+                    None => p.icon(icona_kind(r.kind), rc.0 + rc.2 / 2.0 - 13.0, rc.1 + rc.3 / 2.0 - 13.0, 26.0, if tinta.light { mix(cb, tinta.ink, 0.3) } else { cb }),
                 }
+                // Il filo colorato in fondo segue gli angoli tondi della tessera: è la parte bassa del riquadro
+                // arrotondato intero, non un rettangolo (che usciva dagli angoli con le punte squadrate).
                 p.push_clip(rc.0, rc.1 + rc.3 - 4.0, rc.2, 4.0);
-                p.fill(rc.0, rc.1 + rc.3 - 4.0, rc.2, 4.0, cb);
+                p.rrect(rc.0, rc.1, rc.2, rc.3, 10.0, Some(cb), None);
                 p.pop_clip();
-                p.rrect_line(rc.0, rc.1, rc.2, rc.3, 10.0, BIANCO, 1.0, 0.12, None);
+                if tinta.light {
+                    p.rrect_line(rc.0, rc.1, rc.2, rc.3, 10.0, tinta.line, 1.0, 1.0, None);
+                } else {
+                    p.rrect_line(rc.0, rc.1, rc.2, rc.3, 10.0, BIANCO, 1.0, 0.12, None);
+                }
                 self.colpo(rc, Azione::Casa(CasaAz::RecenteVai(i)), vista);
             }
             y += 58.0 + 10.0;
