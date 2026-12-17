@@ -250,6 +250,9 @@ impl App {
         s.esito = None;
         s.copiato = false;
         s.scorri = 0.0;
+        // Il primo fotogramma usa tutta l'altezza (il foglio sale da sotto e non si vede): dal secondo il corpo è
+        // misurato. Così i campi ci sono già al primo tocco.
+        s.alto = 10_000.0;
         s.coperte.clear();
         s.codice = cedro::segnala::nuovo_codice();
         s.allegati = [s.foto.is_some(), true, true];

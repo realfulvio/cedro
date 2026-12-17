@@ -40,6 +40,7 @@ mod strumenti;
 mod impostazioni;
 mod rivedi;
 mod segnala;
+mod guida;
 pub use pdf::{Campo, Pagina, StatoPdf, Tasto};
 pub use rivedi::{da_controllare, FoglioRiv};
 
@@ -226,6 +227,8 @@ pub enum Azione {
     Banco(banco::BanAz),
     /// «Segnala un problema»: la piastrella, il foglio e le sue schermate.
     Seg(segnala::SegAz),
+    /// La Guida: i capitoli, la ricerca, le domande.
+    Gui(guida::GuiAz),
     /// Ferma il tocco senza compiere azioni.
     Niente,
 }
@@ -656,6 +659,8 @@ pub struct App {
     pub banco: Option<Box<banco::Banco>>,
     /// «Segnala un problema»: il foglio, la foto della schermata, la coda.
     pub seg: segnala::Segnala,
+    /// La Guida: il capitolo aperto e la ricerca.
+    pub gui: guida::StatoGuida,
 }
 
 /// Le lingue tra cui scegliere: chiave nel file, nome (quelli delle lingue non si traducono).
@@ -737,6 +742,7 @@ impl App {
             banco: None,
             strum: strumenti::Strum::default(),
             seg: segnala::Segnala::default(),
+            gui: guida::StatoGuida::default(),
         }
     }
 
@@ -1309,6 +1315,7 @@ impl App {
             Azione::Strum(az) => self.azione_strum(az),
             Azione::Banco(az) => self.azione_banco(az),
             Azione::Seg(az) => self.azione_seg(az),
+            Azione::Gui(az) => self.azione_guida(az),
             Azione::Imp(az) => self.azione_imp(az),
             Azione::Pdf(az) => self.azione_pdf(az),
             Azione::Riv(az) => self.azione_rivedi(az),

@@ -568,7 +568,7 @@ impl App {
                 self.sopra = Some(Scheda::Lavori);
                 self.scorri = 0.0;
             }
-            CasaAz::Guida => { self.casa.guida = true; self.sopra = None; },
+            CasaAz::Guida => self.apri_guida(),
             CasaAz::Nav(i) => {
                 // La barra in basso porta via dal banco: non torna fuori da sé dopo i Lavori.
                 self.banco = None;
@@ -652,6 +652,10 @@ impl App {
                 return Effetto::SalvaImpostazioni;
             }
             CasaAz::Indietro => {
+                // Da un capitolo della Guida si torna all'elenco dei capitoli.
+                if self.indietro_guida() {
+                    return Effetto::Ridisegna;
+                }
                 if std::mem::take(&mut self.sett.da) {
                     // Informazioni e Guida aperte dalle Impostazioni tornano all'elenco delle Impostazioni.
                     self.casa.guida = false;
@@ -2463,29 +2467,6 @@ impl App {
             ry += rh;
         }
         p.pop_clip();
-    }
-
-    // ---- La guida ----
-
-    fn pagina_guida(&mut self, p: &mut Painter, w: f32, h: f32) {
-        let pal = self.pal();
-        self.bottone_icona(p, (4.0, 4.0, TOCCO, TOCCO), ic::ARROW_LEFT, Azione::Casa(CasaAz::Indietro));
-        p.text("Come si usa Cedro", 60.0, 0.0, w - 72.0, 56.0, 21.0, Weight::Semibold, pal.text, Align::Left);
-        let passi = [
-            (Att::Conv, "Conversioni", "Aggiungi i file (o condividili con Cedro), scegli il formato e tocca «Converti». Le copie nuove vanno in Documenti/Cedro; l'originale non cambia."),
-            (Att::Tras, "Trascrizione", "Un audio o un video diventa testo, sul telefono e senza internet. Dai Lavori «Rivedi» fa ascoltare le frasi e sistema le ripetizioni."),
-            (Att::Web, "Video dal web", "Copia il link di una pagina con un video, toccate «Incolla» e scegli cosa tenere: il video, solo l'audio, una versione leggera o il testo."),
-        ];
-        let mut y = 72.0;
-        let scuro = self.scuro();
-        for (a, t, s) in passi {
-            self.kt(p, 16.0, y, 34.0, colore_att(a, scuro), a.icona());
-            p.text(t, 60.0, y, w - 76.0, 34.0, 17.0, Weight::Semibold, pal.text, Align::Left);
-            y += 40.0;
-            y += p.text_wrap(s, 60.0, y, w - 76.0, 14.0, Weight::Regular, pal.muted, 20.0, 6) + 18.0;
-        }
-        p.text_wrap("Da un'altra app, «Condividi» → Cedro apre la ruota con il file al centro: tocca uno spicchio e «Converti».", 16.0, y, w - 32.0, 14.0, Weight::Regular, pal.muted, 20.0, 4);
-        let _ = h;
     }
 }
 

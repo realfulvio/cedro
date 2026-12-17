@@ -59,6 +59,9 @@ impl App {
                 Azione::Seg(segnala::SegAz::Apri)=>"Segnala un problema",
                 Azione::Seg(segnala::SegAz::Chiudi)=>"Chiudi",
                 Azione::Seg(segnala::SegAz::Indietro)=>"Indietro",
+                Azione::Gui(guida::GuiAz::Lista)=>"Indietro",
+                Azione::Gui(guida::GuiAz::Svuota)=>"Svuota la ricerca",
+                Azione::Campo(Campo::CercaGuida)=>"Cerca nella Guida",
                 _=>"",
             };
             let label=if parts.is_empty(){cedro::i18n::tr(fallback).into_owned()}else{parts.join(" · ")};

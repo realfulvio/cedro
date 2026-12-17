@@ -491,6 +491,7 @@ impl App {
         match (c, t) {
             (Campo::Editor(_), t) => return self.tasto_editor(t),
             (Campo::Seg(k), t) => return self.tasto_seg(k, t),
+            (Campo::CercaGuida, t) => return self.tasto_guida(t),
             (Campo::Voce(_) | Campo::Frase(_), Tasto::Invio) => {
                 self.campo = None;
                 if let Some(rv) = self.rivedi.as_mut() {
