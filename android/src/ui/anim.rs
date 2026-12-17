@@ -25,6 +25,8 @@ pub enum Chiave {
     Interruttore(u64),
     /// Una pagina che entra da destra (il visualizzatore delle firme).
     Pagina,
+    /// Il foglio di «Segnala un problema»: sale dal basso.
+    Segnala,
 }
 
 struct Moto {

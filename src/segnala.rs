@@ -111,8 +111,8 @@ impl Segnalazione {
             "oggetto": self.oggetto,
             "testo": self.testo,
             "email": self.email,
-            "versione": crate::update::CURRENT,
-            "sistema": crate::sysinfo::info().os,
+            "versione": versione_app(),
+            "sistema": sistema_app(),
             "tema": self.tema,
             "lingua": self.lingua,
             "pc": self.pc,
@@ -145,6 +145,22 @@ impl Segnalazione {
         })
         .filter(|r| !r.codice.is_empty())
     }
+}
+
+static APP: OnceLock<(String, String)> = OnceLock::new();
+
+/// Cedro per Android: la versione dell'APK e il sistema del telefono, al posto di quelli del motore
+/// (che lì non sa né l'una né l'altro). Da chiamare una volta, prima della prima segnalazione.
+pub fn imposta_app(versione: &str, sistema: &str) {
+    let _ = APP.set((versione.to_string(), sistema.to_string()));
+}
+
+fn versione_app() -> String {
+    APP.get().map(|a| a.0.clone()).unwrap_or_else(|| crate::update::CURRENT.to_string())
+}
+
+fn sistema_app() -> String {
+    APP.get().map(|a| a.1.clone()).unwrap_or_else(|| crate::sysinfo::info().os.clone())
 }
 
 /// Manda subito; se la rete non c'è, mette in coda. Si chiama da un thread: può aspettare fino a 30 secondi.
@@ -389,31 +405,22 @@ fn file_crash() -> PathBuf {
     crate::config_dir().join("crash.txt")
 }
 
+/// Il thread che, se si ferma, chiude Cedro: oltre a «main», quello che lo dichiara (su Android il disegno
+/// gira in un thread senza nome).
+static PRINCIPALE: OnceLock<std::thread::ThreadId> = OnceLock::new();
+
+/// Dichiara il thread di adesso come quello principale di Cedro: un suo panic lascia `crash.txt`.
+pub fn thread_principale() {
+    let _ = PRINCIPALE.set(std::thread::current().id());
+}
+
 /// Da chiamare per prima cosa in `main`: scrive l'avvio nel registro, cattura i panic e fa partire la coda.
 pub fn installa() {
     static FATTO: OnceLock<()> = OnceLock::new();
     if FATTO.set(()).is_err() {
         return;
     }
-    let prima = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let dove = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
-        let cosa = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_else(|| "?".into());
-        let thread = std::thread::current().name().unwrap_or("senza nome").to_string();
-        let bt = std::backtrace::Backtrace::force_capture().to_string();
-        // Solo le righe di Cedro: il resto della pila è rumore e pesa.
-        let pila: Vec<&str> = bt.lines().filter(|l| l.contains("cedro")).take(40).collect();
-        crate::append_log(&format!("PANIC nel thread «{thread}» in {dove}: {cosa}"));
-        for r in &pila {
-            crate::append_log(&format!("    {}", r.trim()));
-        }
-        // I panic dei thread dei lavori li prende già chi li ha lanciati (l'errore si vede nel lavoro): chiude
-        // Cedro solo quello del thread principale. Lì si lascia il segno: al prossimo avvio si propone la segnalazione.
-        if thread == "main" {
-            let _ = fs::write(file_crash(), format!("{}\n{thread}\n{dove}\n{cosa}\n", adesso()));
-        }
-        prima(info);
-    }));
+    aggancia_panic(true);
     // Nei comandi brevi Linux può già chiudere LLVM mentre il thread di avvio carica VA-API.
     // Per il registro basta il nome del sistema, letto subito senza sondare l'hardware.
     #[cfg(target_os = "linux")]
@@ -423,11 +430,44 @@ pub fn installa() {
     // non partirebbe più.
     #[cfg(not(target_os = "linux"))]
     let _ = std::thread::Builder::new().name("cedro-avvio".into()).spawn(|| {
-        crate::append_log(&format!("avvio: Cedro {} · {}", crate::update::CURRENT, crate::sysinfo::info().os));
+        crate::append_log(&format!("avvio: Cedro {} · {}", versione_app(), sistema_app()));
     });
     if in_coda() > 0 {
         avvia_coda();
     }
+}
+
+/// Solo l'annotazione dei panic nel registro, senza segno di chiusura, avvio né coda: per i processi che fanno
+/// un lavoro solo (su Android ogni lavoro gira in un processo a parte; che si è fermato lo dice già il lavoro).
+pub fn annota_panic() {
+    static FATTO: OnceLock<()> = OnceLock::new();
+    if FATTO.set(()).is_err() {
+        return;
+    }
+    aggancia_panic(false);
+}
+
+fn aggancia_panic(segna_chiusura: bool) {
+    let prima = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let dove = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        let cosa = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_else(|| "?".into());
+        let corrente = std::thread::current();
+        let thread = corrente.name().unwrap_or("senza nome").to_string();
+        let bt = std::backtrace::Backtrace::force_capture().to_string();
+        // Solo le righe di Cedro: il resto della pila è rumore e pesa.
+        let pila: Vec<&str> = bt.lines().filter(|l| l.contains("cedro")).take(40).collect();
+        crate::append_log(&format!("PANIC nel thread «{thread}» in {dove}: {cosa}"));
+        for r in &pila {
+            crate::append_log(&format!("    {}", r.trim()));
+        }
+        // I panic dei thread dei lavori li prende già chi li ha lanciati (l'errore si vede nel lavoro): chiude
+        // Cedro solo quello del thread principale. Lì si lascia il segno: al prossimo avvio si propone la segnalazione.
+        if segna_chiusura && (thread == "main" || PRINCIPALE.get() == Some(&corrente.id())) {
+            let _ = fs::write(file_crash(), format!("{}\n{thread}\n{dove}\n{cosa}\n", adesso()));
+        }
+        prima(info);
+    }));
 }
 
 /// Una chiusura improvvisa dell'ultima volta: quando, dove, cosa.
@@ -437,6 +477,14 @@ pub struct Crash {
     pub thread: String,
     pub dove: String,
     pub cosa: String,
+}
+
+impl Crash {
+    /// Giorno, mese, ora e minuti della chiusura, nel fuso del sistema (per chi non vede `nametemplate`).
+    pub fn ora_locale(&self) -> (u32, u32, u32, u32) {
+        let t = crate::nametemplate::local(self.quando);
+        (t.day, t.month, t.hour, t.minute)
+    }
 }
 
 /// C'è una chiusura improvvisa dell'ultima volta ancora da proporre?

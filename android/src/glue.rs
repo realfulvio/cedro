@@ -1758,7 +1758,8 @@ fn core_grandi() -> Option<usize> {
 
 #[no_mangle]
 fn android_main(app: AndroidApp) {
-    android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("Cedro"));
+    // Il logcat e, per avvisi, errori e lavori, anche il registro di Cedro (quello di «Segnala un problema»).
+    crate::registro::avvia("Cedro", "");
     // Android butta via stderr: senza questo un panic finiva in un abort senza nessuna traccia nel logcat.
     let predefinito = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -1837,6 +1838,15 @@ fn android_main(app: AndroidApp) {
     cedro::i18n::fix();
     ui.applica_lingua();
     ui.info = leggi_info(&app);
+    // «Segnala un problema»: versione dell'APK e telefono nelle segnalazioni e nel registro. Da qui un panic di
+    // questo thread lascia il segno, e al prossimo avvio la carta propone di mandarlo; la coda riparte da sola.
+    {
+        let g = |k: &str| ui.info.generali.iter().find(|(c, _)| c == k).map(|(_, v)| v.clone()).unwrap_or_default();
+        cedro::segnala::imposta_app(&ui.info.versione, &format!("Android {} · {}", g("Android"), g("Telefono")));
+    }
+    cedro::segnala::thread_principale();
+    cedro::segnala::installa();
+    ui.segnala_avvio();
     if let Ok(t) = std::fs::read_to_string(&file_lavori) {
         ui.carica_lavori(&t);
     }
@@ -2597,6 +2607,10 @@ fn android_main(app: AndroidApp) {
                 app.hide_soft_input(false);
             }
         }
+        // Una segnalazione partita (o finita in coda): l'esito sul foglio.
+        if ui.segnala_poll() {
+            sporco = true;
+        }
         animando = ui.animando();
         if ultimo_audio.elapsed()>=Duration::from_millis(200) {
             let playing=ui.suona_audio();
@@ -2618,6 +2632,11 @@ fn android_main(app: AndroidApp) {
                     p.accessibility_text = Some(Vec::new());
                     ui.disegna(&mut p, w as f32 / scala, h as f32 / scala);
                     presenta(f, &p);
+                    // «Segnala un problema»: la foto di questo fotogramma, ancora senza il foglio; il prossimo lo mostra.
+                    let foto_segnala = ui.segnala_vuole_foto();
+                    if foto_segnala {
+                        ui.segnala_foto(p.pixmap.data(), w, h);
+                    }
                     let semantics=ui.accessibilita(&p);
                     // Uguale al fotogramma prima (animazioni, avanzamento): niente copia JNI né giro sul thread Java.
                     if semantics!=ultima_semantica {
@@ -2629,7 +2648,7 @@ fn android_main(app: AndroidApp) {
                     }
                     let foglio = p.in_foglio();
                     cache.ricicla(foglio);
-                    sporco = false;
+                    sporco = foto_segnala;
                     progresso_sporco = false;
                     // Le pagine che il disegno voleva e non c'erano.
                     if let Some(path) = ui.file.as_ref().map(|f| f.path.clone()) {

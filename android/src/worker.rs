@@ -82,7 +82,10 @@ pub extern "C" fn cedro_lavoro_main() -> i32 {
     extern "C" fn annulla(_:i32){CANCEL.store(true,std::sync::atomic::Ordering::Release);}
     unsafe{libc::signal(libc::SIGUSR1,annulla as *const () as libc::sighandler_t);}
     cedro::input_file::cancellation(||CANCEL.load(std::sync::atomic::Ordering::Acquire));
-    android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("CedroWorker"));
+    // Logcat e registro di Cedro (le righe del motore con «motore: » davanti); un panic finisce nel registro
+    // con le righe di Cedro della pila, ma non segna una chiusura di Cedro: il lavoro dice già che si è fermato.
+    crate::registro::avvia("CedroWorker", "motore: ");
+    cedro::segnala::annota_panic();
     cedro::componenti::osserva(Some(std::sync::Arc::new(|s|emetti(Evento::Componente(s.map(crate::web::Componente::da_core))))));
     cedro::componenti::verifica_download(Some(std::sync::Arc::new(|nome,bytes|consenso(Evento::Scarica(nome.into(),bytes)))));
     cedro::componenti::traccia_parziali(Some(std::sync::Arc::new(|path|consenso(Evento::Parziale(crate::web::Parziale::registra(path)?)))));

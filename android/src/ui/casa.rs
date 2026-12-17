@@ -568,8 +568,10 @@ impl App {
                 self.sopra = Some(Scheda::Lavori);
                 self.scorri = 0.0;
             }
-            CasaAz::Guida => { self.casa.guida = true; self.sopra = None; },
+            CasaAz::Guida => self.apri_guida(),
             CasaAz::Nav(i) => {
+                // Un'altra pagina scelta dalla barra: il tasto indietro non riporta più alla Guida.
+                self.gui.ritorno = None;
                 // La barra in basso porta via dal banco: non torna fuori da sé dopo i Lavori.
                 self.banco = None;
                 self.sett.da = false;
@@ -652,6 +654,10 @@ impl App {
                 return Effetto::SalvaImpostazioni;
             }
             CasaAz::Indietro => {
+                // Da un capitolo della Guida si torna all'elenco dei capitoli.
+                if self.indietro_guida() {
+                    return Effetto::Ridisegna;
+                }
                 if std::mem::take(&mut self.sett.da) {
                     // Informazioni e Guida aperte dalle Impostazioni tornano all'elenco delle Impostazioni.
                     self.casa.guida = false;
@@ -874,6 +880,9 @@ impl App {
                 p.text(&attivi.to_string(), x + 27.0, y + (h - TOCCO) / 2.0 + 3.0, 18.0, 18.0, 11.0, Weight::Semibold, pal.on_primary, Align::Center);
             }
         }
+        // «Segnala un problema»: la piastrella corallo prima di Lavori e Impostazioni.
+        x -= TOCCO;
+        self.piastrella_segnala(p, x + 2.0, y + (h - 40.0) / 2.0, 40.0, pal.bg);
         x
     }
 
@@ -1524,8 +1533,10 @@ impl App {
         let scuro = self.scuro();
         // Testata: simbolo, attività a tendina, aiuto e impostazioni.
         self.logo(p, 16.0, 0.0, 56.0, false, 20.0);
+        // Prima i comandi a destra: la tendina dell'attività si ferma prima della piastrella.
+        let destra = self.testata_destra(p, w, 0.0, 56.0, true);
         let att = self.casa.att;
-        let tw = p.measure(att.nome(), 15.0, Weight::Regular) + 72.0;
+        let tw = (p.measure(att.nome(), 15.0, Weight::Regular) + 72.0).min(destra - 54.0 - 4.0);
         let b = (54.0, 8.0, tw, 40.0);
         let a = Azione::Casa(CasaAz::Apri(Elenco::Attivita));
         p.rrect(b.0, b.1, b.2, b.3, 8.0, Some(if self.premuto == Some(a) { pal.alt } else { pal.surface }), Some((pal.border, 1.0)));
@@ -1533,7 +1544,6 @@ impl App {
         p.text(att.nome(), b.0 + 40.0, b.1, tw - 60.0, b.3, 15.0, Weight::Regular, pal.text, Align::Left);
         p.icon(I_GIU, b.0 + b.2 - 22.0, b.1 + 12.0, 16.0, pal.muted);
         self.colpi.push((Forma::R(b), a));
-        self.testata_destra(p, w, 0.0, 56.0, true);
         // La firma digitale non ha passi: si sceglie il file e si guarda.
         if att == Att::Firma {
             let vista = (0.0, 64.0, w, h - 64.0 - 86.0);
@@ -2459,29 +2469,6 @@ impl App {
             ry += rh;
         }
         p.pop_clip();
-    }
-
-    // ---- La guida ----
-
-    fn pagina_guida(&mut self, p: &mut Painter, w: f32, h: f32) {
-        let pal = self.pal();
-        self.bottone_icona(p, (4.0, 4.0, TOCCO, TOCCO), ic::ARROW_LEFT, Azione::Casa(CasaAz::Indietro));
-        p.text("Come si usa Cedro", 60.0, 0.0, w - 72.0, 56.0, 21.0, Weight::Semibold, pal.text, Align::Left);
-        let passi = [
-            (Att::Conv, "Conversioni", "Aggiungi i file (o condividili con Cedro), scegli il formato e tocca «Converti». Le copie nuove vanno in Documenti/Cedro; l'originale non cambia."),
-            (Att::Tras, "Trascrizione", "Un audio o un video diventa testo, sul telefono e senza internet. Dai Lavori «Rivedi» fa ascoltare le frasi e sistema le ripetizioni."),
-            (Att::Web, "Video dal web", "Copia il link di una pagina con un video, toccate «Incolla» e scegli cosa tenere: il video, solo l'audio, una versione leggera o il testo."),
-        ];
-        let mut y = 72.0;
-        let scuro = self.scuro();
-        for (a, t, s) in passi {
-            self.kt(p, 16.0, y, 34.0, colore_att(a, scuro), a.icona());
-            p.text(t, 60.0, y, w - 76.0, 34.0, 17.0, Weight::Semibold, pal.text, Align::Left);
-            y += 40.0;
-            y += p.text_wrap(s, 60.0, y, w - 76.0, 14.0, Weight::Regular, pal.muted, 20.0, 6) + 18.0;
-        }
-        p.text_wrap("Da un'altra app, «Condividi» → Cedro apre la ruota con il file al centro: tocca uno spicchio e «Converti».", 16.0, y, w - 32.0, 14.0, Weight::Regular, pal.muted, 20.0, 4);
-        let _ = h;
     }
 }
 

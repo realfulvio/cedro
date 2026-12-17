@@ -1043,29 +1043,38 @@ impl<'a> Painter<'a> {
         let (jx0, jy0) = ((x0.ceil().max(0.0) as usize).min(ox1), (y0.ceil().max(0.0) as usize).min(oy1));
         let (jx1, jy1) = ((x1.floor().max(0.0) as usize).max(jx0).min(pw), (y1.floor().max(0.0) as usize).max(jy0).min(ph));
         let data = self.pixmap.data_mut();
-        let mescola = |d: &mut [u8], k: f32| {
-            if k <= 0.002 {
+        // Le mescole fanno gli stessi conti della pipeline «lowp» di tiny-skia: colore premoltiplicato arrotondato,
+        // poi source-over con `(v + 255) >> 8`. Così i pezzi riempiti qui e gli angoli che traccia tiny-skia vengono
+        // uguali al bit. Con un arrotondamento diverso, nelle sei velature quasi trasparenti di un'ombra lo scarto
+        // di un livello per strato si sommava: sotto il tratto dritto l'ombra veniva più scura che sotto gli angoli,
+        // e sul fondo scuro si vedeva il rettangolo con lo scalino dove comincia l'angolo.
+        let div255 = |v: u32| (v + 255) >> 8;
+        let ka = ((a * 255.0) + 0.5).min(255.0) as u32;
+        let inv = 255 - ka;
+        let sorg = [(c.0 as u32 * ka + 127) / 255, (c.1 as u32 * ka + 127) / 255, (c.2 as u32 * ka + 127) / 255, ka];
+        // I bordi frazionari: la copertura scala prima il colore (come `scale_1_float`), poi source-over.
+        let mescola = |d: &mut [u8], copertura: f32| {
+            let kc = ((copertura.clamp(0.0, 1.0) * 255.0) + 0.5) as u32;
+            if kc == 0 {
                 return;
             }
-            let ka = ((k * 255.0) + 0.5).min(255.0) as u32;
-            let inv = 255 - ka;
-            d[0] = ((c.0 as u32 * ka + d[0] as u32 * inv + 127) / 255) as u8;
-            d[1] = ((c.1 as u32 * ka + d[1] as u32 * inv + 127) / 255) as u8;
-            d[2] = ((c.2 as u32 * ka + d[2] as u32 * inv + 127) / 255) as u8;
-            d[3] = ((255 * ka + d[3] as u32 * inv + 127) / 255) as u8;
+            let s = sorg.map(|v| div255(v * kc));
+            let inv = 255 - s[3];
+            for (d, s) in d.iter_mut().zip(s) {
+                *d = (s + div255(*d as u32 * inv)) as u8;
+            }
         };
         let copertura_x = |px: usize| (x1.min(px as f32 + 1.0) - x0.max(px as f32)).clamp(0.0, 1.0);
         let parola = u32::from_ne_bytes([c.0, c.1, c.2, 255]);
-        let ka = ((a * 255.0) + 0.5).min(255.0) as u32;
-        let inv = 255 - ka;
-        let pre = [c.0 as u32 * ka, c.1 as u32 * ka, c.2 as u32 * ka, 255 * ka];
         for py in oy0..oy1 {
             let cy = (y1.min(py as f32 + 1.0) - y0.max(py as f32)).clamp(0.0, 1.0);
             let riga = &mut data[py * pw * 4..(py + 1) * pw * 4];
             let interna = py >= jy0 && py < jy1;
             // I bordi a sinistra e a destra (e le righe di bordo, tutte).
-            for px in (ox0..ox1).filter(|&px| !interna || px < jx0 || px >= jx1) {
-                mescola(&mut riga[px * 4..px * 4 + 4], a * cy * copertura_x(px));
+            if ka > 0 {
+                for px in (ox0..ox1).filter(|&px| !interna || px < jx0 || px >= jx1) {
+                    mescola(&mut riga[px * 4..px * 4 + 4], cy * copertura_x(px));
+                }
             }
             if !interna || jx1 <= jx0 {
                 continue;
@@ -1085,22 +1094,21 @@ impl<'a> Painter<'a> {
                 // SAFETY: come sopra.
                 let (testa, corpo, coda) = unsafe { pezzo.align_to_mut::<u32>() };
                 if testa.is_empty() && coda.is_empty() {
-                    // Due canali per volta in una parola (rosso e blu, verde e alfa): la velatura a tutto
-                    // schermo dei fogli costa la metà. Il /255 diventa /256 con arrotondamento (errore ≤ 1).
-                    let inv2 = inv + 1;
-                    let sorg = u32::from_ne_bytes([((pre[0] + 127) / 255) as u8, ((pre[1] + 127) / 255) as u8, ((pre[2] + 127) / 255) as u8, ((pre[3] + 127) / 255) as u8]);
+                    // Due canali per volta in una parola (rosso e blu, verde e alfa): la velatura a tutto schermo dei
+                    // fogli costa la metà. Ogni metà da 16 bit arriva al massimo a 255 × 255 + 255 = 65280: niente
+                    // riporti fra i canali, e il conto è lo stesso di `div255` canale per canale.
+                    let sorg = u32::from_ne_bytes(sorg.map(|v| v as u8));
                     for d in corpo.iter_mut() {
                         let v = *d;
-                        let rb = (((v & 0x00ff_00ff) * inv2) >> 8) & 0x00ff_00ff;
-                        let ga = (((v >> 8) & 0x00ff_00ff) * inv2) & 0xff00_ff00;
+                        let rb = (((v & 0x00ff_00ff) * inv + 0x00ff_00ff) >> 8) & 0x00ff_00ff;
+                        let ga = (((v >> 8) & 0x00ff_00ff) * inv + 0x00ff_00ff) & 0xff00_ff00;
                         *d = sorg.wrapping_add(rb | ga);
                     }
                 } else {
                     for d in pezzo.chunks_exact_mut(4) {
-                        d[0] = ((pre[0] + d[0] as u32 * inv + 127) / 255) as u8;
-                        d[1] = ((pre[1] + d[1] as u32 * inv + 127) / 255) as u8;
-                        d[2] = ((pre[2] + d[2] as u32 * inv + 127) / 255) as u8;
-                        d[3] = ((pre[3] + d[3] as u32 * inv + 127) / 255) as u8;
+                        for (d, s) in d.iter_mut().zip(sorg) {
+                            *d = (s + div255(*d as u32 * inv)) as u8;
+                        }
                     }
                 }
             }
@@ -2168,6 +2176,87 @@ mod tests {
             assert!(peggiore <= 40, "riquadro diverso: {clip:?} (scarto {peggiore})");
             let diff: u64 = a.pixmap.data().iter().zip(b.pixmap.data()).map(|(p, q)| (*p as i32 - *q as i32).unsigned_abs() as u64).sum();
             assert!((diff as f64 / a.pixmap.data().len() as f64) < 0.5, "riquadro diverso: {clip:?}");
+        }
+    }
+
+    #[test]
+    fn velatura_uguale_al_bit_a_tiny_skia() {
+        // Il riempimento a mano dei rettangoli trasparenti (velature, strati delle ombre) deve fare gli stessi
+        // conti di tiny-skia, che traccia gli angoli: su ogni fondo e con ogni alfa, anche le quasi trasparenti.
+        let fonts = Fonts::system();
+        let mut cache = GlyphCache::new();
+        let (w, h) = (256u32, 24u32);
+        let fondo: Vec<u8> = (0..w * h).flat_map(|i| [(i % w) as u8, (255 - i % w) as u8, ((i % w) * 7 % 256) as u8, 255]).collect();
+        for c in [(0, 0, 0), (255, 255, 255), (20, 90, 140), (233, 84, 32)] {
+            for a8 in (1..=255u32).step_by(3).chain([254, 255]) {
+                let a = a8 as f32 / 255.0;
+                let mut p = Painter::new(w, h, 1.0, &fonts, &mut cache);
+                p.pixmap.data_mut().copy_from_slice(&fondo);
+                p.fill_a(3.0, 2.0, 250.0, 20.0, c, a);
+                let mut q = Pixmap::new(w, h).unwrap();
+                q.data_mut().copy_from_slice(&fondo);
+                q.fill_rect(Rect::from_xywh(3.0, 2.0, 250.0, 20.0).unwrap(), &color(c, a), Transform::identity(), None);
+                assert!(p.pixmap.data() == q.data(), "velatura diversa da tiny-skia: colore {c:?}, alfa {a8}");
+            }
+        }
+    }
+
+    #[test]
+    fn ombra_senza_scalino_fra_lati_e_angoli() {
+        // Una scheda della Guida sul fondo scuro, alla scala del telefono: l'ombra fatta a pezzi (rettangoli a mano
+        // e angoli tracciati) deve venire come i sei strati tracciati interi da tiny-skia. Prima sotto il tratto
+        // dritto veniva più scura di 6-8 livelli che sotto gli angoli, con lo scalino a vista.
+        let fonts = Fonts::system();
+        let (fondo, scheda) = ((27, 19, 37), (37, 30, 47));
+        let (x, y, w, h, r) = (14.6, 186.9, 363.6, 300.0, 16.0);
+        for (spread, a, dy) in [(10.0, 0.35, 4.0), (8.0, 0.3, 3.0), (12.0, 0.4, 6.0)] {
+            let (mut c1, mut c2) = (GlyphCache::new(), GlyphCache::new());
+            let mut veloce = Painter::new(1080, 1500, 2.75, &fonts, &mut c1);
+            let mut tracciata = Painter::new(1080, 1500, 2.75, &fonts, &mut c2);
+            for p in [&mut veloce, &mut tracciata] {
+                p.clear(fondo);
+                p.dy = -12.4;
+            }
+            veloce.shadow_pieno(x, y, w, h, r, spread, a, dy);
+            veloce.rrect_a(x, y, w, h, r, scheda, 1.0);
+            let steps = 6;
+            for i in (1..=steps).rev() {
+                let k = i as f32 / steps as f32;
+                let g = spread * k;
+                let al = a / steps as f32 * (1.0 - k * 0.6);
+                let path = rrect_path(x - g, y - g + dy, w + 2.0 * g, h + 2.0 * g, r + g).unwrap();
+                let tf = tracciata.tf();
+                tracciata.pixmap.fill_path(&path, &color((0, 0, 0), al), FillRule::Winding, tf, None);
+            }
+            let path = rrect_path(x, y, w, h, r).unwrap();
+            let tf = tracciata.tf();
+            tracciata.pixmap.fill_path(&path, &color(scheda, 1.0), FillRule::Winding, tf, None);
+            // Fuori dalla scheda (il suo bordo sfumato si calcola in due modi, come in `riquadri_veloci_come_il_tracciato`):
+            // l'ombra deve venire come quella tracciata, a meno dei bordi sfumati di ogni strato.
+            let (sx0, sy0) = (x * 2.75 - 1.0, (y - 12.4) * 2.75 - 1.0);
+            let (sx1, sy1) = ((x + w) * 2.75 + 1.0, (y - 12.4 + h) * 2.75 + 1.0);
+            let (mut peggiore, mut diversi, mut tutti) = (0u8, 0usize, 0usize);
+            for (i, (pv, pt)) in veloce.pixmap.data().chunks_exact(4).zip(tracciata.pixmap.data().chunks_exact(4)).enumerate() {
+                let (px, py) = ((i % 1080) as f32, (i / 1080) as f32);
+                if px + 1.0 > sx0 && px < sx1 && py + 1.0 > sy0 && py < sy1 {
+                    continue;
+                }
+                let d = pv.iter().zip(pt).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+                peggiore = peggiore.max(d);
+                diversi += (d > 0) as usize;
+                tutti += 1;
+            }
+            assert!(peggiore <= 2, "ombra diversa dal tracciato: scarto {peggiore} (spread {spread}, alfa {a})");
+            assert!(diversi * 100 < tutti, "ombra diversa dal tracciato in {diversi} pixel su {tutti} (spread {spread}, alfa {a})");
+            // Lo scalino che si vedeva: sotto la scheda, la colonna dove finisce l'angolo e quella dove comincia il
+            // tratto dritto devono avere lo stesso colore.
+            let xa = ((x + r) * 2.75).ceil() as usize;
+            let dati = veloce.pixmap.data();
+            for py in (sy1.ceil() as usize)..(((y - 12.4 + h + dy + spread) * 2.75) as usize) {
+                let (sx, dx) = ((py * 1080 + xa - 1) * 4, (py * 1080 + xa) * 4);
+                let salto = dati[sx..sx + 3].iter().zip(&dati[dx..dx + 3]).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+                assert!(salto <= 1, "scalino di {salto} livelli fra angolo e lato alla riga {py} (spread {spread}, alfa {a})");
+            }
         }
     }
 

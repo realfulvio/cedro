@@ -4636,3 +4636,213 @@ Tema: {}	Theme: {}
 semplificata	simplified
 Lingua: {}	Language: {}
 Versione portable	Portable version
+# Android 0.73: «Segnala un problema», Guida del telefono, impostazioni e banco
+1 cosa	1 attachment
+{#} cose	{} attachments
+niente allegati	no attachments
+1 zona coperta: nella foto che parte è nera, senza modo di toglierla.	1 area covered: in the photo that is sent it is black, with no way to remove it.
+{#} zone coperte: nella foto che parte sono nere, senza modo di toglierle.	{} areas covered: in the photo that is sent they are black, with no way to remove them.
+Accendi le regioni di QuPath; un tocco su una regione dà l'area.	Turn on the QuPath regions; tap a region to get its area.
+Anche da Condividi, per esempio un vocale di WhatsApp.	Also from Share, for example a WhatsApp voice message.
+Annotazioni	Annotations
+Annulla e ripeti	Undo and redo
+Annulla l'ultima cosa fatta: una scritta nel PDF, una pagina girata, un gate, una correzione in Rivedi.	Undoes the last thing you did: text in a PDF, a rotated page, a gate, a correction in Review.
+Apri e verifica i file firmati che ricevi (.p7m, PDF firmati): chi ha firmato, quando, se è valida.	Open and verify the signed files you receive (.p7m, signed PDFs): who signed, when, whether it is valid.
+Apri l'FCS	Open the FCS
+Apri l'export	Open the export
+Buono a sapersi	Good to know
+C'è anche «Annulla tutto», che si annulla a sua volta con la freccia.	There is also "Undo all", which can itself be undone with the arrow.
+Cedro chiede il file originale e verifica i due insieme.	Cedro asks for the original file and verifies the two together.
+Cedro chiede nome, cognome ed email come la pagina del webinar.	Cedro asks for first name, last name and email like the webinar page.
+Cedro chiede: sostituisci, tieni entrambi o salta (si decide in Impostazioni › Salvataggio).	Cedro asks: replace, keep both or skip (set in Settings › Saving).
+Cedro non compare tra le app di Condividi	Cedro doesn't appear among the Share apps
+Cedro riconosce lo strumento dal contenuto.	Cedro recognises the instrument from the content.
+Cedro si aggiorna da F-Droid (repository cedrolabs.app) o scaricando l'APK nuovo.	Cedro updates from F-Droid (cedrolabs.app repository) or by downloading the new APK.
+Cerca nella Guida	Search the Help
+Cerca: vetrino, word, gate…	Search: slide, word, gate…
+Chi parla riconosce le voci; Referti corregge i termini tecnici.	Who's speaking recognises the voices; Reports fixes technical terms.
+Col dito segni bianchi, standard, controlli.	With your finger you mark blanks, standards, controls.
+Col dito. Scegli se scrivere caso e data sull'immagine e se togliere la posizione GPS.	With your finger. Choose whether to write case and date on the image and whether to remove the GPS location.
+Colonne, titoli, tabelle ed elenchi veri. Sulle scansioni Cedro legge il testo (OCR).	Real columns, headings, tables and lists. On scans Cedro reads the text (OCR).
+Come si fa	How to
+Comprimi mostra la stima prima e non esce mai più pesante.	Compress shows the estimate first and never comes out heavier.
+Condividi con Cedro	Share with Cedro
+Controlla che il repository di Cedro sia aggiunto in F-Droid (cedrolabs.app/fdroid/repo).	Check that Cedro's repository is added in F-Droid (cedrolabs.app/fdroid/repo).
+Controlli il referto e lo salvi nel caso; «Manda al PC» apre Condividi.	You check the report and save it in the case; "Send to PC" opens Share.
+Conversioni, OCR e trascrizione girano qui. Internet serve solo per modelli, componenti e video dal web.	Conversions, OCR and transcription run here. Internet is only needed for models, components and web videos.
+Converto il vetrino in PNG con la scala: il file c'è ma è tutto bianco.	I convert the slide to PNG with the scale bar: the file is there but it's all white.
+Copia il link	Copy the link
+Cosa facevi, cosa ti aspettavi, cosa è uscito invece	What you were doing, what you expected, what you got instead
+Cosa ha fatto Cedro e gli errori.	What Cedro did and the errors.
+Le ultime {#} righe: cosa ha fatto Cedro e gli errori.	The last {} lines: what Cedro did and the errors.
+Le ultime righe che partono ({#} su {#})	The last lines that are sent ({} of {})
+Da Galleria, WhatsApp, Gmail o File: «Condividi» › Cedro. Si apre la ruota con il file al centro.	From Gallery, WhatsApp, Gmail or Files: "Share" › Cedro. The wheel opens with the file in the centre.
+Dai Lavori: ascolti dal punto che tocchi e sistemi le ripetizioni.	From Jobs: listen from the point you tap and fix the repetitions.
+Dal tipo in Inizio o da Condividi.	From the type in Home or from Share.
+Dall'app del sito: Condividi › Copia link.	From the site's app: Share › Copy link.
+Dalla scheda PDF in basso: si vedono le pagine.	From the PDF tab at the bottom: you see the pages.
+Dalla voce al testo, sul telefono e senza internet: vocali, riunioni, l'audio dei video. Poi rivedi frase per frase.	From voice to text, on the phone and offline: voice messages, meetings, audio from videos. Then review sentence by sentence.
+Dati del telefono	Phone details
+Dati e piastre	Data and plates
+Detta al microfono e vedi il testo mentre parli; a Fine lo controlli e salvi Word, testo o audio.	Dictate into the microphone and see the text as you speak; at Done you check it and save Word, text or audio.
+Disegna il gate	Draw the gate
+Dove finiscono i file?	Where do the files end up?
+Due parole, es. «la figura esce vuota»	A few words, e.g. "the figure comes out empty"
+Esce una copia nuova; l'originale resta.	A new copy comes out; the original stays.
+Excel (statistiche), PNG (grafico) o CSV (eventi).	Excel (statistics), PNG (plot) or CSV (events).
+Excel, CSV o Allotrope. I valori letti non cambiano mai.	Excel, CSV or Allotrope. The values read never change.
+Firmare con la CNS	Signing with the CNS card
+Formati	Formats
+Formato e opzioni stanno nel foglio chiaro in basso; sopra vedi sempre il file. Il pulsante grande in fondo parte.	Format and options are in the light sheet at the bottom; above you always see the file. The big button at the end starts it.
+Foto di questa schermata	Photo of this screen
+Foto per il quaderno	Photos for the lab notebook
+Freccia avanti	Forward arrow
+Freccia indietro	Back arrow
+Gel, piastra, vetrino o altro: nel mirino compaiono il riquadro e il consiglio giusti.	Gel, plate, slide or other: the viewfinder shows the right frame and tip.
+Gel, piastre, vetrini al microscopio: scatti, raddrizzi, scrivi sopra e salvi nel caso.	Gels, plates, slides under the microscope: shoot, straighten, write on it and save in the case.
+I video usano il chip del telefono quando può (MediaCodec): molto più in fretta e meno batteria.	Videos use the phone's chip when possible (MediaCodec): much faster and less battery.
+Il .xad non si apre	The .xad won't open
+Il banco di laboratorio	The lab bench
+Il file del citometro e subito il dot plot. Gate col dito, statistiche per popolazione.	The cytometer file and straight away the dot plot. Gates with your finger, statistics per population.
+Il file di partenza non si tocca mai: il risultato è sempre una copia nuova, in Documenti/Cedro (o dove scegli in Impostazioni › Salvataggio).	The starting file is never touched: the result is always a new copy, in Documents/Cedro (or wherever you choose in Settings › Saving).
+Il file originale cambia?	Does the original file change?
+Il lavoro parte e lo trovi nei Lavori, con «Apri» e «Condividi» quando ha finito.	The job starts and you find it in Jobs, with "Open" and "Share" when it's done.
+Il lavoro rosso dice il motivo in chiaro; da lì si riprova.	A red job states the reason plainly; you can retry from there.
+Il registro è vuoto.	The log is empty.
+Il testo arriva in ritardo	The text arrives late
+Il testo compare in grigio e diventa giusto quando la frase è chiusa.	The text appears in grey and becomes final when the sentence is complete.
+Il testo sotto il nero sparisce dal file, non è solo coperto.	The text under the black is removed from the file, not just covered.
+Impaginato come l'originale, pagina per pagina.	Laid out like the original, page by page.
+In Documenti/Cedro, o nella cartella del caso se lavori nel banco.	In Documents/Cedro, or in the case folder if you work at the bench.
+In Inizio tocca Immagini, PDF, Documenti, Audio, Video o Archivi; oppure la tessera Cedro 4 Labs.	In Home tap Images, PDF, Documents, Audio, Video or Archives; or the Cedro 4 Labs tile.
+Incolla in Cedro	Paste into Cedro
+Incolla un link (YouTube o quasi ogni altro sito) e scegli video, solo audio o il testo.	Paste a link (YouTube or almost any other site) and choose video, audio only or the text.
+L'aggiornamento non compare in F-Droid	The update doesn't show up in F-Droid
+L'editor dentro Cedro: scrivi, commenta, compila i moduli, sposta immagini col dito e oscura davvero.	The editor inside Cedro: write, comment, fill in forms, move images with your finger and truly redact.
+L'export di uno strumento diventa la piastra a colori con i valori veri. 34 formati, da Tecan a NanoDrop.	An instrument export becomes the colour plate with the real values. 34 formats, from Tecan to NanoDrop.
+L'orologio in alto: quello che Cedro sta facendo e quello che ha finito, anche dopo aver chiuso l'app.	The clock at the top: what Cedro is doing and what it has finished, even after closing the app.
+La barra di scala si calcola dai µm/px scritti nel vetrino (anche Olympus VSI).	The scale bar is calculated from the µm/px written in the slide (Olympus VSI too).
+La cartella del telefono diventa «~»: niente nome utente né percorsi personali.	The phone folder becomes "~": no user name or personal paths.
+La copia anonima di SVS, NDPI, MRXS e DICOM si fa sul computer (riscrive il file).	The anonymous copy of SVS, NDPI, MRXS and DICOM is made on the computer (it rewrites the file).
+La figura esce vuota	The figure comes out empty
+La foto che parte	The photo that is sent
+La foto va nel caso con l'impronta; poi si apre Condividi per mandarla al computer.	The photo goes into the case with its fingerprint; then Share opens to send it to the computer.
+La fotocamera resta in Cedro	The camera stays in Cedro
+La pagina sta in alto (due dita per ingrandire), sotto il foglio con le schede.	The page is at the top (two fingers to zoom), below it the sheet with the tabs.
+La prima volta Android chiede il permesso.	The first time Android asks for permission.
+La rotella in alto: tinta, temi di prima, cartella, qualità, OCR, trascrizione, rete.	The gear at the top: tint, earlier themes, folder, quality, OCR, transcription, network.
+La ruota propone solo quello che ha senso per quel file: JPG, PDF, trascrivi, comprimi…	The wheel only offers what makes sense for that file: JPG, PDF, transcribe, compress…
+La schermata di Cedro di un attimo prima del foglio	Cedro's screen from a moment before this sheet
+La segnalazione {} resta sul telefono e parte da sola appena torna la rete: all'apertura di Cedro e ogni 10 minuti mentre è aperto. Il numerino sulla piastrella dice quante aspettano.	Report {} stays on the phone and is sent automatically as soon as the network is back: when Cedro opens and every 10 minutes while it's open. The small number on the tile says how many are waiting.
+La tessera Cedro 4 Labs in Inizio: otto attività del laboratorio, i file legati al caso o al campione.	The Cedro 4 Labs tile in Home: eight lab activities, with files tied to the case or sample.
+La tua email · facoltativa	Your email · optional
+Lavori lunghi	Long jobs
+Le due frecce in alto tornano indietro e avanti: nell'editor PDF, in Rivedi, nei gate, in Pagine e Unisci.	The two arrows at the top go back and forward: in the PDF editor, in Review, in gates, in Pages and Merge.
+Le tessere colorate: solo quelle che hanno senso per quel file.	The coloured tiles: only those that make sense for that file.
+Mai: Cedro scrive sempre una copia.	Never: Cedro always writes a copy.
+Nell'app dove sta il file (una foto, un vocale, un PDF allegato), poi scegli Cedro.	In the app where the file is (a photo, a voice message, an attached PDF), then choose Cedro.
+Nella riga in Inizio o nella scheda Video.	In the bar in Home or in the Video tab.
+Niente esce dal telefono	Nothing leaves the phone
+Niente trovato per «{}». Prova con un'altra parola, o segnalalo qui sotto.	Nothing found for "{}". Try another word, or report it below.
+No, tranne per scaricare modelli e componenti la prima volta, per i video dal web e per mandare una segnalazione.	No, except to download models and components the first time, for web videos and to send a report.
+Non c'è: la schermata di allora non si vede più.	There isn't one: the screen from back then is no longer visible.
+Non trovi la risposta?	Can't find the answer?
+Ogni lavoro ha la sua barra; quelli finiti hanno «Apri» e «Condividi».	Each job has its own bar; finished ones have "Open" and "Share".
+Oppure prendi una foto dalla Galleria; con poca luce accendi la torcia.	Or pick a photo from the Gallery; in low light turn on the torch.
+Oscura è vero	Redaction is real
+PDF › Modifica	PDF › Edit
+Parla	Speak
+Parte solo quello che è acceso qui sopra. I tuoi file non partono mai. Senza rete resta in coda e parte da sola.	Only what's switched on above is sent. Your files are never sent. Without a network it waits in the queue and goes by itself.
+Pizzica per ingrandire, trascina per spostarti: la panoramica segue.	Pinch to zoom, drag to move: the overview follows.
+Precisione e Chi parla	Accuracy and Who's speaking
+Prendi i file	Pick the files
+Qualità, dimensioni, togli GPS e dati nascosti. Poi «Converti».	Quality, size, remove GPS and hidden data. Then "Convert".
+Quattro tinte di Cedro e i temi di prima.	Four Cedro tints and the earlier themes.
+Questa vista, un'area a piena risoluzione (TIFF), la figura con la barra di scala o le misure in Excel.	This view, an area at full resolution (TIFF), the figure with the scale bar or the measurements in Excel.
+Raddrizza e ritaglia	Straighten and crop
+Resta sul computer	Stays on the computer
+Resta sul computer:	Stays on the computer:
+Ruoli dei pozzetti	Well roles
+Salva e manda al PC	Save and send to PC
+Salvare un vetrino intero in SVS/OME-TIFF/DICOM e i lotti lunghi: il telefono lo dice.	Saving a whole slide as SVS/OME-TIFF/DICOM and long batches: the phone tells you.
+salvare un vetrino intero in SVS o OME-TIFF, i vetrini da decine di GB, i lotti lunghi. Sul telefono Cedro ti dice cosa fare.	saving a whole slide as SVS or OME-TIFF, slides of tens of GB, long batches. On the phone Cedro tells you what to do.
+Scatta	Shoot
+Scegli cosa fotografi	Choose what you're shooting
+Scegli da dove parti	Choose where you start
+Scegli e tocca il pulsante	Choose and tap the button
+Scegli i parametri dei due assi.	Choose the parameters of the two axes.
+Scegli il caso	Choose the case
+Scegli il file: Cedro controlla firma, certificato e revoca.	Choose the file: Cedro checks signature, certificate and revocation.
+Scegli l'audio	Choose the audio
+Scegli una scheda	Choose a tab
+Scorri la riga fino in fondo e tocca «Altro»: Android mette prima le app usate di recente.	Scroll the row to the end and tap "More": Android puts recently used apps first.
+Se qualcosa va storto	If something goes wrong
+Segnala un problema o fai una domanda	Report a problem or ask a question
+Serve internet?	Do I need internet?
+Si accende solo in questa schermata e non manda niente a nessuno.	It only turns on in this screen and sends nothing to anyone.
+Si apre il selettore di Android: anche tanti insieme. Si mettono in coda con l'anteprima.	The Android picker opens: many at once too. They queue up with a preview.
+Si fa sul computer, con la smart card o la chiavetta.	It's done on the computer, with the smart card or the USB token.
+Solo Cedro, non le altre app. Puoi coprire i dati dei pazienti.	Only Cedro, not other apps. You can cover patient data.
+Solo la prima volta, per scaricare il modello del livello scelto. Poi tutto resta sul telefono.	Only the first time, to download the model for the chosen level. Then everything stays on the phone.
+Solo se vuoi una risposta; Cedro se la ricorda	Only if you want a reply; Cedro remembers it
+Sui telefoni lenti Cedro scrive anche in ritardo e lo dice con la coda: non si perde niente.	On slow phones Cedro may write with a delay and shows it with the queue: nothing is lost.
+Svuota la ricerca	Clear the search
+TapeStation, Bioanalyzer e Fragment Analyzer: traccia, gel, picchi e campioni.	TapeStation, Bioanalyzer and Fragment Analyzer: trace, gel, peaks and samples.
+Testo, Commenti, Moduli, Pagine, Oscura…	Text, Comments, Forms, Pages, Redact…
+Tocca Condividi	Tap Share
+Tocca il microfono	Tap the microphone
+Tocca l'orologio	Tap the clock
+Tocca la rotella	Tap the gear
+Tocca un tipo di file in Inizio, scegli cosa farne e la copia nasce in Documenti/Cedro. L'originale resta com'era.	Tap a file type in Home, choose what to do with it and the copy appears in Documents/Cedro. The original stays as it was.
+Tocca un'attività	Tap an activity
+Tocca uno spicchio	Tap a slice
+Trascina il dito sopra nomi e dati: diventano neri	Drag your finger over names and data: they turn black
+Trascina un rettangolo; lo sposti col dito. La freccia lo annulla.	Drag a rectangle; move it with your finger. The arrow undoes it.
+Trascina un riquadro sulla schermata qui sopra.	Drag a box over the screen above.
+Trascrizioni e video continuano anche a schermo spento; Android mostra la notifica di Cedro finché lavorano.	Transcriptions and videos keep going even with the screen off; Android shows Cedro's notification while they work.
+Tutte le sezioni in una pagina che scorre, con la ricerca in alto.	All sections on one scrolling page, with search at the top.
+Un problema, un'idea o una domanda	A problem, an idea or a question
+Una copia senza dati personali di foto (GPS), PDF e Word (autori, commenti).	A copy without personal data of photos (GPS), PDF and Word (authors, comments).
+Veloce, Buona o Massima: più precisa vuol dire più lenta. Il modello si scarica la prima volta.	Fast, Good or Maximum: more accurate means slower. The model downloads the first time.
+Vetrini digitali con zoom vero, annotazioni di QuPath e misure. Salvi una vista, un'area o una figura.	Digital slides with real zoom, QuPath annotations and measurements. Save a view, an area or a figure.
+Vetrini e DICOM	Slides and DICOM
+Vetrini, Dati e piastre, Elettroforesi, Citometria, Sequenze, Detta, Foto, Togli i nomi.	Slides, Data and plates, Electrophoresis, Cytometry, Sequences, Dictate, Photo, Remove names.
+Video, solo audio, versione leggera o trascrizione.	Video, audio only, light version or transcription.
+Word, Excel e foto dell'iPhone senza Office: PDF fedeli all'originale, pagina per pagina.	Word, Excel and iPhone photos without Office: PDFs faithful to the original, page by page.
+Word, Excel, immagini, testo, PDF/A; oppure Unisci, Dividi, Pagine, Comprimi, Modifica.	Word, Excel, images, text, PDF/A; or Merge, Split, Pages, Compress, Edit.
+XML e CSV TapeStation	TapeStation XML and CSV
+estrai	extract
+tinta {}	tint {}
+«Apri e verifica»	"Open and verify"
+«Converti»	"Convert"
+«Salva»	"Save"
+«Scegli» in alto: i file salvati finiscono nella cartella del caso, con l'impronta.	"Choose" at the top: saved files go into the case folder, with their fingerprint.
+È un file chiuso: in 2100 Expert apri la corsa e scegli File › Export › XML, poi porta qui l'XML.	It's a closed file: in 2100 Expert open the run and choose File › Export › XML, then bring the XML here.
+34 strumenti, ruoli dei pozzetti	34 instruments, well roles
+AB1/SCF, cromatogramma	AB1/SCF, chromatogram
+Apri, zoom, salva una vista	Open, zoom, save a view
+Dal vivo, col microfono	Live, with the microphone
+Documenti/Cedro, nomi dei file, se esiste	Documents/Cedro, file names, if it exists
+FCS, gate, statistiche	FCS, gates, statistics
+Foto, PDF, vetrini	Photos, PDF, slides
+Foto, video, audio, PDF	Photos, video, audio, PDF
+Gel, piastre, vetrini	Gels, plates, slides
+Il banco di laboratorio: vetrini, dati, referti dettati, foto di gel	The lab bench: slides, data, dictated reports, gel photos
+Incolla un link di YouTube o del web	Paste a YouTube or web link
+JPEG, PNG, WebP, HEIC	JPEG, PNG, WebP, HEIC
+Lingua, caratteri, vista di partenza	Language, fonts, starting view
+Lingua, pagine massime	Language, maximum pages
+Livello, lingua, referti	Level, language, reports
+MP3, FLAC, trascrivi	MP3, FLAC, transcribe
+MP4, MKV, solo audio	MP4, MKV, audio only
+Nessun caso	No case
+Rete e download	Network and downloads
+Rete mobile, scarichi a blocchi	Mobile data, downloads in chunks
+TapeStation, Bioanalyzer	TapeStation, Bioanalyzer
+Tinta, temi di prima	Tint, earlier themes
+Unisci, dividi, in Word	Merge, split, to Word
+Versione, telefono, accelerazioni	Version, phone, acceleration
+ZIP, 7z, estrai	ZIP, 7z, extract
+· file senza codice	· files without a code
+Cedro {} · valgono per tutte le attività	Cedro {} · apply to all activities
+{#}% · circa {#} min alla fine	{}% · about {} min left

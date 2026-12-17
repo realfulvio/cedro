@@ -174,14 +174,13 @@ impl App {
             if let Some(img) = tile_image(i) {
                 p.image(&img, tx, ty, tw, th, 15.0, Fit::Cover);
             }
-            // La fascia del colore sotto la scritta, che sfuma verso l'alto.
+            // La fascia del colore sotto la scritta, che sfuma verso l'alto senza scalini: il titolo resta
+            // leggibile anche sopra una foto chiara (i fogli bianchi di PDF e Documenti).
             let scuro_c = mix(c, (0, 0, 0), 0.5);
-            for k in 0..14 {
-                let a = (k as f32 + 1.0) / 14.0;
-                let yy = ty + th - 56.0 + k as f32 * 4.0;
-                if yy + 4.0 <= ty + th - 18.0 {
-                    p.fill_a(tx, yy, tw, 4.0, scuro_c, 0.9 * a * a);
-                }
+            let (alto_velo, passi) = (ty + th - 72.0, 27);
+            for k in 0..passi {
+                let a = (k as f32 + 1.0) / passi as f32;
+                p.fill_a(tx, alto_velo + k as f32 * 2.0, tw, 2.0, scuro_c, 0.92 * a.powf(1.25));
             }
             p.push_clip(tx, ty + th - 18.0, tw, 18.0);
             p.rrect_a(tx, ty + th - 60.0, tw, 60.0, 15.0, scuro_c, 0.92);
@@ -248,19 +247,29 @@ impl App {
             p.text("Ultimi file", x, y, cw, 20.0, 12.5, Weight::Bold, tinta.muted, Align::Left);
             y += 24.0;
             let cella = (cw - 3.0 * 7.0) / 4.0;
+            // Le tessere prendono la tinta del tema: scure a metà fra cornice e cornice chiara, bianche su Carta
+            // (prima erano melanzana fissa, fuori tono su Notte e Bosco e scure sulla pagina chiara).
+            let fondo = if tinta.light { (255, 255, 255) } else { mix(tinta.frame, tinta.frame_hi, 0.55) };
             for (k, i) in ultimi.iter().copied().enumerate() {
                 let r = self.recenti[i].clone();
                 let rc = (x + k as f32 * (cella + 7.0), y, cella, 58.0);
                 let cb = kind_bright(r.kind);
-                p.rrect(rc.0, rc.1, rc.2, rc.3, 10.0, Some((0x24, 0x1D, 0x2E)), None);
+                p.rrect(rc.0, rc.1, rc.2, rc.3, 10.0, Some(fondo), None);
                 match &r.thumb {
                     Some(img) => p.image(img, rc.0, rc.1, rc.2, rc.3, 10.0, Fit::Cover),
-                    None => p.icon(icona_kind(r.kind), rc.0 + rc.2 / 2.0 - 13.0, rc.1 + rc.3 / 2.0 - 13.0, 26.0, cb),
+                    // Sul bianco il colore acceso si legge poco: lo scurisco verso l'inchiostro.
+                    None => p.icon(icona_kind(r.kind), rc.0 + rc.2 / 2.0 - 13.0, rc.1 + rc.3 / 2.0 - 13.0, 26.0, if tinta.light { mix(cb, tinta.ink, 0.3) } else { cb }),
                 }
+                // Il filo colorato in fondo segue gli angoli tondi della tessera: è la parte bassa del riquadro
+                // arrotondato intero, non un rettangolo (che usciva dagli angoli con le punte squadrate).
                 p.push_clip(rc.0, rc.1 + rc.3 - 4.0, rc.2, 4.0);
-                p.fill(rc.0, rc.1 + rc.3 - 4.0, rc.2, 4.0, cb);
+                p.rrect(rc.0, rc.1, rc.2, rc.3, 10.0, Some(cb), None);
                 p.pop_clip();
-                p.rrect_line(rc.0, rc.1, rc.2, rc.3, 10.0, BIANCO, 1.0, 0.12, None);
+                if tinta.light {
+                    p.rrect_line(rc.0, rc.1, rc.2, rc.3, 10.0, tinta.line, 1.0, 1.0, None);
+                } else {
+                    p.rrect_line(rc.0, rc.1, rc.2, rc.3, 10.0, BIANCO, 1.0, 0.12, None);
+                }
                 self.colpo(rc, Azione::Casa(CasaAz::RecenteVai(i)), vista);
             }
             y += 58.0 + 10.0;
