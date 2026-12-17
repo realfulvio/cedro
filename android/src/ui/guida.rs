@@ -133,19 +133,28 @@ fn trova_in(s: &str, q: &[char]) -> Option<(usize, usize)> {
     (0..t.len().saturating_sub(q.len() - 1)).find(|&i| t[i..i + q.len()] == *q).map(|i| (i, q.len()))
 }
 
-/// Il capitolo contiene la ricerca? Si cerca nei testi tradotti, quelli che si leggono.
+/// Il capitolo contiene la ricerca? Si cerca nei testi tradotti, quelli che si leggono, e anche in quelli
+/// italiani: la ricerca non dipende dalla lingua scelta e le parole di Cedro («vetrino», «gate») valgono sempre.
 fn contiene(c: &Cap, q: &[char]) -> bool {
     if q.is_empty() {
         return true;
     }
-    let tr = |s: &str| cedro::i18n::tr_string(s);
-    let mut tutto = vec![tr(c.n), tr(c.s)];
+    let mut tutto: Vec<String> = Vec::new();
+    let mut metti = |s: &str| {
+        let t = cedro::i18n::tr_string(s);
+        if t != s {
+            tutto.push(t);
+        }
+        tutto.push(s.to_string());
+    };
+    metti(c.n);
+    metti(c.s);
     for (a, b) in c.passi.iter().chain(c.cons).chain(c.dom) {
-        tutto.push(tr(a));
-        tutto.push(tr(b));
+        metti(a);
+        metti(b);
     }
     for (_, v) in c.fmt {
-        tutto.extend(v.iter().map(|s| s.to_string()));
+        v.iter().for_each(|s| metti(s));
     }
     let t = piano(&tutto.join(" "));
     t.windows(q.len()).any(|w| w == q)
