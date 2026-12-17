@@ -544,7 +544,7 @@ fn name_field(f: &mut Frame, rv: &Review, v: u8, r: R) {
     let (asc, desc) = f.p.fonts().extents(crate::ui::gfx::text_size(size) * f.p.scale, SEMI);
     let base = r.1 + (r.3 - (asc + desc) / f.p.scale) / 2.0 + asc / f.p.scale;
     f.p.text_at(&shown, r.0 - shift, base, size, SEMI, pal.text);
-    if editing && (f.ms / 530).is_multiple_of(2) {
+    if editing && f.lampeggio() {
         f.p.rrect_a(r.0 - shift + caret_x, r.1 + r.3 * 0.2, 1.5, r.3 * 0.56, 0.0, pal.text, 1.0);
     }
     f.p.pop_clip();

@@ -653,6 +653,9 @@ pub struct Frame<'a> {
     pub animating: bool,
     /// Si muove qualcosa delle animazioni brevi (`anim`): la finestra va al ritmo dello schermo.
     pub gliding: bool,
+    /// Il prossimo fotogramma che serve davvero (in `ms`), quando l'unica cosa che cambia è il cursore che
+    /// lampeggia: si ridisegna lì, non al passo delle rotelline.
+    pub sveglia: Option<u64>,
     /// Il nome della voce della barra ridotta sotto il mouse, da mostrare sopra a tutto (dove, testo).
     pub tip: Option<(R, String)>,
 }
@@ -1010,17 +1013,23 @@ impl<'a> Frame<'a> {
             let (asc, desc) = self.p.fonts().extents(super::gfx::text_size(size) * self.p.scale, SANS);
             let base = r.1 + (r.3 - (asc + desc) / self.p.scale) / 2.0 + asc / self.p.scale;
             self.p.text_at(&shown, r.0 + pad - shift, base, size, SANS, pal.text);
-            if editing && (self.ms / 530).is_multiple_of(2) {
+            if editing && self.lampeggio() {
                 // The rectangle fast path in tiny-skia asserts on a fractional, narrow caret.
                 // A rectangular path keeps its geometry and works with subpixel font advances.
                 self.p.rrect_a(r.0 + pad - shift + caret_x, r.1 + r.3 * 0.22, 1.5, r.3 * 0.56, 0.0, pal.text, 1.0);
             }
         }
         self.p.pop_clip();
-        if editing {
-            self.animating = true;
-        }
         self.hit_kind(r, Act::Edit(field), HitKind::Text);
+    }
+
+    /// Il cursore di un campo: acceso o spento in questo fotogramma (cambia ogni 530 ms). Chiede il prossimo
+    /// fotogramma solo per quando cambia: con il cursore in un campo e la finestra ferma, prima si ridisegnava
+    /// tutta una dozzina di volte al secondo.
+    pub fn lampeggio(&mut self) -> bool {
+        let prossimo = (self.ms / 530 + 1) * 530;
+        self.sveglia = Some(self.sveglia.map_or(prossimo, |s| s.min(prossimo)));
+        (self.ms / 530).is_multiple_of(2)
     }
 
     /// La rotellina di «in corso».

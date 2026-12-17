@@ -349,8 +349,10 @@ jobs:
           $env:LIBCLANG_PATH = python -c "import pathlib, clang; print(pathlib.Path(clang.__file__).parent / 'native')"
           $sdk = Get-ChildItem C:\VulkanSDK -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
           if (-not $sdk) {
+            # Versione fissa: con la 1.4.370.0 («latest» dal dicembre 2026) glslc non compila gli shader
+            # set_rows *_rte di ggml-vulkan (whisper.cpp 1.8.3) e il motore Vulkan non si collega (LNK2019).
             foreach ($i in 1..5) {
-              try { Invoke-WebRequest https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe -OutFile vulkan-sdk.exe; break }
+              try { Invoke-WebRequest https://sdk.lunarg.com/sdk/download/1.4.363.1/windows/vulkansdk-windows-X64-1.4.363.1.exe -OutFile vulkan-sdk.exe; break }
               catch { if ($i -eq 5) { throw }; Start-Sleep -Seconds (10 * $i) }
             }
             Start-Process .\vulkan-sdk.exe -ArgumentList '--accept-licenses', '--default-answer', '--confirm-command', 'install' -Wait

@@ -758,6 +758,7 @@ fn area(f: &mut Frame, r: R, field: Field, text: &str, placeholder: &str) {
         f.p.text(&crate::i18n::tr_string(placeholder), r.0 + pad, r.1 + 9.0, r.2 - 2.0 * pad, lh, size, SANS, pal.muted, Align::Left);
     }
     let chars: Vec<char> = text.chars().collect();
+    let acceso = editing && f.lampeggio();
     let (asc, desc) = f.p.fonts().extents(super::gfx::text_size(size) * f.p.scale, SANS);
     for (i, (s, e, xs)) in lines.iter().enumerate().skip(first).take(room) {
         let y = r.1 + 9.0 + (i - first) as f32 * lh;
@@ -767,15 +768,12 @@ fn area(f: &mut Frame, r: R, field: Field, text: &str, placeholder: &str) {
             f.p.rrect_a(r.0 + pad, y + 2.0, xs.last().copied().unwrap_or(0.0).max(4.0), lh - 4.0, 2.0, pal.primary, 0.3);
         }
         f.p.text_at(&crate::i18n::lit(&t), r.0 + pad, base, size, SANS, pal.text);
-        if editing && i == riga && (f.ms / 530).is_multiple_of(2) {
+        if acceso && i == riga {
             let cx = xs.get(caret - s).copied().unwrap_or(0.0);
             f.p.rrect_a(r.0 + pad + cx, y + 3.0, 1.5, lh - 6.0, 0.0, pal.text, 1.0);
         }
     }
     f.p.pop_clip();
-    if editing {
-        f.animating = true;
-    }
     f.hit_kind(r, Act::Edit(field), HitKind::Text);
 }
 
