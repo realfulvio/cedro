@@ -512,8 +512,7 @@ fn caret(f: &mut Frame, lines: &[(usize, usize, Vec<f32>)], x: f32, y: f32, lh: 
             f.p.rrect_a(x + a, y + i as f32 * lh, (b - a).max(4.0), lh, 1.0, BLUE, 0.35);
         }
     }
-    f.animating = true;
-    if (f.ms / 530).is_multiple_of(2) {
+    if f.lampeggio() {
         let c = f.ui.caret;
         let row = lines.iter().rposition(|(s, _, _)| *s <= c).unwrap_or(0);
         let (s, _, xs) = &lines[row];

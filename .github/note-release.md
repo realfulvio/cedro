@@ -11,9 +11,7 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-- **Cedro 4 Labs, copie anonime SVS e pacchetti di consulto.** Cedro cancella anche i metadati personali delle pagine eliminate e riconosce le diciture LABEL e MACRO in maiuscolo. Per i file già esportati con versioni precedenti, rifai la copia partendo dall’originale e controllala prima di condividerla.
-- **Cedro 4 Labs, scala delle immagini.** Nei file Olympus cellSens VSI la misura del pixel resta associata alla scansione corretta anche quando viene dopo il nome. Se manca la calibrazione, il messaggio di esportazione a 16 bit non indica più che è presente.
-- **Cedro 4 Labs, creazione dei pacchetti dati.** La scelta di sostituire, saltare o numerare una copia vale anche per il file di impronta accanto allo ZIP. Salvando nella cartella dei dati, il pacchetto non include più sé stesso.
-- **Cedro 4 Labs, verifica dei pacchetti dati.** Se l’elenco delle impronte BagIt è danneggiato o contiene righe duplicate, Cedro lo segnala. Controlla anche il file che protegge l’elenco, quando è presente.
-- **Esportazione da riga di comando.** Con `strumento --senza-excel --piatto` ottieni solo il CSV piatto, in qualunque ordine scrivi le due opzioni. Per aggiungere il file Allotrope usa `--allotrope`.
-- **Linux.** Risolto un arresto che poteva verificarsi alla fine dei comandi brevi, anche quando il file era già stato salvato correttamente.
+- **Cedro 4 Labs più fluido.** Le pagine con il file al centro (tutte tranne Inizio, i referti e la trascrizione) si ridisegnano circa tre volte più in fretta: a 1920×1080 un fotogramma passa da circa 55 a 16 millisecondi. L'aspetto resta identico.
+- **Avvio e ridimensionamento della finestra.** La prima schermata compare prima (da circa 270 a 80 millisecondi in Cedro, da 260 a 60 in Cedro 4 Labs) e trascinare il bordo della finestra non scatta più: ogni fotogramma passa da oltre 200 a circa 30 millisecondi.
+- **Meno lavoro a finestra ferma.** Con il cursore in un campo di testo Cedro ridisegna la finestra solo quando il cursore lampeggia: 6 volte in 3 secondi invece di 27. Sui portatili consuma meno batteria.
+- **Segnala un problema.** Se il servizio non accetta una segnalazione rimasta in coda per un suo errore, le altre partono lo stesso. Una segnalazione che non riesce a partire per due settimane viene tolta dalla coda.
