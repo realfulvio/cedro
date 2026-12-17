@@ -157,8 +157,12 @@ Accanto alle versioni del programma escono anche i «Motori di trascrizione» (l
 
 | Versione | Stato | Cosa porta |
 | --- | --- | --- |
-| 0.55.0 (5500) | Bozza | Solo stabilità e velocità, interfaccia identica al pixel: niente più chiusure dopo giorni in background, meno risvegli e niente core occupato dietro, servizio dei lavori brevi, fotogrammi dal 37 al 49 % più veloci, cache dei caratteri con un limite |
+| 0.73.2 (7302) | In uscita | Allineata alla 0.73.2 del computer: «Segnala un problema» anche dal telefono (con foto della schermata, registro e coda senza rete), Guida a 23 capitoli con ricerca, ombre senza scalino e «Ultimi file» nella tinta del tema |
+| 0.71.2 (7102) | Pubblicata | «Sto leggendo la foto…» non resta più appeso dopo lo scatto |
+| 0.71.1 (7101) | Pubblicata | Frecce Annulla e Ripeti, nomi dei file sicuri, crash della fotocamera corretto |
+| 0.64.0 (6400) | Pubblicata | Allineata alla 0.64 del computer: editor PDF, dati degli strumenti Labs, Impostazioni a pagina unica |
+| 0.55.0 (5500) | Pubblicata | Solo stabilità e velocità, interfaccia identica al pixel: niente più chiusure dopo giorni in background, meno risvegli e niente core occupato dietro, servizio dei lavori brevi, fotogrammi dal 37 al 49 % più veloci, cache dei caratteri con un limite |
 | 0.54.0 (5400) | Pubblicata | Torna l'interfaccia della 0.45 con tutte le funzioni della 0.53 |
 | 0.53.0 (5300) | Pubblicata | Variante A con tre destinazioni, Office e Laboratorio, worker separato, ingressi SAF diretti, ascolto e revisione delle trascrizioni, sei lingue e accessibilità della superficie nativa |
 
-Le [note Android](../android/note-release-0.55.0.md) descrivono l'ultima versione; i [rapporti](android-rapporti/) distinguono i risultati delle prove. La pubblicazione usa il tag Android, senza una release desktop implicita.
+Le [note Android](../android/note-release-0.73.2.md) descrivono l'ultima versione; i [rapporti](android-rapporti/) distinguono i risultati delle prove. La pubblicazione usa il tag Android, senza una release desktop implicita.
