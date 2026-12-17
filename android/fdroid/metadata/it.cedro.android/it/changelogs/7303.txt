@@ -1,0 +1,2 @@
+- Video dal web scarica i video pubblici di Facebook: reel, video delle pagine, post, link «Condividi» e fb.watch.
+- Per i video privati o dei gruppi chiusi Cedro lo dice chiaramente.

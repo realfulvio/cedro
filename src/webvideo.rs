@@ -186,6 +186,136 @@ pub fn archive_media(meta: &serde_json::Value, id: &str, want: Want) -> Option<M
     Some(Media { url: format!("https://archive.org/download/{id}/{encoded}"), title, ext, size: Some(bytes), audio })
 }
 
+/// Facebook (anche `fb.watch` e `fb.com`).
+fn is_facebook(url: &str) -> bool {
+    let h = host_of(url);
+    let is = |d: &str| h == d || h.ends_with(&format!(".{d}"));
+    is("facebook.com") || is("fb.watch") || is("fb.com")
+}
+
+/// Il numero del video in un link Facebook: `/reel/ID`, `/videos/…/ID`, `watch/?v=ID`, `video.php?v=ID`.
+fn facebook_id(url: &str) -> Option<String> {
+    let num = |s: &str| -> Option<String> {
+        let d: String = s.chars().take_while(|c| c.is_ascii_digit()).collect();
+        (d.len() >= 6).then_some(d)
+    };
+    if let Some(q) = url.split_once('?').map(|(_, q)| q) {
+        for kv in q.split(['&', '#']) {
+            if let Some(v) = kv.strip_prefix("v=") {
+                if let Some(id) = num(v) {
+                    return Some(id);
+                }
+            }
+        }
+    }
+    let path = url.split(['?', '#']).next().unwrap_or("");
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    let at = parts.iter().position(|p| matches!(*p, "reel" | "reels" | "videos" | "watch"))?;
+    parts[at + 1..].iter().rev().find_map(|p| num(p).filter(|d| d.len() == p.len()))
+}
+
+/// I file MP4 (video e audio insieme) che la pagina pubblica di un video Facebook dà al browser:
+/// `browser_native_hd_url`/`browser_native_sd_url` (o i vecchi `playable_url*`). La pagina ha anche i video
+/// suggeriti: si prende quello col numero del link, altrimenti il primo.
+pub fn facebook_media(html: &str, page_url: &str, want: Want) -> Option<Media> {
+    let mut found: Vec<(usize, bool, String)> = Vec::new();
+    for (key, hd) in [("\"browser_native_hd_url\":\"", true), ("\"playable_url_quality_hd\":\"", true), ("\"browser_native_sd_url\":\"", false), ("\"playable_url\":\"", false)] {
+        let mut from = 0;
+        while let Some(i) = html[from..].find(key) {
+            let start = from + i + key.len() - 1;
+            from = start + 1;
+            // La stringa JSON fino alle virgolette non precedute da «\» (dentro ci sono «\/» e «\u0025»).
+            let b = html.as_bytes();
+            let mut e = start + 1;
+            while e < b.len() && b[e] != b'"' {
+                e += if b[e] == b'\\' { 2 } else { 1 };
+            }
+            if e >= b.len() {
+                break;
+            }
+            if let Ok(u) = serde_json::from_str::<String>(&html[start..=e]) {
+                if u.starts_with("https://") {
+                    found.push((start, hd, u));
+                }
+            }
+        }
+    }
+    if found.is_empty() {
+        return None;
+    }
+    let canonical = tag_attr(html, "rel=\"canonical\"", "href").or_else(|| tag_attr(html, "property=\"og:url\"", "content"));
+    let id = facebook_id(page_url).or_else(|| canonical.as_deref().and_then(facebook_id));
+    let near = |p: usize| match &id {
+        Some(id) => {
+            let quoted = format!("\"{id}\"");
+            html.match_indices(&quoted).map(|(i, _)| i.abs_diff(p)).min().unwrap_or(usize::MAX)
+        }
+        None => p,
+    };
+    let best = found.iter().min_by_key(|(p, _, _)| (near(*p), *p))?.0;
+    // Le due qualità dello stesso video stanno nello stesso pezzo di JSON.
+    let group: Vec<&(usize, bool, String)> = found.iter().filter(|(p, _, _)| p.abs_diff(best) < 6000).collect();
+    let pick = |hd: bool| group.iter().filter(|f| f.1 == hd).min_by_key(|f| f.0.abs_diff(best)).map(|f| f.2.clone());
+    let url = match want {
+        Want::Video => pick(true).or_else(|| pick(false)),
+        Want::Light | Want::Audio => pick(false).or_else(|| pick(true)),
+    }?;
+    // og:title è «12K views · 300 reactions | testo del post | Autore»: resta il testo del post.
+    let raw = decode_entities(&tag_attr(html, "property=\"og:title\"", "content").unwrap_or_default());
+    let mut parts: Vec<&str> = raw.split(" | ").map(str::trim).filter(|p| !p.is_empty()).collect();
+    if parts.len() > 1 && parts[0].contains('\u{b7}') {
+        parts.remove(0);
+    }
+    if parts.len() > 1 && parts.last() == Some(&"Facebook") {
+        parts.pop();
+    }
+    let title = parts.first().map(|t| clean_title(t)).filter(|t| !t.is_empty() && t != "Facebook").unwrap_or_else(|| format!("facebook-{}", id.unwrap_or_else(|| "video".into())));
+    Some(Media { url, title, ext: "mp4".into(), size: None, audio: false })
+}
+
+/// Le entità HTML dei titoli (`&amp;`, `&#39;`, `&#xb7;`…).
+fn decode_entities(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let Some(end) = rest[..rest.len().min(12)].find(';') else {
+            out.push('&');
+            rest = &rest[1..];
+            continue;
+        };
+        let ent = &rest[1..end];
+        let ch = match ent {
+            "amp" => Some('&'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "nbsp" => Some(' '),
+            _ => ent
+                .strip_prefix("#x")
+                .or_else(|| ent.strip_prefix("#X"))
+                .and_then(|h| u32::from_str_radix(h, 16).ok())
+                .or_else(|| ent.strip_prefix('#').and_then(|d| d.parse().ok()))
+                .and_then(char::from_u32)
+                .map(|c| if c == '\u{a0}' { ' ' } else { c }),
+        };
+        match ch {
+            Some(c) => {
+                out.push(c);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Perché non si può scaricare: i siti che servono flussi a pezzi o con chiavi che cambiano.
 fn unsupported(url: &str) -> Option<&'static str> {
     let h = host_of(url);
@@ -219,7 +349,26 @@ pub fn resolve(url: &str, want: Want) -> Result<Media, String> {
         let audio = AUDIO_EXT.contains(&ext.as_str());
         return Ok(Media { url: url.to_string(), title: if title.is_empty() { "video".into() } else { title }, ext, size: None, audio });
     }
-    let resp = agent().get(url).call().map_err(|e| format!("Il sito non risponde: {e}"))?;
+    // Facebook dal telefono manda alla pagina di accesso: la pagina «www» invece è pubblica.
+    let facebook = is_facebook(url);
+    let url = if facebook {
+        let rest = url.split_once("://").map_or(url, |(_, r)| r);
+        let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+        let host = if host_of(url).ends_with("facebook.com") { "www.facebook.com" } else { host };
+        format!("https://{host}/{path}")
+    } else {
+        url.to_string()
+    };
+    let url = url.as_str();
+    // Con «Accept: text/html» i siti danno la pagina vera (Facebook senza dà una pagina senza i video).
+    let resp = agent()
+        .get(url)
+        .set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+        .set("Accept-Language", "it-IT,it;q=0.9,en;q=0.8")
+        .call()
+        .map_err(|e| format!("Il sito non risponde: {e}"))?;
+    // I link «Condividi» dell'app (facebook.com/share/…, fb.watch) arrivano qui già girati sulla pagina del video.
+    let final_url = resp.get_url().to_string();
     let ctype = resp.content_type().to_ascii_lowercase();
     if ctype.starts_with("video/") || ctype.starts_with("audio/") {
         let ext = match ctype.split(';').next().unwrap_or("") {
@@ -237,6 +386,12 @@ pub fn resolve(url: &str, want: Want) -> Result<Media, String> {
     let mut raw = Vec::new();
     resp.into_reader().take(3_000_000).read_to_end(&mut raw).map_err(|_| "La pagina non si legge come testo.")?;
     let html = String::from_utf8_lossy(&raw);
+    if facebook || is_facebook(&final_url) {
+        if final_url.contains("/login") {
+            return Err("Facebook chiede di accedere per questo video: Cedro scarica solo i video pubblici.".into());
+        }
+        return facebook_media(&html, &final_url, want).ok_or_else(|| "Facebook non mostra questo video senza accesso (privato, di un gruppo chiuso o solo per gli amici): Cedro scarica solo i video pubblici.".into());
+    }
     media_in_page(&html, url).ok_or_else(|| "In questa pagina non trovo un video o un audio da scaricare (se è un flusso a pezzi o protetto, Cedro non lo prende).".into())
 }
 
@@ -366,6 +521,50 @@ mod tests {
         assert_eq!(archive_media(&meta, "p1", Want::Light).unwrap().url, "https://archive.org/download/p1/prova.512kb.mp4");
         let a = archive_media(&meta, "p1", Want::Audio).unwrap();
         assert!(a.audio && a.ext == "mp3");
+    }
+
+    #[test]
+    fn facebook_ids_from_links() {
+        assert_eq!(facebook_id("https://www.facebook.com/reel/1195289147628387/?mibextid=abc").as_deref(), Some("1195289147628387"));
+        assert_eq!(facebook_id("https://www.facebook.com/watch/?v=1388064706077874").as_deref(), Some("1388064706077874"));
+        assert_eq!(facebook_id("https://www.facebook.com/video.php?v=637842556329505&fref=nf").as_deref(), Some("637842556329505"));
+        assert_eq!(facebook_id("https://www.facebook.com/beast/videos/titolo-del-video/1195289147628387/").as_deref(), Some("1195289147628387"));
+        assert_eq!(facebook_id("https://www.facebook.com/share/r/1ABcdEfGh2/"), None);
+        assert!(is_facebook("https://fb.watch/abc/") && is_facebook("https://m.facebook.com/x") && !is_facebook("https://notfacebook.com/"));
+    }
+
+    /// Pagina come quella vera (2026-12): il video del link, poi un suggerito; HD per «Video», SD per «leggero».
+    #[test]
+    fn facebook_picks_the_linked_video() {
+        let html = r#"<meta property="og:title" content="9.9K views &#xb7; 339 reactions | Il gatto &#x201c;salta&#x201d; | Pagina"><script>
+            {"id":"111111111","browser_native_sd_url":"https:\/\/v.fbcdn.net\/sug_sd.mp4?a=1","browser_native_hd_url":"https:\/\/v.fbcdn.net\/sug_hd.mp4"}
+            {"browser_native_sd_url":"https:\/\/v.fbcdn.net\/sd.mp4?efg=x\u00253D&b=2","browser_native_hd_url":"https:\/\/v.fbcdn.net\/hd.mp4","videoId":"1195289147628387"}
+            {"browser_native_hd_url":null}</script>"#;
+        let m = facebook_media(html, "https://www.facebook.com/reel/1195289147628387", Want::Video).unwrap();
+        assert_eq!((m.url.as_str(), m.title.as_str(), m.ext.as_str()), ("https://v.fbcdn.net/hd.mp4", "Il gatto \u{201c}salta\u{201d}", "mp4"));
+        let m = facebook_media(html, "https://www.facebook.com/reel/1195289147628387", Want::Light).unwrap();
+        assert_eq!(m.url, "https://v.fbcdn.net/sd.mp4?efg=x%3D&b=2");
+        // Senza numero nel link (o pagina diversa) si prende il primo.
+        assert_eq!(facebook_media(html, "https://www.facebook.com/share/v/x/", Want::Video).unwrap().url, "https://v.fbcdn.net/sug_hd.mp4");
+        assert!(facebook_media("<p>accedi</p>", "https://www.facebook.com/reel/1", Want::Video).is_none());
+        // Pagina tagliata a metà di un indirizzo: niente panic.
+        assert!(facebook_media(r#""browser_native_hd_url":"https:\/\/v.fbc"#, "https://www.facebook.com/", Want::Video).is_none());
+    }
+
+    /// Prova vera in rete (`cargo test --lib facebook_real -- --ignored`): un reel e un post pubblici.
+    #[test]
+    #[ignore]
+    fn facebook_real() {
+        for link in ["https://www.facebook.com/reel/1195289147628387", "https://m.facebook.com/attn/posts/pfbid0j1Czf2gGDVqeQ8KiMLFm3pWN8GxsQmeRrVhimWDzMuKQoR8r4b1knNsejELmUgyhl"] {
+            let m = resolve(link, Want::Video).unwrap_or_else(|e| panic!("{link}: {e}"));
+            assert!(m.url.contains("fbcdn.net"), "{link}: {}", m.url);
+            println!("{link} -> {} | {}", m.title, &m.url[..60]);
+        }
+    }
+
+    #[test]
+    fn entities_in_titles() {
+        assert_eq!(decode_entities("a &amp; b &#39;c&#39; &#xb7; &#x1f44a; &bogus; & fine"), "a & b 'c' \u{b7} \u{1f44a} &bogus; & fine");
     }
 
     #[test]
