@@ -56,6 +56,9 @@ impl App {
                 Azione::Recente(_)|Azione::Casa(casa::CasaAz::RecenteVai(_))=>"Apri",
                 Azione::CopiaErrore(_)=>"Copia errore",
                 Azione::Riv(rivedi::RivAz::Ascolta(_))=>"Ascolta",
+                Azione::Seg(segnala::SegAz::Apri)=>"Segnala un problema",
+                Azione::Seg(segnala::SegAz::Chiudi)=>"Chiudi",
+                Azione::Seg(segnala::SegAz::Indietro)=>"Indietro",
                 _=>"",
             };
             let label=if parts.is_empty(){cedro::i18n::tr(fallback).into_owned()}else{parts.join(" · ")};

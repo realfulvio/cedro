@@ -12,3 +12,5 @@ pub mod publication;
 
 #[cfg(target_os = "android")]
 mod glue;
+#[cfg(target_os = "android")]
+mod registro;

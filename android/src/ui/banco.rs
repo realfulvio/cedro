@@ -662,8 +662,10 @@ impl App {
             p.rrect_a(6.0, 8.0, 160.0, 40.0, 12.0, k.hover, 0.10);
         }
         p.icon(ICO_INDIETRO, 10.0, (TESTA - 24.0) / 2.0, 24.0, k.ink);
-        p.text("Laboratorio", 38.0, 0.0, w - 150.0, TESTA, 19.0, Weight::Bold, k.ink, Align::Left);
-        self.colpi.push((Forma::R((0.0, 0.0, w - 110.0, TESTA)), Azione::Banco(BanAz::Indietro)));
+        p.text("Laboratorio", 38.0, 0.0, w - 190.0, TESTA, 19.0, Weight::Bold, k.ink, Align::Left);
+        self.colpi.push((Forma::R((0.0, 0.0, w - 150.0, TESTA)), Azione::Banco(BanAz::Indietro)));
+        // «Segnala un problema» prima di Lavori e Impostazioni, come nella finestra principale.
+        self.piastrella_segnala(p, w - 141.0, (TESTA - 40.0) / 2.0, 40.0, k.frame);
         let attivi = self.lavori.iter().filter(|l| l.stato == super::Stato::InCorso).count();
         self.tasto_tondo(p, k, w - 74.0, TESTA / 2.0, 19.0, ICO_OROLOGIO, Azione::Banco(BanAz::Lavori), attivi);
         self.tasto_tondo(p, k, w - 28.0, TESTA / 2.0, 19.0, ICO_REGOLA, Azione::Banco(BanAz::Impostazioni), 0);
@@ -1049,7 +1051,7 @@ impl App {
 
     /// Il banco vuole due dita (il cromatogramma).
     pub fn banco_due_dita(&self) -> bool {
-        self.banco.as_ref().is_some_and(|b| !b.nascosto && ((b.vista == Vista::Seq && b.sanger().is_some()) || (b.vista == Vista::Vet && b.vet.vuole_due_dita())))
+        !self.seg.aperto && self.banco.as_ref().is_some_and(|b| !b.nascosto && ((b.vista == Vista::Seq && b.sanger().is_some()) || (b.vista == Vista::Vet && b.vet.vuole_due_dita())))
     }
 }
 

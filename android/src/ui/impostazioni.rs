@@ -17,7 +17,7 @@ use super::{ic, nome_carattere, tinte, App, Azione, Effetto, Forma, BARRA, LINGU
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ImpAz {
-    /// Apre una sezione (indice in `SEZ`); Informazioni e Guida aprono le loro pagine.
+    /// Apre una sezione (indice in `SEZ`); Informazioni e Guida aprono le loro pagine, «Segnala un problema» il suo foglio.
     Sezione(u8),
     /// Dalla sezione torna all'elenco tenendo le scelte.
     Elenco,
@@ -93,7 +93,9 @@ const I_RIGHT: &str = "M9 6l6 6-6 6";
 const I_DOWN: &str = "M6 9l6 6 6-6";
 const I_CHECK: &str = "M5 12.5l4.5 4.5L19 7.5";
 
-const SEZ: [Sez; 9] = [
+const CORALLO: (Rgb, Rgb) = (super::segnala::CORALLO, super::segnala::CORALLO_CHIARO);
+
+const SEZ: [Sez; 10] = [
     sez(I_SLIDERS, VIOLA, "Generale", "Lingua, caratteri, vista di partenza", false, "lingua italiano english caratteri grandi vista semplice completa"),
     sez(I_PALETTE, VIOLA, "Aspetto", "Tinta, temi di prima", false, "tinta tema temi colori melanzana cedro notte bosco carta scuro chiaro"),
     sez(I_FOLDER, VERDE, "Salvataggio", "Documenti/Cedro, nomi dei file, se esiste", false, "cartella documenti nome file modello esiste sostituisci salta numera"),
@@ -103,6 +105,7 @@ const SEZ: [Sez; 9] = [
     sez(I_WIFI, VERDE, "Rete e download", "Rete mobile, scarichi a blocchi", true, "rete wifi wi-fi mobile dati download scarichi modelli componenti"),
     sez(I_INFO, INDACO, "Informazioni", "Versione, telefono, accelerazioni", false, "versione telefono processore memoria accelerazioni informazioni"),
     sez(I_HELP, INDACO, "Guida", "Come si usa Cedro", false, "guida aiuto istruzioni"),
+    sez(super::segnala::ICONA, CORALLO, "Segnala un problema", "Un problema, un'idea o una domanda", true, "segnala problema errore bug idea domanda chiusura crash"),
 ];
 
 /// I livelli della trascrizione sul telefono (`trascrizione::MODELS` di Android).
@@ -217,6 +220,8 @@ impl App {
 
     pub(super) fn azione_imp(&mut self, az: ImpAz) -> Effetto {
         match az {
+            // «Segnala un problema»: il foglio sale sopra le Impostazioni.
+            ImpAz::Sezione(9) => return self.azione_seg(super::segnala::SegAz::Apri),
             ImpAz::Sezione(k @ (7 | 8)) => {
                 let e = self.azione_casa(if k == 7 { CasaAz::Informazioni } else { CasaAz::Guida });
                 self.sett.da = true;

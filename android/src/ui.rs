@@ -39,6 +39,7 @@ mod editor;
 mod strumenti;
 mod impostazioni;
 mod rivedi;
+mod segnala;
 pub use pdf::{Campo, Pagina, StatoPdf, Tasto};
 pub use rivedi::{da_controllare, FoglioRiv};
 
@@ -223,6 +224,8 @@ pub enum Azione {
     Strum(strumenti::StrAz),
     /// Cedro 4 Labs «da banco»: le otto tessere e le loro schermate.
     Banco(banco::BanAz),
+    /// «Segnala un problema»: la piastrella, il foglio e le sue schermate.
+    Seg(segnala::SegAz),
     /// Ferma il tocco senza compiere azioni.
     Niente,
 }
@@ -651,6 +654,8 @@ pub struct App {
     pub strum: strumenti::Strum,
     /// Cedro 4 Labs «da banco», a tutto schermo sopra la finestra principale.
     pub banco: Option<Box<banco::Banco>>,
+    /// «Segnala un problema»: il foglio, la foto della schermata, la coda.
+    pub seg: segnala::Segnala,
 }
 
 /// Le lingue tra cui scegliere: chiave nel file, nome (quelli delle lingue non si traducono).
@@ -731,6 +736,7 @@ impl App {
             editor: None,
             banco: None,
             strum: strumenti::Strum::default(),
+            seg: segnala::Segnala::default(),
         }
     }
 
@@ -818,6 +824,9 @@ impl App {
             return true;
         }
         if std::mem::take(&mut self.pdf.ridisegna) {
+            return true;
+        }
+        if self.segnala_in_volo() {
             return true;
         }
         // Le tessere del vetrino arrivano da un thread: senza questo restano sgranate finché non si tocca lo schermo.
@@ -990,6 +999,9 @@ impl App {
 
     pub fn tocca_giu(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if let Some(e) = self.seg_giu(x, y) {
+            return e;
+        }
         if self.editor.is_some() {
             return self.editor_giu(x, y);
         }
@@ -1031,6 +1043,9 @@ impl App {
 
     pub fn tocca_muovi(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if let Some(e) = self.seg_muovi(x, y) {
+            return e;
+        }
         if self.editor.is_some() {
             return self.editor_muovi(x, y);
         }
@@ -1095,6 +1110,9 @@ impl App {
 
     pub fn tocca_su(&mut self, x: f32, y: f32) -> Effetto {
         let (x, y) = (x - self.margini.0, y - self.margini.1);
+        if let Some(e) = self.seg_su(x, y) {
+            return e;
+        }
         if self.editor.is_some() {
             return self.editor_su(x, y);
         }
@@ -1126,6 +1144,9 @@ impl App {
     }
 
     pub fn tocca_annulla(&mut self) {
+        if self.seg.aperto || self.seg.crash.is_some() {
+            self.seg_annulla();
+        }
         if self.editor.is_some() {
             self.editor_annulla();
             return;
@@ -1149,6 +1170,9 @@ impl App {
 
     /// Il tasto «indietro» del telefono. Vero se l'abbiamo usato; falso = chiudi l'attività.
     pub fn indietro(&mut self) -> bool {
+        if self.indietro_segnala() {
+            return true;
+        }
         if self.editor.is_some() {
             return self.indietro_editor();
         }
@@ -1284,6 +1308,7 @@ impl App {
             Azione::Ed(az) => self.azione_editor(az),
             Azione::Strum(az) => self.azione_strum(az),
             Azione::Banco(az) => self.azione_banco(az),
+            Azione::Seg(az) => self.azione_seg(az),
             Azione::Imp(az) => self.azione_imp(az),
             Azione::Pdf(az) => self.azione_pdf(az),
             Azione::Riv(az) => self.azione_rivedi(az),
@@ -1541,6 +1566,7 @@ impl App {
         if self.strum.altro && self.editor.is_none() {
             self.foglio_altro(p, w, h);
         }
+        self.disegna_segnala(p, w, h);
         self.anim.fine();
     }
 

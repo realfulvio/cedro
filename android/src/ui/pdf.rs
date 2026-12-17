@@ -73,6 +73,10 @@ pub enum Campo {
     CercaImp,
     /// Registrazioni GoToWebinar: 0 nome, 1 cognome, 2 email.
     Webinar(u8),
+    /// «Segnala un problema»: 0 oggetto, 1 cosa è successo, 2 email.
+    Seg(u8),
+    /// La ricerca della Guida.
+    CercaGuida,
 }
 
 /// Quello che arriva dalla tastiera.
@@ -335,7 +339,7 @@ impl StatoPdf {
             Campo::ExcelPagine => &mut self.x_pagine,
             Campo::Filigrana => &mut self.testo_filigrana,
             Campo::PagineDi(i) => &mut self.unisci.get_mut(i)?.sel,
-            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota | Campo::Editor(_) | Campo::CercaImp | Campo::Webinar(_) => return None,
+            Campo::Opzione(_) | Campo::Modello | Campo::Link | Campo::Voce(_) | Campo::Frase(_) | Campo::CasoCodice | Campo::CasoNota | Campo::Editor(_) | Campo::CercaImp | Campo::Webinar(_) | Campo::Seg(_) | Campo::CercaGuida => return None,
         })
     }
 
@@ -486,6 +490,7 @@ impl App {
         let Some(c) = self.campo else { return Effetto::Niente };
         match (c, t) {
             (Campo::Editor(_), t) => return self.tasto_editor(t),
+            (Campo::Seg(k), t) => return self.tasto_seg(k, t),
             (Campo::Voce(_) | Campo::Frase(_), Tasto::Invio) => {
                 self.campo = None;
                 if let Some(rv) = self.rivedi.as_mut() {
