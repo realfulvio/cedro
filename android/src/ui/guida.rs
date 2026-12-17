@@ -478,7 +478,8 @@ impl App {
             p.shadow_pieno(x, y, cw, 48.0, 14.0, 10.0, 0.3, 5.0);
             p.rrect_vgrad(x, y, cw, 48.0, 14.0, su, giu);
             p.rrect_line(x, y, cw, 48.0, 14.0, BIANCO, 1.0, 0.25, None);
-            let testo = format!("{} {}", cedro::i18n::tr("Apri"), cedro::i18n::tr(nome));
+            // Il modello intero, come sul computer: in tedesco il verbo va in fondo («Start öffnen»).
+            let testo = cedro::i18n::tr_string(&format!("Apri {nome}"));
             let lw = p.measure(&cedro::i18n::lit(&testo), 15.5, Weight::Bold).min(cw - 60.0);
             let lx = x + (cw - lw - 27.0) / 2.0;
             p.icon(I_EXT, lx, y + 14.5, 19.0, BIANCO);

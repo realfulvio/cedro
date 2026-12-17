@@ -4622,3 +4622,212 @@ Tema: {}	Tema: {}
 semplificata	simplificada
 Lingua: {}	Idioma: {}
 Versione portable	Versión portable
+# Android 0.73: «Segnala un problema», Guida del telefono, impostazioni e banco
+1 cosa	1 adjunto
+{#} cose	{} adjuntos
+niente allegati	sin adjuntos
+1 zona coperta: nella foto che parte è nera, senza modo di toglierla.	1 zona tapada: en la foto que se envía es negra, sin forma de quitarla.
+{#} zone coperte: nella foto che parte sono nere, senza modo di toglierle.	{} zonas tapadas: en la foto que se envía son negras, sin forma de quitarlas.
+Accendi le regioni di QuPath; un tocco su una regione dà l'area.	Activa las regiones de QuPath; un toque en una región da su área.
+Anche da Condividi, per esempio un vocale di WhatsApp.	También desde Compartir, por ejemplo un audio de WhatsApp.
+Annotazioni	Anotaciones
+Annulla e ripeti	Deshacer y rehacer
+Annulla l'ultima cosa fatta: una scritta nel PDF, una pagina girata, un gate, una correzione in Rivedi.	Deshace lo último que hiciste: un texto en el PDF, una página girada, un gate, una corrección en Revisión.
+Apri e verifica i file firmati che ricevi (.p7m, PDF firmati): chi ha firmato, quando, se è valida.	Abre y verifica los archivos firmados que recibes (.p7m, PDF firmados): quién firmó, cuándo y si es válida.
+Apri l'FCS	Abre el FCS
+Apri l'export	Abre la exportación
+Buono a sapersi	Bueno saberlo
+C'è anche «Annulla tutto», che si annulla a sua volta con la freccia.	También está "Deshacer todo", que a su vez se deshace con la flecha.
+Cedro chiede il file originale e verifica i due insieme.	Cedro pide el archivo original y verifica los dos juntos.
+Cedro chiede nome, cognome ed email come la pagina del webinar.	Cedro pide nombre, apellidos y email como la página del webinar.
+Cedro chiede: sostituisci, tieni entrambi o salta (si decide in Impostazioni › Salvataggio).	Cedro pregunta: sustituir, conservar ambos u omitir (se decide en Ajustes › Guardado).
+Cedro non compare tra le app di Condividi	Cedro no aparece entre las apps de Compartir
+Cedro riconosce lo strumento dal contenuto.	Cedro reconoce el instrumento por el contenido.
+Cedro si aggiorna da F-Droid (repository cedrolabs.app) o scaricando l'APK nuovo.	Cedro se actualiza desde F-Droid (repositorio cedrolabs.app) o descargando el APK nuevo.
+Cerca nella Guida	Buscar en la Ayuda
+Cerca: vetrino, word, gate…	Buscar: portaobjetos, word, gate…
+Chi parla riconosce le voci; Referti corregge i termini tecnici.	Quién habla reconoce las voces; Informes corrige los términos técnicos.
+Col dito segni bianchi, standard, controlli.	Con el dedo marcas blancos, estándares y controles.
+Col dito. Scegli se scrivere caso e data sull'immagine e se togliere la posizione GPS.	Con el dedo. Elige si escribir caso y fecha en la imagen y si quitar la ubicación GPS.
+Colonne, titoli, tabelle ed elenchi veri. Sulle scansioni Cedro legge il testo (OCR).	Columnas, títulos, tablas y listas de verdad. En los escaneos Cedro lee el texto (OCR).
+Come si fa	Cómo se hace
+Comprimi mostra la stima prima e non esce mai più pesante.	Comprimir muestra la estimación antes y nunca sale más pesado.
+Condividi con Cedro	Compartir con Cedro
+Controlla che il repository di Cedro sia aggiunto in F-Droid (cedrolabs.app/fdroid/repo).	Comprueba que el repositorio de Cedro esté añadido en F-Droid (cedrolabs.app/fdroid/repo).
+Controlli il referto e lo salvi nel caso; «Manda al PC» apre Condividi.	Revisas el informe y lo guardas en el caso; "Enviar al PC" abre Compartir.
+Conversioni, OCR e trascrizione girano qui. Internet serve solo per modelli, componenti e video dal web.	Conversiones, OCR y transcripción funcionan aquí. Internet solo hace falta para modelos, componentes y vídeos de la web.
+Converto il vetrino in PNG con la scala: il file c'è ma è tutto bianco.	Convierto el portaobjetos a PNG con la escala: el archivo está, pero es todo blanco.
+Copia il link	Copia el enlace
+Cosa facevi, cosa ti aspettavi, cosa è uscito invece	Qué hacías, qué esperabas y qué salió en cambio
+Cosa ha fatto Cedro e gli errori.	Lo que hizo Cedro y los errores.
+Le ultime {#} righe: cosa ha fatto Cedro e gli errori.	Las últimas {} líneas: lo que hizo Cedro y los errores.
+Le ultime righe che partono ({#} su {#})	Las últimas líneas que se envían ({} de {})
+Da Galleria, WhatsApp, Gmail o File: «Condividi» › Cedro. Si apre la ruota con il file al centro.	Desde Galería, WhatsApp, Gmail o Archivos: "Compartir" › Cedro. Se abre la rueda con el archivo en el centro.
+Dai Lavori: ascolti dal punto che tocchi e sistemi le ripetizioni.	Desde Trabajos: escuchas desde el punto que tocas y arreglas las repeticiones.
+Dal tipo in Inizio o da Condividi.	Desde el tipo en Inicio o desde Compartir.
+Dall'app del sito: Condividi › Copia link.	Desde la app del sitio: Compartir › Copiar enlace.
+Dalla scheda PDF in basso: si vedono le pagine.	Desde la pestaña PDF abajo: se ven las páginas.
+Dalla voce al testo, sul telefono e senza internet: vocali, riunioni, l'audio dei video. Poi rivedi frase per frase.	De la voz al texto, en el teléfono y sin internet: audios, reuniones, el audio de los vídeos. Luego revisas frase a frase.
+Dati del telefono	Datos del teléfono
+Dati e piastre	Datos y placas
+Detta al microfono e vedi il testo mentre parli; a Fine lo controlli e salvi Word, testo o audio.	Dicta al micrófono y ves el texto mientras hablas; en Listo lo revisas y guardas Word, texto o audio.
+Disegna il gate	Dibuja el gate
+Dove finiscono i file?	¿Dónde acaban los archivos?
+Due parole, es. «la figura esce vuota»	Dos palabras, p. ej. "la figura sale vacía"
+Esce una copia nuova; l'originale resta.	Sale una copia nueva; el original se queda.
+Excel (statistiche), PNG (grafico) o CSV (eventi).	Excel (estadísticas), PNG (gráfico) o CSV (eventos).
+Excel, CSV o Allotrope. I valori letti non cambiano mai.	Excel, CSV o Allotrope. Los valores leídos nunca cambian.
+Firmare con la CNS	Firmar con la CNS
+Formati	Formatos
+Formato e opzioni stanno nel foglio chiaro in basso; sopra vedi sempre il file. Il pulsante grande in fondo parte.	Formato y opciones están en la hoja clara de abajo; arriba siempre ves el archivo. El botón grande del final lo inicia.
+Foto di questa schermata	Foto de esta pantalla
+Foto per il quaderno	Fotos para el cuaderno
+Freccia avanti	Flecha adelante
+Freccia indietro	Flecha atrás
+Gel, piastra, vetrino o altro: nel mirino compaiono il riquadro e il consiglio giusti.	Gel, placa, portaobjetos u otro: en el visor aparecen el recuadro y el consejo adecuados.
+Gel, piastre, vetrini al microscopio: scatti, raddrizzi, scrivi sopra e salvi nel caso.	Geles, placas, portaobjetos al microscopio: haces la foto, la enderezas, escribes encima y la guardas en el caso.
+I video usano il chip del telefono quando può (MediaCodec): molto più in fretta e meno batteria.	Los vídeos usan el chip del teléfono cuando puede (MediaCodec): mucho más rápido y menos batería.
+Il .xad non si apre	El .xad no se abre
+Il banco di laboratorio	El banco de laboratorio
+Il file del citometro e subito il dot plot. Gate col dito, statistiche per popolazione.	El archivo del citómetro y enseguida el dot plot. Gate con el dedo, estadísticas por población.
+Il file di partenza non si tocca mai: il risultato è sempre una copia nuova, in Documenti/Cedro (o dove scegli in Impostazioni › Salvataggio).	El archivo de partida nunca se toca: el resultado es siempre una copia nueva, en Documentos/Cedro (o donde elijas en Ajustes › Guardado).
+Il file originale cambia?	¿Cambia el archivo original?
+Il lavoro parte e lo trovi nei Lavori, con «Apri» e «Condividi» quando ha finito.	El trabajo empieza y lo encuentras en Trabajos, con "Abrir" y "Compartir" cuando termina.
+Il lavoro rosso dice il motivo in chiaro; da lì si riprova.	El trabajo en rojo dice el motivo claramente; desde ahí se reintenta.
+Il registro è vuoto.	El registro está vacío.
+Il testo arriva in ritardo	El texto llega con retraso
+Il testo compare in grigio e diventa giusto quando la frase è chiusa.	El texto aparece en gris y se corrige cuando la frase termina.
+Il testo sotto il nero sparisce dal file, non è solo coperto.	El texto bajo el negro desaparece del archivo, no solo queda tapado.
+Impaginato come l'originale, pagina per pagina.	Maquetado como el original, página a página.
+In Documenti/Cedro, o nella cartella del caso se lavori nel banco.	En Documentos/Cedro, o en la carpeta del caso si trabajas en el banco.
+In Inizio tocca Immagini, PDF, Documenti, Audio, Video o Archivi; oppure la tessera Cedro 4 Labs.	En Inicio toca Imágenes, PDF, Documentos, Audio, Vídeo o Archivos; o la tarjeta Cedro 4 Labs.
+Incolla in Cedro	Pega en Cedro
+Incolla un link (YouTube o quasi ogni altro sito) e scegli video, solo audio o il testo.	Pega un enlace (YouTube o casi cualquier otro sitio) y elige vídeo, solo audio o el texto.
+L'aggiornamento non compare in F-Droid	La actualización no aparece en F-Droid
+L'editor dentro Cedro: scrivi, commenta, compila i moduli, sposta immagini col dito e oscura davvero.	El editor dentro de Cedro: escribe, comenta, rellena formularios, mueve imágenes con el dedo y oculta de verdad.
+L'export di uno strumento diventa la piastra a colori con i valori veri. 34 formati, da Tecan a NanoDrop.	La exportación de un instrumento se convierte en la placa a color con los valores reales. 34 formatos, de Tecan a NanoDrop.
+L'orologio in alto: quello che Cedro sta facendo e quello che ha finito, anche dopo aver chiuso l'app.	El reloj de arriba: lo que Cedro está haciendo y lo que ha terminado, incluso tras cerrar la app.
+La barra di scala si calcola dai µm/px scritti nel vetrino (anche Olympus VSI).	La barra de escala se calcula a partir de los µm/px escritos en el portaobjetos (también Olympus VSI).
+La cartella del telefono diventa «~»: niente nome utente né percorsi personali.	La carpeta del teléfono se convierte en "~": sin nombre de usuario ni rutas personales.
+La copia anonima di SVS, NDPI, MRXS e DICOM si fa sul computer (riscrive il file).	La copia anónima de SVS, NDPI, MRXS y DICOM se hace en el ordenador (reescribe el archivo).
+La figura esce vuota	La figura sale vacía
+La foto che parte	La foto que se envía
+La foto va nel caso con l'impronta; poi si apre Condividi per mandarla al computer.	La foto va al caso con su huella; luego se abre Compartir para enviarla al ordenador.
+La fotocamera resta in Cedro	La cámara se queda en Cedro
+La pagina sta in alto (due dita per ingrandire), sotto il foglio con le schede.	La página está arriba (dos dedos para ampliar) y debajo la hoja con las pestañas.
+La prima volta Android chiede il permesso.	La primera vez Android pide permiso.
+La rotella in alto: tinta, temi di prima, cartella, qualità, OCR, trascrizione, rete.	La rueda dentada de arriba: tinte, temas de antes, carpeta, calidad, OCR, transcripción, red.
+La ruota propone solo quello che ha senso per quel file: JPG, PDF, trascrivi, comprimi…	La rueda solo propone lo que tiene sentido para ese archivo: JPG, PDF, transcribir, comprimir…
+La schermata di Cedro di un attimo prima del foglio	La pantalla de Cedro de un instante antes de la hoja
+La segnalazione {} resta sul telefono e parte da sola appena torna la rete: all'apertura di Cedro e ogni 10 minuti mentre è aperto. Il numerino sulla piastrella dice quante aspettano.	El informe {} se queda en el teléfono y se envía solo en cuanto vuelve la red: al abrir Cedro y cada 10 minutos mientras está abierto. El numerito de la tarjeta dice cuántos esperan.
+La tessera Cedro 4 Labs in Inizio: otto attività del laboratorio, i file legati al caso o al campione.	La tarjeta Cedro 4 Labs en Inicio: ocho actividades del laboratorio, con los archivos ligados al caso o a la muestra.
+La tua email · facoltativa	Tu email · opcional
+Lavori lunghi	Trabajos largos
+Le due frecce in alto tornano indietro e avanti: nell'editor PDF, in Rivedi, nei gate, in Pagine e Unisci.	Las dos flechas de arriba van atrás y adelante: en el editor PDF, en Revisión, en los gates, en Páginas y Unir.
+Le tessere colorate: solo quelle che hanno senso per quel file.	Las tarjetas de colores: solo las que tienen sentido para ese archivo.
+Mai: Cedro scrive sempre una copia.	Nunca: Cedro siempre escribe una copia.
+Nell'app dove sta il file (una foto, un vocale, un PDF allegato), poi scegli Cedro.	En la app donde está el archivo (una foto, un audio, un PDF adjunto), luego elige Cedro.
+Nella riga in Inizio o nella scheda Video.	En la barra de Inicio o en la pestaña Vídeo.
+Niente esce dal telefono	Nada sale del teléfono
+Niente trovato per «{}». Prova con un'altra parola, o segnalalo qui sotto.	Nada encontrado para "{}". Prueba con otra palabra, o infórmalo aquí abajo.
+No, tranne per scaricare modelli e componenti la prima volta, per i video dal web e per mandare una segnalazione.	No, salvo para descargar modelos y componentes la primera vez, para los vídeos de la web y para enviar un informe.
+Non c'è: la schermata di allora non si vede più.	No hay: la pantalla de entonces ya no se ve.
+Non trovi la risposta?	¿No encuentras la respuesta?
+Ogni lavoro ha la sua barra; quelli finiti hanno «Apri» e «Condividi».	Cada trabajo tiene su barra; los terminados tienen "Abrir" y "Compartir".
+Oppure prendi una foto dalla Galleria; con poca luce accendi la torcia.	O coge una foto de la Galería; con poca luz enciende la linterna.
+Oscura è vero	Ocultar es de verdad
+PDF › Modifica	PDF › Editar
+Parla	Habla
+Parte solo quello che è acceso qui sopra. I tuoi file non partono mai. Senza rete resta in coda e parte da sola.	Solo se envía lo que está activado arriba. Tus archivos nunca se envían. Sin red se queda en cola y se envía solo.
+Pizzica per ingrandire, trascina per spostarti: la panoramica segue.	Pellizca para ampliar, arrastra para moverte: la vista general te sigue.
+Precisione e Chi parla	Precisión y Quién habla
+Prendi i file	Coge los archivos
+Qualità, dimensioni, togli GPS e dati nascosti. Poi «Converti».	Calidad, tamaño, quitar GPS y datos ocultos. Luego "Convertir".
+Quattro tinte di Cedro e i temi di prima.	Cuatro tintes de Cedro y los temas de antes.
+Questa vista, un'area a piena risoluzione (TIFF), la figura con la barra di scala o le misure in Excel.	Esta vista, un área a resolución completa (TIFF), la figura con la barra de escala o las medidas en Excel.
+Raddrizza e ritaglia	Endereza y recorta
+Resta sul computer	Se queda en el ordenador
+Resta sul computer:	Se queda en el ordenador:
+Ruoli dei pozzetti	Funciones de los pocillos
+Salva e manda al PC	Guarda y envía al PC
+Salvare un vetrino intero in SVS/OME-TIFF/DICOM e i lotti lunghi: il telefono lo dice.	Guardar un portaobjetos entero en SVS/OME-TIFF/DICOM y los lotes largos: el teléfono te lo dice.
+salvare un vetrino intero in SVS o OME-TIFF, i vetrini da decine di GB, i lotti lunghi. Sul telefono Cedro ti dice cosa fare.	guardar un portaobjetos entero en SVS u OME-TIFF, los portaobjetos de decenas de GB, los lotes largos. En el teléfono Cedro te dice qué hacer.
+Scatta	Haz la foto
+Scegli cosa fotografi	Elige qué fotografías
+Scegli da dove parti	Elige desde dónde empiezas
+Scegli e tocca il pulsante	Elige y toca el botón
+Scegli i parametri dei due assi.	Elige los parámetros de los dos ejes.
+Scegli il caso	Elige el caso
+Scegli il file: Cedro controlla firma, certificato e revoca.	Elige el archivo: Cedro comprueba firma, certificado y revocación.
+Scegli l'audio	Elige el audio
+Scegli una scheda	Elige una pestaña
+Scorri la riga fino in fondo e tocca «Altro»: Android mette prima le app usate di recente.	Desliza la fila hasta el final y toca "Más": Android pone primero las apps usadas recientemente.
+Se qualcosa va storto	Si algo sale mal
+Segnala un problema o fai una domanda	Informa de un problema o haz una pregunta
+Serve internet?	¿Hace falta internet?
+Si accende solo in questa schermata e non manda niente a nessuno.	Solo se activa en esta pantalla y no envía nada a nadie.
+Si apre il selettore di Android: anche tanti insieme. Si mettono in coda con l'anteprima.	Se abre el selector de Android: también muchos a la vez. Se ponen en cola con la vista previa.
+Si fa sul computer, con la smart card o la chiavetta.	Se hace en el ordenador, con la tarjeta inteligente o el token USB.
+Solo Cedro, non le altre app. Puoi coprire i dati dei pazienti.	Solo Cedro, no las demás apps. Puedes tapar los datos de los pacientes.
+Solo la prima volta, per scaricare il modello del livello scelto. Poi tutto resta sul telefono.	Solo la primera vez, para descargar el modelo del nivel elegido. Luego todo se queda en el teléfono.
+Solo se vuoi una risposta; Cedro se la ricorda	Solo si quieres respuesta; Cedro la recuerda
+Sui telefoni lenti Cedro scrive anche in ritardo e lo dice con la coda: non si perde niente.	En teléfonos lentos Cedro escribe con retraso y lo indica con la cola: no se pierde nada.
+Svuota la ricerca	Vaciar la búsqueda
+TapeStation, Bioanalyzer e Fragment Analyzer: traccia, gel, picchi e campioni.	TapeStation, Bioanalyzer y Fragment Analyzer: traza, gel, picos y muestras.
+Testo, Commenti, Moduli, Pagine, Oscura…	Texto, Comentarios, Formularios, Páginas, Ocultar…
+Tocca Condividi	Toca Compartir
+Tocca il microfono	Toca el micrófono
+Tocca l'orologio	Toca el reloj
+Tocca la rotella	Toca la rueda dentada
+Tocca un tipo di file in Inizio, scegli cosa farne e la copia nasce in Documenti/Cedro. L'originale resta com'era.	Toca un tipo de archivo en Inicio, elige qué hacer y la copia aparece en Documentos/Cedro. El original queda como estaba.
+Tocca un'attività	Toca una actividad
+Tocca uno spicchio	Toca una porción
+Trascina il dito sopra nomi e dati: diventano neri	Arrastra el dedo sobre nombres y datos: se vuelven negros
+Trascina un rettangolo; lo sposti col dito. La freccia lo annulla.	Arrastra un rectángulo; lo mueves con el dedo. La flecha lo deshace.
+Trascina un riquadro sulla schermata qui sopra.	Arrastra un recuadro sobre la pantalla de arriba.
+Trascrizioni e video continuano anche a schermo spento; Android mostra la notifica di Cedro finché lavorano.	Las transcripciones y los vídeos siguen incluso con la pantalla apagada; Android muestra la notificación de Cedro mientras trabajan.
+Tutte le sezioni in una pagina che scorre, con la ricerca in alto.	Todas las secciones en una página que se desliza, con la búsqueda arriba.
+Un problema, un'idea o una domanda	Un problema, una idea o una pregunta
+Una copia senza dati personali di foto (GPS), PDF e Word (autori, commenti).	Una copia sin datos personales de fotos (GPS), PDF y Word (autores, comentarios).
+Veloce, Buona o Massima: più precisa vuol dire più lenta. Il modello si scarica la prima volta.	Rápida, Buena o Máxima: más precisa significa más lenta. El modelo se descarga la primera vez.
+Vetrini digitali con zoom vero, annotazioni di QuPath e misure. Salvi una vista, un'area o una figura.	Portaobjetos digitales con zoom real, anotaciones de QuPath y medidas. Guardas una vista, un área o una figura.
+Vetrini e DICOM	Portaobjetos y DICOM
+Vetrini, Dati e piastre, Elettroforesi, Citometria, Sequenze, Detta, Foto, Togli i nomi.	Portaobjetos, Datos y placas, Electroforesis, Citometría, Secuencias, Dicta, Foto, Quitar nombres.
+Video, solo audio, versione leggera o trascrizione.	Vídeo, solo audio, versión ligera o transcripción.
+Word, Excel e foto dell'iPhone senza Office: PDF fedeli all'originale, pagina per pagina.	Word, Excel y fotos del iPhone sin Office: PDF fieles al original, página a página.
+Word, Excel, immagini, testo, PDF/A; oppure Unisci, Dividi, Pagine, Comprimi, Modifica.	Word, Excel, imágenes, texto, PDF/A; o Unir, Dividir, Páginas, Comprimir, Editar.
+XML e CSV TapeStation	XML y CSV de TapeStation
+estrai	extraer
+tinta {}	tinte {}
+«Apri e verifica»	"Abrir y verificar"
+«Converti»	"Convertir"
+«Salva»	"Guardar"
+«Scegli» in alto: i file salvati finiscono nella cartella del caso, con l'impronta.	"Elegir" arriba: los archivos guardados van a la carpeta del caso, con su huella.
+È un file chiuso: in 2100 Expert apri la corsa e scegli File › Export › XML, poi porta qui l'XML.	Es un archivo cerrado: en 2100 Expert abre la carrera y elige File › Export › XML, luego trae aquí el XML.
+34 strumenti, ruoli dei pozzetti	34 instrumentos, funciones de los pocillos
+AB1/SCF, cromatogramma	AB1/SCF, cromatograma
+Apri, zoom, salva una vista	Abre, amplía, guarda una vista
+Dal vivo, col microfono	En directo, con el micrófono
+Documenti/Cedro, nomi dei file, se esiste	Documentos/Cedro, nombres de archivo, si existe
+FCS, gate, statistiche	FCS, gates, estadísticas
+Foto, PDF, vetrini	Fotos, PDF, portaobjetos
+Foto, video, audio, PDF	Fotos, vídeo, audio, PDF
+Gel, piastre, vetrini	Geles, placas, portaobjetos
+Il banco di laboratorio: vetrini, dati, referti dettati, foto di gel	El banco de laboratorio: portaobjetos, datos, informes dictados, fotos de geles
+Incolla un link di YouTube o del web	Pega un enlace de YouTube o de la web
+JPEG, PNG, WebP, HEIC	JPEG, PNG, WebP, HEIC
+Lingua, caratteri, vista di partenza	Idioma, tipos de letra, vista inicial
+Lingua, pagine massime	Idioma, páginas máximas
+Livello, lingua, referti	Nivel, idioma, informes
+MP3, FLAC, trascrivi	MP3, FLAC, transcribir
+MP4, MKV, solo audio	MP4, MKV, solo audio
+Nessun caso	Ningún caso
+Rete e download	Red y descargas
+Rete mobile, scarichi a blocchi	Datos móviles, descargas por bloques
+TapeStation, Bioanalyzer	TapeStation, Bioanalyzer
+Tinta, temi di prima	Tinte, temas de antes
+Unisci, dividi, in Word	Unir, dividir, a Word
+Versione, telefono, accelerazioni	Versión, teléfono, aceleraciones
+ZIP, 7z, estrai	ZIP, 7z, extraer
+· i file restano senza codice	· los archivos quedan sin código
+Cedro {} · valgono per tutte le attività	Cedro {} · valen para todas las actividades
