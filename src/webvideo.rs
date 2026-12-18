@@ -360,6 +360,39 @@ pub fn resolve(url: &str, want: Want) -> Result<Media, String> {
         url.to_string()
     };
     let url = url.as_str();
+    let (final_url, html) = match fetch_page(url)? {
+        Pagina::File(m) => return Ok(m),
+        Pagina::Html(f, h) => (f, h),
+    };
+    if facebook || is_facebook(&final_url) {
+        if let Some(m) = facebook_media(&html, &final_url, want) {
+            return Ok(m);
+        }
+        // Un link «Condividi» (/share/r/…, /share/v/…) o un accesso con `next=` che porta al video: un altro giro.
+        if let Some(next) = facebook_next(&html, &final_url).filter(|n| n != url && n != &final_url) {
+            if let Pagina::Html(f2, h2) = fetch_page(&next)? {
+                if let Some(m) = facebook_media(&h2, &f2, want) {
+                    return Ok(m);
+                }
+            }
+        }
+        if final_url.contains("/login") {
+            return Err("Facebook chiede di accedere per questo video: Cedro scarica solo i video pubblici.".into());
+        }
+        return Err("Facebook non mostra questo video senza accesso (privato, di un gruppo chiuso o solo per gli amici): Cedro scarica solo i video pubblici.".into());
+    }
+    media_in_page(&html, url).ok_or_else(|| "In questa pagina non trovo un video o un audio da scaricare (se è un flusso a pezzi o protetto, Cedro non lo prende).".into())
+}
+
+enum Pagina {
+    /// Il link porta dritto a un file audio o video.
+    File(Media),
+    /// L'indirizzo finale (dopo i rimandi) e la pagina.
+    Html(String, String),
+}
+
+/// Legge una pagina seguendo i rimandi (i link «Condividi» dell'app, fb.watch…).
+fn fetch_page(url: &str) -> Result<Pagina, String> {
     // Con «Accept: text/html» i siti danno la pagina vera (Facebook senza dà una pagina senza i video).
     let resp = agent()
         .get(url)
@@ -367,7 +400,6 @@ pub fn resolve(url: &str, want: Want) -> Result<Media, String> {
         .set("Accept-Language", "it-IT,it;q=0.9,en;q=0.8")
         .call()
         .map_err(|e| format!("Il sito non risponde: {e}"))?;
-    // I link «Condividi» dell'app (facebook.com/share/…, fb.watch) arrivano qui già girati sulla pagina del video.
     let final_url = resp.get_url().to_string();
     let ctype = resp.content_type().to_ascii_lowercase();
     if ctype.starts_with("video/") || ctype.starts_with("audio/") {
@@ -380,19 +412,50 @@ pub fn resolve(url: &str, want: Want) -> Result<Media, String> {
             "audio/ogg" => "ogg",
             _ => "mp4",
         };
-        return Ok(Media { url: url.to_string(), title: host_of(url), ext: ext.into(), size: None, audio: ctype.starts_with("audio/") });
+        return Ok(Pagina::File(Media { url: url.to_string(), title: host_of(url), ext: ext.into(), size: None, audio: ctype.starts_with("audio/") }));
     }
     // Il taglio a 3 MB può cadere a metà di un carattere, e non tutte le pagine sono in UTF-8.
     let mut raw = Vec::new();
     resp.into_reader().take(3_000_000).read_to_end(&mut raw).map_err(|_| "La pagina non si legge come testo.")?;
-    let html = String::from_utf8_lossy(&raw);
-    if facebook || is_facebook(&final_url) {
-        if final_url.contains("/login") {
-            return Err("Facebook chiede di accedere per questo video: Cedro scarica solo i video pubblici.".into());
-        }
-        return facebook_media(&html, &final_url, want).ok_or_else(|| "Facebook non mostra questo video senza accesso (privato, di un gruppo chiuso o solo per gli amici): Cedro scarica solo i video pubblici.".into());
+    Ok(Pagina::Html(final_url, String::from_utf8_lossy(&raw).into_owned()))
+}
+
+/// Dove andare se la pagina Facebook letta non ha il video: il `next=` di un rimando all'accesso o la pagina
+/// canonica (`og:url`, `rel=canonical`) quando porta a un video con numero diverso da quello del link.
+fn facebook_next(html: &str, final_url: &str) -> Option<String> {
+    let www = |u: String| -> Option<String> {
+        let rest = u.split_once("://")?.1;
+        let (_, path) = rest.split_once('/').unwrap_or((rest, ""));
+        (is_facebook(&u) && facebook_id(&u).is_some()).then(|| format!("https://www.facebook.com/{path}"))
+    };
+    if final_url.contains("/login") {
+        let q = final_url.split_once('?')?.1;
+        let next = q.split('&').find_map(|kv| kv.strip_prefix("next="))?;
+        return www(percent_decode(next));
     }
-    media_in_page(&html, url).ok_or_else(|| "In questa pagina non trovo un video o un audio da scaricare (se è un flusso a pezzi o protetto, Cedro non lo prende).".into())
+    let canonical = tag_attr(html, "property=\"og:url\"", "content").or_else(|| tag_attr(html, "rel=\"canonical\"", "href"))?;
+    let canonical = decode_entities(&canonical);
+    (facebook_id(&canonical) != facebook_id(final_url)).then_some(())?;
+    www(canonical)
+}
+
+/// `%2F` → `/` (gli indirizzi dentro `next=`).
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() && s.is_char_boundary(i + 1) && s.is_char_boundary(i + 3) {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(if b[i] == b'+' { b' ' } else { b[i] });
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 fn unique(dir: &Path, stem: &str, ext: &str) -> PathBuf {
@@ -549,6 +612,21 @@ mod tests {
         assert!(facebook_media("<p>accedi</p>", "https://www.facebook.com/reel/1", Want::Video).is_none());
         // Pagina tagliata a metà di un indirizzo: niente panic.
         assert!(facebook_media(r#""browser_native_hd_url":"https:\/\/v.fbc"#, "https://www.facebook.com/", Want::Video).is_none());
+    }
+
+    /// I link «Condividi» dell'app: pagina con la canonica del reel, oppure rimando all'accesso con `next=`.
+    #[test]
+    fn facebook_share_links_go_to_the_video() {
+        let share = r#"<link rel="canonical" href="https://m.facebook.com/reel/1195289147628387/?s=x&amp;t=1"><p>niente video</p>"#;
+        assert_eq!(facebook_next(share, "https://www.facebook.com/share/r/1BMf76tsxW/").as_deref(), Some("https://www.facebook.com/reel/1195289147628387/?s=x&t=1"));
+        // Stessa pagina del link: nessun altro giro.
+        assert_eq!(facebook_next(share, "https://www.facebook.com/reel/1195289147628387/"), None);
+        let login = "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D1388064706077874%26ref%3Dsh";
+        assert_eq!(facebook_next("", login).as_deref(), Some("https://www.facebook.com/watch/?v=1388064706077874&ref=sh"));
+        // Un `next=` verso un altro sito o senza numero di video non si segue.
+        assert_eq!(facebook_next("", "https://www.facebook.com/login/?next=https%3A%2F%2Fevil.example%2Freel%2F1234567"), None);
+        assert_eq!(facebook_next("", "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fshare%2Fr%2Fabc"), None);
+        assert_eq!(percent_decode("a%2Fb%zz%e2%82%ac+c%"), "a/b%zz\u{20ac} c%");
     }
 
     /// Prova vera in rete (`cargo test --lib facebook_real -- --ignored`): un reel e un post pubblici.
