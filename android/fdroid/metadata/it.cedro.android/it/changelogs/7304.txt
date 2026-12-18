@@ -1,0 +1,2 @@
+- Video dal web scarica i reel e i post pubblici di Instagram con un video.
+- I link «Condividi» di Facebook arrivano fino al video anche quando passano da una pagina intermedia.
