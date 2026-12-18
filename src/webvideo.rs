@@ -273,6 +273,190 @@ pub fn facebook_media(html: &str, page_url: &str, want: Want) -> Option<Media> {
     Some(Media { url, title, ext: "mp4".into(), size: None, audio: false })
 }
 
+/// Instagram (`instagram.com`, `instagr.am`).
+fn is_instagram(url: &str) -> bool {
+    let h = host_of(url);
+    let is = |d: &str| h == d || h.ends_with(&format!(".{d}"));
+    is("instagram.com") || is("instagr.am")
+}
+
+/// Il codice del post in un link Instagram: `/p/CODICE`, `/reel/CODICE`, `/reels/CODICE`, `/tv/CODICE`
+/// (anche `/utente/reel/CODICE`).
+fn instagram_code(url: &str) -> Option<String> {
+    let path = url.split(['?', '#']).next().unwrap_or("");
+    let path = path.split_once("://").map_or(path, |(_, r)| r.split_once('/').map_or("", |(_, p)| p));
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    let at = parts.iter().position(|p| matches!(*p, "p" | "reel" | "reels" | "tv"))?;
+    let code = *parts.get(at + 1)?;
+    (code.len() >= 5 && code.len() <= 64 && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')).then(|| code.to_string())
+}
+
+/// Il numero del post dal codice (base 64 di Instagram; i post privati hanno 28 caratteri in più in coda).
+fn instagram_pk(code: &str) -> Option<u128> {
+    const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let c = if code.len() > 28 { &code[..code.len() - 28] } else { code };
+    c.bytes().try_fold(0u128, |n, b| Some(n.checked_mul(64)? + T.iter().position(|&t| t == b)? as u128))
+}
+
+/// Dal JSON di un post (`video_versions`, caroselli in `carousel_media`) il file da scaricare.
+fn instagram_pick(post: &serde_json::Value, code: &str, want: Want) -> Option<Media> {
+    let mut items: Vec<&serde_json::Value> = vec![post];
+    if let Some(c) = post.get("carousel_media").and_then(|c| c.as_array()) {
+        items.extend(c.iter());
+    }
+    let versions = items.iter().find_map(|it| it.get("video_versions").and_then(|v| v.as_array()).filter(|v| !v.is_empty()))?;
+    let area = |v: &serde_json::Value| v.get("width").and_then(|w| w.as_u64()).unwrap_or(0) * v.get("height").and_then(|h| h.as_u64()).unwrap_or(0);
+    let ok = versions.iter().filter(|v| v.get("url").and_then(|u| u.as_str()).is_some_and(|u| u.starts_with("https://")));
+    let v = match want {
+        Want::Video => ok.max_by_key(|v| area(v)),
+        Want::Light | Want::Audio => ok.min_by_key(|v| area(v)),
+    }?;
+    let caption = post.pointer("/caption/text").and_then(|t| t.as_str()).unwrap_or("");
+    let first_line = caption.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+    let title = clean_title(first_line);
+    let user = post.pointer("/user/username").or_else(|| post.pointer("/owner/username")).and_then(|u| u.as_str()).map(clean_title).unwrap_or_default();
+    let title = if !title.is_empty() {
+        title
+    } else if !user.is_empty() {
+        format!("instagram-{user}-{code}")
+    } else {
+        format!("instagram-{code}")
+    };
+    Some(Media { url: v.get("url")?.as_str()?.to_string(), title, ext: "mp4".into(), size: None, audio: false })
+}
+
+/// Il primo oggetto JSON che inizia in `html` alla posizione `start` (una `{`), rispettando stringhe ed escape.
+fn json_object_at(html: &str, start: usize) -> Option<serde_json::Value> {
+    let b = html.as_bytes();
+    if b.get(start) != Some(&b'{') {
+        return None;
+    }
+    let (mut depth, mut i, mut in_str) = (0i32, start, false);
+    while i < b.len() {
+        match b[i] {
+            b'\\' if in_str => i += 1,
+            b'"' => in_str = !in_str,
+            b'{' if !in_str => depth += 1,
+            b'}' if !in_str => {
+                depth -= 1;
+                if depth == 0 {
+                    return serde_json::from_str(&html[start..=i]).ok();
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Il post nella pagina pubblica di Instagram: il JSON `xig_polaris_media` → `if_not_gated_logged_out`
+/// che la pagina dà al browser, o il vecchio `shortcode_media` con `video_url`.
+pub fn instagram_media_in_page(html: &str, code: &str, want: Want) -> Option<Media> {
+    for key in ["\"if_not_gated_logged_out\":", "\"xdt_shortcode_media\":", "\"shortcode_media\":"] {
+        let mut from = 0;
+        while let Some(i) = html[from..].find(key) {
+            let start = from + i + key.len();
+            from = start;
+            let Some(post) = json_object_at(html, start) else { continue };
+            if let Some(m) = instagram_pick(&post, code, want) {
+                return Some(m);
+            }
+            // Formato vecchio: `video_url` diretto.
+            if let Some(u) = post.get("video_url").and_then(|u| u.as_str()).filter(|u| u.starts_with("https://")) {
+                let title = post.pointer("/edge_media_to_caption/edges/0/node/text").and_then(|t| t.as_str()).and_then(|t| t.lines().next()).map(clean_title).filter(|t| !t.is_empty()).unwrap_or_else(|| format!("instagram-{code}"));
+                return Some(Media { url: u.to_string(), title, ext: "mp4".into(), size: None, audio: false });
+            }
+        }
+    }
+    None
+}
+
+/// Il valore di un cookie nelle intestazioni `Set-Cookie` di una risposta.
+fn cookie_of(resp: &ureq::Response, name: &str) -> Option<String> {
+    resp.all("set-cookie").iter().find_map(|c| c.split(';').next()?.trim().strip_prefix(&format!("{name}=")).map(str::to_string)).filter(|v| !v.is_empty())
+}
+
+/// Un post o reel pubblico di Instagram, come fa yt-dlp senza accesso: la pagina del post, poi la richiesta
+/// che la pagina stessa fa per i visitatori non registrati (`PolarisLoggedOutDesktopWWWPostRootContentQuery`).
+fn instagram_resolve(url: &str, want: Want) -> Result<Media, String> {
+    const PRIVATE: &str = "Instagram non mostra questo post senza accesso (profilo privato o post rimosso): Cedro scarica solo i post pubblici.";
+    let code = instagram_code(url).ok_or("Questo link di Instagram non porta a un post o a un reel (i profili e le storie non si scaricano).")?;
+    let pk = instagram_pk(&code).ok_or("Questo link di Instagram non porta a un post o a un reel.")?;
+    // Instagram dà la pagina vera solo ai browser: si presenta come Chrome per Android, come yt-dlp.
+    let ag = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(15))
+        .timeout_read(Duration::from_secs(60))
+        .user_agent("Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+        .build();
+    let page = |u: &str| ag.get(u).set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8").set("Accept-Language", "it-IT,it;q=0.9,en;q=0.8").call();
+    // 1) La pagina del post: per i post pubblici spesso contiene già il JSON del video.
+    let mut csrf = None;
+    if let Ok(resp) = page(&format!("https://www.instagram.com/p/{code}/")) {
+        csrf = cookie_of(&resp, "csrftoken");
+        let login = resp.get_url().contains("/accounts/login");
+        let mut raw = Vec::new();
+        let _ = resp.into_reader().take(4_000_000).read_to_end(&mut raw);
+        if !login {
+            if let Some(m) = instagram_media_in_page(&String::from_utf8_lossy(&raw), &code, want) {
+                return Ok(m);
+            }
+        }
+    }
+    // 2) La richiesta dei visitatori: serve il gettone «LSD» della pagina principale e il cookie csrftoken.
+    let home = page("https://www.instagram.com/").map_err(|e| format!("Instagram non risponde: {e}"))?;
+    csrf = cookie_of(&home, "csrftoken").or(csrf);
+    let mut raw = Vec::new();
+    home.into_reader().take(4_000_000).read_to_end(&mut raw).map_err(|_| "Instagram non risponde.")?;
+    let home = String::from_utf8_lossy(&raw);
+    let lsd = home
+        .find("id=\"__eqmc\"")
+        .and_then(|i| home[i..].find('{').map(|j| i + j))
+        .and_then(|i| json_object_at(&home, i))
+        .and_then(|v| v.get("l").and_then(|l| l.as_str()).map(str::to_string))
+        .or_else(|| {
+            let k = "[\"LSD\",[],{\"token\":\"";
+            let i = home.find(k)? + k.len();
+            home[i..].find('"').map(|e| home[i..i + e].to_string())
+        })
+        .ok_or("Instagram non lascia vedere i post senza accesso da questa rete: riprova più tardi.")?;
+    let api = |r: ureq::Request| r.set("X-IG-App-ID", "936619743392459").set("X-ASBD-ID", "359341").set("X-IG-WWW-Claim", "0").set("Origin", "https://www.instagram.com").set("Accept", "*/*");
+    // Instagram dà il csrftoken buono solo dopo questo controllo (come nel browser).
+    if let Ok(r) = api(ag.get(&format!("https://www.instagram.com/api/v1/web/get_ruling_for_content/?content_type=MEDIA&target_id={pk}"))).call() {
+        csrf = cookie_of(&r, "csrftoken").or(csrf);
+        if let Ok(v) = r.into_string().map_err(|_| ()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|_| ())) {
+            let msg = [v.get("title"), v.get("description")].iter().flatten().filter_map(|s| s.as_str()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(": ");
+            if v.get("status").and_then(|s| s.as_str()) != Some("ok") && !msg.is_empty() {
+                return Err(format!("Instagram: {msg}"));
+            }
+        }
+    }
+    let variables = format!("{{\"media_id\":\"{pk}\"}}");
+    let mut req = api(ag.post("https://www.instagram.com/api/graphql"))
+        .set("X-FB-Friendly-Name", "PolarisLoggedOutDesktopWWWPostRootContentQuery")
+        .set("X-FB-LSD", &lsd)
+        .set("X-Requested-With", "XMLHttpRequest")
+        .set("Referer", &format!("https://www.instagram.com/p/{code}/"));
+    if let Some(c) = &csrf {
+        req = req.set("X-CSRFToken", c).set("Cookie", &format!("csrftoken={c}"));
+    }
+    let resp = req
+        .send_form(&[
+            ("lsd", lsd.as_str()),
+            ("fb_api_caller_class", "RelayModern"),
+            ("fb_api_req_friendly_name", "PolarisLoggedOutDesktopWWWPostRootContentQuery"),
+            ("server_timestamps", "true"),
+            ("variables", variables.as_str()),
+            ("doc_id", "27130156389949648"),
+        ])
+        .map_err(|e| format!("Instagram non risponde: {e}"))?;
+    let mut raw = Vec::new();
+    resp.into_reader().take(4_000_000).read_to_end(&mut raw).map_err(|_| "Instagram non risponde.")?;
+    let v: serde_json::Value = serde_json::from_slice(&raw).map_err(|_| PRIVATE)?;
+    let post = v.pointer("/data/xig_polaris_media/if_not_gated_logged_out").filter(|p| p.is_object()).ok_or(PRIVATE)?;
+    instagram_pick(post, &code, want).ok_or_else(|| "In questo post di Instagram non c'è un video (solo foto).".into())
+}
+
 /// Le entità HTML dei titoli (`&amp;`, `&#39;`, `&#xb7;`…).
 fn decode_entities(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -348,6 +532,9 @@ pub fn resolve(url: &str, want: Want) -> Result<Media, String> {
         let title = clean_title(url.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").rsplit_once('.').map(|(n, _)| n).unwrap_or("video"));
         let audio = AUDIO_EXT.contains(&ext.as_str());
         return Ok(Media { url: url.to_string(), title: if title.is_empty() { "video".into() } else { title }, ext, size: None, audio });
+    }
+    if is_instagram(url) {
+        return instagram_resolve(url, want);
     }
     // Facebook dal telefono manda alla pagina di accesso: la pagina «www» invece è pubblica.
     let facebook = is_facebook(url);
@@ -614,6 +801,50 @@ mod tests {
         assert!(facebook_media(r#""browser_native_hd_url":"https:\/\/v.fbc"#, "https://www.facebook.com/", Want::Video).is_none());
     }
 
+    #[test]
+    fn instagram_codes_and_numbers() {
+        assert_eq!(instagram_code("https://www.instagram.com/reel/Chunk8-jurw/?igsh=abc").as_deref(), Some("Chunk8-jurw"));
+        assert_eq!(instagram_code("https://instagram.com/p/BQ0eAlwhDrw").as_deref(), Some("BQ0eAlwhDrw"));
+        assert_eq!(instagram_code("https://www.instagram.com/natgeo/reel/C2W7cTTMVAr/").as_deref(), Some("C2W7cTTMVAr"));
+        assert_eq!(instagram_code("https://www.instagram.com/reels/DA1b2c3d4e5/").as_deref(), Some("DA1b2c3d4e5"));
+        assert_eq!(instagram_code("https://www.instagram.com/natgeo/"), None);
+        assert_eq!(instagram_code("https://www.instagram.com/stories/natgeo/3456789/"), None);
+        assert!(is_instagram("https://instagr.am/p/x") && is_instagram("https://m.instagram.com/p/x") && !is_instagram("https://notinstagram.com/"));
+        // Valori di yt-dlp (_id_to_pk).
+        assert_eq!(instagram_pk("Chunk8-jurw"), Some(2913440072144448240));
+        assert_eq!(instagram_pk("BQ0eAlwhDrw"), Some(1455920561485265648));
+        assert_eq!(instagram_pk("a!b"), None);
+    }
+
+    /// Il JSON dei visitatori (come la risposta vera): il più grande per «Video», il più piccolo per «leggero».
+    #[test]
+    fn instagram_picks_the_video() {
+        let post: serde_json::Value = serde_json::from_str(r#"{"code":"Chunk8-jurw","caption":{"text":"\n Il gatto: salta / corre\nseconda riga"},"user":{"username":"gattini"},
+            "video_versions":[{"type":101,"width":720,"height":1280,"url":"https://scontent.cdninstagram.com/v/hd.mp4?a=1"},{"type":102,"width":480,"height":854,"url":"https://scontent.cdninstagram.com/v/sd.mp4"}]}"#).unwrap();
+        let m = instagram_pick(&post, "Chunk8-jurw", Want::Video).unwrap();
+        assert_eq!((m.url.as_str(), m.title.as_str(), m.ext.as_str()), ("https://scontent.cdninstagram.com/v/hd.mp4?a=1", "Il gatto salta corre", "mp4"));
+        assert_eq!(instagram_pick(&post, "x", Want::Light).unwrap().url, "https://scontent.cdninstagram.com/v/sd.mp4");
+        // Carosello con una foto e un video; senza didascalia il nome viene da utente e codice.
+        let post: serde_json::Value = serde_json::from_str(r#"{"user":{"username":"lab"},"carousel_media":[{"image_versions2":{}},{"video_versions":[{"width":640,"height":640,"url":"https://v.cdninstagram.com/c.mp4"}]}]}"#).unwrap();
+        let m = instagram_pick(&post, "ABCDE", Want::Video).unwrap();
+        assert_eq!((m.url.as_str(), m.title.as_str()), ("https://v.cdninstagram.com/c.mp4", "instagram-lab-ABCDE"));
+        // Solo foto.
+        assert!(instagram_pick(&serde_json::json!({"image_versions2":{}}), "x", Want::Video).is_none());
+    }
+
+    /// La pagina del post con il JSON dentro uno script (stringhe con «}» ed escape) e il vecchio `video_url`.
+    #[test]
+    fn instagram_page_json() {
+        let html = r#"<script data-sjs>{"require":[["RelayPrefetchedStreamCache",{"__bbox":{"result":{"data":{"xig_polaris_media":{"if_not_gated_logged_out":{"caption":{"text":"graffe } e \"virgolette\""},"video_versions":[{"width":1,"height":1,"url":"https:\/\/x.cdninstagram.com\/a.mp4"}]}}}}}}]]}</script>"#;
+        let m = instagram_media_in_page(html, "C", Want::Video).unwrap();
+        assert_eq!((m.url.as_str(), m.title.as_str()), ("https://x.cdninstagram.com/a.mp4", "graffe } e virgolette"));
+        let old = r#"{"graphql":{"shortcode_media":{"video_url":"https://x.cdninstagram.com/old.mp4","edge_media_to_caption":{"edges":[{"node":{"text":"vecchio"}}]}}}}"#;
+        assert_eq!(instagram_media_in_page(old, "C", Want::Video).unwrap().title, "vecchio");
+        assert!(instagram_media_in_page("<html>accedi</html>", "C", Want::Video).is_none());
+        // JSON tagliato: niente panic.
+        assert!(instagram_media_in_page(r#""if_not_gated_logged_out":{"video_versions":[{"url":"https:"#, "C", Want::Video).is_none());
+    }
+
     /// I link «Condividi» dell'app: pagina con la canonica del reel, oppure rimando all'accesso con `next=`.
     #[test]
     fn facebook_share_links_go_to_the_video() {
@@ -637,6 +868,19 @@ mod tests {
             let m = resolve(link, Want::Video).unwrap_or_else(|e| panic!("{link}: {e}"));
             assert!(m.url.contains("fbcdn.net"), "{link}: {}", m.url);
             println!("{link} -> {} | {}", m.title, &m.url[..60]);
+        }
+    }
+
+    /// Prova vera in rete (`cargo test --lib instagram_real -- --ignored`), da una rete di casa: dalle reti dei
+    /// centri dati Instagram rimanda all'accesso. Altri link: `CEDRO_IG=link1,link2`.
+    #[test]
+    #[ignore]
+    fn instagram_real() {
+        let links = std::env::var("CEDRO_IG").unwrap_or_else(|_| "https://www.instagram.com/reel/Chunk8-jurw/,https://www.instagram.com/p/BQ0eAlwhDrw/".into());
+        for link in links.split(',') {
+            let m = resolve(link, Want::Video).unwrap_or_else(|e| panic!("{link}: {e}"));
+            assert!(m.url.starts_with("https://"), "{link}: {}", m.url);
+            println!("{link} -> {} | {}", m.title, &m.url[..m.url.len().min(70)]);
         }
     }
 

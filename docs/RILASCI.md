@@ -157,7 +157,8 @@ Accanto alle versioni del programma escono anche i «Motori di trascrizione» (l
 
 | Versione | Stato | Cosa porta |
 | --- | --- | --- |
-| 0.73.3 (7303) | In uscita | Video dal web scarica i video pubblici di Facebook (reel, video, post, link «Condividi», fb.watch) |
+| 0.73.4 (7304) | In uscita | Video dal web scarica i reel e i post pubblici di Instagram; link «Condividi» di Facebook seguiti fino al video |
+| 0.73.3 (7303) | Pubblicata | Video dal web scarica i video pubblici di Facebook (reel, video, post, link «Condividi», fb.watch) |
 | 0.73.2 (7302) | Pubblicata | Allineata alla 0.73.2 del computer: «Segnala un problema» anche dal telefono (con foto della schermata, registro e coda senza rete), Guida a 23 capitoli con ricerca, ombre senza scalino e «Ultimi file» nella tinta del tema |
 | 0.71.2 (7102) | Pubblicata | «Sto leggendo la foto…» non resta più appeso dopo lo scatto |
 | 0.71.1 (7101) | Pubblicata | Frecce Annulla e Ripeti, nomi dei file sicuri, crash della fotocamera corretto |
@@ -166,4 +167,4 @@ Accanto alle versioni del programma escono anche i «Motori di trascrizione» (l
 | 0.54.0 (5400) | Pubblicata | Torna l'interfaccia della 0.45 con tutte le funzioni della 0.53 |
 | 0.53.0 (5300) | Pubblicata | Variante A con tre destinazioni, Office e Laboratorio, worker separato, ingressi SAF diretti, ascolto e revisione delle trascrizioni, sei lingue e accessibilità della superficie nativa |
 
-Le [note Android](../android/note-release-0.73.3.md) descrivono l'ultima versione; i [rapporti](android-rapporti/) distinguono i risultati delle prove. La pubblicazione usa il tag Android, senza una release desktop implicita.
+Le [note Android](../android/note-release-0.73.4.md) descrivono l'ultima versione; i [rapporti](android-rapporti/) distinguono i risultati delle prove. La pubblicazione usa il tag Android, senza una release desktop implicita.
