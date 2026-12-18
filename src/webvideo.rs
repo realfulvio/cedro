@@ -377,10 +377,11 @@ fn cookie_of(resp: &ureq::Response, name: &str) -> Option<String> {
     resp.all("set-cookie").iter().find_map(|c| c.split(';').next()?.trim().strip_prefix(&format!("{name}=")).map(str::to_string)).filter(|v| !v.is_empty())
 }
 
-/// Un post o reel pubblico di Instagram, come fa yt-dlp senza accesso: la pagina del post, poi la richiesta
-/// che la pagina stessa fa per i visitatori non registrati (`PolarisLoggedOutDesktopWWWPostRootContentQuery`).
+/// Un post o reel pubblico di Instagram, come fa yt-dlp senza accesso: la richiesta che il sito fa per i visitatori
+/// non registrati (`PolarisLoggedOutDesktopWWWPostRootContentQuery`), con la pagina del post come ripiego.
 fn instagram_resolve(url: &str, want: Want) -> Result<Media, String> {
     const PRIVATE: &str = "Instagram non mostra questo post senza accesso (profilo privato o post rimosso): Cedro scarica solo i post pubblici.";
+    const ODD: &str = "Instagram non ha risposto come previsto: riprova tra poco.";
     let code = instagram_code(url).ok_or("Questo link di Instagram non porta a un post o a un reel (i profili e le storie non si scaricano).")?;
     let pk = instagram_pk(&code).ok_or("Questo link di Instagram non porta a un post o a un reel.")?;
     // Instagram dà la pagina vera solo ai browser: si presenta come Chrome per Android, come yt-dlp.
@@ -390,22 +391,9 @@ fn instagram_resolve(url: &str, want: Want) -> Result<Media, String> {
         .user_agent("Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
         .build();
     let page = |u: &str| ag.get(u).set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8").set("Accept-Language", "it-IT,it;q=0.9,en;q=0.8").call();
-    // 1) La pagina del post: per i post pubblici spesso contiene già il JSON del video.
-    let mut csrf = None;
-    if let Ok(resp) = page(&format!("https://www.instagram.com/p/{code}/")) {
-        csrf = cookie_of(&resp, "csrftoken");
-        let login = resp.get_url().contains("/accounts/login");
-        let mut raw = Vec::new();
-        let _ = resp.into_reader().take(4_000_000).read_to_end(&mut raw);
-        if !login {
-            if let Some(m) = instagram_media_in_page(&String::from_utf8_lossy(&raw), &code, want) {
-                return Ok(m);
-            }
-        }
-    }
-    // 2) La richiesta dei visitatori: serve il gettone «LSD» della pagina principale e il cookie csrftoken.
+    // Il gettone «LSD» e il cookie csrftoken vengono dalla pagina principale.
     let home = page("https://www.instagram.com/").map_err(|e| format!("Instagram non risponde: {e}"))?;
-    csrf = cookie_of(&home, "csrftoken").or(csrf);
+    let csrf = cookie_of(&home, "csrftoken");
     let mut raw = Vec::new();
     home.into_reader().take(4_000_000).read_to_end(&mut raw).map_err(|_| "Instagram non risponde.")?;
     let home = String::from_utf8_lossy(&raw);
@@ -421,9 +409,8 @@ fn instagram_resolve(url: &str, want: Want) -> Result<Media, String> {
         })
         .ok_or("Instagram non lascia vedere i post senza accesso da questa rete: riprova più tardi.")?;
     let api = |r: ureq::Request| r.set("X-IG-App-ID", "936619743392459").set("X-ASBD-ID", "359341").set("X-IG-WWW-Claim", "0").set("Origin", "https://www.instagram.com").set("Accept", "*/*");
-    // Instagram dà il csrftoken buono solo dopo questo controllo (come nel browser).
+    // Il controllo che fa il sito prima del post: se il post è bloccato (età, paese…) dice perché.
     if let Ok(r) = api(ag.get(&format!("https://www.instagram.com/api/v1/web/get_ruling_for_content/?content_type=MEDIA&target_id={pk}"))).call() {
-        csrf = cookie_of(&r, "csrftoken").or(csrf);
         if let Ok(v) = r.into_string().map_err(|_| ()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|_| ())) {
             let msg = [v.get("title"), v.get("description")].iter().flatten().filter_map(|s| s.as_str()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(": ");
             if v.get("status").and_then(|s| s.as_str()) != Some("ok") && !msg.is_empty() {
@@ -432,10 +419,14 @@ fn instagram_resolve(url: &str, want: Want) -> Result<Media, String> {
         }
     }
     let variables = format!("{{\"media_id\":\"{pk}\"}}");
+    // Senza «Sec-Fetch-Site» (che il browser manda sempre) Instagram risponde con una pagina vuota invece del JSON.
     let mut req = api(ag.post("https://www.instagram.com/api/graphql"))
         .set("X-FB-Friendly-Name", "PolarisLoggedOutDesktopWWWPostRootContentQuery")
         .set("X-FB-LSD", &lsd)
         .set("X-Requested-With", "XMLHttpRequest")
+        .set("Sec-Fetch-Site", "same-origin")
+        .set("Sec-Fetch-Mode", "cors")
+        .set("Sec-Fetch-Dest", "empty")
         .set("Referer", &format!("https://www.instagram.com/p/{code}/"));
     if let Some(c) = &csrf {
         req = req.set("X-CSRFToken", c).set("Cookie", &format!("csrftoken={c}"));
@@ -452,8 +443,25 @@ fn instagram_resolve(url: &str, want: Want) -> Result<Media, String> {
         .map_err(|e| format!("Instagram non risponde: {e}"))?;
     let mut raw = Vec::new();
     resp.into_reader().take(4_000_000).read_to_end(&mut raw).map_err(|_| "Instagram non risponde.")?;
-    let v: serde_json::Value = serde_json::from_slice(&raw).map_err(|_| PRIVATE)?;
-    let post = v.pointer("/data/xig_polaris_media/if_not_gated_logged_out").filter(|p| p.is_object()).ok_or(PRIVATE)?;
+    let json = serde_json::from_slice::<serde_json::Value>(&raw).ok();
+    let post = json.as_ref().and_then(|v| v.pointer("/data/xig_polaris_media/if_not_gated_logged_out")).filter(|p| p.is_object()).cloned();
+    let post = match post {
+        Some(p) => p,
+        None => {
+            // Ripiego: la pagina del post, che a volte ha il JSON del video dentro.
+            if let Ok(resp) = page(&format!("https://www.instagram.com/p/{code}/")) {
+                if !resp.get_url().contains("/accounts/login") {
+                    let mut raw = Vec::new();
+                    let _ = resp.into_reader().take(4_000_000).read_to_end(&mut raw);
+                    if let Some(m) = instagram_media_in_page(&String::from_utf8_lossy(&raw), &code, want) {
+                        return Ok(m);
+                    }
+                }
+            }
+            return Err(if json.is_some() { PRIVATE } else { ODD }.into());
+        }
+    };
+    let post = &post;
     instagram_pick(post, &code, want).ok_or_else(|| "In questo post di Instagram non c'è un video (solo foto).".into())
 }
 
