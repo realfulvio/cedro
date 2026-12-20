@@ -351,10 +351,15 @@ impl Default for Squeeze {
     }
 }
 
+/// Il lato lungo dell'A3, in punti.
+const A3_SIDE: f32 = 1191.0;
+
 /// Il PDF compresso; il chiamante tiene l'originale se non viene più piccolo.
 pub fn compress(mut doc: Document, s: &Squeeze) -> Result<Vec<u8>, String> {
     doc.trailer.remove(b"Encrypt");
-    // Le risoluzioni si misurano sulla pagina più grande: un'immagine non serve più fitta di così.
+    // Le risoluzioni si misurano sulla pagina più grande: un'immagine non serve più fitta di così. Le pagine
+    // oltre l'A3 contano come un A3: le foto messe in PDF a 72 dpi fanno pagine di un metro, e lì non si
+    // ridurrebbe niente.
     let side = doc
         .get_pages()
         .values()
@@ -363,7 +368,7 @@ pub fn compress(mut doc: Document, s: &Squeeze) -> Result<Vec<u8>, String> {
             r.2.max(r.3)
         })
         .fold(0.0f32, f32::max)
-        .max(200.0);
+        .clamp(200.0, A3_SIDE);
     let masks: HashSet<ObjectId> = doc
         .objects
         .values()
@@ -412,18 +417,18 @@ pub fn compress(mut doc: Document, s: &Squeeze) -> Result<Vec<u8>, String> {
     Ok(save_packed(&doc))
 }
 
+/// I filtri senza perdite che lopdf sa togliere (i predittori PNG e TIFF di `DecodeParms` compresi).
+fn lossless(f: &[u8]) -> bool {
+    matches!(f, b"FlateDecode" | b"Fl" | b"LZWDecode" | b"LZW" | b"ASCII85Decode" | b"A85" | b"ASCIIHexDecode" | b"AHx" | b"RunLengthDecode" | b"RL")
+}
+
 /// Un flusso ricompresso al meglio (Flate senza predittori, o senza filtro), se viene più piccolo.
 fn reflate(st: &Stream) -> Option<Stream> {
     let plain = match st.dict.get(b"Filter") {
         Err(_) => st.content.clone(),
-        Ok(f) => {
-            let list: Vec<&[u8]> = match f {
-                Object::Name(n) => vec![n.as_slice()],
-                Object::Array(a) => a.iter().map(|x| x.as_name()).collect::<Result<_, _>>().ok()?,
-                _ => return None,
-            };
-            // Solo i filtri senza perdite che lopdf sa togliere, e senza predittori.
-            if list.is_empty() || !list.iter().all(|f| matches!(*f, b"FlateDecode" | b"LZWDecode" | b"ASCII85Decode")) || st.dict.get(b"DecodeParms").is_ok() {
+        Ok(_) => {
+            let list = filters_of(&st.dict)?;
+            if list.is_empty() || !list.iter().all(|f| lossless(f)) {
                 return None;
             }
             st.decompressed_content().ok()?
@@ -467,28 +472,119 @@ fn deflate(data: &[u8]) -> Vec<u8> {
     e.finish().unwrap_or_default()
 }
 
-/// I canali dello spazio colore di un'immagine (1 grigio, 3 colore), se è uno di quelli che si sanno rifare.
+/// Lo spazio colore di un'immagine, se è uno di quelli che si sanno rifare.
+enum Colors {
+    /// 1 grigio, 3 RGB, 4 CMYK.
+    Plain(u8),
+    /// Una tavolozza: i colori (ognuno di `base` byte) e lo spazio colore di base, da rimettere se la si toglie.
+    Indexed { base: u8, base_cs: Object, lut: Vec<u8> },
+}
+
+/// I canali di uno spazio colore (1 grigio, 3 RGB, 4 CMYK), se è uno di quelli che si sanno rifare.
 fn channels(doc: &Document, cs: &Object) -> Option<u8> {
     let cs = match cs {
         Object::Reference(r) => doc.get_object(*r).ok()?,
         o => o,
     };
     match cs {
-        Object::Name(n) if n == b"DeviceRGB" => Some(3),
-        Object::Name(n) if n == b"DeviceGray" => Some(1),
+        Object::Name(n) if n == b"DeviceRGB" || n == b"RGB" => Some(3),
+        Object::Name(n) if n == b"DeviceGray" || n == b"G" => Some(1),
+        Object::Name(n) if n == b"DeviceCMYK" || n == b"CMYK" => Some(4),
+        Object::Array(a) if a.len() == 1 => channels(doc, &a[0]),
         Object::Array(a) if a.len() == 2 && a[0].as_name().ok() == Some(b"ICCBased".as_slice()) => {
             let st = match &a[1] {
                 Object::Reference(r) => doc.get_object(*r).ok()?.as_stream().ok()?,
                 _ => return None,
             };
             match st.dict.get(b"N").ok()?.as_i64().ok()? {
-                1 => Some(1),
-                3 => Some(3),
+                n @ (1 | 3 | 4) => Some(n as u8),
                 _ => None,
             }
         }
         _ => None,
     }
+}
+
+fn colors(doc: &Document, cs: &Object) -> Option<Colors> {
+    if let Some(n) = channels(doc, cs) {
+        return Some(Colors::Plain(n));
+    }
+    let cs = match cs {
+        Object::Reference(r) => doc.get_object(*r).ok()?,
+        o => o,
+    };
+    let Object::Array(a) = cs else { return None };
+    if a.len() != 4 || !matches!(a[0].as_name().ok(), Some(b"Indexed" | b"I")) {
+        return None;
+    }
+    let base = channels(doc, &a[1])?;
+    let count = (a[2].as_i64().ok()?.clamp(0, 255) + 1) as usize;
+    let lut = match &a[3] {
+        Object::String(s, _) => s.clone(),
+        Object::Reference(r) => match doc.get_object(*r).ok()? {
+            Object::String(s, _) => s.clone(),
+            Object::Stream(st) => if st.dict.get(b"Filter").is_ok() { st.decompressed_content().ok()? } else { st.content.clone() },
+            _ => return None,
+        },
+        Object::Stream(st) => st.decompressed_content().ok()?,
+        _ => return None,
+    };
+    let mut lut = lut;
+    lut.resize(count * base as usize, 0);
+    Some(Colors::Indexed { base, base_cs: a[1].clone(), lut })
+}
+
+/// I punti di un'immagine JPEG 2000 (`JPXDecode`): grigio o RGB a 8 bit, senza trasparenza dentro.
+fn decode_jpx(data: &[u8]) -> Option<(Vec<u8>, u8, u32, u32)> {
+    use hayro_jpeg2000::{DecodeSettings, DecoderContext, Image};
+    let img = Image::new(data, &DecodeSettings::default()).ok()?;
+    if img.has_alpha() {
+        return None;
+    }
+    let (w, h) = (img.width(), img.height());
+    if w == 0 || h == 0 || w as u64 * h as u64 > 120_000_000 {
+        return None;
+    }
+    let mut ctx = DecoderContext::default();
+    let dec = img.decode(&mut ctx).ok()?;
+    let n = dec.components().len();
+    if n != 1 && n != 3 {
+        return None;
+    }
+    let px = dec.data_u8().ok()?;
+    if px.len() != w as usize * h as usize * n {
+        return None;
+    }
+    Some((px, n as u8, w, h))
+}
+
+/// I punti CMYK di un JPEG così come sono scritti nel file (anche se è YCCK): li legge e li riscrive
+/// lo stesso `jpeg-decoder`/`jpeg-encoder`, che girano i valori allo stesso modo, quindi i colori restano.
+fn decode_cmyk_jpeg(data: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
+    let mut dec = jpeg_decoder::Decoder::new(data);
+    let px = dec.decode().ok()?;
+    let info = dec.info()?;
+    if info.pixel_format != jpeg_decoder::PixelFormat::CMYK32 || (info.width as u32, info.height as u32) != (w, h) {
+        return None;
+    }
+    Some(px)
+}
+
+/// Un piano per canale, ridimensionato canale per canale (per il CMYK, che non ha un tipo di `image`).
+fn resize_planes(px: &[u8], n: usize, (w, h): (u32, u32), (nw, nh): (u32, u32)) -> Vec<u8> {
+    if (nw, nh) == (w, h) {
+        return px.to_vec();
+    }
+    let mut out = vec![0u8; nw as usize * nh as usize * n];
+    for c in 0..n {
+        let plane: Vec<u8> = px.iter().skip(c).step_by(n).copied().collect();
+        let Some(g) = image::GrayImage::from_raw(w, h, plane) else { continue };
+        let small = crate::imgfmt::ridimensiona_grigio(&g, nw, nh, image::imageops::FilterType::Triangle);
+        for (k, v) in small.as_raw().iter().enumerate() {
+            out[k * n + c] = *v;
+        }
+    }
+    out
 }
 
 /// Un'immagine rifatta più leggera: più piccola se è più fitta del necessario, in JPEG, o a un bit se è
@@ -499,42 +595,79 @@ fn squeeze_image(doc: &Document, st: &Stream, s: &Squeeze, side_pt: f32, is_mask
         return reflate(st);
     }
     let get = |k: &[u8]| d.get(k).ok().and_then(|o| o.as_i64().ok());
-    if d.get(b"ImageMask").and_then(|o| o.as_bool()).unwrap_or(false) || d.get(b"Decode").is_ok() || d.get(b"Matte").is_ok() || d.get(b"Mask").is_ok() {
+    if d.get(b"ImageMask").and_then(|o| o.as_bool()).unwrap_or(false) || d.get(b"Matte").is_ok() || d.get(b"Mask").is_ok() {
         return reflate(st);
     }
-    let (w, h) = (get(b"Width")? as u32, get(b"Height")? as u32);
-    if get(b"BitsPerComponent")? != 8 || w == 0 || h == 0 || w as u64 * h as u64 > 120_000_000 {
+    // `Decode` (per esempio [1 0 1 0 1 0 1 0] dei CMYK di Photoshop) dice come leggere i valori: si tengono
+    // gli stessi valori e la stessa `Decode`, quindi va bene, purché non si cambi spazio colore.
+    let decode = d.get(b"Decode").is_ok();
+    let Some(filters) = filters_of(d) else { return reflate(st) };
+    let last = filters.last().map(|f| f.as_slice());
+    let jpx = last == Some(b"JPXDecode".as_slice());
+    let (Some(w), Some(h)) = (get(b"Width"), get(b"Height")) else { return reflate(st) };
+    let (w, h) = (w as u32, h as u32);
+    if (!jpx && get(b"BitsPerComponent") != Some(8)) || w == 0 || h == 0 || w as u64 * h as u64 > 120_000_000 {
         return reflate(st);
     }
-    let n = if is_mask { 1 } else { channels(doc, d.get(b"ColorSpace").ok()?)? };
-    let filters = filters_of(d)?;
-    if d.get(b"DecodeParms").is_ok() && filters.last().map(|f| f.as_slice()) != Some(b"DCTDecode") {
+    let mut dict = d.clone();
+    dict.remove(b"DecodeParms");
+    // Lo spazio colore: quello scritto, o (JPEG 2000 senza) quello del codestream.
+    let declared = if is_mask { Some(Colors::Plain(1)) } else { d.get(b"ColorSpace").ok().and_then(|cs| colors(doc, cs)) };
+    if (declared.is_none() && !(jpx && d.get(b"ColorSpace").is_err())) || (decode && !matches!(declared, Some(Colors::Plain(_)))) {
         return reflate(st);
     }
-    let img: image::DynamicImage = match filters.last().map(|f| f.as_slice()) {
-        Some(b"DCTDecode") => {
+    // I punti, a 8 bit per canale (o gli indici della tavolozza).
+    let (mut px, mut n): (Vec<u8>, u8) = match last {
+        Some(b"DCTDecode") | Some(b"DCT") => {
+            let n = match declared {
+                Some(Colors::Plain(n)) => n,
+                _ => return None,
+            };
             let data = strip_prefix_filters(st, &filters[..filters.len() - 1])?;
-            let i = image::load_from_memory_with_format(&data, image::ImageFormat::Jpeg).ok()?;
-            if n == 1 {
-                image::DynamicImage::ImageLuma8(i.to_luma8())
+            if n == 4 {
+                (decode_cmyk_jpeg(&data, w, h)?, 4)
             } else {
-                if i.color().channel_count() < 3 {
+                let i = image::load_from_memory_with_format(&data, image::ImageFormat::Jpeg).ok()?;
+                if (i.width(), i.height()) != (w, h) {
                     return None;
                 }
-                image::DynamicImage::ImageRgb8(i.to_rgb8())
+                if n == 1 {
+                    (i.to_luma8().into_raw(), 1)
+                } else {
+                    if i.color().channel_count() < 3 {
+                        return None;
+                    }
+                    (i.to_rgb8().into_raw(), 3)
+                }
             }
         }
-        last if last.is_none() || filters.iter().all(|f| matches!(f.as_slice(), b"FlateDecode" | b"LZWDecode" | b"ASCII85Decode")) => {
-            let raw = if filters.is_empty() { st.content.clone() } else { st.decompressed_content().ok()? };
-            if raw.len() < (w * h * n as u32) as usize {
+        Some(b"JPXDecode") => {
+            if filters.len() != 1 {
                 return None;
             }
-            let raw = raw[..(w * h * n as u32) as usize].to_vec();
-            if n == 1 {
-                image::DynamicImage::ImageLuma8(image::GrayImage::from_raw(w, h, raw)?)
-            } else {
-                image::DynamicImage::ImageRgb8(image::RgbImage::from_raw(w, h, raw)?)
+            let (px, n, jw, jh) = decode_jpx(&st.content)?;
+            if (jw, jh) != (w, h) {
+                return None;
             }
+            match declared {
+                Some(Colors::Plain(k)) if k == n => {}
+                None => dict.set("ColorSpace", if n == 1 { "DeviceGray" } else { "DeviceRGB" }),
+                _ => return None,
+            }
+            (px, n)
+        }
+        _ if filters.iter().all(|f| lossless(f)) => {
+            let per = match &declared {
+                Some(Colors::Plain(n)) => *n,
+                Some(Colors::Indexed { .. }) => 1,
+                None => return reflate(st),
+            };
+            let raw = if filters.is_empty() { st.content.clone() } else { st.decompressed_content().ok()? };
+            let need = w as usize * h as usize * per as usize;
+            if raw.len() < need {
+                return None;
+            }
+            (raw[..need].to_vec(), per)
         }
         _ => return None,
     };
@@ -547,25 +680,46 @@ fn squeeze_image(doc: &Document, st: &Stream, s: &Squeeze, side_pt: f32, is_mask
             (((w as f32 * k).round() as u32).max(1), ((h as f32 * k).round() as u32).max(1))
         }
     };
-    let resize = |img: &image::DynamicImage, (nw, nh): (u32, u32)| -> image::DynamicImage {
-        if (nw, nh) == (w, h) {
-            img.clone()
-        } else {
-            crate::imgfmt::ridimensiona(img, nw, nh, image::imageops::FilterType::Triangle)
+    let dpi_quality = if s.level >= 2 { (100.0, 55) } else { (150.0, 75) };
+    // Le tavolozze piccole (loghi, grafici, schemi) restano tavolozze: punti presi senza mescolarli, senza perdite.
+    // Quelle grandi (foto ridotte a 256 colori) diventano foto vere e passano dal JPEG come le altre.
+    if let Some(Colors::Indexed { base, base_cs, lut }) = declared {
+        if lut.len() / base as usize <= 16 {
+            if s.level == 0 {
+                return reflate(st);
+            }
+            let (nw, nh) = fit(dpi_quality.0);
+            if (nw, nh) == (w, h) {
+                return reflate(st);
+            }
+            let g = image::GrayImage::from_raw(w, h, px)?;
+            let small = crate::imgfmt::ridimensiona_grigio(&g, nw, nh, image::imageops::FilterType::Nearest);
+            dict.set("Width", nw as i64);
+            dict.set("Height", nh as i64);
+            dict.set("Filter", "FlateDecode");
+            return finish_image(st, dict, deflate(small.as_raw()));
         }
-    };
-    let mut dict = d.clone();
-    dict.remove(b"DecodeParms");
+        let b = base as usize;
+        px = px.iter().flat_map(|&i| lut[i as usize * b..i as usize * b + b].to_vec()).collect();
+        n = base;
+        dict.set("ColorSpace", base_cs);
+    }
     let encoded: Vec<u8>;
-    if !is_mask && s.bw_scans && is_bilevel(&img) {
+    let bilevel = !is_mask && !decode && s.bw_scans && n != 4 && {
+        let img = if n == 1 { image::GrayImage::from_raw(w, h, px.clone()).map(image::DynamicImage::ImageLuma8) } else { image::RgbImage::from_raw(w, h, px.clone()).map(image::DynamicImage::ImageRgb8) };
+        img.is_some_and(|i| is_bilevel(&i))
+    };
+    if bilevel {
         // A un bit serve più fitta: 300 dpi tengono le lettere nitide.
-        let small = resize(&img, fit(300.0)).to_luma8();
-        let (bw, bh) = small.dimensions();
+        let gray: Vec<u8> = if n == 1 { px } else { px.chunks_exact(3).map(|p| ((p[0] as u32 * 3 + p[1] as u32 * 6 + p[2] as u32) / 10) as u8).collect() };
+        let (bw, bh) = fit(300.0);
+        let small = resize_planes(&gray, 1, (w, h), (bw, bh));
         let row = bw.div_ceil(8) as usize;
         let mut bits = vec![0u8; row * bh as usize];
-        for (x, y, p) in small.enumerate_pixels() {
-            if p.0[0] >= 128 {
-                bits[y as usize * row + x as usize / 8] |= 0x80 >> (x % 8);
+        for (k, p) in small.iter().enumerate() {
+            let (x, y) = (k % bw as usize, k / bw as usize);
+            if *p >= 128 {
+                bits[y * row + x / 8] |= 0x80 >> (x % 8);
             }
         }
         encoded = deflate(&bits);
@@ -577,21 +731,27 @@ fn squeeze_image(doc: &Document, st: &Stream, s: &Squeeze, side_pt: f32, is_mask
     } else if s.level == 0 {
         return reflate(st);
     } else {
-        let (dpi, quality) = if s.level >= 2 { (100.0, 55) } else { (150.0, 75) };
-        let small = resize(&img, fit(dpi));
-        let (sw, sh) = (small.width(), small.height());
+        let (dpi, quality) = dpi_quality;
+        let (sw, sh) = fit(dpi);
+        let small = resize_planes(&px, n as usize, (w, h), (sw, sh));
         if is_mask {
             // La trasparenza resta senza perdite: il JPEG la sporcherebbe ai bordi.
-            encoded = deflate(small.to_luma8().as_raw());
+            encoded = deflate(&small);
             dict.set("Filter", "FlateDecode");
         } else {
             // Tabelle di Huffman su misura: qui conta il peso.
-            encoded = if n == 1 {
-                let g = small.to_luma8();
-                crate::imgfmt::jpeg(g.as_raw(), sw, sh, true, quality, true).ok()?
-            } else {
-                let c = small.to_rgb8();
-                crate::imgfmt::jpeg(c.as_raw(), sw, sh, false, quality, true).ok()?
+            encoded = match n {
+                1 => crate::imgfmt::jpeg(&small, sw, sh, true, quality, true).ok()?,
+                3 => crate::imgfmt::jpeg(&small, sw, sh, false, quality, true).ok()?,
+                _ => {
+                    let mut out = Vec::new();
+                    let mut e = jpeg_encoder::Encoder::new(&mut out, quality);
+                    e.set_optimized_huffman_tables(true);
+                    // Niente sottocampionamento: nel CMYK ogni canale è un inchiostro, non una crominanza.
+                    e.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_4_4);
+                    e.encode(&small, u16::try_from(sw).ok()?, u16::try_from(sh).ok()?, jpeg_encoder::ColorType::Cmyk).ok()?;
+                    out
+                }
             };
             dict.set("Filter", "DCTDecode");
         }
@@ -599,7 +759,11 @@ fn squeeze_image(doc: &Document, st: &Stream, s: &Squeeze, side_pt: f32, is_mask
         dict.set("Height", sh as i64);
         dict.set("BitsPerComponent", 8);
     }
-    // Rifare un JPEG con perdite vale solo se si guadagna davvero (almeno un decimo).
+    finish_image(st, dict, encoded)
+}
+
+/// L'immagine rifatta, se si guadagna davvero (almeno un decimo); se no il flusso di prima ricompresso.
+fn finish_image(st: &Stream, dict: Dictionary, encoded: Vec<u8>) -> Option<Stream> {
     if encoded.len() + 64 >= st.content.len() || encoded.len() as f32 > st.content.len() as f32 * 0.9 {
         return reflate(st);
     }
@@ -961,6 +1125,143 @@ mod tests {
                 assert!(imgs[0].height <= 1200, "{}", imgs[0].height);
             }
         }
+    }
+
+    /// Un PDF di una pagina `pw`×`ph` punti con l'immagine data stesa su tutta la pagina.
+    fn image_pdf(img: Stream, pw: i64, ph: i64) -> Document {
+        let mut doc = Document::with_version("1.4");
+        let pages_id = doc.new_object_id();
+        let img = doc.add_object(img);
+        let content = doc.add_object(Stream::new(Dictionary::new(), format!("q {pw} 0 0 {ph} 0 0 cm /Im0 Do Q").into_bytes()));
+        let page = doc.add_object(lopdf::dictionary! { "Type" => "Page", "Parent" => pages_id, "MediaBox" => vec![0.into(), 0.into(), pw.into(), ph.into()], "Contents" => content, "Resources" => lopdf::dictionary! { "XObject" => lopdf::dictionary! { "Im0" => img } } });
+        doc.objects.insert(pages_id, Object::Dictionary(lopdf::dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1 }));
+        let cat = doc.add_object(lopdf::dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+        doc.trailer.set("Root", cat);
+        doc
+    }
+
+    /// Punti rumorosi come una foto, `n` canali.
+    fn noise(w: u32, h: u32, n: usize) -> Vec<u8> {
+        let mut seed = 11u32;
+        let mut px = Vec::with_capacity(w as usize * h as usize * n);
+        for y in 0..h {
+            for x in 0..w {
+                for c in 0..n {
+                    seed = seed.wrapping_mul(1103515245).wrapping_add(12345);
+                    px.push(((x * 200 / w + y * 50 / h) as u8).wrapping_add((seed >> 27) as u8).wrapping_add(c as u8 * 40));
+                }
+            }
+        }
+        px
+    }
+
+    /// L'unica immagine del PDF compresso.
+    fn only_image(out: &[u8]) -> Stream {
+        let back = Document::load_mem(out).expect("il PDF compresso si rilegge");
+        back.objects
+            .values()
+            .find_map(|o| match o {
+                Object::Stream(s) if s.dict.get(b"Subtype").and_then(|t| t.as_name()).ok() == Some(b"Image".as_slice()) => Some(s.clone()),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    fn int(st: &Stream, k: &[u8]) -> i64 {
+        st.dict.get(k).unwrap().as_i64().unwrap()
+    }
+
+    #[test]
+    fn png_predictor_images_are_compressed() {
+        // Come img2pdf e le app di scansione: PNG dentro il PDF, Flate con il predittore 15.
+        let (w, h) = (2400u32, 3400u32);
+        let px = noise(w, h, 3);
+        let mut rows = Vec::with_capacity(px.len() + h as usize);
+        for r in px.chunks_exact(w as usize * 3) {
+            rows.push(0u8);
+            rows.extend_from_slice(r);
+        }
+        let parms = lopdf::dictionary! { "Predictor" => 15, "Colors" => 3, "BitsPerComponent" => 8, "Columns" => w as i64 };
+        let st = Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => w as i64, "Height" => h as i64, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8, "Filter" => "FlateDecode", "DecodeParms" => parms }, deflate(&rows));
+        let before = st.content.len();
+        let out = compress(image_pdf(st, 595, 842), &Squeeze { level: 1, strip_meta: true, bw_scans: true }).unwrap();
+        assert!(out.len() < before / 4, "{} non è sotto un quarto di {before}", out.len());
+        let img = only_image(&out);
+        assert_eq!(img.dict.get(b"Filter").unwrap().as_name().unwrap(), b"DCTDecode");
+        assert!(img.dict.get(b"DecodeParms").is_err());
+        assert!(int(&img, b"Height") <= 1760, "{}", int(&img, b"Height"));
+    }
+
+    #[test]
+    fn cmyk_jpegs_keep_their_inks() {
+        // Come Photoshop e InDesign: JPEG CMYK con Decode [1 0 1 0 1 0 1 0].
+        let (w, h) = (2400u32, 3400u32);
+        let px = noise(w, h, 4);
+        let mut jpg = Vec::new();
+        let mut e = jpeg_encoder::Encoder::new(&mut jpg, 95);
+        e.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_4_4);
+        e.encode(&px, w as u16, h as u16, jpeg_encoder::ColorType::Cmyk).unwrap();
+        let decode: Vec<Object> = [1, 0, 1, 0, 1, 0, 1, 0].iter().map(|&v| Object::Integer(v)).collect();
+        let st = Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => w as i64, "Height" => h as i64, "ColorSpace" => "DeviceCMYK", "BitsPerComponent" => 8, "Filter" => "DCTDecode", "Decode" => decode }, jpg);
+        let before = st.content.len();
+        let out = compress(image_pdf(st, 595, 842), &Squeeze { level: 2, strip_meta: true, bw_scans: true }).unwrap();
+        assert!(out.len() < before / 3, "{} non è sotto un terzo di {before}", out.len());
+        let img = only_image(&out);
+        assert_eq!(img.dict.get(b"ColorSpace").unwrap().as_name().unwrap(), b"DeviceCMYK");
+        assert_eq!(img.dict.get(b"Decode").unwrap().as_array().unwrap().len(), 8, "Decode resta");
+        let (nw, nh) = (int(&img, b"Width") as u32, int(&img, b"Height") as u32);
+        assert!(nh <= 1200, "{nh}");
+        // Gli inchiostri restano gli stessi (non girati): la media di ogni canale non si sposta.
+        let back = decode_cmyk_jpeg(&img.content, nw, nh).unwrap();
+        let orig = decode_cmyk_jpeg(&{
+            let mut j = Vec::new();
+            let mut e = jpeg_encoder::Encoder::new(&mut j, 95);
+            e.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_4_4);
+            e.encode(&px, w as u16, h as u16, jpeg_encoder::ColorType::Cmyk).unwrap();
+            j
+        }, w, h).unwrap();
+        for c in 0..4 {
+            let mean = |v: &[u8]| v.iter().skip(c).step_by(4).map(|&x| x as f64).sum::<f64>() / (v.len() / 4) as f64;
+            assert!((mean(&back) - mean(&orig)).abs() < 4.0, "canale {c}: {} contro {}", mean(&back), mean(&orig));
+        }
+    }
+
+    #[test]
+    fn indexed_images_are_compressed() {
+        let (w, h) = (2400u32, 3400u32);
+        let idx: Vec<u8> = noise(w, h, 1);
+        let lut: Vec<u8> = (0..=255u8).flat_map(|i| [i, 255 - i, i / 2]).collect();
+        let cs = vec![Object::Name(b"Indexed".to_vec()), Object::Name(b"DeviceRGB".to_vec()), Object::Integer(255), Object::String(lut, StringFormat::Hexadecimal)];
+        let st = Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => w as i64, "Height" => h as i64, "ColorSpace" => cs, "BitsPerComponent" => 8, "Filter" => "FlateDecode" }, deflate(&idx));
+        let out = compress(image_pdf(st, 595, 842), &Squeeze { level: 1, strip_meta: true, bw_scans: true }).unwrap();
+        let img = only_image(&out);
+        // 256 colori: è una foto, diventa un JPEG RGB.
+        assert_eq!(img.dict.get(b"ColorSpace").unwrap().as_name().unwrap(), b"DeviceRGB");
+        assert!(int(&img, b"Height") <= 1760);
+        // 4 colori: è un disegno, resta a tavolozza e senza perdite, solo più piccolo.
+        let few: Vec<u8> = idx.iter().map(|v| v % 4).collect();
+        let cs = vec![Object::Name(b"Indexed".to_vec()), Object::Name(b"DeviceRGB".to_vec()), Object::Integer(3), Object::String(vec![0, 0, 0, 255, 0, 0, 0, 255, 0, 255, 255, 255], StringFormat::Literal)];
+        let st = Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => w as i64, "Height" => h as i64, "ColorSpace" => cs, "BitsPerComponent" => 8, "Filter" => "FlateDecode" }, deflate(&few));
+        let out = compress(image_pdf(st, 595, 842), &Squeeze { level: 1, strip_meta: true, bw_scans: true }).unwrap();
+        let img = only_image(&out);
+        assert_eq!(img.dict.get(b"ColorSpace").unwrap().as_array().unwrap().len(), 4, "tavolozza tenuta");
+        assert_eq!(img.dict.get(b"Filter").unwrap().as_name().unwrap(), b"FlateDecode");
+        let small = img.decompressed_content().unwrap();
+        assert!(small.iter().all(|&v| v < 4), "solo indici della tavolozza");
+        assert!(int(&img, b"Height") <= 1760);
+    }
+
+    #[test]
+    fn photos_on_huge_pages_are_reduced_too() {
+        // Una foto da telefono messa in PDF a 72 dpi: pagina di 3000 × 2000 punti, più di un metro.
+        let (w, h) = (3000u32, 2000u32);
+        let jpg = crate::imgfmt::jpeg(&noise(w, h, 3), w, h, false, 92, true).unwrap();
+        let st = Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => w as i64, "Height" => h as i64, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8, "Filter" => "DCTDecode" }, jpg);
+        let before = st.content.len();
+        let out = compress(image_pdf(st, w as i64, h as i64), &Squeeze { level: 2, strip_meta: true, bw_scans: true }).unwrap();
+        assert!(out.len() < before / 2, "{} non è sotto la metà di {before}", out.len());
+        // Conta come un A3: 100 dpi sul lato lungo di 1191 punti, circa 1650 pixel.
+        assert!(int(&only_image(&out), b"Width") <= 1700);
     }
 
     #[test]
