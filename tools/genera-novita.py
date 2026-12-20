@@ -73,6 +73,8 @@ def markdown(md):
 
 
 NOTE_EN = {
+    "v0.73.3": """- **Compress PDF now really shrinks files.** Half of real-world PDFs came out identical at every level because Cedro skipped images it could not read. It now shrinks PNG images inside PDFs (img2pdf, scanner apps, Acrobat), CMYK JPEGs from Photoshop and InDesign (inks stay the same), palette images and the JPEG 2000 images from photocopiers. On test PDFs with "Balanced": img2pdf PNG −90%, CMYK −71%, 256-colour palette −73%, JPEG 2000 −77%.
+- **72 dpi photos on huge pages.** Pages larger than A3 count as A3 for resolution, so photos placed in a PDF at 72 dpi shrink too (−64% with "Strong").""",
     "v0.73.2": """- **Smoother Cedro 4 Labs.** Pages with the file in the middle (all except Home, reports and transcription) redraw about three times faster: at 1920×1080 a frame drops from about 55 to 16 milliseconds. The look is unchanged.
 - **Start-up and window resizing.** The first screen appears sooner (from about 270 to 80 milliseconds in Cedro, from 260 to 60 in Cedro 4 Labs) and dragging the window edge no longer stutters: each frame drops from over 200 to about 30 milliseconds.
 - **Less work while the window is idle.** With the cursor in a text field Cedro redraws only when the cursor blinks: 6 times in 3 seconds instead of 27. Laptops use less battery.
