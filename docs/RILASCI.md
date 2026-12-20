@@ -10,6 +10,7 @@ Ogni versione pubblicata finora, dalla più recente alla prima. Le note complete
 
 | Versione | Data | Cosa porta |
 | --- | --- | --- |
+| [0.73.3](https://github.com/realfulvio/cedro/releases/tag/v0.73.3) | 20/12 | **Comprimi PDF riduce davvero**: anche le immagini PNG dentro i PDF (img2pdf, scanner, Acrobat), i JPEG CMYK di Photoshop e InDesign, le immagini a tavolozza, i JPEG 2000 delle fotocopiatrici e le foto a 72 dpi su pagine enormi; prima metà dei PDF veri usciva identica |
 | [0.73.2](https://github.com/realfulvio/cedro/releases/tag/v0.73.2) | 17/12 | **Più veloce**: pagine di Cedro 4 Labs tre volte più rapide da disegnare, prima schermata più pronta e finestra che non scatta mentre la ridimensioni, molto meno lavoro a finestra ferma con il cursore in un campo; la coda di «Segnala un problema» non si blocca più su una segnalazione che il servizio non accetta |
 | [0.73.1](https://github.com/realfulvio/cedro/releases/tag/v0.73.1) | 13/12 | **Correzioni** sulle copie anonime SVS e sui pacchetti di consulto, sulla scala dei VSI Olympus, sui pacchetti dati BagIt, sul CSV da riga di comando e su un arresto di Linux alla fine dei comandi brevi |
 | [0.73.0](https://github.com/realfulvio/cedro/releases/tag/v0.73.0) | 13/12 | **Segnala un problema**: un pulsante e una finestrella dentro Cedro per mandare un problema o un'idea, con la foto della finestra e il registro se vuoi; senza rete la segnalazione resta in coda e parte da sola |

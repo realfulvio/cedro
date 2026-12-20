@@ -11,7 +11,5 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-- **Cedro 4 Labs più fluido.** Le pagine con il file al centro (tutte tranne Inizio, i referti e la trascrizione) si ridisegnano circa tre volte più in fretta: a 1920×1080 un fotogramma passa da circa 55 a 16 millisecondi. L'aspetto resta identico.
-- **Avvio e ridimensionamento della finestra.** La prima schermata compare prima (da circa 270 a 80 millisecondi in Cedro, da 260 a 60 in Cedro 4 Labs) e trascinare il bordo della finestra non scatta più: ogni fotogramma passa da oltre 200 a circa 30 millisecondi.
-- **Meno lavoro a finestra ferma.** Con il cursore in un campo di testo Cedro ridisegna la finestra solo quando il cursore lampeggia: 6 volte in 3 secondi invece di 27. Sui portatili consuma meno batteria.
-- **Segnala un problema.** Se il servizio non accetta una segnalazione rimasta in coda per un suo errore, le altre partono lo stesso. Una segnalazione che non riesce a partire per due settimane viene tolta dalla coda.
+- **Comprimi PDF riduce davvero.** Metà dei PDF veri uscivano identici a qualsiasi livello perché Cedro saltava le immagini che non sapeva leggere. Ora riduce anche le immagini PNG dentro il PDF (img2pdf, app di scansione, Acrobat), i JPEG CMYK di Photoshop e InDesign (gli inchiostri restano gli stessi), le immagini a tavolozza e i JPEG 2000 delle fotocopiatrici. Esempi su PDF di prova con «Equilibrata»: PNG da img2pdf −90%, CMYK −71%, tavolozza a 256 colori −73%, JPEG 2000 −77%.
+- **Foto a 72 dpi su pagine enormi.** Le pagine più grandi di un A3 contano come un A3 per la risoluzione, così anche le foto messe in PDF a 72 dpi si riducono (con «Forte» −64%).
