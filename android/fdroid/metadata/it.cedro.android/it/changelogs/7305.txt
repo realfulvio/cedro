@@ -1,0 +1,2 @@
+- Comprimi PDF riduce davvero anche le scansioni PNG, le immagini CMYK, a 256 colori e in JPEG 2000.
+- Le foto su pagine enormi (72 dpi) si riducono anche loro.
