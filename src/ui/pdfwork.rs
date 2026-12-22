@@ -51,48 +51,62 @@ impl Worker {
     pub fn new(tx: Sender<Event>, wake: Arc<dyn Fn() + Send + Sync>) -> Worker {
         let queue = Arc::new((Mutex::new(Queue { jobs: VecDeque::new(), closed: false }), Condvar::new()));
         let q = queue.clone();
-        std::thread::spawn(move || loop {
-            let job = {
-                let (lock, cv) = &*q;
-                let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
-                while g.jobs.is_empty() && !g.closed {
-                    g = cv.wait(g).unwrap_or_else(|e| e.into_inner());
-                }
-                if g.closed {
+        std::thread::spawn(move || {
+            // Le stime si fanno mentre si guarda la finestra: metà dei processori, gli altri restano liberi.
+            let meta = std::thread::available_parallelism().map(|n| n.get() / 2).unwrap_or(1).max(1);
+            let mani = std::cell::LazyCell::new(|| rayon::ThreadPoolBuilder::new().num_threads(meta).build().ok());
+            loop {
+                let job = {
+                    let (lock, cv) = &*q;
+                    let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    while g.jobs.is_empty() && !g.closed {
+                        g = cv.wait(g).unwrap_or_else(|e| e.into_inner());
+                    }
+                    if g.closed {
+                        break;
+                    }
+                    g.jobs.pop_front()
+                };
+                let sent = match job {
+                    Some(Job::Estimate { path, squeeze, password, key }) => {
+                        let stima = || crate::engine::squeeze_pdf(&path, &squeeze, password.as_deref()).map(|(out, before)| (before, out.len() as u64));
+                        let result = super::model::guarded(|| match mani.as_ref() {
+                            Some(m) => m.install(stima),
+                            None => stima(),
+                        });
+                        tx.send(Event::Estimate(path, key, result))
+                    }
+                    Some(Job::Stamp { path, pages, stamp, page, password, key }) => {
+                        let img = std::panic::catch_unwind(|| stamped_page(&path, &pages, &stamp, page, password.as_deref(), STAMP_SIDE).ok()).unwrap_or_else(|p| {
+                            super::model::panic_text(&*p);
+                            None
+                        });
+                        tx.send(Event::StampPreview(key, img))
+                    }
+                    None => Ok(()),
+                };
+                if sent.is_err() {
                     break;
                 }
-                g.jobs.pop_front()
-            };
-            let sent = match job {
-                Some(Job::Estimate { path, squeeze, password, key }) => {
-                    let result = std::panic::catch_unwind(|| crate::engine::squeeze_pdf(&path, &squeeze, password.as_deref()).map(|(out, before)| (before, out.len() as u64)))
-                        .unwrap_or_else(|p| Err(super::model::panic_text(&*p)));
-                    tx.send(Event::Estimate(path, key, result))
-                }
-                Some(Job::Stamp { path, pages, stamp, page, password, key }) => {
-                    let img = std::panic::catch_unwind(|| stamped_page(&path, &pages, &stamp, page, password.as_deref(), STAMP_SIDE).ok()).unwrap_or_else(|p| {
-                        super::model::panic_text(&*p);
-                        None
-                    });
-                    tx.send(Event::StampPreview(key, img))
-                }
-                None => Ok(()),
-            };
-            if sent.is_err() {
-                break;
+                wake();
             }
-            wake();
         });
         Worker { queue }
     }
 
-    /// Una stima in coda; quelle ancora da fare con un'altra chiave (un altro livello) si tolgono.
-    pub fn estimate(&self, path: &Path, squeeze: Squeeze, password: Option<String>, key: &str) {
+    /// Le stime di questi file in coda; quelle ancora da fare con un'altra chiave (un altro livello) si tolgono.
+    pub fn estimate(&self, paths: Vec<PathBuf>, squeeze: Squeeze, password: Option<String>, key: &str) {
         let (lock, cv) = &*self.queue;
         let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
         g.jobs.retain(|j| !matches!(j, Job::Estimate { key: k, .. } if k != key));
-        g.jobs.push_back(Job::Estimate { path: path.to_path_buf(), squeeze, password, key: key.to_string() });
+        g.jobs.extend(paths.into_iter().map(|path| Job::Estimate { path, squeeze, password: password.clone(), key: key.to_string() }));
         cv.notify_one();
+    }
+
+    /// Lascia cadere le stime ancora da fare (quella in corso finisce).
+    pub fn ferma_stime(&self) {
+        let (lock, _) = &*self.queue;
+        lock.lock().unwrap_or_else(|e| e.into_inner()).jobs.retain(|j| !matches!(j, Job::Estimate { .. }));
     }
 
     /// L'anteprima con numeri e filigrana passa davanti alle stime e prende il posto di quella di prima.

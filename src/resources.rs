@@ -1,11 +1,13 @@
 //! One heavy job per process, shared by CLI, wheels and every panel.
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
 static BUSY: Mutex<bool> = Mutex::new(false);
 static READY: Condvar = Condvar::new();
+/// Quanti stanno aspettando il turno in questo momento.
+static ASPETTANO: AtomicUsize = AtomicUsize::new(0);
 thread_local! { static DEPTH: Cell<usize> = const { Cell::new(0) }; }
 
 // A guard must be released on the acquiring thread (recursive archive conversions).
@@ -40,6 +42,42 @@ pub fn restituisci_memoria() {
     }
 }
 
+/// Da chiamare per prima cosa all'avvio. glibc alza da sola la soglia oltre cui restituisce la memoria (fino a 64 MB
+/// per ogni gruppo di thread): dopo una cartella di foto Cedro ne teneva centinaia di MB senza usarli. Con le soglie
+/// ferme i blocchi grandi restano veloci da riusare, e di avanzo ne resta poco.
+pub fn prepara_memoria() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: mallopt cambia solo i parametri dell'allocatore; all'avvio c'è un thread solo.
+    unsafe {
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 32 << 20);
+        libc::mallopt(libc::M_TRIM_THRESHOLD, 16 << 20);
+    }
+}
+
+/// Un altro lavoro aspetta che chi ha il turno finisca: chi ne fa tanti in fila (`lotto`) gli può cedere il posto.
+pub(crate) fn qualcuno_aspetta() -> bool {
+    ASPETTANO.load(Ordering::Relaxed) > 0
+}
+
+/// Il turno è già di questo thread.
+pub(crate) fn nel_turno() -> bool {
+    DEPTH.with(|d| d.get() > 0)
+}
+
+/// Esegue `f` come se questo thread avesse il turno: lo usano i thread che lavorano per chi il turno lo tiene
+/// davvero, e che li aspetta prima di lasciarlo.
+pub(crate) fn dentro_il_turno<T>(f: impl FnOnce() -> T) -> T {
+    struct Fuori;
+    impl Drop for Fuori {
+        fn drop(&mut self) {
+            DEPTH.with(|d| d.set(d.get() - 1));
+        }
+    }
+    DEPTH.with(|d| d.set(d.get() + 1));
+    let _fuori = Fuori;
+    f()
+}
+
 /// Un altro lavoro pesante tiene il turno (non questo thread): chi arriva dovrà aspettare.
 pub fn busy_elsewhere() -> bool {
     DEPTH.with(|d| d.get() == 0) && *BUSY.lock().unwrap_or_else(|e| e.into_inner())
@@ -50,6 +88,13 @@ pub fn acquire(cancel: Option<&AtomicBool>) -> Option<JobGuard> {
         DEPTH.with(|d| d.set(d.get() + 1));
         return Some(JobGuard(std::marker::PhantomData));
     }
+    struct Attesa;
+    impl Drop for Attesa {
+        fn drop(&mut self) {
+            ASPETTANO.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+    let mut attesa = None;
     let mut busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
     loop {
         if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
@@ -58,6 +103,10 @@ pub fn acquire(cancel: Option<&AtomicBool>) -> Option<JobGuard> {
         if !*busy {
             break;
         }
+        attesa.get_or_insert_with(|| {
+            ASPETTANO.fetch_add(1, Ordering::Relaxed);
+            Attesa
+        });
         busy = READY
             .wait_timeout(busy, Duration::from_millis(100))
             .unwrap_or_else(|e| e.into_inner())

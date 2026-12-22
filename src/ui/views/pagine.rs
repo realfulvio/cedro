@@ -408,7 +408,10 @@ pub fn panel_extras(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, st: OptSty
                 if let Some(dy) = drag_offset(f, i) {
                     lifted = Some((n, i, dy));
                 }
-                row(f, n, i, cy, false);
+                // Con centinaia di PDF si disegnano solo le righe che si vedono.
+                if f.p.shows_y(cy, rh) {
+                    row(f, n, i, cy, false);
+                }
                 cy += rh;
             }
             if let Some((n, i, dy)) = lifted {
@@ -445,6 +448,10 @@ pub fn panel_extras(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, st: OptSty
             let targets = app.targets();
             let mut cy = y;
             for i in app.visible() {
+                if !f.p.shows_y(cy, 54.0) {
+                    cy += 54.0;
+                    continue;
+                }
                 let on = targets.contains(&i);
                 f.text(&app.files[i].name(), x, cy, w - 110.0, 24.0, st.note + 1.0, SEMI, if on { pal.text } else { pal.muted });
                 saving_pill(f, app, i, x + w, cy + 12.0, st.note);
@@ -852,8 +859,8 @@ pub fn squeeze_numbers(app: &App, i: usize) -> Option<(u64, u64, bool, bool)> {
             if *out == file.path {
                 return Some((b, b, true, true));
             }
-            if let Ok(m) = std::fs::metadata(out) {
-                return Some((b, m.len(), true, false));
+            if let Some(peso) = file.peso_fatto {
+                return Some((b, peso, true, false));
             }
         }
     }
@@ -871,6 +878,8 @@ pub fn squeeze_sub(app: &App, i: usize) -> String {
     }
     let pages = app.page_count(i).map(|n| if n == 1 { "1 pagina".to_string() } else { format!("{n} pagine") }).unwrap_or_default();
     let what = match app.estimate(i) {
+        // Mentre si comprime le stime aspettano: il peso vero arriva a file finito.
+        None if app.busy() => return file.message.clone(),
         None => "si calcola la stima…".to_string(),
         Some(Err(e)) => e.clone(),
         Some(Ok((b, a))) if a >= b => "già leggero, resta com'è".into(),

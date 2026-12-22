@@ -321,6 +321,38 @@ struct Naming {
     claimed: Vec<PathBuf>,
     /// Con «sostituisci»: (file temporaneo, file da sostituire).
     pending: Vec<(PathBuf, PathBuf)>,
+    /// Gli stessi file, finché il lavoro non è finito: se Cedro esce prima si tolgono (`butta_a_meta`).
+    a_meta: AMeta,
+}
+
+/// I file creati dai lavori ancora in corso, su tutti i thread.
+static A_META: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// I file a metà di un lavoro: escono dall'elenco quando il lavoro finisce, bene o male.
+#[derive(Default)]
+struct AMeta(Vec<PathBuf>);
+
+impl AMeta {
+    fn segna(&mut self, p: &Path) {
+        A_META.lock().unwrap_or_else(|e| e.into_inner()).push(p.to_path_buf());
+        self.0.push(p.to_path_buf());
+    }
+}
+
+impl Drop for AMeta {
+    fn drop(&mut self) {
+        if !self.0.is_empty() {
+            A_META.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| !self.0.contains(p));
+        }
+    }
+}
+
+/// Cedro sta uscendo con un lavoro in corso (Esci dalla tray, aggiornamento): via i file vuoti o scritti a metà,
+/// che col loro nome definitivo sembrerebbero buoni. Da chiamare per ultima cosa prima di uscire.
+pub fn butta_a_meta() {
+    for p in A_META.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
+        let _ = fs::remove_file(p);
+    }
 }
 
 thread_local! {
@@ -345,7 +377,11 @@ fn claim(p: &Path) -> bool {
     }
     match fs::OpenOptions::new().write(true).create_new(true).open(p) {
         Ok(_) => {
-            NAMING.with(|n| n.borrow_mut().claimed.push(p.to_path_buf()));
+            NAMING.with(|n| {
+                let mut n = n.borrow_mut();
+                n.claimed.push(p.to_path_buf());
+                n.a_meta.segna(p);
+            });
             true
         }
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
@@ -421,7 +457,11 @@ fn replacement_for(dir: &Path, file_stem: &str, ext: &str, target: PathBuf) -> P
         let tmp_stem = format!(".{file_stem}.cedro-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let tmp = dir.join(file_name(&tmp_stem, ext));
         if fs::OpenOptions::new().write(true).create_new(true).open(&tmp).is_ok() {
-            NAMING.with(|n| n.borrow_mut().pending.push((tmp.clone(), target)));
+            NAMING.with(|n| {
+                let mut n = n.borrow_mut();
+                n.a_meta.segna(&tmp);
+                n.pending.push((tmp.clone(), target));
+            });
             return tmp;
         }
     }
@@ -2718,6 +2758,7 @@ pub fn private_temp_dir(prefix: &str) -> Result<PathBuf, String> {
 }
 
 pub fn append_log(line: &str) {
+    let line = crate::i18n::senza_segni(line);
     let dir = config_dir();
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("log.txt");
@@ -3258,6 +3299,31 @@ BT /F2 16 Tf 50 750 Td (Spese correnti) Tj ET BT /F1 10 Tf 50 630 Td (Contributi
         })
         .join();
         assert!(caught.is_err() && !half.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn uscire_a_meta_lavoro_non_lascia_file_vuoti() {
+        let dir = scratch();
+        let mia = dir.join("foto.jpg");
+        fs::write(&mia, b"dell'utente").unwrap();
+        let before = NAMING.with(|n| n.replace(Naming { guarded: true, ..Default::default() }));
+        // Un lavoro in corso ha prenotato il nome; uno finito ha già scritto il suo.
+        let vuoto = unique_output(&dir, "foto", "jpg");
+        assert!(vuoto.exists() && vuoto != mia);
+        let segnati = || A_META.lock().unwrap().iter().filter(|p| p.starts_with(&dir)).cloned().collect::<Vec<_>>();
+        assert_eq!(segnati(), [vuoto.clone()]);
+        let mut finito = AMeta::default();
+        finito.segna(&mia);
+        drop(finito);
+        assert_eq!(segnati(), [vuoto.clone()], "un lavoro finito esce dall'elenco");
+        // Come `butta_a_meta`, ma solo su questa cartella: le altre prove girano insieme.
+        for p in segnati() {
+            fs::remove_file(p).unwrap();
+        }
+        assert!(!vuoto.exists() && mia.exists());
+        drop(NAMING.with(|n| n.replace(before)));
+        assert!(segnati().is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 

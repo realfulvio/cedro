@@ -34,6 +34,7 @@ mod linux_ui;
 mod linux_ui2;
 
 fn main() {
+    cedro::resources::prepara_memoria();
     // `args_os`: un nome di file non UTF-8 (Linux) con `args` farebbe chiudere Cedro prima di aprire la finestra.
     let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
     // La lingua si sceglie subito: anche le finestre che partono da sole (guida, vista) la usano.
@@ -42,6 +43,14 @@ fn main() {
     cedro::segnala::installa();
     #[cfg(windows)]
     {
+        /// All'uscita, comunque si esca da qui: i file dei lavori rimasti a metà.
+        struct Uscita;
+        impl Drop for Uscita {
+            fn drop(&mut self) {
+                cedro::butta_a_meta();
+            }
+        }
+        let _uscita = Uscita;
         if args.first().is_some_and(|a| a == "conversioni") {
             ui_win::run_standalone();
             return;

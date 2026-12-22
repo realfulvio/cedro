@@ -204,7 +204,8 @@ unsafe fn paint(hwnd: HWND, f: &Frame) {
         CreateFontW(-px(12), 0, 0, 0, 600, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, 0, crate::winfont::face()).0 as isize
     }) as *mut _);
     let old_font = SelectObject(hdc, font.into());
-    let mut text: Vec<u16> = f.label.encode_utf16().collect();
+    // `tr` traduce e toglie i segni attorno ai nomi dei file, che altrimenti si vedono come quadratini.
+    let mut text: Vec<u16> = cedro::i18n::tr(&f.label).encode_utf16().collect();
     let mut size = SIZE::default();
     let _ = GetTextExtentPoint32W(hdc, &text, &mut size);
     let label_w = (size.cx + px(16)).min(rc.right);

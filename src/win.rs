@@ -1,5 +1,5 @@
 use cedro::{
-    append_log, kind_of, mode_from_vk, perform_into, read_quality, read_settings, same_kind_paths, update, Kind, Mode,
+    append_log, kind_of, mode_from_vk, read_quality, read_settings, same_kind_paths, update, Kind, Mode,
     Settings,
     Slice,
 };
@@ -744,7 +744,57 @@ fn on_rclick() {
         g.rmoved = false;
         g.mode = mode;
     });
-    open_wheel(x, y, mode, vec![path], true);
+    open_wheel(x, y, mode, with_selection(x, y, path), true);
+}
+
+/// Il file cliccato e gli altri selezionati con lui: come il clic destro di Esplora file, la ruota vale per tutta
+/// la selezione se il file ne fa parte, altrimenti per quel file solo. Quello cliccato resta il primo.
+fn with_selection(x: i32, y: i32, path: PathBuf) -> Vec<PathBuf> {
+    let same = |p: &PathBuf| p.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
+    let mut selected = shell_selection(x, y).unwrap_or_default();
+    if !selected.iter().any(same) {
+        return vec![path];
+    }
+    selected.retain(|p| !same(p) && p.is_file());
+    selected.insert(0, path);
+    selected
+}
+
+/// I file selezionati nella cartella sotto il cursore: la scheda in vista di una finestra di Esplora file, o il desktop.
+fn shell_selection(x: i32, y: i32) -> Option<Vec<PathBuf>> {
+    unsafe {
+        let hwnd = WindowFromPoint(POINT { x, y });
+        let root = GetAncestor(hwnd, GA_ROOT);
+        let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_ALL).ok()?;
+        if on_desktop(x, y) {
+            let mut found = 0;
+            let desktop = windows.FindWindowSW(&VARIANT::from(0i32), &VARIANT::default(), SWC_DESKTOP, &mut found, SWFO_NEEDDISPATCH).ok()?;
+            return selection_of(&shell_browser(&desktop)?);
+        }
+        for i in 0..windows.Count().unwrap_or(0) {
+            let Ok(item) = windows.Item(&VARIANT::from(i)) else { continue };
+            let Ok(browser) = item.cast::<IWebBrowser2>() else { continue };
+            if browser.HWND().map(|h| h.0 as isize).unwrap_or(0) != root.0 as isize {
+                continue;
+            }
+            // Le schede di Windows 11 hanno tutte la stessa finestra: vale solo quella che contiene il punto cliccato.
+            let Some(tab) = shell_browser(&item) else { continue };
+            let Ok(pane) = tab.GetWindow() else { continue };
+            if pane == hwnd || IsChild(pane, hwnd).as_bool() {
+                return selection_of(&tab);
+            }
+        }
+    }
+    None
+}
+
+unsafe fn shell_browser(item: &IDispatch) -> Option<IShellBrowser> {
+    item.cast::<IServiceProvider>().ok()?.QueryService(&SID_STopLevelBrowser).ok()
+}
+
+unsafe fn selection_of(browser: &IShellBrowser) -> Option<Vec<PathBuf>> {
+    let data: IDataObject = browser.QueryActiveShellView().ok()?.GetItemObject(SVGIO_SELECTION).ok()?;
+    paths_from(&data).ok()
 }
 
 fn file_surface(x: i32, y: i32) -> bool {
@@ -1297,12 +1347,9 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
             }
         }
     } else {
-        for (i, path) in paths.iter().enumerate() {
-            crate::progress_win::step(i, &progress_label(i, path));
-            // «Salva accanto all'originale» spuntato nella ruota vale per questo lavoro e basta.
-            let out_dir = if beside { path.parent() } else { None };
-            // Un panic su un file diventa un errore: la linea di avanzamento non resta accesa per sempre.
-            match cedro::ui::model::guarded(|| perform_into(path, slice.id, quality, out_dir).map_err(|e| e.0)) {
+        // Le foto vanno su più processori insieme: la linea conta quelle finite.
+        for esito in cedro::lotto::converti(&paths, slice.id, quality, beside, &|i, fatti| crate::progress_win::step(fatti, &progress_label(fatti.min(paths.len() - 1), &paths[i]))) {
+            match esito {
                 Ok(out) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));
                     crate::progress_win::produced(&out.path);
@@ -1320,13 +1367,16 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
         None if paths.len() == 1 => crate::progress_win::finish(true, &format!("✓ Fatto · {}", last_out.as_deref().map(name).unwrap_or_default())),
         None => crate::progress_win::finish(true, &format!("✓ Fatto · {} file in {}", paths.len(), slice.label)),
     }
-    if skipped > 0 {
-        notes.push(format!("{skipped} file di altro tipo lasciati stare"));
-    }
+    // Prima dell'elenco: il fumetto è corto e in fondo l'avviso non si vedrebbe.
+    let avviso = match skipped {
+        0 => String::new(),
+        1 => "\n1 file di altro tipo lasciato stare".to_string(),
+        n => format!("\n{n} file di altro tipo lasciati stare"),
+    };
     let summary = if notes.len() == 1 {
-        notes.remove(0)
+        format!("{}{avviso}", notes.remove(0))
     } else {
-        format!("{} file\n{}", notes.len(), notes.join("\n"))
+        format!("{} file{avviso}\n{}", notes.len(), notes.join("\n"))
     };
     append_log(&summary);
     let settings = read_settings();
@@ -1573,7 +1623,7 @@ fn balloon(text: &str) {
         nid.uFlags = NIF_INFO;
         nid.dwInfoFlags = NIIF_INFO;
         copy_wide(&mut nid.szInfoTitle, "Cedro");
-        copy_wide(&mut nid.szInfo, &cedro::i18n::tr(text).chars().take(180).collect::<String>());
+        copy_wide(&mut nid.szInfo, &cedro::i18n::tr_righe(text).chars().take(180).collect::<String>());
         let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
 }

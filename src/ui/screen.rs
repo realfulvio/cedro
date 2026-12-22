@@ -245,10 +245,12 @@ impl Screen {
         };
         // «Detta dal vivo»: l'orologio, il volume e l'onda si muovono mentre si registra.
         let dettando = self.app.dett_tick();
+        let quadro = self.app.quadro_fermo();
         views::draw(&mut f, &self.app, self.surface);
         // «Segnala un problema» appena aperta: la foto è questo fotogramma, prima della finestrella.
         let foto = self.app.segnala.as_ref().is_some_and(|s| s.fase == super::segnala::Fase::Foto).then(|| super::segnala::foto_da(&f.p.pixmap));
         views::overlays(&mut f, &self.app);
+        drop(quadro);
         // L'editor dei PDF chiede al suo thread le pagine, le miniature e il testo che ha visto servire.
         self.app.ed_flush();
         // Il menu a comparsa appare in dissolvenza: si tiene il fotogramma senza menu e lo si
@@ -3698,7 +3700,7 @@ mod tests {
     fn durante_un_lavoro_i_fotogrammi_vanno_al_passo_lento() {
         use super::super::model::{Job, JobKind};
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
-        s.app.job = Some(Job { kind: JobKind::Convert, total: 1, done: 0, failed: 0, cancel: Arc::new(std::sync::atomic::AtomicBool::new(false)), key: String::new(), targets: vec![], part: 0.3, file_started: None });
+        s.app.job = Some(Job { kind: JobKind::Convert, total: 1, done: 0, failed: 0, cancel: Arc::new(std::sync::atomic::AtomicBool::new(false)), key: Arc::from(""), targets: vec![], part: 0.3, in_corso: Vec::new() });
         let _ = s.render(900, 600, 1.0);
         assert!(s.animating());
         // Appena disegnato: il prossimo aspetta il passo lento, non il timer da 33 ms.

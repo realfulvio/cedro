@@ -21,6 +21,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   BIOFORMATS: "8.5.0"
+  BIOFORMATS_RISERVA: "8.0.0"
+  BIOFORMATS_RISERVA_SHA256: a774743df5b3127c482b446d388a1ad689d5318d9df11c1fd177e1144067e2ca
+  # Niente «c'è una versione nuova?» a ogni comando: è un altro sito che può non rispondere.
+  BF_FLAGS: -Dbioformats_can_do_upgrade_check=false
   # I file d'esempio pubblici, fermi a un commit preciso.
   FCSPARSER_COMMIT: da70aaa7ec92ff3bd9ce00aec4eea7c77ee8c096
   BIOPYTHON_COMMIT: 013379bd48beeb722421998c2dc92ce4e4e92d1c
@@ -44,9 +48,19 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Bio-Formats ${{ env.BIOFORMATS }}
+        # Il sito di Bio-Formats ogni tanto non risponde (2026-12-22): allora si prende la 8.0.0 impacchettata
+        # da Bioconda, con l'impronta controllata. Bio-Formats rilegge comunque: se mancano tutti e due, rosso.
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/bftools.zip" "https://downloads.openmicroscopy.org/bio-formats/$BIOFORMATS/artifacts/bftools.zip"
-          unzip -q "$RUNNER_TEMP/bftools.zip" -d "$RUNNER_TEMP"
+          if curl -fsSL --connect-timeout 20 --max-time 600 --retry 2 --retry-all-errors -o "$RUNNER_TEMP/bftools.zip" "https://downloads.openmicroscopy.org/bio-formats/$BIOFORMATS/artifacts/bftools.zip"; then
+            unzip -q "$RUNNER_TEMP/bftools.zip" -d "$RUNNER_TEMP"
+          else
+            echo "::warning::Il sito di Bio-Formats non risponde: uso la $BIOFORMATS_RISERVA di Bioconda"
+            curl -fsSL --connect-timeout 20 --retry 5 --retry-all-errors -o "$RUNNER_TEMP/bftools.tar.bz2" "https://conda.anaconda.org/bioconda/noarch/bftools-$BIOFORMATS_RISERVA-hdfd78af_0.tar.bz2"
+            echo "$BIOFORMATS_RISERVA_SHA256  $RUNNER_TEMP/bftools.tar.bz2" | sha256sum -c
+            mkdir -p "$RUNNER_TEMP/bftools"
+            tar xjf "$RUNNER_TEMP/bftools.tar.bz2" -C "$RUNNER_TEMP/bftools" --strip-components=1 bin
+          fi
+          "$RUNNER_TEMP/bftools/showinf" -version
 
       - uses: Swatinem/rust-cache@v2
         with:

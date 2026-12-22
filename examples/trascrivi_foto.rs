@@ -92,10 +92,10 @@ fn main() {
                         done: 0,
                         failed: 0,
                         cancel: Arc::new(AtomicBool::new(false)),
-                        key: String::new(),
+                        key: "".into(),
                         targets: (0..n).collect(),
                         part: percent as f32 / 100.0,
-                        file_started: None,
+                        in_corso: Vec::new(),
                     });
                     s.app.transcribe.percent = percent;
                     s.app.transcribe.since =

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cedro::ui::wheel::{Effect, WheelUi};
-use cedro::{append_log, kind_of, perform_into, read_quality, read_settings, same_kind_paths, update, Mode, Settings};
+use cedro::{append_log, kind_of, read_quality, read_settings, same_kind_paths, update, Mode, Settings};
 use gtk4::cairo::{FontSlant, FontWeight};
 use crate::linux_settings;
 use gtk4::gdk::Key;
@@ -227,7 +227,9 @@ pub fn start() -> i32 {
             glib::ControlFlow::Continue
         });
     });
-    app.run_with_args(&["cedro"]).get() as i32
+    let esito = app.run_with_args(&["cedro"]).get() as i32;
+    cedro::butta_a_meta();
+    esito
 }
 
 /// Il pannello delle conversioni.
@@ -705,12 +707,9 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
             }
         }
     } else {
-        for (i, path) in paths.iter().enumerate() {
-            crate::linux_progress::step(i, &step_label(i, path));
-            // «Salva accanto all'originale» spuntato nella ruota vale per questo lavoro e basta.
-            let out_dir = if beside { path.parent() } else { None };
-            // Un panic su un file diventa un errore: senza, la ruota resterebbe «occupata» e il processo non finirebbe più.
-            match cedro::ui::model::guarded(|| perform_into(path, id, quality, out_dir).map_err(|e| e.0)) {
+        // Le foto vanno su più processori insieme: la barra conta quelle finite.
+        for esito in cedro::lotto::converti(&paths, id, quality, beside, &|i, fatti| crate::linux_progress::step(fatti, &step_label(fatti.min(paths.len() - 1), &paths[i]))) {
+            match esito {
                 Ok(out) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));
                     last_out = Some(out.path);
@@ -726,15 +725,18 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
         Some(e) => crate::linux_progress::finish(false, &format!("Errore · {e}")),
         None => crate::linux_progress::finish(true, &format!("Fatto · {} file in {label}", paths.len())),
     }
-    if skipped > 0 {
-        notes.push(format!("{skipped} file di altro tipo lasciati stare"));
-    }
+    // Prima dell'elenco: il fumetto è corto e in fondo l'avviso non si vedrebbe.
+    let avviso = match skipped {
+        0 => String::new(),
+        1 => "\n1 file di altro tipo lasciato stare".to_string(),
+        n => format!("\n{n} file di altro tipo lasciati stare"),
+    };
     let summary = if notes.is_empty() {
         label.to_string()
     } else if notes.len() == 1 {
-        notes.remove(0)
+        format!("{}{avviso}", notes.remove(0))
     } else {
-        format!("{} file\n{}", notes.len(), notes.join("\n"))
+        format!("{} file{avviso}\n{}", notes.len(), notes.join("\n"))
     };
     append_log(&summary);
     if let (true, Some(out)) = (read_settings().reveal, last_out) {
@@ -959,7 +961,7 @@ fn clip_name(name: &str) -> String {
 
 fn notify(app: &Application, text: &str) {
     let note = gtk4::gio::Notification::new("Cedro");
-    note.set_body(Some(&cedro::i18n::tr(text)));
+    note.set_body(Some(&cedro::i18n::tr_righe(text)));
     app.send_notification(Some("cedro"), &note);
 }
 
@@ -1178,6 +1180,7 @@ fn on_update(app: &Application, news: UpdateNews) {
                     glib::timeout_add_local_once(std::time::Duration::from_millis(800), || {
                         // Un download in corso non resta orfano: yt-dlp e ffmpeg si fermano con Cedro.
                         cedro::youtube::kill_all();
+                        cedro::butta_a_meta();
                         std::process::exit(0)
                     });
                     glib::ControlFlow::Break

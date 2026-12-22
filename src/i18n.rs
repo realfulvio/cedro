@@ -431,6 +431,11 @@ pub fn lit(s: &str) -> String {
     format!("{LIT_OPEN}{s}{LIT_CLOSE}")
 }
 
+/// Il testo com'è, senza i segni di `lit`: per il registro, che non si traduce.
+pub fn senza_segni(s: &str) -> Cow<'_, str> {
+    if s.contains([LIT_OPEN, LIT_CLOSE]) { Cow::Owned(s.replace([LIT_OPEN, LIT_CLOSE], "")) } else { Cow::Borrowed(s) }
+}
+
 /// Il testo nella lingua scelta. In italiano è il testo stesso, senza costo.
 pub fn tr(s: &str) -> Cow<'_, str> {
     if !s.contains(LIT_OPEN) {
@@ -534,6 +539,11 @@ fn note_miss(s: &str, v: &str) {
     }
 }
 
+/// Un avviso di più righe (il fumetto della ruota): ogni riga si traduce per conto suo.
+pub fn tr_righe(s: &str) -> String {
+    s.split('\n').map(tr).collect::<Vec<_>>().join("\n")
+}
+
 /// Come `tr`, ma restituisce un `String`.
 pub fn tr_string(s: &str) -> String {
     tr(s).into_owned()
@@ -552,6 +562,15 @@ mod tests {
     fn user_text_stays_as_it_is() {
         let t = lit("Foto e altri ricordi.jpg");
         assert_eq!(tr(&t), "Foto e altri ricordi.jpg");
+        assert_eq!(senza_segni(&format!("3 di 8 · {t}")), "3 di 8 · Foto e altri ricordi.jpg");
+    }
+
+    #[test]
+    fn avviso_della_ruota_ha_le_sue_traduzioni() {
+        for riga in ["3 file", "1 file di altro tipo lasciato stare", "4 file di altro tipo lasciati stare"] {
+            assert_ne!(translate_with(table(), riga, 0), riga);
+        }
+        assert_eq!(tr_righe(&format!("3 file\n{} · 120 KB", lit("a.png"))).lines().count(), 2);
     }
 
     #[test]

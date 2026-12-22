@@ -451,6 +451,7 @@ Niente da fare su questo file	Nothing to do for this file
 Errore · {}	Error · {}
 ✓ Fatto · {#} file in {}	✓ Done · {} files in {}
 ✓ Fatto · {}	✓ Done · {}
+1 file di altro tipo lasciato stare	1 file of another type skipped
 {#} file di altro tipo lasciati stare	{} files of another type skipped
 {#} file\n{}	{} files\n{}
 Conversioni…	Conversions…

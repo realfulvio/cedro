@@ -12,7 +12,7 @@
 
 Le misure attese si calcolano qui (formula di Gauss), non si prendono da Cedro.
 """
-import argparse, csv, glob, json, os, re, subprocess, sys, tempfile
+import argparse, csv, glob, json, os, re, subprocess, sys, tempfile, zipfile
 import xml.etree.ElementTree as ET
 import numpy as np
 
@@ -211,8 +211,14 @@ def controlla_ome(p, rif_bf, E):
               f"OME-TIFF: punti della regione 0 {punti[:5]} invece di {att[:5]}")
     if rif_bf:
         with tempfile.TemporaryDirectory() as d:
-            x = os.path.join(d, "ome.xml")
-            open(x, "w", encoding="utf-8").write(xml)
+            # Lo schema ufficiale si prende dal jar di Bio-Formats: xmlvalid lo scaricherebbe da
+            # openmicroscopy.org, e il giorno che il sito non risponde (o gira su https) il banco è rosso.
+            x, xsd = os.path.join(d, "ome.xml"), os.path.join(d, "ome.xsd")
+            with zipfile.ZipFile(os.path.join(rif_bf, "bioformats_package.jar")) as j:
+                open(xsd, "wb").write(j.read("released-schema/2016-06/ome.xsd"))
+            dove = "http://www.openmicroscopy.org/Schemas/OME/2016-06/ome.xsd"
+            E(dove in xml, "OME-TIFF: l'OME-XML non dice qual è il suo schema")
+            open(x, "w", encoding="utf-8").write(xml.replace(dove, "file://" + xsd))
             r = subprocess.run([os.path.join(rif_bf, "xmlvalid"), x], capture_output=True, text=True, timeout=300)
             testo = (r.stdout + r.stderr)
             E(r.returncode == 0 and "No validation errors found" in testo,
