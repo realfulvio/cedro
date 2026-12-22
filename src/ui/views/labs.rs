@@ -2258,6 +2258,8 @@ pub(super) fn choice_row(f: &mut Frame, r: R, voce: &voci::Voce, label: &str, hi
 /// Il pulsante grande, del colore della pagina.
 pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
     let pal = f.pal;
+    let tutto = r;
+    let r = super::con_annulla(f, app, r, 17.0);
     let label = go_label_labs(app);
     let enabled = !app.busy() && !app.targets().is_empty();
     let act = Act::Start;
@@ -2289,6 +2291,7 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
     }
     if app.busy() {
         if let Some(p) = app.progress() {
+            let r = tutto;
             f.p.rrect(r.0, r.1 + r.3 + 8.0, r.2, 5.0, 2.5, Some(pal.border), None);
             f.p.rrect(r.0, r.1 + r.3 + 8.0, r.2 * p.clamp(0.0, 1.0), 5.0, 2.5, Some(deep), None);
         }

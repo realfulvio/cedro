@@ -189,10 +189,39 @@ fn esegui_con(paths: &[PathBuf], dest: Option<&Path>, cancel: &AtomicBool, uno: 
     resto
 }
 
+/// Il lavoro della ruota in corso, quando si può fermare: quanti file sono finiti e quanti sono.
+static RUOTA: Mutex<Option<(usize, usize)>> = Mutex::new(None);
+static FERMA_RUOTA: AtomicBool = AtomicBool::new(false);
+
+fn ruota() -> std::sync::MutexGuard<'static, Option<(usize, usize)>> {
+    RUOTA.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Quanti file finiti su quanti, se la ruota sta lavorando su più file e nessuno l'ha già fermata.
+pub fn ruota_in_corso() -> Option<(usize, usize)> {
+    ruota().filter(|_| !FERMA_RUOTA.load(Ordering::Relaxed))
+}
+
+/// «Annulla» dalla linea, dalla notifica o dal menu dell'icona: i file cominciati finiscono, gli altri restano come sono.
+/// Falso se non c'è niente da fermare.
+pub fn ferma_ruota() -> bool {
+    // Sotto lo stesso blocco di chi comincia e finisce: un clic in ritardo non ferma il lavoro dopo.
+    let g = ruota();
+    if g.is_some() {
+        FERMA_RUOTA.store(true, Ordering::Relaxed);
+    }
+    g.is_some()
+}
+
 /// La ruota: gli stessi file con le scelte delle impostazioni. `passo` dice quale file comincia o finisce e quanti
 /// sono già finiti: con più mani, contare solo gli inizi lascerebbe la barra ferma sui primi. I risultati tornano
-/// nell'ordine dei file.
-pub fn converti(paths: &[PathBuf], action: &str, quality: u8, accanto: bool, passo: &(dyn Fn(usize, usize) + Sync)) -> Vec<Result<crate::engine::Output, String>> {
+/// nell'ordine dei file; `None` è un file che «Annulla» ha lasciato com'era.
+pub fn converti(paths: &[PathBuf], action: &str, quality: u8, accanto: bool, passo: &(dyn Fn(usize, usize) + Sync)) -> Vec<Option<Result<crate::engine::Output, String>>> {
+    {
+        let mut g = ruota();
+        FERMA_RUOTA.store(false, Ordering::Relaxed);
+        *g = (paths.len() > 1).then_some((0, paths.len()));
+    }
     let fatti = std::sync::atomic::AtomicUsize::new(0);
     let esiti: Mutex<Vec<Option<Result<crate::engine::Output, String>>>> = Mutex::new(paths.iter().map(|_| None).collect());
     let uno = |i: usize| {
@@ -203,16 +232,21 @@ pub fn converti(paths: &[PathBuf], action: &str, quality: u8, accanto: bool, pas
         // Un panic su un file diventa un errore: gli altri vanno avanti e il lavoro finisce comunque.
         let esito = crate::ui::model::guarded(|| crate::engine::perform_into(path, action, quality, dir).map_err(|e| e.0));
         esiti.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(esito);
-        passo(i, fatti.fetch_add(1, Ordering::Relaxed) + 1);
+        let n = fatti.fetch_add(1, Ordering::Relaxed) + 1;
+        if let Some(g) = ruota().as_mut() {
+            g.0 = g.0.max(n);
+        }
+        passo(i, n);
     };
     let kind = paths.first().map(|p| crate::engine::kind_of(p)).unwrap_or(Kind::Other);
     if insieme(kind, action, paths.len(), &Options::default()) {
         // Dove si salva lo decidono le impostazioni: si raggruppa per il solo nome, che basta sempre.
-        esegui(paths, Some(Path::new("")), &AtomicBool::new(false), &uno);
+        esegui(paths, Some(Path::new("")), &FERMA_RUOTA, &uno);
     } else {
-        (0..paths.len()).for_each(uno);
+        (0..paths.len()).take_while(|_| !FERMA_RUOTA.load(Ordering::Relaxed)).for_each(uno);
     }
-    esiti.into_inner().unwrap_or_else(|e| e.into_inner()).into_iter().map(|e| e.unwrap_or_else(|| Err("Annullato".into()))).collect()
+    *ruota() = None;
+    esiti.into_inner().unwrap_or_else(|e| e.into_inner())
 }
 
 #[cfg(test)]
@@ -283,6 +317,28 @@ mod tests {
         assert!(!resto.is_empty() && resto.windows(2).all(|w| w[0] < w[1]));
         // Annullato prima di cominciare: tutti da fare.
         assert_eq!(esegui_con(&paths, None, &cancel, &|_| panic!("non doveva partire"), 3, 1 << 30).len(), 30);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn la_ruota_si_ferma_e_la_volta_dopo_riparte() {
+        let d = cartella("ruota");
+        let paths: Vec<PathBuf> = (0..40).map(|i| foto(&d, &format!("{i:02}.png"), 64, i)).collect();
+        assert!(!ferma_ruota(), "niente in corso, niente da fermare");
+        let _turno = resources::acquire(None).unwrap();
+        // «zip» va un file alla volta, «jpeg» su più processori: si fermano tutti e due.
+        for action in ["zip", "jpeg"] {
+            let esiti = converti(&paths, action, 85, true, &|_, fatti| {
+                if fatti == 3 {
+                    assert!(ferma_ruota());
+                }
+            });
+            let fatti = esiti.iter().flatten().count();
+            assert!(fatti >= 3 && fatti < 40, "{action}: {fatti}");
+            assert!(esiti.iter().flatten().all(|e| e.is_ok()));
+            assert!(ruota_in_corso().is_none());
+        }
+        assert!(converti(&paths[..2], "jpeg", 85, true, &|_, _| {}).iter().all(|e| matches!(e, Some(Ok(_)))));
         let _ = std::fs::remove_dir_all(&d);
     }
 

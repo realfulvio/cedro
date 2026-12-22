@@ -4835,3 +4835,9 @@ ZIP, 7z, estrai	ZIP, 7z, extrair
 · file senza codice	· arquivos sem código
 Cedro {} · valgono per tutte le attività	Cedro {} · valem para todas as atividades
 {#}% · circa {#} min alla fine	{}% · faltam cerca de {} min
+Mi fermo…	A parar…
+Non convertito	Não convertido
+Fermato: 1 file pronto, {#} da fare.	Parado: 1 ficheiro pronto, {} por fazer.
+Fermato: {#} file pronti, {#} da fare.	Parado: {} ficheiros prontos, {} por fazer.
+Fermato: {#} file pronti, {#} da fare, {#} non riusciti.	Parado: {} ficheiros prontos, {} por fazer, {} com erro.
+Ferma la conversione ({#} di {#})	Parar a conversão ({} de {})

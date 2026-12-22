@@ -15,12 +15,16 @@ const HOVER: COLORREF = COLORREF(0x00F7F5F3); // #F3F5F7
 const LINE: COLORREF = COLORREF(0x00E5E5E5); // #E5E5E5
 const TEXT: COLORREF = COLORREF(0x00191919);
 const MUTED: COLORREF = COLORREF(0x00645A45); // #455A64
+const STOP: COLORREF = COLORREF(0x001B2696); // #96261B
+const STOP_BACK: COLORREF = COLORREF(0x00E6E9FB); // #FBE9E6
 const PRIMARY: COLORREF = COLORREF(0x008E5E00); // #005E8E
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Header,
     Normal,
+    /// «Ferma la conversione»: in rosso, perché si trovi al volo.
+    Stop,
     Separator,
 }
 
@@ -83,6 +87,10 @@ impl Menu {
 
     pub fn item(&mut self, id: u32, text: &str, checked: bool) {
         self.push(id, text, checked, Kind::Normal);
+    }
+
+    pub fn stop(&mut self, id: u32, text: &str) {
+        self.push(id, text, false, Kind::Stop);
     }
 
     pub fn separator(&mut self) {
@@ -162,10 +170,11 @@ pub fn draw(lparam: LPARAM) -> bool {
                 let _ = DeleteObject(brush.into());
             }
             kind => {
-                let selected = kind == Kind::Normal && dis.itemState.0 & ODS_SELECTED.0 != 0;
-                if selected {
+                let selected = kind != Kind::Header && dis.itemState.0 & ODS_SELECTED.0 != 0;
+                if selected || kind == Kind::Stop {
+                    let fondo = if selected { HOVER } else { STOP_BACK };
                     let inner = RECT { left: r.left + px(4), top: r.top + px(1), right: r.right - px(4), bottom: r.bottom - px(1) };
-                    crate::wingfx::round_rect(hdc, &inner, px(4) as f32, Some(HOVER), None);
+                    crate::wingfx::round_rect(hdc, &inner, px(4) as f32, Some(fondo), None);
                 }
                 SetBkMode(hdc, TRANSPARENT);
                 if kind == Kind::Header && cedro::edizione::bondeno() {
@@ -174,7 +183,11 @@ pub fn draw(lparam: LPARAM) -> bool {
                 }
                 let f = font(400, if kind == Kind::Header { 13 } else { 15 });
                 let old = SelectObject(hdc, f.into());
-                SetTextColor(hdc, if kind == Kind::Header { MUTED } else { TEXT });
+                SetTextColor(hdc, match kind {
+                    Kind::Header => MUTED,
+                    Kind::Stop => STOP,
+                    _ => TEXT,
+                });
                 let mut text = entry.text.clone();
                 let mut area = RECT { left: r.left + px(30), ..r };
                 DrawTextW(hdc, &mut text, &mut area, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);

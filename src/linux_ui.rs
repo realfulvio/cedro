@@ -678,6 +678,8 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
     let mut notes = Vec::new();
     let mut failed = None;
     let mut last_out = None;
+    let mut resto = 0;
+    let mut falliti = 0;
     let name = |p: &std::path::Path| p.file_name().and_then(|s| s.to_str()).unwrap_or("file").to_string();
     let name = move |p: &std::path::Path| cedro::i18n::lit(&name(p));
     let step_label = |i: usize, p: &std::path::Path| {
@@ -710,20 +712,25 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
         // Le foto vanno su più processori insieme: la barra conta quelle finite.
         for esito in cedro::lotto::converti(&paths, id, quality, beside, &|i, fatti| crate::linux_progress::step(fatti, &step_label(fatti.min(paths.len() - 1), &paths[i]))) {
             match esito {
-                Ok(out) => {
+                Some(Ok(out)) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));
                     last_out = Some(out.path);
                 }
-                Err(err) => {
+                // «Annulla» premuto prima di arrivarci: il file resta com'è.
+                None => resto += 1,
+                Some(Err(err)) => {
+                    falliti += 1;
                     failed.get_or_insert_with(|| err.clone());
                     notes.push(err);
                 }
             }
         }
     }
-    match &failed {
-        Some(e) => crate::linux_progress::finish(false, &format!("Errore · {e}")),
-        None => crate::linux_progress::finish(true, &format!("Fatto · {} file in {label}", paths.len())),
+    let fermato = (resto > 0).then(|| cedro::ui::model::testo_fermato(paths.len() - resto - falliti, resto, falliti));
+    match (&failed, &fermato) {
+        (_, Some(f)) => crate::linux_progress::finish(true, Some(paths.len() - resto), f),
+        (Some(e), _) => crate::linux_progress::finish(false, None, &format!("Errore · {e}")),
+        _ => crate::linux_progress::finish(true, None, &format!("Fatto · {} file in {label}", paths.len())),
     }
     // Prima dell'elenco: il fumetto è corto e in fondo l'avviso non si vedrebbe.
     let avviso = match skipped {
@@ -731,7 +738,9 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
         1 => "\n1 file di altro tipo lasciato stare".to_string(),
         n => format!("\n{n} file di altro tipo lasciati stare"),
     };
-    let summary = if notes.is_empty() {
+    let summary = if let Some(f) = fermato {
+        format!("{f}{avviso}\n{}", notes.join("\n")).trim_end().to_string()
+    } else if notes.is_empty() {
         label.to_string()
     } else if notes.len() == 1 {
         format!("{}{avviso}", notes.remove(0))
@@ -979,6 +988,9 @@ fn ask(what: Asked) {
 
 fn spawn_tray(quit: Arc<AtomicBool>) {
     let service = ksni::TrayService::new(CedroTray { quit, pixmap: tray_pixels() });
+    let handle = service.handle();
+    // ksni rifà il menu solo quando glielo si dice: a ogni notizia della ruota.
+    crate::linux_ferma::ascolta(move || handle.update(|_| {}));
     service.spawn();
 }
 
@@ -1008,7 +1020,7 @@ impl ksni::Tray for CedroTray {
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::{CheckmarkItem, MenuItem, StandardItem};
         // Stesso ordine del menu di Windows; le icone sono del tema dell'utente (nomi freedesktop).
-        vec![
+        let mut voci: Vec<MenuItem<Self>> = vec![
             StandardItem {
                 // Con il tema Bondeno: «Cedro x.y.z · Comune di Bondeno» con lo stemma.
                 label: cedro::edizione::titolo(update::CURRENT),
@@ -1067,7 +1079,13 @@ impl ksni::Tray for CedroTray {
                 ..Default::default()
             }
             .into(),
-        ]
+        ];
+        // Subito sotto il titolo, solo mentre la ruota converte più file.
+        for (k, l) in crate::linux_ferma::lavori().into_iter().enumerate() {
+            let label = cedro::i18n::tr_string(&format!("Ferma la conversione ({} di {})", l.fatti, l.totale));
+            voci.insert(1 + k, StandardItem { label, icon_name: "process-stop".into(), activate: Box::new(move |_| crate::linux_ferma::ferma(&l.chi)), ..Default::default() }.into());
+        }
+        voci
     }
 }
 

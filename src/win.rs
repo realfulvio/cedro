@@ -399,6 +399,7 @@ unsafe extern "system" fn msg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 5 => crate::ui_win::open_settings(),
                 6 => crate::ui_win::open_guide(),
                 7 => crate::ui_win::open(),
+                8 => crate::progress_win::ferma(),
                 4 => {
                     let on = !autostart_enabled();
                     if let Err(e) = set_autostart(on) {
@@ -1313,6 +1314,8 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
     let mut notes = Vec::new();
     let mut last_out = None;
     let mut failed = None;
+    let mut resto = 0;
+    let mut falliti = 0;
     let name = |p: &std::path::Path| p.file_name().and_then(|s| s.to_str()).unwrap_or("file").to_string();
     let name = move |p: &std::path::Path| cedro::i18n::lit(&name(p));
     let progress_label = |i: usize, p: &std::path::Path| {
@@ -1350,19 +1353,24 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
         // Le foto vanno su più processori insieme: la linea conta quelle finite.
         for esito in cedro::lotto::converti(&paths, slice.id, quality, beside, &|i, fatti| crate::progress_win::step(fatti, &progress_label(fatti.min(paths.len() - 1), &paths[i]))) {
             match esito {
-                Ok(out) => {
+                Some(Ok(out)) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));
                     crate::progress_win::produced(&out.path);
                     last_out = Some(out.path);
                 }
-                Err(e) => {
+                // «Annulla» premuto prima di arrivarci: il file resta com'è.
+                None => resto += 1,
+                Some(Err(e)) => {
+                    falliti += 1;
                     failed.get_or_insert_with(|| e.clone());
                     notes.push(e);
                 }
             }
         }
     }
+    let fermato = (resto > 0).then(|| cedro::ui::model::testo_fermato(paths.len() - resto - falliti, resto, falliti));
     match &failed {
+        _ if fermato.is_some() => crate::progress_win::fermato(paths.len() - resto, fermato.as_deref().unwrap_or_default()),
         Some(e) => crate::progress_win::finish(false, &format!("Errore · {e}")),
         None if paths.len() == 1 => crate::progress_win::finish(true, &format!("✓ Fatto · {}", last_out.as_deref().map(name).unwrap_or_default())),
         None => crate::progress_win::finish(true, &format!("✓ Fatto · {} file in {}", paths.len(), slice.label)),
@@ -1373,7 +1381,9 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
         1 => "\n1 file di altro tipo lasciato stare".to_string(),
         n => format!("\n{n} file di altro tipo lasciati stare"),
     };
-    let summary = if notes.len() == 1 {
+    let summary = if let Some(f) = &fermato {
+        format!("{f}{avviso}\n{}", notes.join("\n")).trim_end().to_string()
+    } else if notes.len() == 1 {
         format!("{}{avviso}", notes.remove(0))
     } else {
         format!("{} file{avviso}\n{}", notes.len(), notes.join("\n"))
@@ -1382,8 +1392,8 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
     let settings = read_settings();
     if settings.notify {
         // Il fumetto sta nello stesso angolo della linea verde e la coprirebbe: prima la linea, poi il fumetto.
-        if settings.progress && failed.is_none() {
-            std::thread::sleep(std::time::Duration::from_millis(1500));
+        if settings.progress && (failed.is_none() || fermato.is_some()) {
+            std::thread::sleep(crate::progress_win::quanto_resta(fermato.is_some()) + std::time::Duration::from_millis(300));
         }
         balloon(&summary);
     }
@@ -1666,6 +1676,9 @@ fn show_menu(hwnd: HWND) {
     unsafe {
         let Some(mut menu) = crate::winmenu::Menu::new() else { return };
         menu.header(&format!("Cedro {}", update::CURRENT));
+        if let Some((fatti, totale)) = cedro::lotto::ruota_in_corso() {
+            menu.stop(8, &format!("Ferma la conversione ({fatti} di {totale})"));
+        }
         menu.separator();
         menu.item(7, "Conversioni…", false);
         menu.item(5, "Impostazioni…", false);
