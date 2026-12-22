@@ -4,6 +4,7 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -142,10 +143,15 @@ struct Queue {
 
 pub struct Loader {
     queue: Arc<(Mutex<Queue>, Condvar)>,
+    /// Quanta memoria tengono le miniature già consegnate (byte).
+    peso: Arc<AtomicUsize>,
 }
 
 /// Lato lungo delle miniature (in pixel): basta per la coda e per la scheda grande.
 const THUMB: u32 = 360;
+/// Oltre questo peso le miniature nuove si tengono strette (`Image::stretta`): una coda normale resta com'è, una
+/// cartella con migliaia di foto non riempie la memoria (prima 400 MB ogni mille foto).
+const MINIATURE_PRONTE: usize = 64 << 20;
 /// Lato lungo delle pagine dell'anteprima.
 const PAGE: f32 = 1400.0;
 /// Lato lungo delle miniature delle pagine (striscia di «Dividi», pagine del PDF unito).
@@ -197,7 +203,11 @@ pub fn image_thumb(path: &Path, side: u32) -> Option<(Image, (u32, u32))> {
     if micro || matches!(crate::imgfmt::sniff_file(path), Some("svg" | "avif" | "heic" | "jxl" | "dcm")) || matches!(engine::extension(path).as_str(), "svg" | "svgz" | "dcm" | "dicom") {
         let img = crate::imgfmt::open(path, false, Some(side)).ok()?;
         let size = (img.width(), img.height());
-        let small = crate::imgfmt::miniatura(&img, side, side).to_rgba8();
+        let small = in_piccolo(&img, side).to_rgba8();
+        return Some((Image::from_rgba(small.width(), small.height(), small.as_raw())?, size));
+    }
+    if let Some((img, size)) = jpeg_in_piccolo(path, side) {
+        let small = in_piccolo(&img, side).to_rgba8();
         return Some((Image::from_rgba(small.width(), small.height(), small.as_raw())?, size));
     }
     let mut decoder = crate::imgfmt::reader(path).ok()?.into_decoder().ok()?;
@@ -211,8 +221,52 @@ pub fn image_thumb(path: &Path, side: u32) -> Option<(Image, (u32, u32))> {
         img.apply_orientation(o);
     }
     let size = (img.width(), img.height());
-    let small = crate::imgfmt::miniatura(&img, side, side).to_rgba8();
+    let small = in_piccolo(&img, side).to_rgba8();
     Some((Image::from_rgba(small.width(), small.height(), small.as_raw())?, size))
+}
+
+/// L'immagine in un quadrato di lato `side`. Le miniature non si ingrandiscono: un'icona di 64 punti resta com'è (la
+/// ingrandisce il disegno), invece di diventare 360 punti che pesano trenta volte tanto. Le pagine dell'anteprima sì.
+fn in_piccolo(img: &image::DynamicImage, side: u32) -> image::DynamicImage {
+    if side <= THUMB && img.width().max(img.height()) <= side {
+        return img.clone();
+    }
+    crate::imgfmt::miniatura(img, side, side)
+}
+
+/// Una foto JPEG grande (dai 6 milioni di punti in su, per una miniatura) letta direttamente a un ottavo della misura: i
+/// punti in più si butterebbero comunque. Sotto, il lettore di sempre fa prima anche leggendola tutta. Restituisce anche le misure vere, già girate come dice la
+/// macchina fotografica. `None` se il file è piccolo o ha qualcosa di particolare: allora si legge intero.
+fn jpeg_in_piccolo(path: &Path, side: u32) -> Option<(image::DynamicImage, (u32, u32))> {
+    if crate::imgfmt::sniff_file(path) != Some("jpg") {
+        return None;
+    }
+    let mut d = jpeg_decoder::Decoder::new(std::io::BufReader::new(crate::input_file::File::open(path).ok()?));
+    d.read_info().ok()?;
+    let i = d.info()?;
+    let (w, h) = (i.width as u32, i.height as u32);
+    let lungo = w.max(h);
+    // Le JPEG progressive vanno lette tutte comunque: lì il lettore di sempre è altrettanto veloce.
+    if lungo < side * 8 || i.coding_process != jpeg_decoder::CodingProcess::DctSequential || !matches!(i.pixel_format, jpeg_decoder::PixelFormat::RGB24 | jpeg_decoder::PixelFormat::L8) {
+        return None;
+    }
+    let orientation = d.exif_data().and_then(image::metadata::Orientation::from_exif_chunk);
+    let chiesto = |v: u32| (v as u64 * side as u64).div_ceil(lungo as u64).max(1) as u16;
+    let (sw, sh) = d.scale(chiesto(w), chiesto(h)).ok()?;
+    let px = d.decode().ok()?;
+    let mut img = match i.pixel_format {
+        jpeg_decoder::PixelFormat::L8 => image::DynamicImage::ImageLuma8(image::GrayImage::from_raw(sw as u32, sh as u32, px)?),
+        _ => image::DynamicImage::ImageRgb8(image::RgbImage::from_raw(sw as u32, sh as u32, px)?),
+    };
+    let mut size = (w, h);
+    if let Some(o) = orientation {
+        use image::metadata::Orientation::*;
+        img.apply_orientation(o);
+        if matches!(o, Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH) {
+            size = (h, w);
+        }
+    }
+    Some((img, size))
 }
 
 fn pdf_page(path: &Path, page: usize, side: f32) -> Option<Image> {
@@ -300,7 +354,8 @@ fn info(path: &Path) -> Loaded {
 impl Loader {
     pub fn new(tx: Sender<Event>, wake: Arc<dyn Fn() + Send + Sync>) -> Loader {
         let queue = Arc::new((Mutex::new(Queue { jobs: VecDeque::new(), closed: false }), Condvar::new()));
-        let q = queue.clone();
+        let peso = Arc::new(AtomicUsize::new(0));
+        let (q, tenuto) = (queue.clone(), peso.clone());
         std::thread::spawn(move || loop {
             let job = {
                 let (lock, cv) = &*q;
@@ -317,10 +372,16 @@ impl Loader {
             let sent = match job {
                 // Un file che manda in crisi un decodificatore resta senza anteprima, ma il thread va avanti con gli altri.
                 Some(Job::Info(path)) => {
-                    let loaded = std::panic::catch_unwind(|| info(&path)).unwrap_or_else(|p| {
+                    let mut loaded = std::panic::catch_unwind(|| info(&path)).unwrap_or_else(|p| {
                         super::model::panic_text(&*p);
                         Loaded::default()
                     });
+                    if let Some(t) = &mut loaded.thumb {
+                        if tenuto.load(Ordering::Relaxed) + t.peso() > MINIATURE_PRONTE {
+                            *t = t.stretta();
+                        }
+                        tenuto.fetch_add(t.peso(), Ordering::Relaxed);
+                    }
                     tx.send(Event::Media(path, loaded))
                 }
                 Some(Job::Preview(path, page)) => {
@@ -361,7 +422,18 @@ impl Loader {
             }
             wake();
         });
-        Loader { queue }
+        Loader { queue, peso }
+    }
+
+    /// La coda è cambiata: le informazioni dei file tolti non si leggono più, e il conto della memoria delle
+    /// miniature riparte da quelle che si tengono.
+    pub fn tieni(&self, serve: impl Fn(&Path) -> bool, peso: usize) {
+        let (lock, _) = &*self.queue;
+        lock.lock().unwrap_or_else(|e| e.into_inner()).jobs.retain(|j| match j {
+            Job::Info(p) | Job::Preview(p, _) | Job::Thumbs(p, _) => serve(p),
+            Job::Strumento(..) => true,
+        });
+        self.peso.store(peso, Ordering::Relaxed);
     }
 
     pub fn request(&self, path: &Path) {
@@ -409,5 +481,67 @@ pub fn thumb_of(path: &Path, side: u32) -> Option<Image> {
         Kind::Pdf => pdf_page(path, 0, side as f32),
         Kind::Text | Kind::Doc => super::preview::render_page(path, 0, side as f32),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Una JPEG di prova: a sinistra rossa, a destra blu, la riga in alto verde; con l'orientamento della macchina.
+    fn jpeg(w: u32, h: u32, orientamento: Option<u8>) -> Vec<u8> {
+        let img = image::RgbImage::from_fn(w, h, |x, y| if y < h / 5 { image::Rgb([0, 200, 0]) } else if x < w / 2 { image::Rgb([220, 0, 0]) } else { image::Rgb([0, 0, 220]) });
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90).encode_image(&img).unwrap();
+        if let Some(o) = orientamento {
+            let mut exif = b"Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+            exif.extend([o, 0, 0, 0, 0, 0, 0, 0]);
+            let mut app1 = vec![0xFF, 0xE1];
+            app1.extend(((exif.len() + 2) as u16).to_be_bytes());
+            app1.extend(exif);
+            out.splice(2..2, app1);
+        }
+        out
+    }
+
+    #[test]
+    fn la_miniatura_di_una_foto_e_quella_letta_intera() {
+        let dir = std::env::temp_dir().join(format!("cedro-miniature-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (w, h) in [(3200u32, 2100u32), (2203, 3101)] {
+            for o in [None, Some(1), Some(3), Some(6), Some(8), Some(5)] {
+                let path = dir.join(format!("foto-{w}-{o:?}.jpg"));
+                std::fs::write(&path, jpeg(w, h, o)).unwrap();
+                let (piccola, misura) = jpeg_in_piccolo(&path, THUMB).expect("letta in piccolo");
+                assert!(piccola.width().max(piccola.height()) >= THUMB && piccola.width().max(piccola.height()) < w.max(h));
+                // Come leggendola tutta: stesse misure, stesso verso, stessi colori.
+                let mut d = crate::imgfmt::reader(&path).unwrap().into_decoder().unwrap();
+                let verso = image::ImageDecoder::orientation(&mut d).unwrap();
+                let mut intera = image::DynamicImage::from_decoder(d).unwrap();
+                intera.apply_orientation(verso);
+                assert_eq!(misura, (intera.width(), intera.height()), "{w}×{h} {o:?}");
+                let (a, b) = (in_piccolo(&piccola, THUMB).to_rgb8(), in_piccolo(&intera, THUMB).to_rgb8());
+                // Un pixel di differenza nel lato corto viene dall'arrotondamento della misura ridotta.
+                assert!(a.width().abs_diff(b.width()) <= 1 && a.height().abs_diff(b.height()) <= 1, "{w}×{h} {o:?}");
+                if a.dimensions() != b.dimensions() {
+                    continue;
+                }
+                let somma: u64 = a.as_raw().iter().zip(b.as_raw()).map(|(a, b)| a.abs_diff(*b) as u64).sum();
+                let media = somma as f64 / a.as_raw().len() as f64;
+                assert!(media < 2.0, "{w}×{h} {o:?}: differenza media {media:.2}");
+            }
+        }
+        // Una foto già piccola si legge come sempre, e non si ingrandisce.
+        let path = dir.join("icona.jpg");
+        std::fs::write(&path, jpeg(64, 48, None)).unwrap();
+        assert!(jpeg_in_piccolo(&path, THUMB).is_none());
+        let (img, misura) = image_thumb(&path, THUMB).unwrap();
+        assert_eq!(((img.w, img.h), misura), ((64, 48), (64, 48)));
+        // Troncata a metà: o si legge o no, ma non cade niente.
+        let path = dir.join("rotta.jpg");
+        let intera = jpeg(3200, 2100, None);
+        std::fs::write(&path, &intera[..intera.len() / 2]).unwrap();
+        let _ = image_thumb(&path, THUMB);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

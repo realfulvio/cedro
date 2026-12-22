@@ -10,6 +10,7 @@ use std::io::Write;
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream, StringFormat};
+use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 
 use crate::engine::PageSel;
@@ -377,24 +378,41 @@ pub fn compress(mut doc: Document, s: &Squeeze) -> Result<Vec<u8>, String> {
             _ => None,
         })
         .collect();
-    let ids: Vec<ObjectId> = doc.objects.keys().copied().collect();
-    for id in ids {
-        let Some(Object::Stream(st)) = doc.objects.get(&id) else { continue };
-        let ty = st.dict.get(b"Type").and_then(|t| t.as_name()).unwrap_or(b"");
-        if ty == b"XRef" || ty == b"ObjStm" {
-            continue;
-        }
-        let is_image = st.dict.get(b"Subtype").and_then(|t| t.as_name()).ok() == Some(b"Image".as_slice());
-        let new = if is_image {
-            squeeze_image(&doc, st, s, side, masks.contains(&id))
-        } else if ty == b"Metadata" {
-            None
-        } else {
-            reflate(st)
-        };
-        if let Some(n) = new {
+    // Immagini e flussi non dipendono l'uno dall'altro: si rifanno su più processori, a blocchi, perché le immagini
+    // aperte insieme non riempiano la memoria.
+    let e_immagine = |st: &Stream| st.dict.get(b"Subtype").and_then(|t| t.as_name()).ok() == Some(b"Image".as_slice());
+    let da_rifare: Vec<(ObjectId, u64)> = doc
+        .objects
+        .iter()
+        .filter_map(|(&id, o)| {
+            let Object::Stream(st) = o else { return None };
+            let ty = st.dict.get(b"Type").and_then(|t| t.as_name()).unwrap_or(b"");
+            if ty == b"XRef" || ty == b"ObjStm" || (ty == b"Metadata" && !e_immagine(st)) {
+                return None;
+            }
+            let lato = |k: &[u8]| st.dict.get(k).ok().and_then(|o| o.as_i64().ok()).unwrap_or(0).clamp(0, 100_000) as u64;
+            Some((id, if e_immagine(st) { lato(b"Width") * lato(b"Height") } else { 0 } + st.content.len() as u64))
+        })
+        .collect();
+    let tetto = punti_insieme();
+    let (mut fatti, tutti) = (0, da_rifare.len().max(1));
+    while fatti < da_rifare.len() {
+        let mut punti = 0;
+        let quanti = da_rifare[fatti..].iter().take_while(|(_, p)| { punti += p; punti <= tetto }).count().clamp(1, 512);
+        let blocco = &da_rifare[fatti..(fatti + quanti).min(da_rifare.len())];
+        let nuovi: Vec<(ObjectId, Stream)> = blocco
+            .par_iter()
+            .filter_map(|&(id, _)| {
+                let Some(Object::Stream(st)) = doc.objects.get(&id) else { return None };
+                let nuovo = if e_immagine(st) { squeeze_image(&doc, st, s, side, masks.contains(&id)) } else { reflate(st) };
+                Some((id, nuovo?))
+            })
+            .collect();
+        for (id, n) in nuovi {
             doc.objects.insert(id, Object::Stream(n));
         }
+        fatti += blocco.len();
+        crate::progress::report(0.1 + 0.7 * fatti as f32 / tutti as f32);
     }
     // Miniature delle pagine e, se chiesto, i metadati.
     for id in doc.get_pages().into_values().collect::<Vec<_>>() {
@@ -415,6 +433,12 @@ pub fn compress(mut doc: Document, s: &Squeeze) -> Result<Vec<u8>, String> {
     dedupe(&mut doc);
     doc.prune_objects();
     Ok(save_packed(&doc))
+}
+
+/// Quanti punti di immagini si tengono aperti insieme mentre si comprime: circa dieci byte per punto fra l'immagine,
+/// quella ridotta e il lavoro, in un ottavo della memoria libera.
+fn punti_insieme() -> u64 {
+    (crate::resources::available_memory().unwrap_or(4 << 30) / 80).clamp(16_000_000, 400_000_000)
 }
 
 /// I filtri senza perdite che lopdf sa togliere (i predittori PNG e TIFF di `DecodeParms` compresi).

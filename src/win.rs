@@ -1,5 +1,5 @@
 use cedro::{
-    append_log, kind_of, mode_from_vk, perform_into, read_quality, read_settings, same_kind_paths, update, Kind, Mode,
+    append_log, kind_of, mode_from_vk, read_quality, read_settings, same_kind_paths, update, Kind, Mode,
     Settings,
     Slice,
 };
@@ -1297,12 +1297,9 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
             }
         }
     } else {
-        for (i, path) in paths.iter().enumerate() {
-            crate::progress_win::step(i, &progress_label(i, path));
-            // «Salva accanto all'originale» spuntato nella ruota vale per questo lavoro e basta.
-            let out_dir = if beside { path.parent() } else { None };
-            // Un panic su un file diventa un errore: la linea di avanzamento non resta accesa per sempre.
-            match cedro::ui::model::guarded(|| perform_into(path, slice.id, quality, out_dir).map_err(|e| e.0)) {
+        // Le foto vanno su più processori insieme: la linea conta quelle finite.
+        for esito in cedro::lotto::converti(&paths, slice.id, quality, beside, &|i, fatti| crate::progress_win::step(fatti, &progress_label(fatti, &paths[i]))) {
+            match esito {
                 Ok(out) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));
                     crate::progress_win::produced(&out.path);

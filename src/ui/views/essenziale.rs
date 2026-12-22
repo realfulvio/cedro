@@ -526,7 +526,11 @@ fn compress_queue(f: &mut Frame, app: &App, q: R, rows: &[usize]) {
             f.text_r(note, (q.0 + 24.0 + fw + 200.0, ty + 16.0, q.2 - 48.0 - fw - 200.0, 26.0), 14.0, SANS, pal.muted);
         }
         None => {
-            let text = if app.targets().is_empty() { "Spunta i PDF da comprimere." } else { "Si calcolano le stime…" };
+            let text = match app.targets().is_empty() {
+                true => "Spunta i PDF da comprimere.",
+                false if app.busy() => "In corso",
+                false => "Si calcolano le stime…",
+            };
             f.text(text, q.0 + 24.0, ty + 14.0, q.2 - 48.0, 30.0, 18.0, SANS, pal.muted);
         }
     }

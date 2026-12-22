@@ -11,5 +11,10 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-- **Comprimi PDF riduce davvero.** Metà dei PDF veri uscivano identici a qualsiasi livello perché Cedro saltava le immagini che non sapeva leggere. Ora riduce anche le immagini PNG dentro il PDF (img2pdf, app di scansione, Acrobat), i JPEG CMYK di Photoshop e InDesign (gli inchiostri restano gli stessi), le immagini a tavolozza e i JPEG 2000 delle fotocopiatrici. Esempi su PDF di prova con «Equilibrata»: PNG da img2pdf −90%, CMYK −71%, tavolozza a 256 colori −73%, JPEG 2000 −77%.
-- **Foto a 72 dpi su pagine enormi.** Le pagine più grandi di un A3 contano come un A3 per la risoluzione, così anche le foto messe in PDF a 72 dpi si riducono (con «Forte» −64%).
+- **Cartelle di foto e PDF più in fretta.** Convertire tante foto e comprimere tanti PDF usa più processori insieme, dalla finestra e dalla ruota: 60 foto grandi in PNG da 15,8 a 6,6 secondi. Anche un solo PDF di scansioni si comprime prima (24 pagine da 5,2 a 1,7 secondi), con lo stesso identico risultato. Se parte un altro lavoro, la cartella gli cede il posto e poi riprende.
+- **Code lunghe che non rallentano la finestra.** Con 1000 PDF in coda, a lavoro finito, un fotogramma passa da 537 a 23 millisecondi. Le miniature di 1000 foto occupano 135 MB invece di 421 e quelle delle foto grandi si preparano in circa metà tempo.
+- **Cedro 4 Labs: vetrini più fluidi.** Le tessere del vetrino si disegnano circa dieci volte più in fretta mentre lo trascini e lo ingrandisci.
+- **Linux con lo schermo al 125% o al 150%.** La finestra si disegna alla misura vera dello schermo: testo più nitido e meno lavoro per il processore.
+- **I PDF già fatti non si rifanno.** Aggiungere un PDF alla coda faceva rifare da capo quelli già compressi, divisi o sistemati: ora Cedro lavora solo quello nuovo.
+- **Unisci PDF e Figura.** Dopo aver unito i file, togliere una spunta o cambiare l'ordine non faceva rifare il risultato: ora sì.
+- **Pagina iniziale.** Sparite le righine orizzontali sulle immagini dei riquadri.

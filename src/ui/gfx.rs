@@ -375,10 +375,82 @@ fn raster_glyph(face: &Face, gid: GlyphId, px: f32, sub: f32) -> Option<Glyph> {
 pub struct Image {
     pub w: u32,
     pub h: u32,
-    pixmap: Arc<Pixmap>,
+    punti: Punti,
+}
+
+/// I pixel di un'immagine: pronti da disegnare, oppure stretti (JPEG se è tutta piena, deflate se ha trasparenze)
+/// per le miniature delle code lunghe. Quelli stretti si riaprono solo quando servono: nella cache del disegno
+/// resta comunque la copia già ridotta alla misura della finestra.
+#[derive(Clone)]
+enum Punti {
+    Pronti(Arc<Pixmap>),
+    Stretti(Arc<Vec<u8>>, bool),
 }
 
 impl Image {
+    fn di(pm: Pixmap) -> Image {
+        Image { w: pm.width(), h: pm.height(), punti: Punti::Pronti(Arc::new(pm)) }
+    }
+
+    /// I pixel premoltiplicati (riaperti se erano stretti; vuoti se non si riaprono, che non succede).
+    fn pixmap(&self) -> Arc<Pixmap> {
+        match &self.punti {
+            Punti::Pronti(pm) => pm.clone(),
+            Punti::Stretti(dati, jpeg) => Arc::new(self.riapri(dati, *jpeg).unwrap_or_else(|| Pixmap::new(self.w.max(1), self.h.max(1)).expect("dimensioni valide"))),
+        }
+    }
+
+    fn riapri(&self, dati: &[u8], jpeg: bool) -> Option<Pixmap> {
+        let attesi = self.w as usize * self.h as usize * 4;
+        let rgba = if jpeg {
+            let o = zune_core::options::DecoderOptions::default().jpeg_set_out_colorspace(zune_core::colorspace::ColorSpace::RGBA);
+            zune_jpeg::JpegDecoder::new_with_options(zune_core::bytestream::ZCursor::new(dati), o).decode().ok()?
+        } else {
+            let mut v = Vec::with_capacity(attesi);
+            std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(dati), &mut v).ok()?;
+            v
+        };
+        let mut pm = Pixmap::new(self.w, self.h)?;
+        (rgba.len() == attesi).then(|| pm.data_mut().copy_from_slice(&rgba))?;
+        Some(pm)
+    }
+
+    /// Chi è quest'immagine, per la cache del disegno: l'indirizzo dei suoi pixel (vale finché la si tiene).
+    fn chi(&self) -> usize {
+        match &self.punti {
+            Punti::Pronti(pm) => Arc::as_ptr(pm) as usize,
+            Punti::Stretti(dati, _) => Arc::as_ptr(dati) as usize,
+        }
+    }
+
+    /// Quanta memoria tiene.
+    pub fn peso(&self) -> usize {
+        match &self.punti {
+            Punti::Pronti(pm) => pm.data().len(),
+            Punti::Stretti(dati, _) => dati.len(),
+        }
+    }
+
+    /// La stessa immagine che pesa 10–30 volte meno (a vista uguale): si riapre quando la si disegna.
+    pub fn stretta(&self) -> Image {
+        let Punti::Pronti(pm) = &self.punti else { return self.clone() };
+        let data = pm.data();
+        let (Ok(w), Ok(h)) = (u16::try_from(self.w), u16::try_from(self.h)) else { return self.clone() };
+        let piena = data.chunks_exact(4).all(|p| p[3] == 255);
+        let mut out = Vec::new();
+        let fatta = if piena {
+            jpeg_encoder::Encoder::new(&mut out, 90).encode(data, w, h, jpeg_encoder::ColorType::Rgba).is_ok()
+        } else {
+            let mut e = flate2::write::DeflateEncoder::new(&mut out, flate2::Compression::fast());
+            std::io::Write::write_all(&mut e, data).and_then(|_| e.finish().map(|_| ())).is_ok()
+        };
+        if !fatta || out.len() >= data.len() {
+            return self.clone();
+        }
+        out.shrink_to_fit();
+        Image { w: self.w, h: self.h, punti: Punti::Stretti(Arc::new(out), piena) }
+    }
+
     pub fn from_rgba(w: u32, h: u32, rgba: &[u8]) -> Option<Image> {
         let mut pm = Pixmap::new(w, h)?;
         for (d, s) in pm.data_mut().chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
@@ -388,7 +460,7 @@ impl Image {
             d[2] = (s[2] as u32 * a / 255) as u8;
             d[3] = s[3];
         }
-        Some(Image { w, h, pixmap: Arc::new(pm) })
+        Some(Image::di(pm))
     }
 
     /// L'immagine ridotta a pochi pixel (la media di ogni riquadro): ingrandita torna una macchia
@@ -396,7 +468,7 @@ impl Image {
     /// Quanto è chiara l'immagine nel complesso, da 0 (nera) a 1 (bianca).
     pub fn luma(&self) -> f32 {
         let (mut sum, mut n) = (0u64, 0u64);
-        for p in self.pixmap.data().chunks_exact(4).step_by(((self.w * self.h) as usize / 4096).max(1)) {
+        for p in self.pixmap().data().chunks_exact(4).step_by(((self.w * self.h) as usize / 4096).max(1)) {
             sum += (p[0] as u64 * 3 + p[1] as u64 * 6 + p[2] as u64) / 10;
             n += 1;
         }
@@ -411,7 +483,8 @@ impl Image {
             return Some(self.clone());
         }
         let (nw, nh) = if q == 2 { (w, h) } else { (h, w) };
-        let src = self.pixmap.data();
+        let mio = self.pixmap();
+        let src = mio.data();
         let mut pm = Pixmap::new(nw, nh)?;
         for (i, d) in pm.data_mut().chunks_exact_mut(4).enumerate() {
             let (u, v) = (i as u32 % nw, i as u32 / nw);
@@ -423,12 +496,13 @@ impl Image {
             let o = ((sy * w + sx) * 4) as usize;
             d.copy_from_slice(&src[o..o + 4]);
         }
-        Some(Image { w: nw, h: nh, pixmap: Arc::new(pm) })
+        Some(Image::di(pm))
     }
 
     pub fn tiny(&self, w: u32, h: u32) -> Option<Image> {
         let (sw, sh) = (self.w.max(1), self.h.max(1));
-        let src = self.pixmap.data();
+        let mio = self.pixmap();
+        let src = mio.data();
         let mut pm = Pixmap::new(w, h)?;
         for (i, d) in pm.data_mut().chunks_exact_mut(4).enumerate() {
             let (cx, cy) = (i as u32 % w, i as u32 / w);
@@ -453,7 +527,7 @@ impl Image {
             let n = n.max(1);
             d.copy_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8, 255]);
         }
-        Some(Image { w, h, pixmap: Arc::new(pm) })
+        Some(Image::di(pm))
     }
 
     /// L'immagine girata di `quarters` quarti di giro in senso orario (le pagine ruotate dei PDF).
@@ -465,7 +539,8 @@ impl Image {
         let (w, h) = (self.w as usize, self.h as usize);
         let (nw, nh) = if q % 2 == 1 { (h, w) } else { (w, h) };
         let Some(mut pm) = Pixmap::new(nw as u32, nh as u32) else { return self.clone() };
-        let src = self.pixmap.data();
+        let mio = self.pixmap();
+        let src = mio.data();
         let dst = pm.data_mut();
         for y in 0..h {
             for x in 0..w {
@@ -478,12 +553,12 @@ impl Image {
                 dst[d..d + 4].copy_from_slice(&src[s..s + 4]);
             }
         }
-        Image { w: nw as u32, h: nh as u32, pixmap: Arc::new(pm) }
+        Image::di(pm)
     }
 
     /// Quello che ha disegnato un pittore, così com'è.
     pub fn from_painter(p: Painter) -> Image {
-        Image { w: p.pixmap.width(), h: p.pixmap.height(), pixmap: Arc::new(p.pixmap) }
+        Image::di(p.pixmap)
     }
 }
 
@@ -549,7 +624,7 @@ pub struct Painter<'a> {
     pub scale: f32,
     fonts: &'a Fonts,
     cache: &'a mut GlyphCache,
-    clips: Vec<(Rect, std::rc::Rc<Mask>)>,
+    clips: Vec<(Rect, std::rc::Rc<Ritaglio>)>,
     /// Spostamento corrente delle coordinate logiche (per le zone che scorrono).
     pub dx: f32,
     pub dy: f32,
@@ -561,13 +636,34 @@ pub struct Painter<'a> {
     pub accessibility_text: Option<Vec<(String,[f32;4])>>,
 }
 
+/// Un ritaglio rettangolare e la sua maschera, grande quanto la finestra: si riempie solo se qualcosa la usa (quasi
+/// tutto sta dentro il rettangolo e non ne ha bisogno). Prima ogni ritaglio nuovo ne riempiva una: ridimensionando la
+/// finestra o scorrendo una pagina erano decine di MB scritti a ogni fotogramma per niente.
+struct Ritaglio {
+    r: Rect,
+    larga: u32,
+    alta: u32,
+    maschera: std::cell::OnceCell<Mask>,
+}
+
+impl std::ops::Deref for Ritaglio {
+    type Target = Mask;
+    fn deref(&self) -> &Mask {
+        self.maschera.get_or_init(|| {
+            let mut m = Mask::new(self.larga, self.alta).expect("maschera");
+            m.fill_path(&PathBuilder::from_rect(self.r), FillRule::Winding, false, Transform::identity());
+            m
+        })
+    }
+}
+
 /// La maschera del ritaglio solo se serve: se il tracciato (allargato di `margine` pixel) sta tutto dentro
 /// il rettangolo del ritaglio, niente maschera. Con la maschera tiny-skia passa a una pipeline molto più lenta.
-fn maschera_per<'m>(clips: &'m [(Rect, std::rc::Rc<Mask>)], b: Rect, tf: Transform, margine: f32) -> Option<&'m Mask> {
+fn maschera_per<'m>(clips: &'m [(Rect, std::rc::Rc<Ritaglio>)], b: Rect, tf: Transform, margine: f32) -> Option<&'m Mask> {
     let (r, m) = clips.last()?;
     match b.transform(tf) {
         Some(d) if d.left() - margine >= r.left() && d.top() - margine >= r.top() && d.right() + margine <= r.right() && d.bottom() + margine <= r.bottom() => None,
-        _ => Some(&**m),
+        _ => Some(&***m),
     }
 }
 
@@ -659,11 +755,11 @@ pub struct GlyphCache {
     /// Le immagini già ridotte e arrotondate alla misura in cui si disegnano, col fotogramma dell'ultimo uso:
     /// ridimensionarle (bicubico) e prepararne la maschera a ogni fotogramma costava più di tutto il resto.
     /// Con l'originale tenuto vivo: finché la voce c'è, il suo indirizzo non può toccare a un'altra immagine.
-    immagini: HashMap<ChiaveImg, (Arc<Pixmap>, Arc<Pixmap>, u64)>,
+    immagini: HashMap<ChiaveImg, (Image, Arc<Pixmap>, u64)>,
     /// Per ogni immagine preparata, riga per riga, il tratto tutto pieno (alfa 255) da copiare in blocco.
     pieni: HashMap<ChiaveImg, Arc<Vec<(u32, u32)>>>,
     /// Le maschere dei ritagli rettangolari (una per rettangolo e misura della finestra), riusate fra i fotogrammi.
-    maschere: HashMap<(i32, i32, i32, i32, u32, u32), (std::rc::Rc<Mask>, u64)>,
+    maschere: HashMap<(i32, i32, i32, i32, u32, u32), (std::rc::Rc<Ritaglio>, u64)>,
     /// Gli aloni fermi (vedi `Painter::glow_veloce`), con il fotogramma dell'ultimo uso.
     aloni: HashMap<ChiaveAlone, (Arc<MappaAlone>, u64)>,
     /// Gli aloni calcolati e non tenuti, col fotogramma: se uno torna uguale al fotogramma dopo, è fermo e si tiene.
@@ -702,7 +798,7 @@ impl GlyphCache {
         let f = self.fotogramma;
         // Anche a peso: ogni misura nuova (finestra che si ridimensiona, zoom, pagine sfogliate) è una voce
         // fino a 16 MB, e sotto le 48 voci restavano tutte, centinaia di MB mai restituiti.
-        let peso = |m: &HashMap<ChiaveImg, (Arc<Pixmap>, Arc<Pixmap>, u64)>| m.values().map(|(_, pm, _)| pm.data().len()).sum::<usize>();
+        let peso = |m: &HashMap<ChiaveImg, (Image, Arc<Pixmap>, u64)>| m.values().map(|(_, pm, _)| pm.data().len()).sum::<usize>();
         if self.immagini.len() > 48 || peso(&self.immagini) > IMMAGINI_MAX_BYTE {
             self.immagini.retain(|_, (_, _, u)| f - *u < 30);
             if peso(&self.immagini) > IMMAGINI_MAX_BYTE {
@@ -718,7 +814,7 @@ impl GlyphCache {
         }
         self.aloni_visti.retain(|_, u| f - *u <= 1);
         // Le maschere sono grandi quanto la finestra: ridimensionandola ne nasce una serie a ogni misura.
-        let peso_m = |m: &HashMap<(i32, i32, i32, i32, u32, u32), (std::rc::Rc<Mask>, u64)>| m.values().map(|(mk, _)| mk.data().len()).sum::<usize>();
+        let peso_m = |m: &HashMap<(i32, i32, i32, i32, u32, u32), (std::rc::Rc<Ritaglio>, u64)>| m.values().filter_map(|(mk, _)| mk.maschera.get()).map(|mk| mk.data().len()).sum::<usize>();
         if self.maschere.len() > 16 {
             self.maschere.retain(|_, (_, u)| f - *u < 30);
             if peso_m(&self.maschere) > IMMAGINI_MAX_BYTE {
@@ -763,7 +859,7 @@ fn immagine_scalata(img: &Image, dw: u32, dh: u32, r: f32, fit: Fit) -> Option<P
     // mezzo pixel di spostamento.
     let pari = |s: u32, d: u32| if d.abs_diff(s) % 2 == 1 { s + 1 } else { s };
     let (sw, sh) = (pari(((iw * k).round() as u32).max(1), dw), pari(((ih * k).round() as u32).max(1), dh));
-    let scalata = crate::imgfmt::scala_premoltiplicata(img.pixmap.data(), img.w, img.h, sw, sh)?;
+    let scalata = crate::imgfmt::scala_premoltiplicata(img.pixmap().data(), img.w, img.h, sw, sh)?;
     let mut pm = Pixmap::new(dw, dh)?;
     let mut mask = Mask::new(dw, dh)?;
     if let Some(path) = rrect_path(0.0, 0.0, dw as f32, dh as f32, r) {
@@ -794,6 +890,103 @@ fn immagine_scalata(img: &Image, dw: u32, dh: u32, r: f32, fit: Fit) -> Option<P
         }
     }
     Some(pm)
+}
+
+/// `img` stirata sul rettangolo `dest` (in pixel del foglio), solo dove cade `area`: la stessa interpolazione fra i
+/// quattro punti vicini di tiny-skia, ma con i numeri interi e le colonne contate una volta sola. Un vetrino a tutta
+/// finestra sono due milioni di pixel a fotogramma mentre lo si trascina. Falso se i bordi di `area` non cadono sui
+/// pixel interi (lì serve la sfumatura del bordo di tiny-skia).
+fn stira(foglio: &mut Pixmap, img: &Pixmap, dest: Rect, area: Rect) -> bool {
+    let intero = |v: f32| (v - v.round()).abs() < 0.01;
+    if ![area.left(), area.top(), area.right(), area.bottom()].into_iter().all(intero) {
+        return false;
+    }
+    let (x0, y0, x1, y1) = (area.left().round() as usize, area.top().round() as usize, area.right().round() as usize, area.bottom().round() as usize);
+    let (iw, ih) = (img.width() as usize, img.height() as usize);
+    let pw = foglio.width() as usize;
+    if x1 > pw || y1 > foglio.height() as usize || dest.width() <= 0.0 || dest.height() <= 0.0 {
+        return false;
+    }
+    // Per ogni colonna (o riga) i due punti dell'immagine fra cui cade e quanto pesa il secondo (0..=256).
+    let vicini = |da: usize, a: usize, inizio: f32, lungo: f32, n: usize| -> Vec<(u32, u32, u32)> {
+        let passo = n as f64 / lungo as f64;
+        (da..a)
+            .map(|p| {
+                let u = (p as f64 + 0.5 - inizio as f64) * passo - 0.5;
+                let base = u.floor();
+                let dentro = |v: f64| v.clamp(0.0, (n - 1) as f64) as u32;
+                (dentro(base), dentro(base + 1.0), ((u - base) * 256.0).round() as u32)
+            })
+            .collect()
+    };
+    let colonne = vicini(x0, x1, dest.left(), dest.width(), iw);
+    let righe = vicini(y0, y1, dest.top(), dest.height(), ih);
+    let (src, _) = img.data().as_chunks::<4>();
+    let (dst, _) = foglio.data_mut().as_chunks_mut::<4>();
+    let largo = x1.saturating_sub(x0);
+    // Prima ogni riga dell'immagine si stira in largo (serve a più righe del foglio: si tengono le ultime due), poi
+    // le due righe vicine si mescolano in alto.
+    let vuota = || (u32::MAX, false, vec![[0u8; 4]; largo]);
+    // A grandezza naturale le colonne sono già quelle.
+    let uno = colonne.iter().zip(colonne.first().map_or(0, |c| c.0)..).all(|(c, x)| c.2 == 0 && c.0 == x);
+    let mut tenute = [vuota(), vuota()];
+    let mut mista = vec![[0u8; 4]; largo];
+    for (y, &(r0, r1, fy)) in (y0..y1).zip(&righe) {
+        if tenute[0].0 != r0 {
+            tenute.swap(0, 1);
+        }
+        for ((quale, piena, riga), r) in tenute.iter_mut().zip([r0, r1]) {
+            if *quale != r {
+                let da = &src[r as usize * iw..][..iw];
+                *piena = if uno && largo > 0 {
+                    riga.copy_from_slice(&da[colonne[0].0 as usize..][..largo]);
+                    riga.iter().fold(255, |a, p| a & p[3]) == 255
+                } else {
+                    stira_riga(da, &colonne, riga)
+                };
+                *quale = r;
+            }
+        }
+        let [(_, piena0, a), (_, piena1, b)] = &tenute;
+        let sotto = &mut dst[y * pw + x0..y * pw + x1];
+        let (w0, w1) = (256 - fy as u16, fy as u16);
+        let mescola = |out: &mut [[u8; 4]]| {
+            for ((d, &a), &b) in out.as_flattened_mut().iter_mut().zip(a.as_flattened()).zip(b.as_flattened()) {
+                *d = ((a as u16 * w0 + b as u16 * w1 + 128) >> 8) as u8;
+            }
+        };
+        if *piena0 && *piena1 {
+            mescola(sotto);
+        } else {
+            mescola(&mut mista);
+            for (d, p) in sotto.iter_mut().zip(&mista) {
+                let inv = 255 - p[3] as u32;
+                *d = std::array::from_fn(|i| (p[i] as u32 + (d[i] as u32 * inv + 127) / 255).min(255) as u8);
+            }
+        }
+    }
+    true
+}
+
+/// Una riga dell'immagine portata alle colonne del foglio (per ognuna i due punti vicini e quanto pesa il secondo).
+/// Vero se è tutta piena, senza trasparenze.
+fn stira_riga(src: &[[u8; 4]], colonne: &[(u32, u32, u32)], out: &mut [[u8; 4]]) -> bool {
+    // Un punto come quattro numeri da 16 bit in fila: una moltiplicazione li pesa tutti e quattro.
+    let largo = |p: [u8; 4]| -> u64 {
+        let v = u32::from_le_bytes(p) as u64;
+        let v = (v | (v << 16)) & 0x0000_FFFF_0000_FFFF;
+        (v | (v << 8)) & 0x00FF_00FF_00FF_00FF
+    };
+    let mut piena = 255;
+    for (o, &(c0, c1, f)) in out.iter_mut().zip(colonne) {
+        // I due pesi fanno 256: ogni somma sta nei suoi 16 bit.
+        let s = largo(src[c0 as usize]) * (256 - f) as u64 + largo(src[c1 as usize]) * f as u64;
+        let s = ((s + 0x0080_0080_0080_0080) >> 8) & 0x00FF_00FF_00FF_00FF;
+        let s = (s | (s >> 8)) & 0x0000_FFFF_0000_FFFF;
+        *o = ((s | (s >> 16)) as u32).to_le_bytes();
+        piena &= o[3];
+    }
+    piena == 255
 }
 
 /// La sfumatura verticale da `top` (in `y`) a `bottom` (in `y + h`).
@@ -883,9 +1076,7 @@ impl<'a> Painter<'a> {
                 m.clone()
             }
             None => {
-                let mut m = Mask::new(pw, ph).expect("maschera");
-                m.fill_path(&PathBuilder::from_rect(r), FillRule::Winding, false, Transform::identity());
-                let m = std::rc::Rc::new(m);
+                let m = std::rc::Rc::new(Ritaglio { r, larga: pw, alta: ph, maschera: std::cell::OnceCell::new() });
                 self.cache.maschere.insert(chiave, (m.clone(), f));
                 m
             }
@@ -927,7 +1118,7 @@ impl<'a> Painter<'a> {
         if ix + dw as i32 <= cx0 || iy + dh as i32 <= cy0 || ix >= cx1 || iy >= cy1 {
             return true;
         }
-        let chiave = (Arc::as_ptr(&img.pixmap) as usize, dw as u32, dh as u32, (r * s).round() as u32, matches!(fit, Fit::Cover));
+        let chiave = (img.chi(), dw as u32, dh as u32, (r * s).round() as u32, matches!(fit, Fit::Cover));
         let f = self.cache.fotogramma;
         let pronta = match self.cache.immagini.get_mut(&chiave) {
             Some((_, pm, u)) => {
@@ -937,7 +1128,7 @@ impl<'a> Painter<'a> {
             None => {
                 let Some(pm) = immagine_scalata(img, dw as u32, dh as u32, r * s, fit) else { return false };
                 let pm = Arc::new(pm);
-                self.cache.immagini.insert(chiave, (img.pixmap.clone(), pm.clone(), f));
+                self.cache.immagini.insert(chiave, (img.clone(), pm.clone(), f));
                 pm
             }
         };
@@ -1297,6 +1488,19 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// Un velo di `c` che si riempie scendendo, da niente a `pieno`, con la curva `forza`: ogni riga dello schermo ha la
+    /// sua trasparenza. Fatto a fasce una sull'altra, dove si toccavano restava una righina.
+    #[allow(clippy::too_many_arguments)]
+    pub fn velo(&mut self, x: f32, y: f32, w: f32, h: f32, c: Rgb, forza: f32, pieno: f32) {
+        let s = self.scale;
+        let (x0, y0, y1) = ((x + self.dx) * s, (y + self.dy) * s, (y + h + self.dy) * s);
+        // Fino al pixel dove comincia un ritaglio messo sotto (che si allarga ai pixel interi).
+        for py in y0.floor() as i32..y1.floor() as i32 {
+            let t = ((py as f32 + 0.5 - y0) / (y1 - y0)).clamp(0.0, 1.0);
+            self.rett_pixel(x0, py as f32, x0 + w * s, py as f32 + 1.0, c, t.powf(forza) * pieno);
+        }
+    }
+
     /// Una fascia (da `fascia.0` a `fascia.1`) del riquadro arrotondato `x, y, w, h` con la sfumatura verticale
     /// del riquadro intero: in alto con i due angoli di sopra, in basso con quelli di sotto.
     #[allow(clippy::too_many_arguments)]
@@ -1407,7 +1611,7 @@ impl<'a> Painter<'a> {
             return;
         }
         let tf = self.tf();
-        let m = self.clips.last().map(|(_, m)| &**m);
+        let m = Rect::from_xywh(cx - r, cy - r, 2.0 * r, 2.0 * r).and_then(|b| maschera_per(&self.clips, b, tf, 1.0));
         if let (Some(c), Some(p)) = (fill, PathBuilder::from_circle(cx, cy, r)) {
             self.pixmap.fill_path(&p, &color(c, 1.0), FillRule::Winding, tf, m);
         }
@@ -1763,8 +1967,12 @@ impl<'a> Painter<'a> {
         if area.width() <= 0.0 || area.height() <= 0.0 {
             return;
         }
+        let pm = img.pixmap();
+        if stira(&mut self.pixmap, &pm, dest, area) {
+            return;
+        }
         let paint = Paint {
-            shader: tiny_skia::Pattern::new(img.pixmap.as_ref().as_ref(), tiny_skia::SpreadMode::Pad, FilterQuality::Bilinear, 1.0, tf),
+            shader: tiny_skia::Pattern::new(pm.as_ref().as_ref(), tiny_skia::SpreadMode::Pad, FilterQuality::Bilinear, 1.0, tf),
             anti_alias: true,
             ..Default::default()
         };
@@ -1810,7 +2018,7 @@ impl<'a> Painter<'a> {
         }
         let tf = self.tf().pre_translate(ox, oy).pre_scale(k, k);
         let paint = PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() };
-        self.pixmap.draw_pixmap(0, 0, img.pixmap.as_ref().as_ref(), &paint, tf, Some(&mask));
+        self.pixmap.draw_pixmap(0, 0, img.pixmap().as_ref().as_ref(), &paint, tf, Some(&mask));
     }
 
     // ---- Testo ----
@@ -2015,10 +2223,15 @@ impl<'a> Painter<'a> {
     /// I pixel finiti, BGRA premoltiplicati come li vuole Windows. Consuma il pittore: niente copia del fotogramma.
     pub fn bgra(self) -> Vec<u8> {
         let mut out = self.pixmap.take();
-        for p in out.chunks_exact_mut(4) {
-            p.swap(0, 2);
+        for p in out.as_chunks_mut::<4>().0 {
+            *p = [p[2], p[1], p[0], p[3]];
         }
         out
+    }
+
+    /// I punti così come sono disegnati (RGBA premoltiplicati), per chi li prende senza scambi.
+    pub fn rgba(self) -> Vec<u8> {
+        self.pixmap.take()
     }
 }
 
@@ -2026,6 +2239,83 @@ impl<'a> Painter<'a> {
 mod tests {
     use super::*;
     use crate::ui::theme::THEMES;
+
+    /// Una foto di prova: sfumature, bordi netti e un po' di trama.
+    fn foto(w: u32, h: u32, alfa: bool) -> Image {
+        let rgba: Vec<u8> = (0..w * h)
+            .flat_map(|i| {
+                let (x, y) = (i % w, i / w);
+                let netto = if (x / 16 + y / 16) % 2 == 0 { 200 } else { 40 };
+                [(x * 255 / w) as u8, netto, ((x * 7 + y * 3) % 97) as u8 + 60, if alfa { (y * 255 / h) as u8 } else { 255 }]
+            })
+            .collect();
+        Image::from_rgba(w, h, &rgba).unwrap()
+    }
+
+    #[test]
+    fn la_tessera_stirata_e_quella_di_tiny_skia() {
+        for alfa in [false, true] {
+            let img = foto(256, 200, alfa);
+            let pm = img.pixmap();
+            for (x, y, w, h) in [(10.0, 20.0, 256.0, 200.0), (0.0, 0.0, 180.0, 141.0), (-300.0, -200.0, 2000.0, 1562.0), (33.0, 7.0, 411.0, 300.0)] {
+                let dest = Rect::from_xywh(x, y, w, h).unwrap();
+                let (mut veloce, mut vecchio) = (Pixmap::new(500, 400).unwrap(), Pixmap::new(500, 400).unwrap());
+                for p in [&mut veloce, &mut vecchio] {
+                    p.fill(tiny_skia::Color::from_rgba8(30, 90, 160, 255));
+                }
+                let area = Rect::from_ltrb(dest.left().max(0.0), dest.top().max(0.0), dest.right().min(500.0), dest.bottom().min(400.0)).unwrap();
+                assert!(stira(&mut veloce, &pm, dest, area));
+                let tf = Transform::from_translate(x, y).pre_scale(w / 256.0, h / 200.0);
+                let paint = Paint { shader: tiny_skia::Pattern::new(pm.as_ref().as_ref(), tiny_skia::SpreadMode::Pad, FilterQuality::Bilinear, 1.0, tf), anti_alias: true, ..Default::default() };
+                vecchio.fill_rect(area, &paint, Transform::identity(), None);
+                let (mut max, mut somma) = (0u32, 0u64);
+                for (a, b) in veloce.data().iter().zip(vecchio.data()) {
+                    let d = a.abs_diff(*b) as u32;
+                    max = max.max(d);
+                    somma += d as u64;
+                }
+                let media = somma as f64 / veloce.data().len() as f64;
+                assert!(max <= 3 && media < 0.5, "tessera {x},{y} {w}×{h} (alfa {alfa}): differenza massima {max}, media {media:.3}");
+            }
+            // I bordi a metà pixel restano a tiny-skia, che li sfuma.
+            let mut p = Pixmap::new(100, 100).unwrap();
+            let r = Rect::from_xywh(10.5, 10.0, 50.0, 50.0).unwrap();
+            assert!(!stira(&mut p, &pm, r, r));
+        }
+    }
+
+    /// Il velo delle didascalie scurisce riga dopo riga: dove si toccavano le fasce restavano righine più scure.
+    #[test]
+    fn il_velo_scende_senza_righine() {
+        let fonts = Fonts::system();
+        for scala in [0.85, 1.0, 1.275, 1.5] {
+            let mut cache = GlyphCache::new();
+            let mut p = Painter::new(120, 400, scala, &fonts, &mut cache);
+            p.clear((255, 255, 255));
+            p.velo(10.3, 20.4, 60.0, 180.7, (0, 0, 0), 1.4, 0.96);
+            let colonna: Vec<u8> = (0..400).map(|y| p.pixmap.data()[(y * 120 + 40) * 4]).collect();
+            let fine = ((20.4 + 180.7) * scala).floor() as usize;
+            assert!(colonna[..fine].windows(2).all(|w| w[1] <= w[0]), "scala {scala}: {colonna:?}");
+            assert!(colonna[fine - 1] < 20 && colonna[fine] == 255, "scala {scala}: in fondo {} e poi {}", colonna[fine - 1], colonna[fine]);
+        }
+    }
+
+    #[test]
+    fn la_miniatura_stretta_pesa_meno_e_si_riapre_uguale() {
+        for alfa in [false, true] {
+            let img = foto(360, 270, alfa);
+            let stretta = img.stretta();
+            assert_eq!((stretta.w, stretta.h), (360, 270));
+            assert!(stretta.peso() * (if alfa { 1 } else { 4 }) < img.peso(), "alfa {alfa}: {} byte", stretta.peso());
+            let (a, b) = (img.pixmap(), stretta.pixmap());
+            let somma: u64 = a.data().iter().zip(b.data()).map(|(a, b)| a.abs_diff(*b) as u64).sum();
+            let media = somma as f64 / a.data().len() as f64;
+            // Con le trasparenze i pixel sono proprio gli stessi; le foto passano da un JPEG al 90%.
+            assert!(if alfa { somma == 0 } else { media < 3.0 }, "alfa {alfa}: differenza media {media:.2}");
+            // Stringerla due volte non cambia niente, e la cache la riconosce.
+            assert_eq!(stretta.stretta().chi(), stretta.chi());
+        }
+    }
 
     #[test]
     fn text_is_two_points_bigger_and_titles_one() {
@@ -2085,7 +2375,7 @@ mod tests {
         }
         let tf = p.tf().pre_translate(ox, oy).pre_scale(k, k);
         let paint = PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() };
-        p.pixmap.draw_pixmap(0, 0, img.pixmap.as_ref().as_ref(), &paint, tf, Some(&mask));
+        p.pixmap.draw_pixmap(0, 0, img.pixmap().as_ref().as_ref(), &paint, tf, Some(&mask));
     }
 
     #[test]
@@ -2138,7 +2428,7 @@ mod tests {
     fn le_immagini_preparate_non_crescono_senza_limite() {
         // Venti misure diverse di una pagina grande (finestra che si ridimensiona): 4 MB l'una.
         let mut cache = GlyphCache::new();
-        let orig = Arc::new(Pixmap::new(1, 1).unwrap());
+        let orig = Image::from_rgba(1, 1, &[0, 0, 0, 255]).unwrap();
         for i in 0..40u32 {
             cache.nuovo_fotogramma();
             let f = cache.fotogramma;
@@ -2169,8 +2459,8 @@ mod tests {
             a.rrect_a(10.3, 8.6, 170.2, 110.7, 18.0, (20, 90, 140), alfa);
             if let Some(path) = rrect_path(10.3, 8.6, 170.2, 110.7, 18.0) {
                 let tf = b.tf();
-                let m = b.clips.last().map(|(_, m)| m.clone());
-                b.pixmap.fill_path(&path, &color((20, 90, 140), alfa), FillRule::Winding, tf, m.as_deref());
+                let m = b.clips.last().map(|(_, m)| Mask::clone(m));
+                b.pixmap.fill_path(&path, &color((20, 90, 140), alfa), FillRule::Winding, tf, m.as_ref());
             }
             let peggiore = a.pixmap.data().iter().zip(b.pixmap.data()).map(|(p, q)| (*p as i32 - *q as i32).unsigned_abs()).max().unwrap_or(0);
             assert!(peggiore <= 40, "riquadro diverso: {clip:?} (scarto {peggiore})");
@@ -2371,7 +2661,7 @@ mod tests {
             if let Some(path) = rrect_path(0.0, 0.0, dw as f32, dh as f32, r) {
                 mask.fill_path(&path, FillRule::Winding, true, Transform::identity());
             }
-            vecchia.draw_pixmap(0, 0, img.pixmap.as_ref().as_ref(), &PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() }, tf, Some(&mask));
+            vecchia.draw_pixmap(0, 0, img.pixmap().as_ref().as_ref(), &PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() }, tf, Some(&mask));
             let d: Vec<u32> = nuova.data().iter().zip(vecchia.data()).map(|(a, b)| a.abs_diff(*b) as u32).collect();
             let media = d.iter().sum::<u32>() as f64 / d.len() as f64;
             let mut ordinate = d.clone();

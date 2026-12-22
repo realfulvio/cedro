@@ -3,6 +3,7 @@
 //! I lavori girano in thread a parte e lasciano gli eventi su un canale; chi ospita la finestra
 //! riceve una chiamata a `wake` e chiama `App::pump` dal thread dell'interfaccia.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -120,6 +121,17 @@ pub enum FileState {
     Failed,
 }
 
+/// I conti sulla coda fatti per il fotogramma che si sta disegnando (vedi `App::quadro_fermo`).
+#[derive(Default)]
+struct Quadro {
+    visibili: Option<Vec<usize>>,
+    scelti: Option<Vec<usize>>,
+    da_fare: Option<Vec<usize>>,
+    altri: Option<Vec<(usize, usize)>>,
+    chiave: Option<Arc<str>>,
+    livello: Option<Arc<str>>,
+}
+
 /// Un file nella coda.
 #[derive(Clone)]
 pub struct FileItem {
@@ -130,12 +142,13 @@ pub struct FileItem {
     pub state: FileState,
     /// Cosa dire accanto al file: «In attesa», «Fatto · …», l'errore.
     pub message: String,
-    /// Il file scritto, quando è finito.
+    /// Il file scritto, quando è finito, e quanto pesa (letto una volta: le viste lo mostrano a ogni fotogramma).
     pub output: Option<PathBuf>,
+    pub peso_fatto: Option<u64>,
     /// Spuntato nella tabella: la conversione prende solo quelli spuntati.
     pub checked: bool,
-    /// Le scelte con cui il file è stato fatto: se cambiano, si rifà.
-    pub done_key: Option<String>,
+    /// Le scelte con cui il file è stato fatto (quelle comuni e le sue): se cambiano, si rifà.
+    pub done_key: Option<(Arc<str>, String)>,
     /// Quanto è fatto del file in lavoro (0..1), quando il motore lo sa: la barra nella riga.
     pub percent: Option<f32>,
     /// Unire i PDF: le pagine di questo file che entrano («tutte» se vuoto), per esempio `1-3,5`.
@@ -375,12 +388,18 @@ pub struct Job {
     pub failed: usize,
     pub cancel: Arc<AtomicBool>,
     /// Le scelte in vigore all'avvio e i file in lavoro (indici in `files`).
-    pub key: String,
+    pub key: Arc<str>,
     pub targets: Vec<usize>,
-    /// Quanto è fatto del file in lavoro (0..1), per la barra del lavoro intero.
+    /// Quanto è fatto dei file in lavoro (0..1 ciascuno, in somma), per la barra del lavoro intero.
     pub part: f32,
-    /// Quando è partito il file in lavoro, per il tempo che resta.
-    pub file_started: Option<std::time::Instant>,
+    /// I file in lavoro adesso (più d'uno con le foto): quanto è fatto, e quando è partito per il tempo che resta.
+    pub in_corso: Vec<(PathBuf, f32, std::time::Instant)>,
+}
+
+/// Il file della coda con questo percorso. Si confronta il testo del percorso, non i suoi pezzi: a ogni notizia
+/// dai thread si scorre la coda, e con migliaia di file il confronto pezzo per pezzo si sente.
+fn trova<'a>(files: &'a mut [FileItem], path: &Path) -> Option<&'a mut FileItem> {
+    files.iter_mut().find(|f| f.path.as_os_str() == path.as_os_str())
 }
 
 /// Il testo di un panic preso da `catch_unwind`, scritto anche nel registro.
@@ -555,8 +574,11 @@ pub struct App {
     pub qp: super::labdati::Qp,
     /// Cosa è uscito dai file di strumento già convertiti: i file in più, lo strumento, l'impronta, le note.
     pub strum_esiti: HashMap<PathBuf, engine::EsitoStrumento>,
-    /// Le scelte di ogni file di strumento nel momento in cui è partito il lavoro (per sapere con che scelte è stato fatto).
-    strum_chiavi_partenza: HashMap<PathBuf, String>,
+    /// Le scelte proprie di ogni file (ruoli di uno strumento, tagli, pagine) nel momento in cui è partito il
+    /// lavoro: per sapere con che scelte è stato fatto.
+    chiavi_partenza: HashMap<PathBuf, String>,
+    /// Mentre si disegna un fotogramma: i conti sulla coda, che le viste chiedono decine di volte.
+    quadro: RefCell<Option<Quadro>>,
     /// Il lavoro appena finito è entrato nell'elenco: il pannello del risultato offre «Copia per il quaderno».
     pub lavoro_appena: bool,
     /// «Copia per il quaderno» del lavoro appena finito già premuto: per dire «Copiato».
@@ -607,8 +629,8 @@ pub struct App {
     /// «Riassunto AI»: quello in corso (uno alla volta) e l'ultimo non riuscito.
     pub summary_job: Option<super::summary::Job>,
     pub summary_failure: Option<(PathBuf, crate::riassunto::Failure)>,
-    /// «Comprimi»: (file, chiave delle scelte) → (peso, peso compresso); `None` = si sta calcolando.
-    pub estimates: HashMap<(PathBuf, String), Option<Result<(u64, u64), String>>>,
+    /// «Comprimi»: chiave delle scelte → file → (peso, peso compresso); `None` = si sta calcolando.
+    pub estimates: HashMap<String, HashMap<PathBuf, Option<Result<(u64, u64), String>>>>,
     /// «Firma digitale»: i file da verificare, gli ultimi aperti e il visualizzatore.
     pub firma: super::firma::FirmaUi,
     media_asked: std::collections::HashSet<PathBuf>,
@@ -687,7 +709,8 @@ impl App {
             elet: Default::default(),
             qp: Default::default(),
             strum_esiti: HashMap::new(),
-            strum_chiavi_partenza: HashMap::new(),
+            chiavi_partenza: HashMap::new(),
+            quadro: RefCell::new(None),
             quaderno_copiato: None,
             lavoro_appena: false,
             lavori_esportato: None,
@@ -941,6 +964,10 @@ impl App {
     /// I file che l'attività di ora prende dalla coda: la categoria scelta, oppure (trascrizione)
     /// tutto quello che ha una voce.
     pub fn visible(&self) -> Vec<usize> {
+        self.nel_quadro(|q| &mut q.visibili, || self.visibili_ora())
+    }
+
+    fn visibili_ora(&self) -> Vec<usize> {
         let kind = self.kind();
         (0..self.files.len())
             .filter(|&i| {
@@ -953,8 +980,41 @@ impl App {
             .collect()
     }
 
+    /// Da qui a quando il risultato si butta via la coda e le scelte non cambiano (si sta disegnando): i conti che
+    /// scorrono tutta la coda si fanno una volta sola. Con migliaia di file è la differenza tra una finestra
+    /// che scorre e una che si ferma.
+    pub fn quadro_fermo(&self) -> impl Drop + '_ {
+        struct Via<'a>(&'a RefCell<Option<Quadro>>);
+        impl Drop for Via<'_> {
+            fn drop(&mut self) {
+                self.0.replace(None);
+            }
+        }
+        self.quadro.replace(Some(Quadro::default()));
+        Via(&self.quadro)
+    }
+
+    /// Il conto `calcola`, tenuto da parte finché si disegna lo stesso fotogramma.
+    fn nel_quadro<T: Clone>(&self, posto: impl Fn(&mut Quadro) -> &mut Option<T>, calcola: impl FnOnce() -> T) -> T {
+        let visto = self.quadro.borrow_mut().as_mut().map(|q| posto(q).clone());
+        match visto {
+            None => return calcola(),
+            Some(Some(fatto)) => return fatto,
+            Some(None) => {}
+        }
+        let fatto = calcola();
+        if let Some(q) = self.quadro.borrow_mut().as_mut() {
+            *posto(q) = Some(fatto.clone());
+        }
+        fatto
+    }
+
     /// Quanti file della coda appartengono alle altre categorie (la vista non li mostra).
     pub fn others(&self) -> Vec<(usize, usize)> {
+        self.nel_quadro(|q| &mut q.altri, || self.altri_ora())
+    }
+
+    fn altri_ora(&self) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
         for (ci, c) in CATEGORIES.iter().enumerate() {
             if ci == self.category {
@@ -1338,15 +1398,19 @@ impl App {
     }
 
     /// La chiave delle scelte di «Comprimi» (per le stime).
-    pub fn squeeze_key(&self) -> String {
-        let opts = conversioni::options_from(&self.values);
-        format!("{:?}|{:?}", opts.pdf_edit.squeeze, opts.pdf_pages.open_password)
+    pub fn squeeze_key(&self) -> Arc<str> {
+        self.nel_quadro(
+            |q| &mut q.livello,
+            || {
+                let opts = conversioni::options_from(&self.values);
+                Arc::from(format!("{:?}|{:?}", opts.pdf_edit.squeeze, opts.pdf_pages.open_password))
+            },
+        )
     }
 
     /// La stima del peso compresso del file `i` con le scelte di adesso: `None` se non c'è ancora.
     pub fn estimate(&self, i: usize) -> Option<&Result<(u64, u64), String>> {
-        let path = self.files.get(i)?.path.clone();
-        self.estimates.get(&(path, self.squeeze_key()))?.as_ref()
+        self.estimates.get(&*self.squeeze_key())?.get(&self.files.get(i)?.path)?.as_ref()
     }
 
     /// Chiede le stime che mancano per i PDF della vista (una alla volta, in un thread a parte).
@@ -1354,17 +1418,29 @@ impl App {
         let key = self.squeeze_key();
         let opts = conversioni::options_from(&self.values);
         let squeeze = opts.pdf_edit.squeeze.unwrap_or_else(engine::saved_squeeze);
-        let password = opts.pdf_pages.open_password.clone();
-        for i in self.visible() {
-            let path = self.files[i].path.clone();
-            let k = (path.clone(), key.clone());
-            if !self.estimates.contains_key(&k) {
-                self.estimates.insert(k, None);
-                self.pdfwork.estimate(&path, squeeze, password.clone(), &key);
-            }
+        // Mentre si comprime le stime aspettano: farle insieme al lavoro vero vorrebbe dire comprimere due volte.
+        if self.busy() {
+            return;
+        }
+        let vis = self.visible();
+        let fatte = self.estimates.entry(key.to_string()).or_default();
+        let nuove: Vec<PathBuf> = vis.into_iter().map(|i| &self.files[i].path).filter(|p| !fatte.contains_key(*p)).cloned().collect();
+        if !nuove.is_empty() {
+            fatte.extend(nuove.iter().map(|p| (p.clone(), None)));
+            self.pdfwork.estimate(nuove, squeeze, opts.pdf_pages.open_password, &key);
         }
         // Le stime ancora in corso con un'altra chiave non arriveranno più: si tolgono, così si richiedono se si torna lì.
-        self.estimates.retain(|(_, k), v| v.is_some() || *k == key);
+        for (_, m) in self.estimates.iter_mut().filter(|(k, _)| **k != *key) {
+            m.retain(|_, v| v.is_some());
+        }
+    }
+
+    /// Un lavoro parte: le stime ancora da fare si lasciano perdere (si richiedono alla fine, se servono ancora).
+    fn stime_ferme(&mut self) {
+        self.pdfwork.ferma_stime();
+        for m in self.estimates.values_mut() {
+            m.retain(|_, v| v.is_some());
+        }
     }
 
     /// Le scelte di «Pagine» per il file `i`: pagine, numeri, filigrana.
@@ -1603,7 +1679,7 @@ impl App {
             first.get_or_insert((kind, voice_only || (transcribing && trascrizione::transcribable(&path))));
             self.loader.request(&path);
             let vetrino = if kind == Kind::Image { crate::dicom::wsi::nome_vetrino(&path) } else { None };
-            self.files.push(FileItem { path, kind, voice_only, state: FileState::Waiting, message: "In attesa".into(), output: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino });
+            self.files.push(FileItem { path, kind, voice_only, state: FileState::Waiting, message: "In attesa".into(), output: None, peso_fatto: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino });
             added += 1;
         }
         // Aggiungere si annulla come togliere: la freccia indietro li ritoglie.
@@ -1661,11 +1737,17 @@ impl App {
 
     /// Dimentica miniature, fotogrammi e pagine dei file non più in coda: la memoria non cresce a ogni lotto.
     fn prune_media(&mut self) {
-        let live: std::collections::HashSet<&Path> = self.files.iter().map(|f| f.path.as_path()).collect();
+        let mut live: std::collections::HashSet<&Path> = self.files.iter().map(|f| f.path.as_path()).collect();
+        // Anche i documenti aperti fuori dalla coda (il visualizzatore) restano com'erano: si chiedono una volta sola.
+        live.extend(self.media_asked.iter().map(|p| p.as_path()));
         self.media.retain(|p, _| live.contains(p.as_path()));
+        self.loader.tieni(|p| live.contains(p), self.media.values().filter_map(|m| m.thumb.as_ref()).map(|t| t.peso()).sum());
         self.previews.retain(|(p, _), _| live.contains(p.as_path()));
         self.page_thumbs.retain(|(p, _), _| live.contains(p.as_path()));
         self.cuts.retain(|p, _| live.contains(p.as_path()));
+        for m in self.estimates.values_mut() {
+            m.retain(|p, _| live.contains(p.as_path()));
+        }
     }
 
     /// Toglie dalla coda i file spuntati della vista (o tutti quelli della vista se nessuno è spuntato).
@@ -1679,13 +1761,12 @@ impl App {
         }
         self.files_save();
         let any = visible.iter().any(|&i| self.files[i].checked);
-        let mut keep = Vec::new();
-        for (i, f) in self.files.drain(..).enumerate() {
-            if !(visible.contains(&i) && (f.checked || !any)) {
-                keep.push(f);
-            }
-        }
-        self.files = keep;
+        let via: std::collections::HashSet<usize> = visible.into_iter().filter(|&i| self.files[i].checked || !any).collect();
+        let mut i = 0;
+        self.files.retain(|_| {
+            i += 1;
+            !via.contains(&(i - 1))
+        });
         self.selected = self.visible().first().copied();
         self.prune_media();
     }
@@ -1706,6 +1787,10 @@ impl App {
 
     /// I file che il pulsante principale lavorerebbe adesso.
     pub fn targets(&self) -> Vec<usize> {
+        self.nel_quadro(|q| &mut q.scelti, || self.scelti_ora())
+    }
+
+    fn scelti_ora(&self) -> Vec<usize> {
         let visible = self.visible();
         // «Pagine» lavora sul PDF che è sul banco, uno alla volta.
         if self.activity == Activity::Convert && self.kind() == Kind::Pdf && self.action == "pages" && !self.simple_view {
@@ -1714,22 +1799,28 @@ impl App {
         visible.into_iter().filter(|&i| self.files[i].checked).collect()
     }
 
-    /// Le scelte che cambiano il risultato: se cambiano, i file già fatti si rifanno.
+    /// Un lavoro solo per tutti i file scelti: il risultato dipende da quali sono e dal loro ordine.
+    fn tutti_insieme(&self) -> bool {
+        self.activity == Activity::Convert && matches!((self.kind(), self.action.as_str()), (Kind::Pdf, "merge") | (Kind::Image, "figure" | "rx"))
+    }
+
+    /// Le scelte che cambiano il risultato di tutti i file: se cambiano, i file già fatti si rifanno.
+    /// Quelle di un file solo (i tagli, le pagine sul banco, i ruoli) stanno in `chiave_file`.
     fn settings_key(&self) -> String {
-        // Per unire contano anche l'ordine dei file e le loro pagine; per dividere i tagli.
-        let pages = if conversioni::is_page_action(self.kind(), &self.action) && self.activity == Activity::Convert {
-            let vis = self.visible();
-            let order: Vec<String> = vis.iter().map(|&i| format!("{}#{}", self.files[i].path.display(), self.files[i].pages)).collect();
-            let mut cuts: Vec<String> = self.cuts.iter().map(|(p, c)| format!("{}:{c:?}", p.display())).collect();
-            cuts.sort();
-            let mut boards: Vec<String> = self.boards.iter().filter(|(_, b)| !b.untouched()).map(|(p, b)| format!("{}:{:?}", p.display(), b.kept())).collect();
-            boards.sort();
-            format!("{order:?}{cuts:?}{boards:?}")
+        // Per unire contano anche quali file sono, il loro ordine e le loro pagine.
+        let insieme = if self.tutti_insieme() {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            let targets = self.targets();
+            for &i in &targets {
+                (&self.files[i].path, &self.files[i].pages).hash(&mut h);
+            }
+            format!("{} file {:016x}", targets.len(), h.finish())
         } else {
             String::new()
         };
         format!(
-            "{:?}|{}|{}|{}|{:?}|{:?}|{}|{}|{pages}",
+            "{:?}|{}|{}|{}|{:?}|{:?}|{}|{}|{insieme}",
             self.activity,
             self.category,
             self.action,
@@ -1741,19 +1832,44 @@ impl App {
         )
     }
 
-    /// Il file è già fatto con le scelte di adesso.
-    pub fn is_fresh_done(&self, i: usize) -> bool {
-        matches!(self.files[i].state, FileState::Done | FileState::Skipped) && self.files[i].done_key.as_deref() == Some(self.done_key_for(&self.files[i].path).as_str())
+    /// Le scelte che valgono solo per questo file: i tagli di «Dividi», le pagine sistemate sul banco, i ruoli di
+    /// uno strumento. Aggiungere un file alla coda o toccarne un altro non fa rifare quelli già fatti.
+    fn chiave_file(&self, path: &Path) -> String {
+        if self.activity == Activity::Convert && self.kind() == Kind::Pdf {
+            match self.action.as_str() {
+                "split" => return self.cuts.get(path).map(|c| format!("{c:?}")).unwrap_or_default(),
+                "pages" => return self.boards.get(path).filter(|b| !b.untouched()).map(|b| format!("{:?}", b.kept())).unwrap_or_default(),
+                _ => {}
+            }
+        }
+        self.strum_chiave_file(path)
     }
 
-    /// La chiave di un file fatto: le scelte comuni e, per i dati di uno strumento, quelle del file stesso.
-    fn done_key_for(&self, path: &Path) -> String {
-        format!("{}|{}", self.settings_key(), self.strum_chiave_file(path))
+    /// Il file è già fatto con le scelte di adesso.
+    pub fn is_fresh_done(&self, i: usize) -> bool {
+        let f = &self.files[i];
+        let (FileState::Done | FileState::Skipped, Some(fatta)) = (f.state, f.done_key.as_ref()) else { return false };
+        let comune = self.nel_quadro(|q| &mut q.chiave, || Arc::from(self.settings_key()));
+        fatta.0 == comune && fatta.1 == self.chiave_file(&f.path)
     }
 
     /// I file che il pulsante lavorerebbe adesso, senza quelli già fatti con le stesse scelte.
     pub fn todo(&self) -> Vec<usize> {
-        self.targets().into_iter().filter(|&i| !self.is_fresh_done(i)).collect()
+        self.nel_quadro(|q| &mut q.da_fare, || self.da_fare_ora())
+    }
+
+    fn da_fare_ora(&self) -> Vec<usize> {
+        let targets = self.targets();
+        // Le scelte comuni si scrivono una volta sola, non per ogni file.
+        let chiave = std::cell::OnceCell::new();
+        targets
+            .into_iter()
+            .filter(|&i| {
+                let f = &self.files[i];
+                let (FileState::Done | FileState::Skipped, Some(fatta)) = (f.state, f.done_key.as_ref()) else { return true };
+                *fatta.0 != **chiave.get_or_init(|| self.settings_key()) || fatta.1 != self.chiave_file(&f.path)
+            })
+            .collect()
     }
 
     /// Il lavoro è finito e non c'è altro da fare: il pulsante diventa «Apri risultato».
@@ -1786,7 +1902,7 @@ impl App {
         if self.busy() {
             return;
         }
-        let gone = self.targets();
+        let gone: std::collections::HashSet<usize> = self.targets().into_iter().collect();
         let mut i = 0;
         self.files.retain(|_| {
             let keep = !gone.contains(&i);
@@ -2021,12 +2137,15 @@ impl App {
             f.state = FileState::Waiting;
             f.message = "In attesa".into();
             f.output = None;
+            f.peso_fatto = None;
             f.done_key = None;
         }
+        self.stime_ferme();
+        self.chiavi_partenza = files.iter().map(|&i| (self.files[i].path.clone(), self.chiave_file(&self.files[i].path))).collect();
         let cancel = Arc::new(AtomicBool::new(false));
         self.lavoro_appena = false;
         self.lavoro_appena_copiato = false;
-        self.job = Some(Job { kind, total: files.len(), done: 0, failed: 0, cancel: cancel.clone(), key: self.settings_key(), targets: files.to_vec(), part: 0.0, file_started: None });
+        self.job = Some(Job { kind, total: files.len(), done: 0, failed: 0, cancel: cancel.clone(), key: Arc::from(self.settings_key()), targets: files.to_vec(), part: 0.0, in_corso: Vec::new() });
         self.notice = None;
         cancel
     }
@@ -2084,7 +2203,6 @@ impl App {
         let strum: HashMap<PathBuf, crate::strumenti::Scelte> = paths.iter().filter(|p| self.strum_lettura(p).is_some()).map(|p| (p.clone(), self.strum_scelte_per(p))).collect();
         // Le corse di elettroforesi escono con le uscite dell'elettroforesi (Excel, rapporto, Allotrope…).
         let elet: std::collections::HashSet<PathBuf> = if self.lab == Lab::Dati { paths.iter().filter(|p| self.elet_di(p)).cloned().collect() } else { Default::default() };
-        self.strum_chiavi_partenza = strum.iter().map(|(p, sc)| (p.clone(), format!("{sc:?}"))).collect();
         for p in strum.keys() {
             self.strum_esiti.remove(p);
         }
@@ -2116,12 +2234,11 @@ impl App {
             HashMap::new()
         };
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
+        // Foto e PDF da comprimere vanno su più processori insieme; tutto il resto un file alla volta.
+        let insieme = strum.is_empty() && elet.is_empty() && qp_extra.is_empty() && crate::lotto::insieme(self.kind(), &action, paths.len(), &opts);
         std::thread::spawn(move || {
-            for path in paths {
-                if cancel.load(Ordering::Relaxed) {
-                    let _ = tx.send(Event::Finished(path, Err("Annullato".into())));
-                    continue;
-                }
+            let uno = |path: &PathBuf| {
+                let path = path.clone();
                 // «In corso» solo quando il lavoro parte davvero: se un altro lavoro occupa il turno, il file resta «In attesa».
                 let result = match crate::resources::acquire(Some(&cancel)) {
                     Some(_turn) => {
@@ -2181,6 +2298,19 @@ impl App {
                 };
                 let _ = tx.send(Event::Finished(path, result));
                 wake();
+            };
+            if insieme {
+                for i in crate::lotto::esegui(&paths, dest.as_deref(), &cancel, &|i| uno(&paths[i])) {
+                    let _ = tx.send(Event::Finished(paths[i].clone(), Err("Annullato".into())));
+                }
+            } else {
+                for path in &paths {
+                    if cancel.load(Ordering::Relaxed) {
+                        let _ = tx.send(Event::Finished(path.clone(), Err("Annullato".into())));
+                    } else {
+                        uno(path);
+                    }
+                }
             }
             let _ = tx.send(Event::JobDone);
             wake();
@@ -2355,7 +2485,7 @@ impl App {
         let req = l.request();
         let total = req.urls.len();
         let cancel = Arc::new(AtomicBool::new(false));
-        self.job = Some(Job { kind: JobKind::Download { web }, total, done: 0, failed: 0, cancel: cancel.clone(), key: String::new(), targets: Vec::new(), part: 0.0, file_started: None });
+        self.job = Some(Job { kind: JobKind::Download { web }, total, done: 0, failed: 0, cancel: cancel.clone(), key: Arc::from(""), targets: Vec::new(), part: 0.0, in_corso: Vec::new() });
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
         std::thread::spawn(move || {
             let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -2403,19 +2533,26 @@ impl App {
             changed = true;
             match e {
                 Event::Started(path) => {
-                    if let Some(f) = self.files.iter_mut().find(|f| f.path == path) {
+                    if let Some(f) = trova(&mut self.files, &path) {
                         f.state = FileState::Running;
                         f.message = "In corso".into();
                         f.percent = None;
                     }
                     if let Some(job) = self.job.as_mut() {
-                        job.part = 0.0;
-                        job.file_started = Some(std::time::Instant::now());
+                        job.in_corso.push((path, 0.0, std::time::Instant::now()));
+                        job.part = job.in_corso.iter().map(|c| c.1).sum();
                     }
                 }
                 Event::ConvertPercent(path, p) => {
-                    let eta = self.job.as_ref().and_then(|j| j.file_started).map(|t| t.elapsed().as_secs_f32());
-                    if let Some(f) = self.files.iter_mut().find(|f| f.path == path && f.state == FileState::Running) {
+                    let mut eta = None;
+                    if let Some(job) = self.job.as_mut() {
+                        if let Some(c) = job.in_corso.iter_mut().find(|c| c.0 == path) {
+                            c.1 = p;
+                            eta = Some(c.2.elapsed().as_secs_f32());
+                        }
+                        job.part = job.in_corso.iter().map(|c| c.1).sum();
+                    }
+                    if let Some(f) = trova(&mut self.files, &path).filter(|f| f.state == FileState::Running) {
                         f.percent = Some(p);
                         f.message = match eta {
                             // Un tempo che resta ha senso solo dopo un po' di lavoro fatto.
@@ -2423,15 +2560,12 @@ impl App {
                             _ => format!("In corso · {:.0}%", p * 100.0),
                         };
                     }
-                    if let Some(job) = self.job.as_mut() {
-                        job.part = p;
-                    }
                 }
                 Event::Finished(path, result) => {
                     let mut failed = false;
                     // Le scelte comuni di quando il lavoro è partito, più quelle del file (ruoli, strumento).
-                    let key = self.job.as_ref().map(|j| format!("{}|{}", j.key, self.strum_chiavi_partenza.get(&path).cloned().unwrap_or_default()));
-                    if let Some(f) = self.files.iter_mut().find(|f| f.path == path) {
+                    let key = self.job.as_ref().map(|j| (j.key.clone(), self.chiavi_partenza.remove(&path).unwrap_or_default()));
+                    if let Some(f) = trova(&mut self.files, &path) {
                         f.percent = None;
                         match result {
                             Ok((out, msg)) => {
@@ -2446,6 +2580,7 @@ impl App {
                                         self.strum_esiti.remove(&path);
                                     }
                                 }
+                                f.peso_fatto = std::fs::metadata(&out).ok().map(|m| m.len());
                                 f.output = Some(out);
                             }
                             // Un file saltato perché esiste già è una scelta, non un errore.
@@ -2462,7 +2597,8 @@ impl App {
                         }
                     }
                     if let Some(job) = self.job.as_mut() {
-                        job.part = 0.0;
+                        job.in_corso.retain(|c| c.0 != path);
+                        job.part = job.in_corso.iter().map(|c| c.1).sum();
                         job.done += 1;
                         job.failed += failed as usize;
                     }
@@ -2588,7 +2724,10 @@ impl App {
                     }
                 }
                 Event::Media(path, loaded) => {
-                    self.media.insert(path, loaded);
+                    // Un file tolto dalla coda mentre lo si leggeva non torna in memoria.
+                    if self.media_asked.contains(&path) || trova(&mut self.files, &path).is_some() {
+                        self.media.insert(path, loaded);
+                    }
                 }
                 Event::Strumento(path, profilo, esito) => self.strum_riletto(&path, &profilo, esito),
                 Event::Dettato(e) => self.dett_evento(e),
@@ -2607,8 +2746,9 @@ impl App {
                     }
                 }
                 Event::Estimate(path, key, result) => {
-                    if let Some(slot) = self.estimates.get_mut(&(path, key)) {
-                        *slot = Some(result);
+                    // Anche se nel frattempo è partito un lavoro: la stima è fatta, si tiene.
+                    if trova(&mut self.files, &path).is_some() {
+                        self.estimates.entry(key).or_default().insert(path, Some(result));
                     }
                 }
                 Event::StampPreview(key, img) => {
@@ -2628,7 +2768,7 @@ impl App {
     pub fn progress(&self) -> Option<f32> {
         self.job.as_ref().map(|j| match j.kind {
             JobKind::Download { web } => self.links(web).progress,
-            JobKind::Convert | JobKind::Transcribe => (j.done as f32 + j.part.clamp(0.0, 1.0)) / j.total.max(1) as f32,
+            JobKind::Convert | JobKind::Transcribe => ((j.done as f32 + j.part.max(0.0)) / j.total.max(1) as f32).min(1.0),
         })
     }
 
@@ -2832,12 +2972,113 @@ mod tests {
         assert_eq!((app.kind(), app.action.as_str(), app.lab), (Kind::Pdf, "strip", Lab::Anonimizza));
     }
 
+    /// Una coda di file (che non serve esistano) su una pagina di «Converti file».
+    fn coda(kind: super::Kind, action: &str, nomi: &[&str]) -> super::App {
+        use super::*;
+        let mut app = App::new(Arc::new(|| {}));
+        app.set_category(CATEGORIES.iter().position(|c| c.kind == kind).unwrap(), false);
+        for n in nomi {
+            app.files.push(FileItem { path: PathBuf::from(n), kind, voice_only: false, state: FileState::Waiting, message: String::new(), output: None, peso_fatto: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino: None });
+        }
+        app.set_action(action);
+        assert_eq!((app.kind(), app.action.as_str()), (kind, action));
+        app
+    }
+
+    /// Come se il lavoro sui file da fare fosse finito adesso.
+    fn fatti(app: &mut super::App) {
+        use super::*;
+        let comune: Arc<str> = Arc::from(app.settings_key());
+        for i in app.todo() {
+            let sua = app.chiave_file(&app.files[i].path.clone());
+            app.files[i].state = FileState::Done;
+            app.files[i].done_key = Some((comune.clone(), sua));
+        }
+        assert!(app.todo().is_empty());
+    }
+
+    #[test]
+    fn un_file_in_piu_non_fa_rifare_quelli_gia_fatti() {
+        use super::*;
+        for azione in ["compress", "split", "pages"] {
+            let mut app = coda(Kind::Pdf, azione, &["a.pdf", "b.pdf"]);
+            fatti(&mut app);
+            if azione == "pages" {
+                // «Pagine» lavora solo sul file mostrato.
+                assert!(app.is_fresh_done(app.targets()[0]));
+                continue;
+            }
+            let altro = FileItem { path: PathBuf::from("c.pdf"), state: FileState::Waiting, done_key: None, ..copia(&app.files[0]) };
+            app.files.push(altro);
+            assert_eq!(app.todo(), [2], "{azione}: solo quello nuovo");
+            // I tagli di un file riguardano solo lui.
+            if azione == "split" {
+                app.cuts.insert(PathBuf::from("a.pdf"), Default::default());
+                assert_eq!(app.todo(), [0, 2]);
+            }
+        }
+    }
+
+    #[test]
+    fn unire_si_rifa_se_cambiano_i_file_scelti() {
+        use super::*;
+        for (kind, azione, nomi) in [(Kind::Pdf, "merge", ["a.pdf", "b.pdf", "c.pdf"]), (Kind::Image, "figure", ["a.png", "b.png", "c.png"])] {
+            let mut app = coda(kind, azione, &nomi);
+            fatti(&mut app);
+            // Senza la spunta a uno dei tre il file unito non è più quello.
+            app.files[1].checked = false;
+            assert_eq!(app.todo(), [0, 2], "{azione}");
+            app.files[1].checked = true;
+            assert!(app.todo().is_empty(), "{azione}: rimessa la spunta va bene quello di prima");
+            app.files.swap(0, 2);
+            assert_eq!(app.todo().len(), 3, "{azione}: in un altro ordine è un altro file");
+        }
+    }
+
+    fn copia(f: &super::FileItem) -> super::FileItem {
+        super::FileItem { path: f.path.clone(), kind: f.kind, voice_only: false, state: f.state, message: String::new(), output: None, peso_fatto: None, checked: true, done_key: f.done_key.clone(), percent: None, pages: String::new(), vetrino: None }
+    }
+
+    /// I conti tenuti da parte mentre si disegna sono gli stessi fatti ogni volta, e finito il fotogramma si buttano.
+    #[test]
+    fn i_conti_del_fotogramma_sono_quelli_veri() {
+        use super::*;
+        let mut app = coda(Kind::Image, "png", &["a.jpg", "b.jpg", "c.jpg", "d.jpg"]);
+        fatti(&mut app);
+        app.files[1].state = FileState::Failed;
+        app.files[3].checked = false;
+        app.files.push(FileItem { path: PathBuf::from("e.pdf"), kind: Kind::Pdf, state: FileState::Waiting, done_key: None, ..copia(&app.files[0]) });
+        let conti = |app: &App| (app.visible(), app.others(), app.targets(), app.todo(), (0..4).map(|i| app.is_fresh_done(i)).collect::<Vec<_>>());
+        let veri = conti(&app);
+        assert_eq!((&veri.0[..], &veri.2[..], &veri.3[..]), (&[0, 1, 2, 3][..], &[0, 1, 2][..], &[1][..]));
+        {
+            let _quadro = app.quadro_fermo();
+            assert_eq!(conti(&app), veri);
+            assert_eq!(conti(&app), veri, "la seconda volta viene da quelli tenuti");
+        }
+        app.files[3].checked = true;
+        assert_eq!(app.targets(), [0, 1, 2, 3], "finito il fotogramma non resta niente di vecchio");
+    }
+
+    #[test]
+    fn togliere_molti_file_lascia_quelli_senza_spunta() {
+        use super::*;
+        let nomi: Vec<String> = (0..500).map(|i| format!("{i}.jpg")).collect();
+        let mut app = coda(Kind::Image, "png", &nomi.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+        for i in (0..500).step_by(5) {
+            app.files[i].checked = false;
+        }
+        app.remove_checked();
+        assert_eq!(app.files.len(), 100);
+        assert!(app.files.iter().enumerate().all(|(k, f)| f.path == PathBuf::from(format!("{}.jpg", k * 5))));
+    }
+
     /// Da «Leggi sequenze» (o «Analizza citometria») il clic su «Converti file» non faceva nulla: il tipo
     /// restava la sequenza e la barra tornava subito su «Leggi sequenze».
     #[test]
     fn converti_file_lascia_sequenze_e_citometria() {
         use super::*;
-        let item = |p: &str, kind: Kind| FileItem { path: PathBuf::from(p), kind, voice_only: false, state: FileState::Waiting, message: String::new(), output: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino: None };
+        let item = |p: &str, kind: Kind| FileItem { path: PathBuf::from(p), kind, voice_only: false, state: FileState::Waiting, message: String::new(), output: None, peso_fatto: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino: None };
         for (lab, kind, file) in [(Lab::Sequenze, Kind::Sequenza, "corsa.ab1"), (Lab::Citometria, Kind::Citometria, "campione.fcs")] {
             // Solo il file di Labs in coda: «Converti file» si apre sulle immagini.
             let mut app = App::new(Arc::new(|| {}));
@@ -2930,8 +3171,8 @@ mod tests {
         use super::*;
         let mut app = App::new(Arc::new(|| {}));
         let path = PathBuf::from("/non/esiste/foto.jpg");
-        app.files.push(FileItem { path, kind: Kind::Image, voice_only: false, state: FileState::Running, message: "In corso".into(), output: None, checked: true, done_key: None, percent: Some(0.4), pages: String::new(), vetrino: None });
-        app.job = Some(Job { kind: JobKind::Transcribe, total: 1, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: String::new(), targets: vec![0], part: 0.0, file_started: None });
+        app.files.push(FileItem { path, kind: Kind::Image, voice_only: false, state: FileState::Running, message: "In corso".into(), output: None, peso_fatto: None, checked: true, done_key: None, percent: Some(0.4), pages: String::new(), vetrino: None });
+        app.job = Some(Job { kind: JobKind::Transcribe, total: 1, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: Arc::from(""), targets: vec![0], part: 0.0, in_corso: Vec::new() });
         app.tx.send(Event::Aborted("Errore interno".into())).unwrap();
         app.tx.send(Event::JobDone).unwrap();
         app.pump();

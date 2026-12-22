@@ -19,6 +19,7 @@ mod prove_labs;
 mod archive;
 mod cartelle;
 mod engine;
+pub mod lotto;
 mod imgfmt;
 pub mod dicom;
 mod anonimizza;

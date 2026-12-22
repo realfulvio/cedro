@@ -73,6 +73,13 @@ def markdown(md):
 
 
 NOTE_EN = {
+    "v0.73.4": """- **Folders of photos and PDFs finish sooner.** Converting many photos and compressing many PDFs now uses several processor cores at once, from the window and from the wheel: 60 large photos to PNG drop from 15.8 to 6.6 seconds. A single scanned PDF compresses faster too (24 pages from 5.2 to 1.7 seconds), with exactly the same result. If another job starts, the folder lets it go first and then resumes.
+- **Long queues no longer slow the window down.** With 1000 finished PDFs in the queue, a frame drops from 537 to 23 milliseconds. Thumbnails of 1000 photos take 135 MB instead of 421, and those of large photos are ready in about half the time.
+- **Cedro 4 Labs: smoother slides.** Slide tiles are drawn about ten times faster while you drag and zoom.
+- **Linux with the display at 125% or 150%.** The window is drawn at the real size of the screen: sharper text and less work for the processor.
+- **Finished PDFs are not done again.** Adding a PDF to the queue made Cedro redo the ones already compressed, split or rearranged: now it only works on the new one.
+- **Merge PDF and Figure.** After merging, clearing a tick or changing the order did not rebuild the result: now it does.
+- **Home page.** The thin horizontal lines over the tile pictures are gone.""",
     "v0.73.3": """- **Compress PDF now really shrinks files.** Half of real-world PDFs came out identical at every level because Cedro skipped images it could not read. It now shrinks PNG images inside PDFs (img2pdf, scanner apps, Acrobat), CMYK JPEGs from Photoshop and InDesign (inks stay the same), palette images and the JPEG 2000 images from photocopiers. On test PDFs with "Balanced": img2pdf PNG −90%, CMYK −71%, 256-colour palette −73%, JPEG 2000 −77%.
 - **72 dpi photos on huge pages.** Pages larger than A3 count as A3 for resolution, so photos placed in a PDF at 72 dpi shrink too (−64% with "Strong").""",
     "v0.73.2": """- **Smoother Cedro 4 Labs.** Pages with the file in the middle (all except Home, reports and transcription) redraw about three times faster: at 1920×1080 a frame drops from about 55 to 16 milliseconds. The look is unchanged.

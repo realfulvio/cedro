@@ -417,15 +417,10 @@ fn home(f: &mut Frame, app: &App, area: R) {
         if let Some(img) = tile_image(i) {
             f.p.image(&img, tx, ty, tw, th, 16.0, Fit::Cover);
         }
-        // La didascalia sfuma nel colore del tipo di file: fasce sempre più piene, poi il fondo arrotondato.
+        // La didascalia sfuma nel colore del tipo di file: un velo sempre più pieno, poi il fondo arrotondato.
         let c = mix(deep, (0, 0, 0), 0.08);
         let (g0, g1) = (ty + th * 0.36, ty + th - 16.0);
-        let bands = 30;
-        let bh = (g1 - g0) / bands as f32;
-        for k in 0..bands {
-            let a = ((k + 1) as f32 / bands as f32).powf(1.4) * 0.96;
-            f.p.fill_a(tx, g0 + k as f32 * bh, tw, bh + 0.6, c, a);
-        }
+        f.p.velo(tx, g0, tw, g1 - g0, c, 1.4, 0.96);
         f.p.push_clip(tx, ty + th - 16.0, tw, 16.0);
         f.p.rrect_a(tx, ty + th - 48.0, tw, 48.0, 16.0, c, 0.96);
         f.p.pop_clip();

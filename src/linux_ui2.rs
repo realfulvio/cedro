@@ -15,7 +15,7 @@ use gtk4::gdk::{self, ModifierType};
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
-use gtk4::{Application, ApplicationWindow, DrawingArea};
+use gtk4::{Application, ApplicationWindow};
 
 const TITLE: &str = "Cedro";
 const EDGE: f64 = 7.0;
@@ -161,8 +161,8 @@ impl Platform for Plat {
 
 struct Host {
     screen: RefCell<Screen>,
-    /// L'ultimo fotogramma, per ridisegnare mentre un dialogo è aperto.
-    frame: RefCell<Option<(gtk4::cairo::ImageSurface, i32, i32)>>,
+    /// L'ultimo fotogramma e il rettangolo che copre, per ridisegnare mentre un dialogo è aperto.
+    frame: RefCell<Option<(gdk::MemoryTexture, gtk4::graphene::Rect)>>,
     pointer: Cell<(f32, f32)>,
     /// Un'animazione è in corso: si ridisegna a ogni fotogramma dello schermo finché finisce.
     ticking: Cell<bool>,
@@ -173,8 +173,62 @@ fn calm() -> bool {
     gtk4::Settings::default().is_some_and(|s| !s.is_gtk_enable_animations())
 }
 
-fn scale_of(host: &Host, area: &DrawingArea) -> f32 {
-    let sf = area.scale_factor().max(1) as f32;
+/// Il foglio su cui si disegna la finestra. Il fotogramma passa a GTK così com'è, come immagine: una `DrawingArea`
+/// col suo disegno cairo voleva i canali scambiati e lo copiava un paio di volte in più.
+mod tela {
+    use gtk4::glib;
+    use gtk4::subclass::prelude::*;
+    use std::cell::RefCell;
+
+    type Disegno = Box<dyn Fn(&super::Tela, &gtk4::Snapshot)>;
+
+    #[derive(Default)]
+    pub struct Tela {
+        pub disegno: RefCell<Option<Disegno>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Tela {
+        const NAME: &'static str = "CedroTela";
+        type Type = super::Tela;
+        type ParentType = gtk4::Widget;
+    }
+
+    impl ObjectImpl for Tela {}
+
+    impl WidgetImpl for Tela {
+        fn snapshot(&self, snapshot: &gtk4::Snapshot) {
+            if let Some(f) = self.disegno.borrow().as_ref() {
+                f(&self.obj(), snapshot);
+            }
+        }
+    }
+}
+
+glib::wrapper! {
+    pub struct Tela(ObjectSubclass<tela::Tela>)
+        @extends gtk4::Widget,
+        @implements gtk4::Accessible, gtk4::Buildable, gtk4::ConstraintTarget;
+}
+
+impl Tela {
+    fn quando_si_disegna(&self, f: impl Fn(&Tela, &gtk4::Snapshot) + 'static) {
+        use gtk4::subclass::prelude::ObjectSubclassIsExt;
+        *self.imp().disegno.borrow_mut() = Some(Box::new(f));
+    }
+}
+
+/// L'ingrandimento vero dello schermo, anche a metà (125%, 150%): si disegnano proprio i punti che si vedranno. Con
+/// quello intero di GTK, al 125% si disegnava al 200% (due volte e mezzo i punti) per poi rimpicciolire.
+fn ingrandimento(area: &Tela) -> f32 {
+    match area.native().and_then(|n| n.surface()) {
+        Some(s) if s.scale() > 0.0 => s.scale() as f32,
+        _ => area.scale_factor().max(1) as f32,
+    }
+}
+
+fn scale_of(host: &Host, area: &Tela) -> f32 {
+    let sf = ingrandimento(area);
     let base = sf * cedro::ui::ZOOM;
     match host.screen.try_borrow() {
         Ok(s) => s.fit_scale(base, area.width() as f32 * sf, area.height() as f32 * sf),
@@ -208,13 +262,12 @@ fn open_surface(app: &Application, surface: Surface) {
     let window = ApplicationWindow::builder().application(app).title(window_title.as_str()).decorated(false).resizable(true).build();
     let z = cedro::ui::ZOOM;
     window.set_default_size((pw * z) as i32, (ph * z) as i32);
-    let area = DrawingArea::new();
+    let area: Tela = glib::Object::new();
     area.set_focusable(true);
     area.set_hexpand(true);
     area.set_vexpand(true);
     // Si può stringere molto: sotto la misura minima il disegno si rimpicciolisce.
-    area.set_content_width((mw * z * 0.5) as i32);
-    area.set_content_height((mh * z * 0.5) as i32);
+    area.set_size_request((mw * z * 0.5) as i32, (mh * z * 0.5) as i32);
     window.set_child(Some(&area));
     {
         // Non si chiude mentre lavora: il file in scrittura resterebbe a metà.
@@ -252,9 +305,11 @@ fn open_surface(app: &Application, surface: Surface) {
     // Disegno.
     {
         let host = host.clone();
-        area.set_draw_func(move |a, cr, w, h| {
-            let sf = a.scale_factor().max(1);
-            let (pw, ph) = (w * sf, h * sf);
+        area.quando_si_disegna(move |a, snapshot| {
+            let sf = ingrandimento(a);
+            // Il pixel a metà in fondo si copre tutto.
+            let punti = |v: i32| (v as f32 * sf - 0.01).ceil() as i32;
+            let (pw, ph) = (punti(a.width()), punti(a.height()));
             if pw <= 0 || ph <= 0 {
                 return;
             }
@@ -263,10 +318,10 @@ fn open_surface(app: &Application, surface: Surface) {
                 screen.ui.calm = calm();
                 screen.richiesta_impostazioni();
                 let painter = screen.render(pw as u32, ph as u32, fit);
-                let data = painter.bgra();
-                if let Ok(img) = gtk4::cairo::ImageSurface::create_for_data(data, gtk4::cairo::Format::ARgb32, pw, ph, pw * 4) {
-                    *host.frame.borrow_mut() = Some((img, pw, ph));
-                }
+                let punti = glib::Bytes::from_owned(painter.rgba());
+                let img = gdk::MemoryTexture::new(pw, ph, gdk::MemoryFormat::R8g8b8a8Premultiplied, &punti, pw as usize * 4);
+                // Un punto disegnato per ogni punto dello schermo.
+                *host.frame.borrow_mut() = Some((img, gtk4::graphene::Rect::new(0.0, 0.0, pw as f32 / sf, ph as f32 / sf)));
                 // Durante un'animazione (pochi decimi di secondo) si va al ritmo dello schermo;
                 // poi la richiamata si toglie da sola e la finestra torna ferma.
                 if screen.gliding() && !host.ticking.get() {
@@ -284,12 +339,8 @@ fn open_surface(app: &Application, surface: Surface) {
                     });
                 }
             }
-            if let Some((img, fw, fh)) = host.frame.borrow().as_ref() {
-                if *fw == pw && *fh == ph {
-                    cr.scale(1.0 / sf as f64, 1.0 / sf as f64);
-                    let _ = cr.set_source_surface(img, 0.0, 0.0);
-                    let _ = cr.paint();
-                }
+            if let Some((img, dove)) = host.frame.borrow().as_ref() {
+                snapshot.append_texture(img, dove);
             }
         });
     }
@@ -299,7 +350,7 @@ fn open_surface(app: &Application, surface: Surface) {
     {
         let (host, area2) = (h0.clone(), a0.clone());
         motion.connect_motion(move |_, x, y| {
-            let s = scale_of(&host, &area2) / area2.scale_factor().max(1) as f32;
+            let s = scale_of(&host, &area2) / ingrandimento(&area2);
             let (lx, ly) = (x as f32 / s, y as f32 / s);
             host.pointer.set((lx, ly));
             if let Ok(mut sc) = host.screen.try_borrow_mut() {
@@ -336,7 +387,7 @@ fn open_surface(app: &Application, surface: Surface) {
         let (host, area2, win, p) = (h0.clone(), a0.clone(), window.clone(), plat.clone());
         click.connect_pressed(move |g, n, x, y| {
             area2.grab_focus();
-            let s = scale_of(&host, &area2) / area2.scale_factor().max(1) as f32;
+            let s = scale_of(&host, &area2) / ingrandimento(&area2);
             let (lx, ly) = (x as f32 / s, y as f32 / s);
             // Bordi per ridimensionare, barra del titolo per spostare: le fa il sistema.
             if !win.is_maximized() {
@@ -372,7 +423,7 @@ fn open_surface(app: &Application, surface: Surface) {
         });
         let (host, area2, p) = (h0.clone(), a0.clone(), plat.clone());
         click.connect_released(move |_, _, x, y| {
-            let s = scale_of(&host, &area2) / area2.scale_factor().max(1) as f32;
+            let s = scale_of(&host, &area2) / ingrandimento(&area2);
             let (lx, ly) = (x as f32 / s, y as f32 / s);
             // Il dialogo dei file gira dentro `pointer_up`: la finestra non deve essere già presa in prestito.
             let Ok(mut pl) = p.try_borrow_mut() else { return };
@@ -393,7 +444,7 @@ fn open_surface(app: &Application, surface: Surface) {
         let (host, area2) = (h0.clone(), a0.clone());
         rclick.connect_released(move |_, _, x, y| {
             area2.grab_focus();
-            let s = scale_of(&host, &area2) / area2.scale_factor().max(1) as f32;
+            let s = scale_of(&host, &area2) / ingrandimento(&area2);
             if let Ok(mut sc) = host.screen.try_borrow_mut() {
                 sc.context_click(x as f32 / s, y as f32 / s);
             }
@@ -572,6 +623,16 @@ fn open_surface(app: &Application, surface: Surface) {
     }
     if surface == Surface::Compact {
         window.set_resizable(true);
+    }
+    {
+        // Spostata su uno schermo con un altro ingrandimento (da 125% a 150% GTK non avvisa nessuno) si ridisegna.
+        let area2 = a0.clone();
+        window.connect_realize(move |w| {
+            if let Some(s) = w.surface() {
+                let area3 = area2.clone();
+                s.connect_scale_notify(move |_| area3.queue_draw());
+            }
+        });
     }
     window.present();
 }

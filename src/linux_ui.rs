@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cedro::ui::wheel::{Effect, WheelUi};
-use cedro::{append_log, kind_of, perform_into, read_quality, read_settings, same_kind_paths, update, Mode, Settings};
+use cedro::{append_log, kind_of, read_quality, read_settings, same_kind_paths, update, Mode, Settings};
 use gtk4::cairo::{FontSlant, FontWeight};
 use crate::linux_settings;
 use gtk4::gdk::Key;
@@ -705,12 +705,9 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
             }
         }
     } else {
-        for (i, path) in paths.iter().enumerate() {
-            crate::linux_progress::step(i, &step_label(i, path));
-            // «Salva accanto all'originale» spuntato nella ruota vale per questo lavoro e basta.
-            let out_dir = if beside { path.parent() } else { None };
-            // Un panic su un file diventa un errore: senza, la ruota resterebbe «occupata» e il processo non finirebbe più.
-            match cedro::ui::model::guarded(|| perform_into(path, id, quality, out_dir).map_err(|e| e.0)) {
+        // Le foto vanno su più processori insieme: la barra conta quelle finite.
+        for esito in cedro::lotto::converti(&paths, id, quality, beside, &|i, fatti| crate::linux_progress::step(fatti, &step_label(fatti, &paths[i]))) {
+            match esito {
                 Ok(out) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));
                     last_out = Some(out.path);

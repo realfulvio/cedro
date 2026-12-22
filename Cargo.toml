@@ -1,6 +1,6 @@
 [package]
 name = "cedro"
-version = "0.73.3"
+version = "0.73.4"
 edition = "2021"
 license = "MIT"
 description = "Converti e modifica file in locale, con una ruota al cursore. Windows e Linux."
@@ -19,6 +19,7 @@ hayro = "0.10"
 jpeg-decoder = { version = "0.3", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 lopdf = { version = "0.48", default-features = false, features = ["rayon"] }
+rayon = "1"
 rust_xlsxwriter = { version = "0.105", default-features = false, features = ["constant_memory"] }
 mp4 = "0.14"
 skrifa = "0.50"
