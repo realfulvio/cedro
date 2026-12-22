@@ -431,6 +431,11 @@ pub fn lit(s: &str) -> String {
     format!("{LIT_OPEN}{s}{LIT_CLOSE}")
 }
 
+/// Il testo com'è, senza i segni di `lit`: per il registro, che non si traduce.
+pub fn senza_segni(s: &str) -> Cow<'_, str> {
+    if s.contains([LIT_OPEN, LIT_CLOSE]) { Cow::Owned(s.replace([LIT_OPEN, LIT_CLOSE], "")) } else { Cow::Borrowed(s) }
+}
+
 /// Il testo nella lingua scelta. In italiano è il testo stesso, senza costo.
 pub fn tr(s: &str) -> Cow<'_, str> {
     if !s.contains(LIT_OPEN) {
@@ -552,6 +557,7 @@ mod tests {
     fn user_text_stays_as_it_is() {
         let t = lit("Foto e altri ricordi.jpg");
         assert_eq!(tr(&t), "Foto e altri ricordi.jpg");
+        assert_eq!(senza_segni(&format!("3 di 8 · {t}")), "3 di 8 · Foto e altri ricordi.jpg");
     }
 
     #[test]

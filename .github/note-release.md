@@ -19,4 +19,6 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 - **Unisci PDF e Figura.** Dopo aver unito i file, togliere una spunta o cambiare l'ordine non faceva rifare il risultato: ora sì.
 - **Linux: la X non chiude più a metà lavoro.** Chiudendo dalla X durante una conversione, o con modifiche a un PDF non salvate, Cedro si chiudeva senza chiedere e lasciava file vuoti nella cartella. Ora avvisa, come già faceva su Windows. Anche «Esci» dall'icona non lascia più file a metà.
 - **Linux: meno memoria occupata.** Finita e tolta una cartella di foto, la memoria torna libera senza chiudere la finestra.
+- **Windows: la ruota vale per tutta la selezione.** Con più file selezionati in Esplora file o sul desktop, la ruota lavorava solo quello cliccato: ora li lavora tutti.
+- **Windows: nomi dei file puliti.** Nella linea di avanzamento della ruota i nomi comparivano fra due quadratini.
 - **Pagina iniziale.** Sparite le righine orizzontali sulle immagini dei riquadri.

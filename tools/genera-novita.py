@@ -81,6 +81,8 @@ NOTE_EN = {
 - **Merge PDF and Figure.** After merging, clearing a tick or changing the order did not rebuild the result: now it does.
 - **Linux: the X no longer closes Cedro halfway through a job.** Closing with the X during a conversion, or with unsaved changes to a PDF, shut Cedro down without asking and left empty files in the folder. It now warns you, as it already did on Windows. Quitting from the tray icon no longer leaves half-written files either.
 - **Linux: less memory in use.** Once a folder of photos is done and removed, its memory is freed without closing the window.
+- **Windows: the wheel covers the whole selection.** With several files selected in File Explorer or on the desktop, the wheel only handled the one you clicked: now it handles them all.
+- **Windows: clean file names.** The wheel's progress line showed names between two small squares.
 - **Home page.** The thin horizontal lines over the tile pictures are gone.""",
     "v0.73.3": """- **Compress PDF now really shrinks files.** Half of real-world PDFs came out identical at every level because Cedro skipped images it could not read. It now shrinks PNG images inside PDFs (img2pdf, scanner apps, Acrobat), CMYK JPEGs from Photoshop and InDesign (inks stay the same), palette images and the JPEG 2000 images from photocopiers. On test PDFs with "Balanced": img2pdf PNG −90%, CMYK −71%, 256-colour palette −73%, JPEG 2000 −77%.
 - **72 dpi photos on huge pages.** Pages larger than A3 count as A3 for resolution, so photos placed in a PDF at 72 dpi shrink too (−64% with "Strong").""",

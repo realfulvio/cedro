@@ -2758,6 +2758,7 @@ pub fn private_temp_dir(prefix: &str) -> Result<PathBuf, String> {
 }
 
 pub fn append_log(line: &str) {
+    let line = crate::i18n::senza_segni(line);
     let dir = config_dir();
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("log.txt");

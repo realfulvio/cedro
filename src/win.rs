@@ -744,7 +744,57 @@ fn on_rclick() {
         g.rmoved = false;
         g.mode = mode;
     });
-    open_wheel(x, y, mode, vec![path], true);
+    open_wheel(x, y, mode, with_selection(x, y, path), true);
+}
+
+/// Il file cliccato e gli altri selezionati con lui: come il clic destro di Esplora file, la ruota vale per tutta
+/// la selezione se il file ne fa parte, altrimenti per quel file solo. Quello cliccato resta il primo.
+fn with_selection(x: i32, y: i32, path: PathBuf) -> Vec<PathBuf> {
+    let same = |p: &PathBuf| p.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
+    let mut selected = shell_selection(x, y).unwrap_or_default();
+    if !selected.iter().any(same) {
+        return vec![path];
+    }
+    selected.retain(|p| !same(p) && p.is_file());
+    selected.insert(0, path);
+    selected
+}
+
+/// I file selezionati nella cartella sotto il cursore: la scheda in vista di una finestra di Esplora file, o il desktop.
+fn shell_selection(x: i32, y: i32) -> Option<Vec<PathBuf>> {
+    unsafe {
+        let hwnd = WindowFromPoint(POINT { x, y });
+        let root = GetAncestor(hwnd, GA_ROOT);
+        let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_ALL).ok()?;
+        if on_desktop(x, y) {
+            let mut found = 0;
+            let desktop = windows.FindWindowSW(&VARIANT::from(0i32), &VARIANT::default(), SWC_DESKTOP, &mut found, SWFO_NEEDDISPATCH).ok()?;
+            return selection_of(&shell_browser(&desktop)?);
+        }
+        for i in 0..windows.Count().unwrap_or(0) {
+            let Ok(item) = windows.Item(&VARIANT::from(i)) else { continue };
+            let Ok(browser) = item.cast::<IWebBrowser2>() else { continue };
+            if browser.HWND().map(|h| h.0 as isize).unwrap_or(0) != root.0 as isize {
+                continue;
+            }
+            // Le schede di Windows 11 hanno tutte la stessa finestra: vale solo quella che contiene il punto cliccato.
+            let Some(tab) = shell_browser(&item) else { continue };
+            let Ok(pane) = tab.GetWindow() else { continue };
+            if pane == hwnd || IsChild(pane, hwnd).as_bool() {
+                return selection_of(&tab);
+            }
+        }
+    }
+    None
+}
+
+unsafe fn shell_browser(item: &IDispatch) -> Option<IShellBrowser> {
+    item.cast::<IServiceProvider>().ok()?.QueryService(&SID_STopLevelBrowser).ok()
+}
+
+unsafe fn selection_of(browser: &IShellBrowser) -> Option<Vec<PathBuf>> {
+    let data: IDataObject = browser.QueryActiveShellView().ok()?.GetItemObject(SVGIO_SELECTION).ok()?;
+    paths_from(&data).ok()
 }
 
 fn file_surface(x: i32, y: i32) -> bool {
