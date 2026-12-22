@@ -445,7 +445,7 @@ impl WheelUi {
             pts.push((cx + r * a.cos(), cy + r * a.sin()));
         }
         p.poly(&pts, (255, 255, 255), 0.96);
-        let name = if self.has_file { clip(p, &crate::i18n::lit(&self.name), 18.0, Weight::Bold, 168.0) } else { "In attesa…".to_string() };
+        let name = if self.has_file { clip_nome(p, &self.name, 18.0, Weight::Bold, 168.0) } else { "In attesa…".to_string() };
         p.text(&name, cx - 90.0, cy + 40.0, 180.0, 26.0, 18.0, Weight::Bold, INK, Align::Center);
         let sub = match (active, self.simple, self.mode) {
             (Some(i), true, _) => self.list[i].label.to_string(),
@@ -655,6 +655,13 @@ fn quality_at(slider: R, x: f32) -> u8 {
 fn hint_width(fonts: &Fonts, key: &str, label: &str) -> f32 {
     let kw = fonts.measure(key, super::gfx::text_size(20.0), Weight::Regular) + 32.0;
     kw + 14.0 + fonts.measure(&crate::i18n::tr(label), super::gfx::text_size(21.0), Weight::Semibold)
+}
+
+/// Il nome del file accorciato se non ci sta, ma con «(+19)» sempre intero: dice quanti altri file verranno lavorati.
+fn clip_nome(p: &Painter, name: &str, size: f32, weight: Weight, w: f32) -> String {
+    let (nome, altri) = name.rfind(" (+").filter(|_| name.ends_with(')')).map_or((name, ""), |i| name.split_at(i));
+    let posto = if altri.is_empty() { w } else { w - p.measure(altri, size, weight) };
+    crate::i18n::lit(&format!("{}{altri}", clip(p, &crate::i18n::lit(nome), size, weight, posto)))
 }
 
 fn clip(p: &Painter, text: &str, size: f32, weight: Weight, w: f32) -> String {

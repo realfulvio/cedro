@@ -725,15 +725,18 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
         Some(e) => crate::linux_progress::finish(false, &format!("Errore · {e}")),
         None => crate::linux_progress::finish(true, &format!("Fatto · {} file in {label}", paths.len())),
     }
-    if skipped > 0 {
-        notes.push(format!("{skipped} file di altro tipo lasciati stare"));
-    }
+    // Prima dell'elenco: il fumetto è corto e in fondo l'avviso non si vedrebbe.
+    let avviso = match skipped {
+        0 => String::new(),
+        1 => "\n1 file di altro tipo lasciato stare".to_string(),
+        n => format!("\n{n} file di altro tipo lasciati stare"),
+    };
     let summary = if notes.is_empty() {
         label.to_string()
     } else if notes.len() == 1 {
-        notes.remove(0)
+        format!("{}{avviso}", notes.remove(0))
     } else {
-        format!("{} file\n{}", notes.len(), notes.join("\n"))
+        format!("{} file{avviso}\n{}", notes.len(), notes.join("\n"))
     };
     append_log(&summary);
     if let (true, Some(out)) = (read_settings().reveal, last_out) {
@@ -958,7 +961,7 @@ fn clip_name(name: &str) -> String {
 
 fn notify(app: &Application, text: &str) {
     let note = gtk4::gio::Notification::new("Cedro");
-    note.set_body(Some(&cedro::i18n::tr(text)));
+    note.set_body(Some(&cedro::i18n::tr_righe(text)));
     app.send_notification(Some("cedro"), &note);
 }
 

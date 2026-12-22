@@ -1367,13 +1367,16 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
         None if paths.len() == 1 => crate::progress_win::finish(true, &format!("✓ Fatto · {}", last_out.as_deref().map(name).unwrap_or_default())),
         None => crate::progress_win::finish(true, &format!("✓ Fatto · {} file in {}", paths.len(), slice.label)),
     }
-    if skipped > 0 {
-        notes.push(format!("{skipped} file di altro tipo lasciati stare"));
-    }
+    // Prima dell'elenco: il fumetto è corto e in fondo l'avviso non si vedrebbe.
+    let avviso = match skipped {
+        0 => String::new(),
+        1 => "\n1 file di altro tipo lasciato stare".to_string(),
+        n => format!("\n{n} file di altro tipo lasciati stare"),
+    };
     let summary = if notes.len() == 1 {
-        notes.remove(0)
+        format!("{}{avviso}", notes.remove(0))
     } else {
-        format!("{} file\n{}", notes.len(), notes.join("\n"))
+        format!("{} file{avviso}\n{}", notes.len(), notes.join("\n"))
     };
     append_log(&summary);
     let settings = read_settings();
@@ -1620,7 +1623,7 @@ fn balloon(text: &str) {
         nid.uFlags = NIF_INFO;
         nid.dwInfoFlags = NIIF_INFO;
         copy_wide(&mut nid.szInfoTitle, "Cedro");
-        copy_wide(&mut nid.szInfo, &cedro::i18n::tr(text).chars().take(180).collect::<String>());
+        copy_wide(&mut nid.szInfo, &cedro::i18n::tr_righe(text).chars().take(180).collect::<String>());
         let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
 }
