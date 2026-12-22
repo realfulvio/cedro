@@ -266,7 +266,8 @@ unsafe fn paint(hwnd: HWND, f: &Frame) {
     }) as *mut _);
     let old_font = SelectObject(hdc, font.into());
     // `tr` traduce e toglie i segni attorno ai nomi dei file, che altrimenti si vedono come quadratini.
-    let mut text: Vec<u16> = cedro::i18n::tr(&f.label).encode_utf16().collect();
+    // «…» in grassetto da 12 pixel si legge come una riga bassa: tre punti no.
+    let mut text: Vec<u16> = cedro::i18n::tr(&f.label).replace('…', "...").encode_utf16().collect();
     let mut size = SIZE::default();
     SetBkMode(hdc, TRANSPARENT);
     // «✕ Annulla» sta all'estrema destra, fermo: l'etichetta gli cambia larghezza accanto senza spostarlo.

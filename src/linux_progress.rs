@@ -105,7 +105,14 @@ pub fn finish(ok: bool, fatti: Option<usize>, info: &str) {
     crate::linux_ferma::annuncia(None);
     let Some(view) = VIEW.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
     update(&view, fatti.unwrap_or(view.total), info);
-    let (code, message) = if ok { (0u32, String::new()) } else { (1u32, cedro::i18n::tr_string(info)) };
+    // Fermato: con 1 (`KJob::KilledJobError`) KDE toglie la riga; con 0 ci scriverebbe «Completata». Il conto lo dà
+    // l'avviso finale; se è spento nelle Impostazioni resta quello della riga.
+    let fermato = fatti.is_some() && cedro::read_settings().notify;
+    let (code, message) = match ok {
+        true => (u32::from(fermato), String::new()),
+        // `KJob::UserDefinedError`: un errore con 1 KDE lo prenderebbe per un annullamento e non lo mostrerebbe.
+        false => (100u32, cedro::i18n::tr_string(info)),
+    };
     let args = Variant::tuple_from_iter([code.to_variant(), message.to_variant(), props(&[])]);
     call(&view.bus, SERVER, &view.path, "org.kde.JobViewV3", "terminate", args, None);
 }
