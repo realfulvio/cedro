@@ -227,7 +227,9 @@ pub fn start() -> i32 {
             glib::ControlFlow::Continue
         });
     });
-    app.run_with_args(&["cedro"]).get() as i32
+    let esito = app.run_with_args(&["cedro"]).get() as i32;
+    cedro::butta_a_meta();
+    esito
 }
 
 /// Il pannello delle conversioni.
@@ -706,7 +708,7 @@ fn run_slices(all: &[PathBuf], id: &str, label: &str, quality: u8, beside: bool)
         }
     } else {
         // Le foto vanno su più processori insieme: la barra conta quelle finite.
-        for esito in cedro::lotto::converti(&paths, id, quality, beside, &|i, fatti| crate::linux_progress::step(fatti, &step_label(fatti, &paths[i]))) {
+        for esito in cedro::lotto::converti(&paths, id, quality, beside, &|i, fatti| crate::linux_progress::step(fatti, &step_label(fatti.min(paths.len() - 1), &paths[i]))) {
             match esito {
                 Ok(out) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));
@@ -1175,6 +1177,7 @@ fn on_update(app: &Application, news: UpdateNews) {
                     glib::timeout_add_local_once(std::time::Duration::from_millis(800), || {
                         // Un download in corso non resta orfano: yt-dlp e ffmpeg si fermano con Cedro.
                         cedro::youtube::kill_all();
+                        cedro::butta_a_meta();
                         std::process::exit(0)
                     });
                     glib::ControlFlow::Break

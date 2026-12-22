@@ -1298,7 +1298,7 @@ fn run_wheel_job(all: &[PathBuf], slice: Slice, quality: u8, beside: bool) {
         }
     } else {
         // Le foto vanno su più processori insieme: la linea conta quelle finite.
-        for esito in cedro::lotto::converti(&paths, slice.id, quality, beside, &|i, fatti| crate::progress_win::step(fatti, &progress_label(fatti, &paths[i]))) {
+        for esito in cedro::lotto::converti(&paths, slice.id, quality, beside, &|i, fatti| crate::progress_win::step(fatti, &progress_label(fatti.min(paths.len() - 1), &paths[i]))) {
             match esito {
                 Ok(out) => {
                     notes.push(format!("{} · {}", name(&out.path), out.message));

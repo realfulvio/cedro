@@ -17,4 +17,6 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 - **Linux con lo schermo al 125% o al 150%.** La finestra si disegna alla misura vera dello schermo: testo più nitido e meno lavoro per il processore.
 - **I PDF già fatti non si rifanno.** Aggiungere un PDF alla coda faceva rifare da capo quelli già compressi, divisi o sistemati: ora Cedro lavora solo quello nuovo.
 - **Unisci PDF e Figura.** Dopo aver unito i file, togliere una spunta o cambiare l'ordine non faceva rifare il risultato: ora sì.
+- **Linux: la X non chiude più a metà lavoro.** Chiudendo dalla X durante una conversione, o con modifiche a un PDF non salvate, Cedro si chiudeva senza chiedere e lasciava file vuoti nella cartella. Ora avvisa, come già faceva su Windows. Anche «Esci» dall'icona non lascia più file a metà.
+- **Linux: meno memoria occupata.** Finita e tolta una cartella di foto, la memoria torna libera senza chiudere la finestra.
 - **Pagina iniziale.** Sparite le righine orizzontali sulle immagini dei riquadri.

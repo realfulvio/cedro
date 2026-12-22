@@ -182,25 +182,28 @@ fn esegui_con(paths: &[PathBuf], dest: Option<&Path>, cancel: &AtomicBool, uno: 
         // Chi aspetta il turno guarda ogni decimo di secondo: gli si lascia il tempo di prenderlo.
         std::thread::sleep(std::time::Duration::from_millis(150));
     }
+    // Le mani sono finite: la memoria che glibc tiene da parte per ciascuna torna al sistema.
+    resources::restituisci_memoria();
     let mut resto: Vec<usize> = lotto.resto.into_inner().unwrap_or_else(|e| e.into_inner()).gruppi.into_iter().flatten().collect();
     resto.sort_unstable();
     resto
 }
 
-/// La ruota: gli stessi file con le scelte delle impostazioni. `parte` dice quale file comincia e quanti sono già
-/// finiti. I risultati tornano nell'ordine dei file.
-pub fn converti(paths: &[PathBuf], action: &str, quality: u8, accanto: bool, parte: &(dyn Fn(usize, usize) + Sync)) -> Vec<Result<crate::engine::Output, String>> {
+/// La ruota: gli stessi file con le scelte delle impostazioni. `passo` dice quale file comincia o finisce e quanti
+/// sono già finiti: con più mani, contare solo gli inizi lascerebbe la barra ferma sui primi. I risultati tornano
+/// nell'ordine dei file.
+pub fn converti(paths: &[PathBuf], action: &str, quality: u8, accanto: bool, passo: &(dyn Fn(usize, usize) + Sync)) -> Vec<Result<crate::engine::Output, String>> {
     let fatti = std::sync::atomic::AtomicUsize::new(0);
     let esiti: Mutex<Vec<Option<Result<crate::engine::Output, String>>>> = Mutex::new(paths.iter().map(|_| None).collect());
     let uno = |i: usize| {
-        parte(i, fatti.load(Ordering::Relaxed));
+        passo(i, fatti.load(Ordering::Relaxed));
         let path = &paths[i];
         // «Salva accanto all'originale» spuntato nella ruota vale per questo lavoro e basta.
         let dir = if accanto { path.parent() } else { None };
         // Un panic su un file diventa un errore: gli altri vanno avanti e il lavoro finisce comunque.
         let esito = crate::ui::model::guarded(|| crate::engine::perform_into(path, action, quality, dir).map_err(|e| e.0));
         esiti.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(esito);
-        fatti.fetch_add(1, Ordering::Relaxed);
+        passo(i, fatti.fetch_add(1, Ordering::Relaxed) + 1);
     };
     let kind = paths.first().map(|p| crate::engine::kind_of(p)).unwrap_or(Kind::Other);
     if insieme(kind, action, paths.len(), &Options::default()) {

@@ -1740,7 +1740,15 @@ impl App {
         let mut live: std::collections::HashSet<&Path> = self.files.iter().map(|f| f.path.as_path()).collect();
         // Anche i documenti aperti fuori dalla coda (il visualizzatore) restano com'erano: si chiedono una volta sola.
         live.extend(self.media_asked.iter().map(|p| p.as_path()));
+        let prima = self.media.len();
         self.media.retain(|p, _| live.contains(p.as_path()));
+        if prima >= self.media.len() + 16 {
+            // Tolta una cartella: appena il fotogramma nuovo ha lasciato le miniature, la memoria torna al sistema.
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                crate::resources::restituisci_memoria();
+            });
+        }
         self.loader.tieni(|p| live.contains(p), self.media.values().filter_map(|m| m.thumb.as_ref()).map(|t| t.peso()).sum());
         self.previews.retain(|(p, _), _| live.contains(p.as_path()));
         self.page_thumbs.retain(|(p, _), _| live.contains(p.as_path()));

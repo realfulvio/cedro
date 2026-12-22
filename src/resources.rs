@@ -42,6 +42,18 @@ pub fn restituisci_memoria() {
     }
 }
 
+/// Da chiamare per prima cosa all'avvio. glibc alza da sola la soglia oltre cui restituisce la memoria (fino a 64 MB
+/// per ogni gruppo di thread): dopo una cartella di foto Cedro ne teneva centinaia di MB senza usarli. Con le soglie
+/// ferme i blocchi grandi restano veloci da riusare, e di avanzo ne resta poco.
+pub fn prepara_memoria() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: mallopt cambia solo i parametri dell'allocatore; all'avvio c'è un thread solo.
+    unsafe {
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 32 << 20);
+        libc::mallopt(libc::M_TRIM_THRESHOLD, 16 << 20);
+    }
+}
+
 /// Un altro lavoro aspetta che chi ha il turno finisca: chi ne fa tanti in fila (`lotto`) gli può cedere il posto.
 pub(crate) fn qualcuno_aspetta() -> bool {
     ASPETTANO.load(Ordering::Relaxed) > 0

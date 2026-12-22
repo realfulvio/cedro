@@ -49,6 +49,7 @@ fn memoria() -> f64 {
 }
 
 fn main() {
+    cedro::resources::prepara_memoria();
     let casa = std::env::temp_dir().join(format!("cedro-banco-coda-{}", std::process::id()));
     let (foto, uscita) = (casa.join("foto"), casa.join("uscita"));
     std::fs::create_dir_all(&foto).unwrap();
@@ -126,8 +127,14 @@ fn main() {
         let t0 = Instant::now();
         s.app.remove_checked();
         let tolti = ms(t0);
+        // Tolti tutti: qualche fotogramma, e la memoria liberata torna al sistema da sola.
+        for _ in 0..3 {
+            let _ = mediana(&mut s, w, h, 5);
+            std::thread::sleep(Duration::from_millis(600));
+        }
+        let dopo = memoria() - m0;
         println!(
-            "  {tema:?}: aggiunti in {aggiunti:.0} ms · fotogramma in attesa {attesa:.1} ms, con le miniature {ferma:.1} ms ({lette} lette in {letti_in:.1} s, +{mem:.0} MB), con la voce scelta {voce:.1} ms · avvio {parte:.0} ms · lavoro {lavoro:.1} s ({fotogrammi} fotogrammi, media {:.1} ms, peggiore {peggiore:.1} ms) · finito {finita:.1} ms · tolti in {tolti:.0} ms",
+            "  {tema:?}: aggiunti in {aggiunti:.0} ms · fotogramma in attesa {attesa:.1} ms, con le miniature {ferma:.1} ms ({lette} lette in {letti_in:.1} s, +{mem:.0} MB), con la voce scelta {voce:.1} ms · avvio {parte:.0} ms · lavoro {lavoro:.1} s ({fotogrammi} fotogrammi, media {:.1} ms, peggiore {peggiore:.1} ms) · finito {finita:.1} ms · tolti in {tolti:.0} ms, restano +{dopo:.0} MB",
             somma / fotogrammi.max(1) as f64
         );
         for e in std::fs::read_dir(&uscita).unwrap().flatten() {

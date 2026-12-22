@@ -145,7 +145,10 @@ impl Platform for Plat {
     }
 
     fn close(&mut self) {
-        self.window.close();
+        // Dopo il clic, non durante: qui lo schermo è impegnato e la richiesta di chiusura non potrebbe
+        // guardare se c'è un lavoro in corso o un PDF non salvato (la X chiudeva senza chiedere).
+        let win = self.window.clone();
+        glib::idle_add_local_once(move || win.close());
     }
 
     fn open_full(&mut self) {

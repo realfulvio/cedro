@@ -1106,9 +1106,10 @@ fn convert_panel(f: &mut Frame, app: &App, r: R) {
     let pdf = app.lab == Lab::Pdf;
     let merging = pdf && !f.simple && app.pdf_mode() == PdfMode::Merge;
     let head = merging.then(|| {
-        let vis = app.visible();
-        let pages: usize = vis.iter().filter_map(|&i| app.page_count(i)).sum();
-        (format!("{} PDF da unire", vis.len()), if pages > 0 { format!("{pages} pagine in tutto") } else { String::new() })
+        // Quelli spuntati: un PDF tolto dall'unione non si conta più.
+        let scelti = app.targets();
+        let pages: usize = scelti.iter().filter_map(|&i| app.page_count(i)).sum();
+        (format!("{} PDF da unire", scelti.len()), if pages > 0 { format!("{pages} pagine in tutto") } else { String::new() })
     });
     let top = panel_head(f, app, r, head);
     let (x, w) = (r.0 + 20.0, r.2 - 40.0);
