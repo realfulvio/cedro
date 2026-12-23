@@ -73,6 +73,9 @@ def markdown(md):
 
 
 NOTE_EN = {
+    "v0.73.5": """- **"Cancel" while converting several files.** While a batch of files is converting, "Cancel" sits next to the count: Cedro finishes the ones in hand and stops. Files already done stay, the rest remain in the queue and "Convert" picks up from there, with no duplicates.
+- **The wheel stops too.** On Windows "Cancel" is in the progress line at the bottom right, on KDE Plasma it is in the notification. The tray icon menu, on Windows and Linux, has "Stop converting" with the file count.
+- **KDE Plasma: wheel errors are visible.** When the wheel could not convert a file, the notification vanished without a word: now it stays and gives the reason.""",
     "v0.73.4": """- **Folders of photos and PDFs finish sooner.** Converting many photos and compressing many PDFs now uses several processor cores at once, from the window and from the wheel: 60 large photos to PNG drop from 15.8 to 6.6 seconds. A single scanned PDF compresses faster too (24 pages from 5.2 to 1.7 seconds), with exactly the same result. If another job starts, the folder lets it go first and then resumes.
 - **Long queues no longer slow the window down.** With 1000 finished PDFs in the queue, a frame drops from 537 to 23 milliseconds. Thumbnails of 1000 photos take 135 MB instead of 421, and those of large photos are ready in about half the time.
 - **Cedro 4 Labs: smoother slides.** Slide tiles are drawn about ten times faster while you drag and zoom.

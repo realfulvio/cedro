@@ -549,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "cedro"
-version = "0.73.4"
+version = "0.73.5"
 dependencies = [
  "aes",
  "avif-decode",
