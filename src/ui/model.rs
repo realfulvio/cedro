@@ -394,12 +394,25 @@ pub struct Job {
     pub part: f32,
     /// I file in lavoro adesso (più d'uno con le foto): quanto è fatto, e quando è partito per il tempo che resta.
     pub in_corso: Vec<(PathBuf, f32, std::time::Instant)>,
+    /// «Annulla» ha senso: più file uno per uno, oppure una trascrizione. Un file solo e i lavori «tutti in uno» finiscono.
+    pub fermabile: bool,
+    /// I file che «Annulla» ha lasciato da fare.
+    pub fermati: usize,
 }
 
 /// Il file della coda con questo percorso. Si confronta il testo del percorso, non i suoi pezzi: a ogni notizia
 /// dai thread si scorre la coda, e con migliaia di file il confronto pezzo per pezzo si sente.
 fn trova<'a>(files: &'a mut [FileItem], path: &Path) -> Option<&'a mut FileItem> {
     files.iter_mut().find(|f| f.path.as_os_str() == path.as_os_str())
+}
+
+/// Com'è andata quando si preme «Annulla»: quanti file sono pronti, quanti restano da fare, quanti non sono riusciti.
+pub fn testo_fermato(pronti: usize, resto: usize, falliti: usize) -> String {
+    match (pronti, falliti) {
+        (1, 0) => format!("Fermato: 1 file pronto, {resto} da fare."),
+        (_, 0) => format!("Fermato: {pronti} file pronti, {resto} da fare."),
+        _ => format!("Fermato: {pronti} file pronti, {resto} da fare, {falliti} non riusciti."),
+    }
 }
 
 /// Il testo di un panic preso da `catch_unwind`, scritto anche nel registro.
@@ -2139,6 +2152,16 @@ impl App {
         }
     }
 
+    /// Il lavoro in corso si può ancora fermare con «Annulla».
+    pub fn si_puo_fermare(&self) -> bool {
+        self.job.as_ref().is_some_and(|j| j.fermabile && !j.cancel.load(Ordering::Relaxed))
+    }
+
+    /// «Annulla» è stato premuto: si finiscono i file già cominciati.
+    pub fn si_sta_fermando(&self) -> bool {
+        self.job.as_ref().is_some_and(|j| j.fermabile && j.cancel.load(Ordering::Relaxed))
+    }
+
     fn begin(&mut self, files: &[usize], kind: JobKind) -> Arc<AtomicBool> {
         for &i in files {
             let f = &mut self.files[i];
@@ -2153,7 +2176,7 @@ impl App {
         let cancel = Arc::new(AtomicBool::new(false));
         self.lavoro_appena = false;
         self.lavoro_appena_copiato = false;
-        self.job = Some(Job { kind, total: files.len(), done: 0, failed: 0, cancel: cancel.clone(), key: Arc::from(self.settings_key()), targets: files.to_vec(), part: 0.0, in_corso: Vec::new() });
+        self.job = Some(Job { kind, total: files.len(), done: 0, failed: 0, cancel: cancel.clone(), key: Arc::from(self.settings_key()), targets: files.to_vec(), part: 0.0, in_corso: Vec::new(), fermabile: kind == JobKind::Transcribe || files.len() > 1, fermati: 0 });
         self.notice = None;
         cancel
     }
@@ -2333,6 +2356,9 @@ impl App {
         let targets = self.targets();
         let sources: Vec<(PathBuf, Option<engine::PageSel>)> = targets.iter().map(|&i| (self.files[i].path.clone(), engine::PageSel::parse(&self.files[i].pages).ok().flatten())).collect();
         let cancel = self.begin(&targets, JobKind::Convert);
+        if let Some(job) = self.job.as_mut() {
+            job.fermabile = false;
+        }
         let dest = self.dest.clone();
         let opts = self.exists_options(conversioni::options_from(&self.values));
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
@@ -2493,7 +2519,7 @@ impl App {
         let req = l.request();
         let total = req.urls.len();
         let cancel = Arc::new(AtomicBool::new(false));
-        self.job = Some(Job { kind: JobKind::Download { web }, total, done: 0, failed: 0, cancel: cancel.clone(), key: Arc::from(""), targets: Vec::new(), part: 0.0, in_corso: Vec::new() });
+        self.job = Some(Job { kind: JobKind::Download { web }, total, done: 0, failed: 0, cancel: cancel.clone(), key: Arc::from(""), targets: Vec::new(), part: 0.0, in_corso: Vec::new(), fermabile: false, fermati: 0 });
         let (tx, wake) = (self.tx.clone(), self.wake.clone());
         std::thread::spawn(move || {
             let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -2571,6 +2597,8 @@ impl App {
                 }
                 Event::Finished(path, result) => {
                     let mut failed = false;
+                    let mut fermato = false;
+                    let annullato = self.job.as_ref().is_some_and(|j| j.kind == JobKind::Convert && j.cancel.load(Ordering::Relaxed));
                     // Le scelte comuni di quando il lavoro è partito, più quelle del file (ruoli, strumento).
                     let key = self.job.as_ref().map(|j| (j.key.clone(), self.chiavi_partenza.remove(&path).unwrap_or_default()));
                     if let Some(f) = trova(&mut self.files, &path) {
@@ -2597,6 +2625,12 @@ impl App {
                                 f.done_key = key;
                                 f.message = format!("Saltato · {msg}");
                             }
+                            // Fermato con «Annulla» prima di cominciare: resta in coda, non è un errore.
+                            Err(msg) if annullato && msg == "Annullato" => {
+                                f.state = FileState::Waiting;
+                                f.message = "Non convertito".into();
+                                fermato = true;
+                            }
                             Err(msg) => {
                                 f.state = FileState::Failed;
                                 f.message = msg;
@@ -2607,7 +2641,8 @@ impl App {
                     if let Some(job) = self.job.as_mut() {
                         job.in_corso.retain(|c| c.0 != path);
                         job.part = job.in_corso.iter().map(|c| c.1).sum();
-                        job.done += 1;
+                        job.done += !fermato as usize;
+                        job.fermati += fermato as usize;
                         job.failed += failed as usize;
                     }
                     self.transcribe.percent = 0;
@@ -2722,7 +2757,9 @@ impl App {
                     if let Some(job) = self.job.take() {
                         self.registra_lavoro(&job);
                         if matches!(job.kind, JobKind::Convert | JobKind::Transcribe) {
-                            let text = if job.failed > 0 {
+                            let text = if job.fermati > 0 {
+                                testo_fermato(job.total - job.fermati - job.failed, job.fermati, job.failed)
+                            } else if job.failed > 0 {
                                 format!("{} di {} file non riusciti: il motivo è accanto a ciascuno.", job.failed, job.total)
                             } else {
                                 format!("Fatto: {} file.", job.total)
@@ -3180,13 +3217,42 @@ mod tests {
         let mut app = App::new(Arc::new(|| {}));
         let path = PathBuf::from("/non/esiste/foto.jpg");
         app.files.push(FileItem { path, kind: Kind::Image, voice_only: false, state: FileState::Running, message: "In corso".into(), output: None, peso_fatto: None, checked: true, done_key: None, percent: Some(0.4), pages: String::new(), vetrino: None });
-        app.job = Some(Job { kind: JobKind::Transcribe, total: 1, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: Arc::from(""), targets: vec![0], part: 0.0, in_corso: Vec::new() });
+        app.job = Some(Job { kind: JobKind::Transcribe, total: 1, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: Arc::from(""), targets: vec![0], part: 0.0, in_corso: Vec::new(), fermabile: true, fermati: 0 });
         app.tx.send(Event::Aborted("Errore interno".into())).unwrap();
         app.tx.send(Event::JobDone).unwrap();
         app.pump();
         assert!(!app.busy());
         assert_eq!(app.files[0].state, FileState::Failed);
         assert!(app.notice.as_ref().is_some_and(|n| n.error));
+    }
+
+    #[test]
+    fn annullare_una_conversione_lascia_i_file_da_fare() {
+        use super::*;
+        let mut app = App::new(Arc::new(|| {}));
+        for i in 0..3 {
+            app.files.push(FileItem { path: PathBuf::from(format!("/non/esiste/{i}.jpg")), kind: Kind::Image, voice_only: false, state: FileState::Waiting, message: String::new(), output: None, peso_fatto: None, checked: true, done_key: None, percent: None, pages: String::new(), vetrino: None });
+        }
+        let path = |i: usize| PathBuf::from(format!("/non/esiste/{i}.jpg"));
+        app.begin(&[0, 1, 2], JobKind::Convert);
+        assert!(app.si_puo_fermare() && !app.si_sta_fermando());
+        app.cancel();
+        assert!(!app.si_puo_fermare() && app.si_sta_fermando());
+        assert_eq!(crate::ui::views::go_label(&app), "Mi fermo…");
+        app.tx.send(Event::Finished(path(0), Ok((path(0).with_extension("png"), "png".into())))).unwrap();
+        for i in 1..3 {
+            app.tx.send(Event::Finished(path(i), Err("Annullato".into()))).unwrap();
+        }
+        app.tx.send(Event::JobDone).unwrap();
+        app.pump();
+        // Il file già convertito resta fatto; gli altri sono in coda, non fra gli errori.
+        assert_eq!(app.todo(), vec![1, 2]);
+        assert_eq!(app.files[1].state, FileState::Waiting);
+        let n = app.notice.as_ref().unwrap();
+        assert!(!n.error && n.text == "Fermato: 1 file pronto, 2 da fare.", "{}", n.text);
+        // Un file solo non si ferma a metà: il pulsante non c'è.
+        app.begin(&[1], JobKind::Convert);
+        assert!(!app.si_puo_fermare());
     }
 
     #[test]

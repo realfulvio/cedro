@@ -41,7 +41,7 @@ fn main() {
     for _ in 0..5 { s.pump(); }
     let n = s.app.files.len();
     s.app.files[0].state = FileState::Running;
-    s.app.job = Some(Job { kind: JobKind::Transcribe, total: n, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: "".into(), targets: (0..n).collect(), part: 0.4, in_corso: Vec::new() });
+    s.app.job = Some(Job { kind: JobKind::Transcribe, total: n, done: 0, failed: 0, cancel: Arc::new(AtomicBool::new(false)), key: "".into(), targets: (0..n).collect(), part: 0.4, in_corso: Vec::new(), fermabile: true, fermati: 0 });
     s.app.transcribe.percent = 40;
     s.app.transcribe.since = Some((Instant::now() - Duration::from_secs(150), 2));
     let (w, h) = s.preferred_size();

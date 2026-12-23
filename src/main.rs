@@ -27,6 +27,8 @@ mod linux_font;
 #[cfg(target_os = "linux")]
 mod linux_progress;
 #[cfg(target_os = "linux")]
+mod linux_ferma;
+#[cfg(target_os = "linux")]
 mod linux_settings;
 #[cfg(target_os = "linux")]
 mod linux_ui;

@@ -96,6 +96,8 @@ fn main() {
                         targets: (0..n).collect(),
                         part: percent as f32 / 100.0,
                         in_corso: Vec::new(),
+                        fermabile: true,
+                        fermati: 0,
                     });
                     s.app.transcribe.percent = percent;
                     s.app.transcribe.since =

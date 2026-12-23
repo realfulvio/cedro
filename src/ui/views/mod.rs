@@ -916,6 +916,7 @@ pub fn go_label(app: &App) -> String {
     if let Some(job) = &app.job {
         return match job.kind {
             super::model::JobKind::Download { .. } => "Annulla".into(),
+            _ if app.si_sta_fermando() => "Mi fermo…".into(),
             _ => format!("{} di {}…", job.done, job.total),
         };
     }
@@ -946,6 +947,16 @@ pub fn go_label(app: &App) -> String {
             }
         }
     }
+}
+
+/// Mentre si lavora su più file, a destra del pulsante grande c'è «Annulla». Ritorna il posto che resta al pulsante.
+pub(super) fn con_annulla(f: &mut Frame, app: &App, r: R, size: f32) -> R {
+    if !app.si_puo_fermare() {
+        return r;
+    }
+    let bw = (f.measure("Annulla", size, SANS) + (size * 1.3).round() + 10.0 + 28.0).ceil().min(r.2 * 0.55);
+    f.button((r.0 + r.2 - bw, r.1, bw, r.3), "Annulla", Some(ic::CLOSE), size, Act::Cancel);
+    (r.0, r.1, r.2 - bw - 8.0, r.3)
 }
 
 /// L'icona della scheda di una categoria (una per ogni `Kind`: aggiungere una categoria non deve fare uscire dai bordi).

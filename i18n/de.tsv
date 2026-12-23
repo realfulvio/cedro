@@ -4836,3 +4836,9 @@ ZIP, 7z, estrai	ZIP, 7z, entpacken
 · file senza codice	· Dateien ohne Code
 Cedro {} · valgono per tutte le attività	Cedro {} · gelten für alle Aufgaben
 {#}% · circa {#} min alla fine	{}% · noch etwa {} min
+Mi fermo…	Wird gestoppt…
+Non convertito	Nicht konvertiert
+Fermato: 1 file pronto, {#} da fare.	Gestoppt: 1 Datei fertig, {} offen.
+Fermato: {#} file pronti, {#} da fare.	Gestoppt: {} Dateien fertig, {} offen.
+Fermato: {#} file pronti, {#} da fare, {#} non riusciti.	Gestoppt: {} Dateien fertig, {} offen, {} fehlgeschlagen.
+Ferma la conversione ({#} di {#})	Konvertierung stoppen ({} von {})
