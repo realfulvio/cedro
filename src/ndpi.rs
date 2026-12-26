@@ -503,6 +503,27 @@ pub fn open(path: &Path) -> Result<Slide, String> {
 /// il numero di serie dello scanner e gli otto codici a barre.
 const TAG_PERSONALI: &[u16] = &[269, 270, 285, 306, 315, 316, 65427, 65442, 65468, 65469, 65470, 65471, 65472, 65473, 65474, 65475];
 
+/// Le proprietà in chiaro, `chiave=valore` a capo: c'è di nuovo il numero di serie dello scanner (`NDP.S/N`, `Macro.S/N`).
+const TAG_PROPRIETA: u16 = 65449;
+
+/// Le proprietà con i valori personali, i numeri di serie e le date sostituiti da spazi, senza cambiare lunghezza.
+fn pulisci_proprieta(testo: &[u8]) -> Vec<u8> {
+    let mut out = testo.to_vec();
+    let mut inizio = 0;
+    for riga in testo.split(|b| matches!(b, b'\r' | b'\n')) {
+        if let Some(uguale) = riga.iter().position(|b| *b == b'=') {
+            let chiave = String::from_utf8_lossy(&riga[..uguale]).trim().to_ascii_lowercase();
+            // «roi.slide.macro», «slide.tickness» e simili sono misure della macchina, non il nome del vetrino.
+            let misura = chiave.starts_with("roi.") || chiave.starts_with("exposure.") || chiave.starts_with("slide.t");
+            if chiave.ends_with("s/n") || matches!(chiave.as_str(), "created" | "updated") || (!misura && crate::svs_lab::chiave_personale(&chiave)) {
+                out[inizio + uguale + 1..inizio + riga.len()].iter_mut().filter(|b| **b != 0).for_each(|b| *b = b' ');
+            }
+        }
+        inizio += riga.len() + 1;
+    }
+    out
+}
+
 /// Rende anonimo, sul posto, l'NDPI `path` (una copia): la foto del vetrino (con l'etichetta) perde i
 /// pixel ed esce dalla catena delle pagine; nome del vetrino, data, codici a barre e numero dello
 /// scanner diventano spazi. Dice cosa ha tolto.
@@ -516,6 +537,19 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
     let mut tolti = Vec::new();
     let mut via = Vec::new();
     for (i, p) in pag.iter().enumerate() {
+        // I testi si puliscono in tutte le pagine, anche in quella della foto che esce dalla catena: scollegata, i
+        // suoi byte restano nel file, e dentro ci sono il nome del vetrino e la data.
+        for v in p.voci.iter().filter(|v| (TAG_PERSONALI.contains(&v.tag) || v.tag == TAG_PROPRIETA) && matches!(v.tipo, 1 | 2 | 7) && v.n > 0 && v.n <= 1 << 24) {
+            let vecchio = v.byte(&mut f)?;
+            let nuovo: Vec<u8> = if v.tag == TAG_PROPRIETA { pulisci_proprieta(&vecchio) } else { vecchio.iter().map(|b| if *b == 0 { 0 } else { b' ' }).collect() };
+            if nuovo != vecchio {
+                scrivi(&mut f, if v.dentro() { v.pos } else { v.indirizzo() }, &nuovo)?;
+                let cosa = if v.tag >= 65468 { "codici a barre" } else if v.tag == 306 { "data della scansione" } else { "nome del vetrino, scanner e autore" };
+                if !tolti.contains(&cosa) {
+                    tolti.push(cosa);
+                }
+            }
+        }
         let lente = p.voce(TAG_LENTE).and_then(|v| v.numero(&mut f)).unwrap_or(0.0);
         if lente == -1.0 {
             if let (Some(o), Some(c)) = (p.voce(273), p.voce(279)) {
@@ -535,22 +569,6 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
             via.push(i);
             if !tolti.contains(&"foto del vetrino con l'etichetta") {
                 tolti.push("foto del vetrino con l'etichetta");
-            }
-            continue;
-        }
-        for v in p.voci.iter().filter(|v| TAG_PERSONALI.contains(&v.tag) && matches!(v.tipo, 1 | 2 | 7) && v.n > 0 && v.n <= 1 << 24) {
-            let vecchio = v.byte(&mut f)?;
-            let nuovo: Vec<u8> = vecchio.iter().map(|b| if *b == 0 { 0 } else { b' ' }).collect();
-            if nuovo != vecchio {
-                if v.dentro() {
-                    scrivi(&mut f, v.pos, &nuovo)?;
-                } else {
-                    scrivi(&mut f, v.indirizzo(), &nuovo)?;
-                }
-                let cosa = if v.tag >= 65468 { "codici a barre" } else if v.tag == 306 { "data della scansione" } else { "nome del vetrino, scanner e autore" };
-                if !tolti.contains(&cosa) {
-                    tolti.push(cosa);
-                }
             }
         }
     }
@@ -673,6 +691,55 @@ mod prove {
         let p = dir.join("finto.ndpi");
         std::fs::write(&p, f).unwrap();
         (p, img)
+    }
+
+    /// La pagina della foto esce dalla catena, ma i suoi byte restano nel file: il nome del vetrino e la data erano
+    /// ancora lì, leggibili con un editor di testo. E le proprietà ripetono il numero di serie dello scanner.
+    #[test]
+    fn la_foto_tolta_non_lascia_il_nome_nel_file() {
+        let d = std::env::temp_dir().join(format!("cedro-ndpi-foto-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (p, _) = ndpi_finto(&d, 64, 32);
+        let mut f = std::fs::read(&p).unwrap();
+        // Una seconda pagina, la foto (lente -1), con gli stessi testi in byte suoi.
+        let mut fuori = |b: &[u8]| {
+            let a = f.len() as u32;
+            f.extend_from_slice(b);
+            (b.len() as u32, a)
+        };
+        let nome = fuori(b"Bianchi Micia 77\0");
+        let data = fuori(b"2026:11:16 12:29:53\0");
+        let prop = fuori(b"Created=2010/05/26\r\nProduct=C9600-12\r\nNDP.S/N=050252\r\nMacro.S/N=050340\r\nroi.slide.macro=71,248\r\nslide.tickness=0\r\nOperator=Verdi\r\n\0");
+        let foto = fuori(&[143; 64]);
+        let pagina = f.len() as u64;
+        let voci: [(u16, u16, u32, u32); 6] = [(273, 4, 1, foto.1), (279, 4, 1, 64), (306, 2, data.0, data.1), (TAG_LENTE, 11, 1, (-1f32).to_bits()), (65427, 2, nome.0, nome.1), (TAG_PROPRIETA, 2, prop.0, prop.1)];
+        f.extend_from_slice(&(voci.len() as u16).to_le_bytes());
+        for (tag, tipo, n, v) in voci {
+            f.extend_from_slice(&tag.to_le_bytes());
+            f.extend_from_slice(&tipo.to_le_bytes());
+            f.extend_from_slice(&n.to_le_bytes());
+            f.extend_from_slice(&v.to_le_bytes());
+        }
+        f.extend_from_slice(&[0; 8 + 4 * 6]);
+        // La prima pagina punta alla seconda: il suo puntatore sta dopo le sue 15 voci.
+        let prima = u64::from_le_bytes(f[4..12].try_into().unwrap()) as usize;
+        let n = u16::from_le_bytes([f[prima], f[prima + 1]]) as usize;
+        f[prima + 2 + 12 * n..prima + 2 + 12 * n + 8].copy_from_slice(&pagina.to_le_bytes());
+        let out = d.join("copia.ndpi");
+        std::fs::write(&out, &f).unwrap();
+        let tolti = anonimizza_sul_posto(&out).unwrap();
+        let b = std::fs::read(&out).unwrap();
+        assert_eq!(b.len(), f.len());
+        for dato in ["Rossi", "Bianchi", "2026:11:16", "050252", "050340", "Verdi", "2010/05/26"] {
+            assert!(!b.windows(dato.len()).any(|w| w == dato.as_bytes()), "{dato} {tolti:?}");
+        }
+        assert!(!b.windows(64).any(|w| w == [143; 64]));
+        for resta in ["Product=C9600-12", "roi.slide.macro=71,248", "slide.tickness=0"] {
+            assert!(b.windows(resta.len()).any(|w| w == resta.as_bytes()), "{resta}");
+        }
+        assert_eq!(tolti, ["nome del vetrino, scanner e autore", "data della scansione", "foto del vetrino con l'etichetta"]);
+        assert_eq!(pagine(&mut File::from(std::fs::File::open(&out).unwrap())).unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

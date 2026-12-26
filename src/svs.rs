@@ -237,6 +237,22 @@ pub(crate) fn pagina_extra(desc: &str, tipo: &str) -> bool {
     intestazione.as_bytes().windows(tipo.len()).any(|s| s.eq_ignore_ascii_case(tipo.as_bytes()))
 }
 
+/// Quale foto è una pagina a strisce («label» l'etichetta, «macro» la foto del vetrino), dalla descrizione o, se non lo
+/// dice, dal tipo di pagina (tag 254: 1 l'etichetta, 9 la foto). La seconda pagina di tipo 1 è la miniatura.
+pub(crate) fn foto_extra(desc: &str, pagina: usize, sottotipo: u32) -> Option<&'static str> {
+    if pagina_extra(desc, "label") {
+        Some("label")
+    } else if pagina_extra(desc, "macro") {
+        Some("macro")
+    } else {
+        match sottotipo {
+            9 if pagina > 0 => Some("macro"),
+            1 if pagina > 1 => Some("label"),
+            _ => None,
+        }
+    }
+}
+
 /// Il valore di un campo della descrizione Aperio: `|MPP = 0.4990|AppMag = 20|`.
 fn field(desc: &str, key: &str) -> Option<f32> {
     desc.split('|')
@@ -335,12 +351,15 @@ impl Slide {
                 } else {
                     slide.levels.push(level);
                 }
-            } else if pagina_extra(&desc, "label") {
-                slide.label = Some(ifd);
-            } else if pagina_extra(&desc, "macro") {
-                slide.macro_image = Some(ifd);
-            } else if ifd == 1 {
-                slide.thumbnail = Some(ifd);
+            } else {
+                let sottotipo = d.get_tag_u32(Tag::NewSubfileType).unwrap_or(0);
+                match foto_extra(&desc, ifd, sottotipo) {
+                    // Quella col nome vince su quella riconosciuta dal solo tipo.
+                    Some("label") if slide.label.is_none() || pagina_extra(&desc, "label") => slide.label = Some(ifd),
+                    Some("macro") if slide.macro_image.is_none() || pagina_extra(&desc, "macro") => slide.macro_image = Some(ifd),
+                    None if ifd == 1 => slide.thumbnail = Some(ifd),
+                    _ => {}
+                }
             }
             if !d.more_images() {
                 break;
