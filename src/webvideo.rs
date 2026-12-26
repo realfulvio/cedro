@@ -472,7 +472,8 @@ fn decode_entities(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        let Some(end) = rest[..rest.len().min(12)].find(';') else {
+        // Sui byte: il dodicesimo può cadere in mezzo a una lettera accentata.
+        let Some(end) = rest.bytes().take(12).position(|b| b == b';') else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -895,6 +896,8 @@ mod tests {
     #[test]
     fn entities_in_titles() {
         assert_eq!(decode_entities("a &amp; b &#39;c&#39; &#xb7; &#x1f44a; &bogus; & fine"), "a & b 'c' \u{b7} \u{1f44a} &bogus; & fine");
+        // Una lettera accentata a cavallo del dodicesimo byte dopo la «&».
+        assert_eq!(decode_entities("Tu &amp; perché no & perché però"), "Tu & perché no & perché però");
     }
 
     #[test]

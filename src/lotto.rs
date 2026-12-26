@@ -57,7 +57,8 @@ fn peso(path: &Path) -> u64 {
             match crate::imgfmt::sniff_file(path) {
                 // Le misure stanno nella testata; per ogni punto l'originale, la copia di lavoro e quella ridotta.
                 Some("png" | "jpg" | "gif" | "webp" | "bmp" | "tiff" | "qoi") => match crate::imgfmt::reader(path).ok().and_then(|r| r.into_dimensions().ok()) {
-                    Some((w, h)) => w as u64 * h as u64 * 16 + file,
+                    // Una testata rovinata può dire miliardi di punti per lato: la stima si ferma al massimo, non riparte da zero.
+                    Some((w, h)) => (w as u64 * h as u64).saturating_mul(16).saturating_add(file),
                     None => u64::MAX,
                 },
                 Some("heic" | "avif" | "jxl") => file * 60 + (300 << 20),
@@ -265,6 +266,20 @@ mod tests {
         let p = dir.join(nome);
         image::RgbImage::from_fn(lato, lato, |x, y| image::Rgb([tinta, x as u8, y as u8])).save(&p).unwrap();
         p
+    }
+
+    #[test]
+    fn una_testata_con_misure_assurde_pesa_tantissimo() {
+        // PNG che dichiara 2.147.483.647 punti per lato: il conto traboccava e il file sembrava leggerissimo.
+        let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\x7f\xff\xff\xff\x7f\xff\xff\xff\x08\x02\0\0\0".to_vec();
+        let mut crc = flate2::Crc::new();
+        crc.update(&b[12..]);
+        b.extend_from_slice(&crc.sum().to_be_bytes());
+        b.extend_from_slice(b"\0\0\0\0IDAT\x35\xaf\x06\x1e");
+        let p = std::env::temp_dir().join(format!("cedro-lotto-peso-{}.png", std::process::id()));
+        std::fs::write(&p, b).unwrap();
+        assert!(peso(&p) > 1 << 60);
+        let _ = std::fs::remove_file(p);
     }
 
     #[test]
