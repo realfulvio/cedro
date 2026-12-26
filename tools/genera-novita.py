@@ -73,6 +73,11 @@ def markdown(md):
 
 
 NOTE_EN = {
+    "v0.73.6": """- **Compress PDF: print photos no longer come out as negatives.** In PDFs with CMYK photos stored losslessly or with a palette, typical of files for a print shop, compression inverted the colours and the photo came out almost black. This had been happening since 0.73.3.
+- **Compress PDF: faithful colours in rare cases too.** Some images (JPEGs whose colours only the PDF describes, transparency already blended with the background, JPEG 2000 with inverted values) could change colour: now they stay as they are. A PDF with an incomplete palette now compresses, and a damaged one no longer closes Cedro or fills up the memory.
+- **Redact: printing black stays black.** When redacting part of a Photoshop CMYK photo, the blacks in the photo could turn white.
+- **Cedro 4 Labs: safer anonymous copies of slides.** Files from some scanners kept data readable with a text editor: in Olympus VSI the user name, the path, the file name and the dates; in Hamamatsu NDPI the slide name and the date inside the removed photo, and the scanner serial numbers; in Aperio SVS the label and the slide photo when the file does not say what they are. Now they are removed. If you still have to hand over anonymous copies made with an earlier version, make them again.
+- **Cedro 4 Labs: damaged slides.** A badly written date in an SVS file could close Cedro while making the anonymous copy.""",
     "v0.73.5": """- **"Cancel" while converting several files.** While a batch of files is converting, "Cancel" sits next to the count: Cedro finishes the ones in hand and stops. Files already done stay, the rest remain in the queue and "Convert" picks up from there, with no duplicates.
 - **The wheel stops too.** On Windows "Cancel" is in the progress line at the bottom right, on KDE Plasma it is in the notification. The tray icon menu, on Windows and Linux, has "Stop converting" with the file count.
 - **KDE Plasma: wheel errors are visible.** When the wheel could not convert a file, the notification vanished without a word: now it stays and gives the reason.""",

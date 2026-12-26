@@ -435,7 +435,7 @@ fn nomi(vsi: &[u8]) -> Vec<(String, Option<f64>)> {
 /// Il ruolo dal nome: «Label» e «Overview» sono le foto della fotocamera del vetrino.
 fn ruolo_dal_nome(nome: &str) -> Ruolo {
     let n = nome.to_ascii_lowercase();
-    if n == "label" || n.starts_with("label ") || n == "etichetta" {
+    if n == "label" || n.starts_with("label ") || matches!(n.as_str(), "etichetta" | "etikett" | "etiqueta" | "étiquette" | "etiquette") {
         Ruolo::Etichetta
     } else if n == "overview" || n.starts_with("overview ") || n == "macro" || n == "panoramica" {
         Ruolo::Panoramica
@@ -448,6 +448,8 @@ fn ruolo_dal_nome(nome: &str) -> Ruolo {
 #[derive(Debug)]
 pub struct Vsi {
     pub immagini: Vec<Immagine>,
+    /// I .ets che non si leggono e che non sono di sicuro scansioni: potrebbero essere la foto dell'etichetta.
+    dubbi: Vec<PathBuf>,
 }
 
 impl Vsi {
@@ -462,6 +464,7 @@ impl Vsi {
         let con_nomi = nomi.len() == ets.len();
         let mut immagini = Vec::new();
         let mut saltate = Vec::new();
+        let mut dubbi = Vec::new();
         for (k, p) in ets.iter().enumerate() {
             match Ets::open(p) {
                 Ok(e) => {
@@ -469,7 +472,12 @@ impl Vsi {
                     let ruolo = if con_nomi { ruolo_dal_nome(&nome) } else { Ruolo::Scansione };
                     immagini.push(Immagine { nome, ruolo, ets: Arc::new(e), um_per_px: um });
                 }
-                Err(e) => saltate.push(e),
+                Err(e) => {
+                    saltate.push(e);
+                    if !con_nomi || ruolo_dal_nome(&nomi[k].0) != Ruolo::Scansione {
+                        dubbi.push(p.clone());
+                    }
+                }
             }
         }
         if immagini.is_empty() {
@@ -487,7 +495,7 @@ impl Vsi {
                 }
             }
         }
-        Ok(Vsi { immagini })
+        Ok(Vsi { immagini, dubbi })
     }
 
     /// Le scansioni (le immagini vere), nell'ordine del file.
@@ -670,9 +678,21 @@ pub fn copia_anonima(path: &Path, out: &Path) -> Result<Vec<&'static str>, Strin
         let mut tolti = crate::svs_lab::sbianca_pagine(out, &pagine_private(path))?;
         // Le tessere delle foto della fotocamera: un JPEG bianco al posto di ognuna (zeri se non ci sta).
         let mut sbiancate = false;
+        // Un .ets che non si sa leggere resta al suo posto, ma vuoto: copiato com'è potrebbe portarsi dietro l'etichetta.
+        for p in &v.dubbi {
+            let rel = p.strip_prefix(&da).map_err(|_| "file .ets fuori dalla cartella del vetrino")?;
+            File::create(a.join(rel)).map_err(|e| e.to_string())?;
+            sbiancate = true;
+        }
         for img in v.immagini.iter().filter(|i| i.ruolo != Ruolo::Scansione) {
             let rel = img.ets.path.strip_prefix(&da).map_err(|_| "file .ets fuori dalla cartella del vetrino")?;
             let dest = a.join(rel);
+            // Gli altri fotogrammi della stessa foto (di solito non ce ne sono) non si guardano: vuoti.
+            for altro in std::fs::read_dir(dest.parent().unwrap_or(&a)).map_err(|e| e.to_string())?.filter_map(|e| e.ok()).map(|e| e.path()) {
+                if altro != dest && altro.is_file() {
+                    File::create(&altro).map_err(|e| e.to_string())?;
+                }
+            }
             let bianco = if img.ets.compressione == JPEG && img.ets.rgb8() {
                 let mut b = Vec::new();
                 image::codecs::jpeg::JpegEncoder::new_with_quality(&mut b, 50)
@@ -688,6 +708,11 @@ pub fn copia_anonima(path: &Path, out: &Path) -> Result<Vec<&'static str>, Strin
         if sbiancate && !tolti.contains(&"etichetta") {
             tolti.insert(0, "etichetta");
         }
+        let mut campi = std::fs::read(out).map_err(|e| e.to_string())?;
+        if pulisci_campi(&mut campi) {
+            std::fs::write(out, &campi).map_err(|e| e.to_string())?;
+            tolti.push("nome del vetrino, utente, percorso e data");
+        }
         Ok(tolti)
     })();
     if fatto.is_err() {
@@ -695,6 +720,50 @@ pub fn copia_anonima(path: &Path, out: &Path) -> Result<Vec<&'static str>, Strin
         let _ = std::fs::remove_dir_all(&a);
     }
     fatto
+}
+
+/// I campi di testo del .vsi che dicono di chi è il vetrino o chi l'ha fatto: nome, percorso, nota, autore e ditta del
+/// documento; campione, tessuto, preparazione, note e nome del vetrino; codice a barre e numero; nome dell'esperimento.
+const TESTI_PERSONALI: &[u32] = &[11, 12, 13, 15, 16, 2055, 2057, 2058, 2060, 2061, 120_635, 120_637, 175_266];
+/// Quando: la data del documento e quella della scansione, in secondi dal 1970.
+const DATE: &[u32] = &[14, 2015];
+
+/// Cancella dal .vsi, senza spostare un byte, i testi e le date personali (spazi e zeri). Un campo è tipo, numero, campo
+/// dopo, lunghezza e valore; le miniature e i dati in mezzo si riconoscono perché non sono testo.
+fn pulisci_campi(vsi: &mut [u8]) -> bool {
+    const TESTO: u32 = 0x2000;
+    const INTERO_LUNGO: u32 = 7;
+    /// Il campo ha un secondo numero prima del valore.
+    const DOPPIO: u32 = 0x0800_0000;
+    let mut tolto = false;
+    let mut i = 0;
+    while i + 16 <= vsi.len() {
+        let (tipo, numero, n) = (u32_at(vsi, i).unwrap_or(0), u32_at(vsi, i + 4).unwrap_or(0), u32_at(vsi, i + 12).unwrap_or(0) as usize);
+        let valore = i + if tipo & DOPPIO != 0 { 20 } else { 16 };
+        i += 1;
+        let Some(v) = valore.checked_add(n).and_then(|fine| vsi.get_mut(valore..fine)) else { continue };
+        match tipo & !DOPPIO {
+            TESTO if TESTI_PERSONALI.contains(&numero) && (2..=1 << 16).contains(&n) && n % 2 == 0 => {
+                let u: Vec<u16> = v.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                let testo = char::decode_utf16(u.iter().copied()).all(|c| c.is_ok_and(|c| !c.is_control() || matches!(c, '\0' | '\r' | '\n' | '\t')));
+                if !testo || u.iter().all(|c| matches!(c, 0 | 32)) {
+                    continue;
+                }
+                for (c, u) in v.chunks_exact_mut(2).zip(u) {
+                    if u != 0 {
+                        c.copy_from_slice(&[b' ', 0]);
+                    }
+                }
+                tolto = true;
+            }
+            INTERO_LUNGO if DATE.contains(&numero) && n == 8 && (1..=u32::MAX as u64).contains(&u64_at(v, 0).unwrap_or(0)) => {
+                v.fill(0);
+                tolto = true;
+            }
+            _ => {}
+        }
+    }
+    tolto
 }
 
 /// Le tessere di un .ets cancellate: i loro byte diventano zeri (o bianco, se grezze) e, se c'è un JPEG
@@ -971,6 +1040,82 @@ mod tests {
         }
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, f).unwrap();
+    }
+
+    /// Un campo del .vsi: tipo, numero, campo dopo, lunghezza, valore.
+    fn campo(tipo: u32, numero: u32, valore: &[u8]) -> Vec<u8> {
+        let mut b = Vec::new();
+        for v in [tipo, numero, 0, valore.len() as u32] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.extend_from_slice(valore);
+        b
+    }
+
+    fn utf16(s: &str) -> Vec<u8> {
+        s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()
+    }
+
+    /// Nei .vsi veri autore, percorso e nome del file stanno anche nei campi in fondo, in UTF-16 e due volte: la copia
+    /// anonima li lasciava.
+    #[test]
+    fn la_copia_anonima_perde_i_testi_e_gli_ets_illeggibili() {
+        let dir = std::env::temp_dir().join(format!("cedro-vsi-anonimo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("caso.vsi");
+        // Il .vsi è un TIFF con in fondo i campi: tre immagini, la terza è un'etichetta che non si legge.
+        let mut b = std::io::Cursor::new(Vec::new());
+        tiff::encoder::TiffEncoder::new(&mut b).unwrap().write_image::<tiff::encoder::colortype::RGB8>(20, 20, &[90; 1200]).unwrap();
+        let mut b = b.into_inner();
+        let personali: [(u32, &str); 6] = [(11, "Rossi Fido.vsi"), (12, "D:\\Dati\\verdi\\Rossi Fido.vsi"), (15, "verdi"), (2061, "Istologico 77/26"), (120_635, "BC-0099"), (2055, "Fegato di Fido")];
+        for _ in 0..2 {
+            for (n, t) in personali {
+                b.extend(campo(0x2000, n, &utf16(&format!("{t}\0"))));
+            }
+            b.extend(campo(7, 14, &1_622_473_135u64.to_le_bytes()));
+        }
+        // Lo stesso campo col secondo numero prima del valore.
+        let mut doppio = campo(0x0800_2000, 2060, &utf16("Nota di Neri"));
+        doppio.splice(16..16, 5u32.to_le_bytes());
+        b.extend(doppio);
+        b.extend(campo(0x2000, 120_116, &utf16("Camera Adapter")));
+        for nome in ["20x_FITC_01", "Focus Points", "20x_FITC_02", "Label"] {
+            b.extend(campo(0x2000, 2030, &utf16(nome)));
+        }
+        std::fs::write(&p, &b).unwrap();
+        for k in 1..=2 {
+            ets_finto(&dir.join(format!("_caso_/stack{k}/frame_t_0.ets")), 40, 40, 32, &[], |_, x, y, _| (x + y) as u16);
+        }
+        std::fs::create_dir_all(dir.join("_caso_/stack3")).unwrap();
+        std::fs::write(dir.join("_caso_/stack3/frame_t_0.ets"), b"SIS\0 foto con il nome").unwrap();
+        // Una scansione che non si legge, invece, si copia com'è: si sa che non è l'etichetta.
+        std::fs::write(dir.join("_caso_/stack2/frame_t_0.ets"), b"SIS\0 scansione").unwrap();
+
+        let out = dir.join("anonimo.vsi");
+        let tolti = copia_anonima(&p, &out).unwrap();
+        let c = std::fs::read(&out).unwrap();
+        assert_eq!(c.len(), b.len());
+        for (_, t) in personali {
+            let t = utf16(t);
+            assert!(!c.windows(t.len()).any(|w| w == t), "{tolti:?}");
+        }
+        for t in ["Neri", "Fido"] {
+            assert!(!c.windows(t.len() * 2).any(|w| w == utf16(t)));
+        }
+        assert!(!c.windows(8).any(|w| w == 1_622_473_135u64.to_le_bytes()));
+        for t in ["Camera Adapter", "20x_FITC_01", "Label"] {
+            assert!(c.windows(t.len() * 2).any(|w| w == utf16(t)), "{t}");
+        }
+        assert_eq!(std::fs::read(dir.join("_anonimo_/stack3/frame_t_0.ets")).unwrap(), b"");
+        assert_eq!(std::fs::read(dir.join("_anonimo_/stack2/frame_t_0.ets")).unwrap(), b"SIS\0 scansione");
+        assert_eq!(std::fs::read(dir.join("_anonimo_/stack1/frame_t_0.ets")).unwrap(), std::fs::read(dir.join("_caso_/stack1/frame_t_0.ets")).unwrap());
+        assert!(tolti.contains(&"etichetta") && tolti.contains(&"nome del vetrino, utente, percorso e data"), "{tolti:?}");
+        assert_eq!(std::fs::read(&p).unwrap(), b, "l'originale non si tocca");
+        // La copia si apre come l'originale, e a rifarla non c'è più niente da togliere dai testi.
+        assert_eq!(Vsi::open(&out).unwrap().immagini.len(), 1);
+        assert!(!pulisci_campi(&mut c.clone()));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

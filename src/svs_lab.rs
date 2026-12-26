@@ -18,6 +18,36 @@ use crate::svs::Slide;
 /// Le voci della descrizione Aperio che possono dire di chi è il vetrino: si cancellano.
 const VOCI_PERSONALI: &[&str] = &["Filename", "Date", "Time", "User", "Barcode", "Patient", "Title", "Case", "Accession", "Slide", "Label", "ImageID", "ScanScope ID"];
 
+/// Le stesse voci dentro nomi più lunghi («Patient Name», «SlideID», «Original Filename»): basta una di queste parole.
+const PAROLE_PERSONALI: &[&str] = &[
+    "filename", "date", "user", "username", "operator", "author", "owner", "barcode", "patient", "title", "case", "accession", "slide", "label", "specimen", "sample", "block",
+    "imageid", "birth", "birthdate", "dob", "sex", "gender", "age", "physician", "doctor", "pathologist", "hospital", "institution", "laboratory", "department", "comment", "comments", "note", "notes",
+    "description", "email",
+];
+
+/// Vero se la voce `chiave` può dire di chi è il vetrino o chi l'ha fatto.
+pub(crate) fn chiave_personale(chiave: &str) -> bool {
+    let chiave = chiave.trim();
+    if VOCI_PERSONALI.iter().any(|p| chiave.eq_ignore_ascii_case(p)) {
+        return true;
+    }
+    // Le parole di «PatientName», «Patient_Name» e «Patient Name» sono le stesse.
+    let mut parole = vec![String::new()];
+    let mut prima = ' ';
+    for c in chiave.chars() {
+        if !c.is_alphanumeric() || (c.is_uppercase() && prima.is_lowercase()) {
+            parole.push(String::new());
+        }
+        if c.is_alphanumeric() {
+            parole.last_mut().unwrap().extend(c.to_lowercase());
+        }
+        prima = c;
+    }
+    parole.retain(|p| !p.is_empty());
+    let personale = |p: &str| PAROLE_PERSONALI.contains(&p);
+    parole.iter().any(|p| personale(p)) || parole.windows(2).any(|w| personale(&w.concat()) || (w[1] == "name" && matches!(w[0].as_str(), "image" | "animal" | "subject" | "project" | "study" | "file")))
+}
+
 struct Voce {
     tag: u16,
     tipo: u16,
@@ -102,6 +132,27 @@ fn azzera(f: &mut File, pos: u64, n: u64, fine: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// Toglie da una pagina TIFF chi, dove e quando: autore, computer, XMP e data. Dice se c'era qualcosa oltre alla data.
+fn pulisci_testi(f: &mut File, p: &Pagina, fine: u64) -> Result<bool, String> {
+    let mut tolto = false;
+    for v in p.voci.iter().filter(|v| TAG_PERSONALI.contains(&v.tag) && matches!(v.tipo, 1 | 2 | 7) && v.n > 0 && v.n <= 1 << 24) {
+        let vecchio = leggi_a(f, v.pos_valore, v.n as usize)?;
+        let nuovo: Vec<u8> = vecchio.iter().map(|b| if *b == 0 { 0 } else { b' ' }).collect();
+        if nuovo != vecchio {
+            scrivi_a(f, v.pos_valore, &nuovo)?;
+            tolto = true;
+        }
+    }
+    // La data (DateTime) è lunga 20 byte: con un conteggio rovinato, fino a 2^64 nei BigTIFF, si chiedeva tutta quella
+    // memoria e Cedro si chiudeva, o si scriveva oltre la fine del file.
+    for v in p.voci.iter().filter(|v| v.tag == 306 && v.tipo == 2 && v.n > 1) {
+        let n = if v.n > 1 << 16 { 20 } else { v.n };
+        let n = dentro_il_file(v.pos_valore, n - 1, fine);
+        scrivi_a(f, v.pos_valore, &vec![b' '; n as usize])?;
+    }
+    Ok(tolto)
+}
+
 fn misura_tipo(tipo: u16) -> u64 {
     match tipo {
         1 | 2 | 6 | 7 => 1,
@@ -178,6 +229,21 @@ fn interi(f: &mut File, t: &Tiff, v: &Voce) -> Result<Vec<u64>, String> {
         .collect())
 }
 
+/// Il primo numero della voce `tag`, se c'è e si legge.
+fn numero_di(f: &mut File, t: &Tiff, p: &Pagina, tag: u16) -> Option<u64> {
+    let v = p.voci.iter().find(|v| v.tag == tag)?;
+    interi(f, t, v).ok()?.first().copied()
+}
+
+/// Vero se `b` ha le proporzioni di `a` (a meno del 3%).
+fn stessa_forma(f: &mut File, t: &Tiff, a: &Pagina, b: &Pagina) -> bool {
+    let mut forma = |p: &Pagina| Some(numero_di(f, t, p, 256)? as f64 / (numero_di(f, t, p, 257).filter(|h| *h > 0)? as f64));
+    match (forma(a), forma(b)) {
+        (Some(x), Some(y)) => (x / y - 1.0).abs() < 0.03,
+        _ => false,
+    }
+}
+
 /// La descrizione con i valori delle voci personali sostituiti da spazi (stessa lunghezza, così il
 /// file non si sposta di un byte).
 #[cfg(test)]
@@ -190,10 +256,11 @@ fn pulisci_descrizione(desc: &str) -> String {
 fn pulisci_byte(desc: &[u8]) -> Vec<u8> {
     let mut out = desc.to_vec();
     let mut inizio = 0;
-    for parte in desc.split(|b| *b == b'|') {
+    for (k, parte) in desc.split(|b| *b == b'|').enumerate() {
         if let Some(uguale) = parte.iter().position(|b| *b == b'=') {
             let chiave = String::from_utf8_lossy(&parte[..uguale]);
-            if VOCI_PERSONALI.iter().any(|p| chiave.trim().eq_ignore_ascii_case(p)) {
+            // Il primo pezzo è l'intestazione («Aperio Image Library … JPEG/RGB Q=30»), non una voce.
+            if chiave_personale(&chiave) && !(k == 0 && chiave.contains('\n')) {
                 for b in &mut out[inizio + uguale + 1..inizio + parte.len()] {
                     // Lo zero finale del testo TIFF resta.
                     if *b != 0 {
@@ -217,6 +284,7 @@ const TAG_PERSONALI: &[u16] = &[269, 285, 315, 316, 700];
 pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
     let mut f = OpenOptions::new().read(true).write(true).open(path).map_err(|e| e.to_string())?;
     let (t, pag) = pagine(&mut f)?;
+    let fine = f.metadata().map_err(|e| e.to_string())?.len();
     let mut tolti = Vec::new();
     let mut via = Vec::new();
     for (i, p) in pag.iter().enumerate() {
@@ -227,12 +295,22 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
         };
         let desc = String::from_utf8_lossy(&desc_byte).into_owned();
         let tessere = p.voci.iter().any(|v| v.tag == 322);
-        let etichetta = !tessere && i > 0 && crate::svs::pagina_extra(&desc, "label");
-        let macro_ = !tessere && i > 0 && crate::svs::pagina_extra(&desc, "macro");
-        if etichetta || macro_ {
-            tolti.push(if etichetta { "etichetta" } else { "foto del vetrino" });
+        // Le foto a strisce dopo la prima pagina: l'etichetta e la foto del vetrino si riconoscono dalla descrizione o, se
+        // non lo dice, dal tipo di pagina. Resta solo la miniatura, che negli Aperio è la seconda pagina e ha la forma
+        // del vetrino: un'altra foto senza nome potrebbe essere un'etichetta, e in una copia anonima non ci va.
+        let foto = if tessere || i == 0 {
+            None
+        } else {
+            let sotto = numero_di(&mut f, &t, p, 254).unwrap_or(0) as u32;
+            let miniatura = i == 1 && (sotto == 0 || desc.contains("->") || stessa_forma(&mut f, &t, &pag[0], p));
+            crate::svs::foto_extra(&desc, i, sotto).or((!miniatura).then_some(if sotto == 1 { "label" } else { "macro" }))
+        };
+        if let Some(foto) = foto {
+            let cosa = if foto == "label" { "etichetta" } else { "foto del vetrino" };
+            if !tolti.contains(&cosa) {
+                tolti.push(cosa);
+            }
             // I pixel diventano zeri: anche chi legge il file a mano non li ritrova.
-            let fine = f.metadata().map_err(|e| e.to_string())?.len();
             let off = p.voci.iter().find(|v| v.tag == 273 || v.tag == 324);
             let cnt = p.voci.iter().find(|v| v.tag == 279 || v.tag == 325);
             if let (Some(o), Some(c)) = (off, cnt) {
@@ -256,19 +334,8 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
                 }
             }
         }
-        for v in p.voci.iter().filter(|v| TAG_PERSONALI.contains(&v.tag) && matches!(v.tipo, 1 | 2 | 7) && v.n > 0 && v.n <= 1 << 24) {
-            let vecchio = leggi_a(&mut f, v.pos_valore, v.n as usize)?;
-            let nuovo: Vec<u8> = vecchio.iter().map(|b| if *b == 0 { 0 } else { b' ' }).collect();
-            if nuovo != vecchio {
-                scrivi_a(&mut f, v.pos_valore, &nuovo)?;
-                if !tolti.contains(&"autore, computer e XMP") {
-                    tolti.push("autore, computer e XMP");
-                }
-            }
-        }
-        // La data della scansione (DateTime) diventa spazi.
-        if let Some(v) = p.voci.iter().find(|v| v.tag == 306 && v.tipo == 2 && v.n > 1) {
-            scrivi_a(&mut f, v.pos_valore, &vec![b' '; v.n as usize - 1])?;
+        if pulisci_testi(&mut f, p, fine)? && !tolti.contains(&"autore, computer e XMP") {
+            tolti.push("autore, computer e XMP");
         }
     }
     // Le pagine tolte escono dalla catena: ogni pagina rimasta punta alla prossima rimasta.
@@ -287,6 +354,7 @@ pub fn anonimizza_sul_posto(path: &Path) -> Result<Vec<&'static str>, String> {
 pub(crate) fn sbianca_pagine(path: &Path, pagine: &[usize]) -> Result<Vec<&'static str>, String> {
     let mut f = OpenOptions::new().read(true).write(true).open(path).map_err(|e| e.to_string())?;
     let (t, pag) = self::pagine(&mut f)?;
+    let fine = f.metadata().map_err(|e| e.to_string())?.len();
     let mut tolti = Vec::new();
     for (i, p) in pag.iter().enumerate() {
         if pagine.contains(&i) {
@@ -312,7 +380,6 @@ pub(crate) fn sbianca_pagine(path: &Path, pagine: &[usize]) -> Result<Vec<&'stat
             if let (Some(o), Some(c)) = (off, cnt) {
                 let (o, c) = (interi(&mut f, &t, o)?, interi(&mut f, &t, c)?);
                 let una_striscia = o.len() == 1;
-                let fine = f.metadata().map_err(|e| e.to_string())?.len();
                 for (o, c) in o.iter().zip(&c) {
                     let c = dentro_il_file(*o, *c, fine);
                     if c == 0 {
@@ -330,18 +397,8 @@ pub(crate) fn sbianca_pagine(path: &Path, pagine: &[usize]) -> Result<Vec<&'stat
                 tolti.push("etichetta");
             }
         }
-        for v in p.voci.iter().filter(|v| TAG_PERSONALI.contains(&v.tag) && matches!(v.tipo, 1 | 2 | 7) && v.n > 0 && v.n <= 1 << 24) {
-            let vecchio = leggi_a(&mut f, v.pos_valore, v.n as usize)?;
-            let nuovo: Vec<u8> = vecchio.iter().map(|b| if *b == 0 { 0 } else { b' ' }).collect();
-            if nuovo != vecchio {
-                scrivi_a(&mut f, v.pos_valore, &nuovo)?;
-                if !tolti.contains(&"autore, computer e XMP") {
-                    tolti.push("autore, computer e XMP");
-                }
-            }
-        }
-        if let Some(v) = p.voci.iter().find(|v| v.tag == 306 && v.tipo == 2 && v.n > 1) {
-            scrivi_a(&mut f, v.pos_valore, &vec![b' '; v.n as usize - 1])?;
+        if pulisci_testi(&mut f, p, fine)? && !tolti.contains(&"autore, computer e XMP") {
+            tolti.push("autore, computer e XMP");
         }
     }
     f.flush().map_err(|e| e.to_string())?;
@@ -1257,6 +1314,99 @@ mod prove_revisione {
         assert_eq!(pagine(&mut File::open(&out).unwrap()).unwrap().1.len(), 1);
         assert_eq!(fs::read(&p).unwrap(), originale);
         fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Un SVS piccolo (la prima pagina a tessere non serve): una pagina per ogni (tipo di pagina, descrizione, misure).
+    fn pagine_finte(p: &Path, pagine: &[(u32, &str, u32, u32, u8)]) {
+        use tiff::{encoder::{colortype::RGB8, TiffEncoder}, tags::Tag};
+        let mut enc = TiffEncoder::new(File::create(p).unwrap()).unwrap();
+        for &(tipo, desc, w, h, colore) in pagine {
+            let mut img = enc.new_image::<RGB8>(w, h).unwrap();
+            img.encoder().write_tag(Tag::NewSubfileType, tipo).unwrap();
+            if !desc.is_empty() {
+                img.encoder().write_tag(Tag::ImageDescription, desc).unwrap();
+            }
+            img.write_data(&vec![colore; (w * h * 3) as usize]).unwrap();
+        }
+    }
+
+    #[test]
+    fn etichetta_e_foto_si_riconoscono_anche_senza_nome() {
+        let d = cartella("senza-nome");
+        let resta = |pagine: &[(u32, &str, u32, u32, u8)]| {
+            let p = d.join("a.svs");
+            pagine_finte(&p, pagine);
+            let tolti = anonimizza_sul_posto(&p).unwrap();
+            let b = fs::read(&p).unwrap();
+            let colori: Vec<u8> = pagine.iter().map(|x| x.4).filter(|c| b.windows(60).any(|w| w.iter().all(|x| x == c))).collect();
+            (colori, tolti)
+        };
+        let testa = "Aperio Image Library v12\r\n40x20 JPEG/RGB Q=30|AppMag = 20";
+        // L'ordine di Aperio: vetrino, miniatura, etichetta (tipo 1), foto (tipo 9). Le descrizioni non dicono cosa sono.
+        let (c, tolti) = resta(&[(0, testa, 40, 20, 10), (0, testa, 20, 10, 20), (1, testa, 12, 12, 30), (9, "", 30, 10, 40)]);
+        assert_eq!(c, [10, 20], "{tolti:?}");
+        assert_eq!(tolti, ["etichetta", "foto del vetrino"]);
+        // Senza miniatura: la seconda pagina di tipo 1 con un'altra forma è l'etichetta, con la stessa è la miniatura.
+        assert_eq!(resta(&[(0, testa, 40, 20, 10), (1, "", 12, 12, 30)]).0, [10]);
+        assert_eq!(resta(&[(0, testa, 40, 20, 10), (1, "", 20, 10, 20)]).0, [10, 20]);
+        // Una foto che nessuno spiega non resta in una copia anonima.
+        assert_eq!(resta(&[(0, testa, 40, 20, 10), (0, "", 20, 10, 20), (0, "", 15, 15, 50)]).0, [10, 20]);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn i_nomi_lunghi_delle_voci_personali_si_puliscono() {
+        for si in ["Patient Name", "PatientID", "Slide ID", "SlideID", "Case_ID", "Original Filename", "Scan Date", "UserName", "BarCode", "Bar Code", "File Name", "Accession Number", "Image Name", "date"] {
+            assert!(chiave_personale(si), "{si}");
+        }
+        for no in ["AppMag", "MPP", "StripeWidth", "OriginalWidth", "Originalheight", "Exposure Time", "Exposure Scale", "Focus Offset", "ICC Profile", "LineCameraSkew", "Left", "Top", "DisplayColor", "Gamma", "Dye Name", "ScannerType"] {
+            assert!(!chiave_personale(no), "{no}");
+        }
+        let p = pulisci_descrizione("Aperio Image Library v12\r\n10x10 slide JPEG/RGB Q=30|AppMag = 20|Patient Name = Rossi|SlideID = 26-77|MPP = 0.25");
+        assert!(p.contains("Q=30") && p.contains("AppMag = 20") && p.contains("MPP = 0.25"), "{p}");
+        assert!(!p.contains("Rossi") && !p.contains("26-77"), "{p}");
+    }
+
+    /// La data con un conteggio rovinato: nei BigTIFF arriva a 2^64 e si chiedeva tutta quella memoria (Cedro si
+    /// chiudeva); nei TIFF si scrivevano GB di spazi oltre la fine del file.
+    #[test]
+    fn una_data_col_conteggio_rovinato_non_chiude_cedro() {
+        use tiff::{encoder::{colortype::RGB8, TiffEncoder}, tags::Tag};
+        let d = cartella("data-rovinata");
+        for big in [false, true] {
+            let p = d.join(format!("{big}.svs"));
+            fn scrivi<K: tiff::encoder::TiffKind>(mut enc: TiffEncoder<File, K>) {
+                let mut img = enc.new_image::<RGB8>(4, 4).unwrap();
+                img.encoder().write_tag(Tag::DateTime, "2026:12:09 03:23:01").unwrap();
+                img.write_data(&[37; 48]).unwrap();
+            }
+            if big { scrivi(TiffEncoder::new_big(File::create(&p).unwrap()).unwrap()) } else { scrivi(TiffEncoder::new(File::create(&p).unwrap()).unwrap()) }
+            let (pag, i) = {
+                let (_, pag) = pagine(&mut File::open(&p).unwrap()).unwrap();
+                let i = pag[0].voci.iter().position(|v| v.tag == 306).unwrap();
+                (pag[0].indirizzo as usize, i)
+            };
+            let mut b = fs::read(&p).unwrap();
+            let lungo = b.len();
+            if big {
+                let a = pag + 8 + i * 20 + 4;
+                b[a..a + 8].copy_from_slice(&(u64::MAX / 2).to_le_bytes());
+            } else {
+                let a = pag + 2 + i * 12 + 4;
+                b[a..a + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+            }
+            fs::write(&p, &b).unwrap();
+            for cosa in ["copia", "miniature"] {
+                let q = d.join(cosa);
+                fs::copy(&p, &q).unwrap();
+                if cosa == "copia" { anonimizza_sul_posto(&q).map(|_| ()) } else { sbianca_pagine(&q, &[]).map(|_| ()) }.unwrap();
+                let dopo = fs::read(&q).unwrap();
+                assert_eq!(dopo.len(), lungo, "{cosa} {big}");
+                assert!(!dopo.windows(10).any(|w| w == b"2026:12:09"), "{cosa} {big}");
+                assert!(dopo.windows(48).any(|w| w == [37; 48]), "{cosa} {big}");
+            }
+        }
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

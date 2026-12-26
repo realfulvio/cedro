@@ -411,10 +411,14 @@ fn blank_image(doc: &Document, orig: &[u8], pdf: &mut Option<hayro::hayro_syntax
                 continue;
             }
             let s = &samples[(y * w + x) * comps..(y * w + x + 1) * comps];
-            let mut rgb = to_rgb(&cs, s);
-            if invert && !indexed {
-                rgb = [255 - rgb[0], 255 - rgb[1], 255 - rgb[2]];
-            }
+            // Si girano i valori scritti, non il colore finito: nel CMYK il nero di stampa (solo K) diventava bianco.
+            let mut girati = [0u8; 4];
+            let rgb = if invert && !indexed && s.len() <= 4 {
+                girati.iter_mut().zip(s).for_each(|(g, v)| *g = 255 - v);
+                to_rgb(&cs, &girati[..s.len()])
+            } else {
+                to_rgb(&cs, s)
+            };
             if gray {
                 out.push(rgb[0]);
             } else {
@@ -437,4 +441,31 @@ fn blank_image(doc: &Document, orig: &[u8], pdf: &mut Option<hayro::hayro_syntax
     let mut s = Stream::new(d, out);
     let _ = s.compress();
     Ok(s)
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    #[test]
+    fn il_nero_di_un_cmyk_girato_resta_nero() {
+        // Come le foto CMYK di Photoshop: i valori nel file sono girati e `Decode` lo dice. Un punto di solo nero, uno bianco,
+        // uno di solo giallo.
+        let inchiostri: [[u8; 4]; 3] = [[0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 255, 0]];
+        let quad = [(0.0, 0.0), (3.0, 0.0), (3.0, 1.0), (0.0, 1.0)];
+        let fatta = |girata: bool| {
+            let mut doc = Document::with_version("1.5");
+            let mut d = lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 3, "Height" => 1, "ColorSpace" => "DeviceCMYK", "BitsPerComponent" => 8 };
+            if girata {
+                d.set("Decode", [1, 0, 1, 0, 1, 0, 1, 0].map(Object::Integer).to_vec());
+            }
+            let punti = inchiostri.concat().into_iter().map(|v| if girata { 255 - v } else { v }).collect();
+            let id = doc.add_object(Stream::new(d, punti));
+            let s = blank_image(&doc, &[], &mut None, id, &quad, &[]).unwrap();
+            s.decompressed_content().unwrap_or(s.content)
+        };
+        let dritta = fatta(false);
+        assert_eq!(fatta(true), dritta);
+        assert!(dritta[0] < 60 && dritta[3] > 240 && dritta[8] < 60, "{dritta:?}");
+    }
 }

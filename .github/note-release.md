@@ -11,6 +11,8 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-- **«Annulla» mentre converti più file.** Durante la conversione di una cartella di file, accanto al conto c'è «Annulla»: Cedro finisce quelli che ha in mano e si ferma. I file già pronti restano, gli altri rimangono in coda e «Converti» riparte da lì, senza doppioni.
-- **Si ferma anche la ruota.** Su Windows «Annulla» sta nella linea di avanzamento in basso a destra, su KDE Plasma nella notifica. Dal menu dell'icona, su Windows e Linux, c'è «Ferma la conversione» con il conto dei file.
-- **KDE Plasma: gli errori della ruota si vedono.** Quando la ruota non riusciva a convertire un file, la notifica spariva senza dire niente: ora resta con il motivo.
+- **Comprimi PDF: le foto per la stampa non escono più in negativo.** Nei PDF con foto CMYK salvate senza perdite o a tavolozza, tipiche dei file per la tipografia, la compressione girava i colori e la foto usciva quasi nera. Succedeva dalla 0.73.3.
+- **Comprimi PDF: colori fedeli anche nei casi rari.** Alcune immagini (JPEG con i colori descritti solo dal PDF, trasparenze già mescolate con lo sfondo, JPEG 2000 con i valori girati) potevano cambiare colore: ora restano come sono. Un PDF con una tavolozza incompleta ora si comprime, e uno rovinato non chiude più Cedro né riempie la memoria.
+- **Oscura: il nero di stampa resta nero.** Oscurando una parte di una foto CMYK di Photoshop, i neri della foto potevano diventare bianchi.
+- **Cedro 4 Labs: copie anonime dei vetrini più sicure.** Nei file di alcuni scanner restavano dati leggibili con un editor di testo: negli Olympus VSI il nome utente, il percorso, il nome del file e le date; negli Hamamatsu NDPI il nome del vetrino e la data dentro la foto tolta, e i numeri di serie dello scanner; negli Aperio SVS l'etichetta e la foto del vetrino quando il file non dice cosa sono. Ora si tolgono. Se devi ancora consegnare copie anonime fatte con una versione precedente, rifalle.
+- **Cedro 4 Labs: vetrini rovinati.** Una data scritta male in un file SVS poteva chiudere Cedro durante la copia anonima.
