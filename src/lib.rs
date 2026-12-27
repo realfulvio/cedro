@@ -47,6 +47,7 @@ mod pdf;
 mod pdfdoc;
 mod ufficio;
 mod pdfedit;
+mod inchiostro;
 pub mod pdfmod;
 mod pdfpages;
 mod pdflayout;
