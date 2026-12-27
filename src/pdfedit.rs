@@ -655,7 +655,8 @@ fn resize_planes(px: &[u8], n: usize, (w, h): (u32, u32), (nw, nh): (u32, u32)) 
 }
 
 /// Un'immagine rifatta più leggera: più piccola se è più fitta del necessario, in JPEG, o a un bit se è
-/// una scansione in bianco e nero. `None` se non si sa rifare o non guadagna.
+/// una scansione in bianco e nero (a sedici colori se c'è una firma o un timbro colorato). `None` se non si sa rifare
+/// o non guadagna.
 fn squeeze_image(doc: &Document, st: &Stream, s: &Squeeze, side_pt: f32, is_mask: bool) -> Option<Stream> {
     let d = &st.dict;
     if s.level == 0 && !s.bw_scans {
@@ -788,7 +789,20 @@ fn squeeze_image(doc: &Document, st: &Stream, s: &Squeeze, side_pt: f32, is_mask
         let img = if n == 1 { image::GrayImage::from_raw(w, h, px.clone()).map(image::DynamicImage::ImageLuma8) } else { image::RgbImage::from_raw(w, h, px.clone()).map(image::DynamicImage::ImageRgb8) };
         img.is_some_and(|i| is_bilevel(&i))
     };
-    if bilevel {
+    // Una firma blu o un timbro rosso su una pagina di testo: il testo va in bianco e nero, loro restano a colori.
+    let colorato = if bilevel && n == 3 { crate::inchiostro::cerca(&px, (w as usize, h as usize), dpi_scansione(w.max(h), side_pt)) } else { None };
+    if let Some(colorato) = colorato {
+        let (bw, bh) = fit(300.0);
+        let small = resize_planes(&px, 3, (w, h), (bw, bh));
+        let pagina = colorato.riscrivi(&small, (bw as usize, bh as usize));
+        encoded = deflate(&pagina.punti);
+        let base = dict.get(b"ColorSpace").ok()?.clone();
+        dict.set("ColorSpace", vec![Object::Name(b"Indexed".to_vec()), base, 15.into(), Object::String(pagina.tavolozza, StringFormat::Hexadecimal)]);
+        dict.set("Width", bw as i64);
+        dict.set("Height", bh as i64);
+        dict.set("BitsPerComponent", 4);
+        dict.set("Filter", "FlateDecode");
+    } else if bilevel {
         // A un bit serve più fitta: 300 dpi tengono le lettere nitide.
         let gray: Vec<u8> = if n == 1 { px } else { px.chunks_exact(3).map(|p| ((p[0] as u32 * 3 + p[1] as u32 * 6 + p[2] as u32) / 10) as u8).collect() };
         let (bw, bh) = fit(300.0);
@@ -875,6 +889,14 @@ fn is_bilevel(img: &image::DynamicImage) -> bool {
     }
     let total = total.max(1) as f32;
     mid as f32 / total < 0.04 && (colored as f32 / total) < 0.01
+}
+
+/// Quanti punti per pollice ha una scansione con il lato lungo di `lato` punti su una pagina di `side_pt` punti tipografici.
+/// Le app che fanno pagine enormi (un punto della foto per ogni punto tipografico) e le immagini più piccole della
+/// pagina darebbero numeri troppo bassi: lì si conta come se fosse un foglio A3, e mai meno di 100.
+fn dpi_scansione(lato: u32, side_pt: f32) -> f32 {
+    let dpi = lato as f32 / side_pt.max(1.0) * 72.0;
+    if dpi >= 100.0 { dpi.min(1200.0) } else { (lato as f32 / 16.5).clamp(100.0, 300.0) }
 }
 
 /// I flussi uguali (lo stesso logo su ogni pagina, lo stesso carattere più volte) restano uno solo.
@@ -1276,6 +1298,100 @@ mod tests {
 
     fn int(st: &Stream, k: &[u8]) -> i64 {
         st.dict.get(k).unwrap().as_i64().unwrap()
+    }
+
+    /// Una pagina A4 scansionata a 200 dpi: righe di testo nero su carta `carta`, con un po' di grana.
+    fn pagina_scritta(carta: [u8; 3]) -> (u32, u32, Vec<u8>) {
+        let (w, h) = (1654u32, 2339u32);
+        let mut seed = 7u32;
+        let mut px = Vec::with_capacity(w as usize * h as usize * 3);
+        for y in 0..h {
+            for x in 0..w {
+                seed = seed.wrapping_mul(1103515245).wrapping_add(12345);
+                let grana = (seed >> 29) as u8;
+                let lettera = (150..1500).contains(&x) && (200..1500).contains(&y) && y % 40 < 22 && (x % 18 < 4 || (y % 40 < 4 && x % 18 < 12));
+                px.extend(carta.map(|c| if lettera { 20 + grana } else { c - grana }));
+            }
+        }
+        (w, h, px)
+    }
+
+    /// Un segno a penna: un'onda larga `lungo` punti che parte da `x0`, `y0`.
+    fn segno(px: &mut [u8], w: u32, (x0, y0): (u32, u32), lungo: u32, colore: [u8; 3]) {
+        for t in 0..lungo * 8 {
+            let a = t as f32 / 8.0;
+            let (x, y) = (x0 as f32 + a, y0 as f32 + 45.0 * (a / 9.0).sin());
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1), (2, 1), (1, 2), (2, 2), (2, 0), (0, 2)] {
+                let k = ((y as u32 + dy) * w + x as u32 + dx) as usize * 3;
+                px[k..k + 3].copy_from_slice(&colore);
+            }
+        }
+    }
+
+    fn scansione(w: u32, h: u32, px: &[u8]) -> Document {
+        image_pdf(Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => w as i64, "Height" => h as i64, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8, "Filter" => "FlateDecode" }, deflate(px)), 595, 842)
+    }
+
+    /// Il colore di un punto di un'immagine a sedici colori.
+    fn punto(img: &Stream, x: u32, y: u32) -> [u8; 3] {
+        let cs = img.dict.get(b"ColorSpace").unwrap().as_array().unwrap();
+        assert_eq!((cs[0].as_name().unwrap(), cs[1].as_name().unwrap(), cs[2].as_i64().unwrap()), (b"Indexed".as_slice(), b"DeviceRGB".as_slice(), 15));
+        let righe = img.decompressed_content().unwrap();
+        let b = righe[y as usize * (int(img, b"Width") as usize).div_ceil(2) + x as usize / 2];
+        let i = if x % 2 == 0 { b >> 4 } else { b & 15 } as usize * 3;
+        cs[3].as_str().unwrap()[i..i + 3].try_into().unwrap()
+    }
+
+    #[test]
+    fn firme_e_timbri_restano_a_colori() {
+        let (w, h, pulita) = pagina_scritta([250, 250, 250]);
+        let nera = |level| compress(scansione(w, h, &pulita), &Squeeze { level, strip_meta: true, bw_scans: true }).unwrap();
+        for (nome, colore, lungo) in [("firma blu", [40u8, 60, 170], 300u32), ("sigla blu", [40, 60, 170], 60), ("biro blu scura", [35, 40, 95], 300), ("timbro rosso", [200, 45, 50], 200)] {
+            let mut px = pulita.clone();
+            segno(&mut px, w, (900, 1800), lungo, colore);
+            for level in 0..3 {
+                let out = compress(scansione(w, h, &px), &Squeeze { level, strip_meta: true, bw_scans: true }).unwrap();
+                let img = only_image(&out);
+                assert_eq!((int(&img, b"BitsPerComponent"), int(&img, b"Width")), (4, w as i64), "{nome}, livello {level}");
+                let p = punto(&img, 901, 1801);
+                assert!((0..3).all(|c| p[c].abs_diff(colore[c]) < 16), "{nome}: {p:?} invece di {colore:?}");
+                assert_eq!(punto(&img, 163, 201), [0; 3], "{nome}: il testo resta nero");
+                assert_eq!(punto(&img, 50, 50), [255; 3], "{nome}: la carta resta bianca");
+                // Pesa come la pagina in bianco e nero, più l'inchiostro.
+                assert!(out.len() < nera(level).len() + 10_000, "{nome}: {} contro {}", out.len(), nera(level).len());
+            }
+        }
+    }
+
+    #[test]
+    fn due_inchiostri_restano_due() {
+        let (w, h, mut px) = pagina_scritta([250, 250, 250]);
+        segno(&mut px, w, (300, 1800), 400, [200, 45, 50]);
+        segno(&mut px, w, (1200, 1800), 50, [40, 60, 170]);
+        let img = only_image(&compress(scansione(w, h, &px), &Squeeze { level: 1, strip_meta: true, bw_scans: true }).unwrap());
+        let (rosso, blu) = (punto(&img, 301, 1801), punto(&img, 1201, 1801));
+        assert!(rosso[0] > 180 && rosso[2] < 80, "{rosso:?}");
+        assert!(blu[2] > 150 && blu[0] < 70, "{blu:?}");
+    }
+
+    #[test]
+    fn il_solo_testo_va_ancora_a_un_bit() {
+        let bit = |w, h, px: &[u8]| int(&only_image(&compress(scansione(w, h, px), &Squeeze { level: 1, strip_meta: true, bw_scans: true }).unwrap()), b"BitsPerComponent");
+        let (w, h, px) = pagina_scritta([250, 250, 250]);
+        assert_eq!(bit(w, h, &px), 1, "pagina pulita");
+        // Aloni leggeri attorno alle lettere: il rosso e il blu dello scanner spostati di un terzo di punto.
+        let mut aloni = px.clone();
+        for k in (3..px.len() - 3).step_by(3) {
+            aloni[k] = ((px[k] as u32 * 9 + px[k - 3] as u32) / 10) as u8;
+            aloni[k + 2] = ((px[k + 2] as u32 * 9 + px[k + 5] as u32) / 10) as u8;
+        }
+        assert_eq!(bit(w, h, &aloni), 1, "aloni dello scanner");
+        let (w, h, px) = pagina_scritta([250, 244, 222]);
+        assert_eq!(bit(w, h, &px), 1, "carta crema");
+        // Una firma nera non ha colori da tenere.
+        let (w, h, mut px) = pagina_scritta([250, 250, 250]);
+        segno(&mut px, w, (900, 1800), 300, [38, 36, 44]);
+        assert_eq!(bit(w, h, &px), 1, "biro nera");
     }
 
     #[test]
