@@ -221,6 +221,9 @@ impl Screen {
         }
         self.segnala_sync();
         self.clamp_scrolls();
+        // Nei temi puliti interruttori, spunte e scelte hanno il colore della pagina; Impostazioni, Guida e Lavori quello del marchio.
+        let marchio = self.surface != Surface::Main || self.app.lavori_aperti || self.ui.imp.as_ref().is_some_and(|i| i.open) || self.ui.guida.as_ref().is_some_and(|g| g.open);
+        super::theme::pagina((!marchio).then_some(self.app.lab));
         let fonts = Fonts::for_theme(self.theme);
         self.cache.trim(scale);
         let painter = Painter::new(w, h, scale, fonts, &mut self.cache);
@@ -233,7 +236,7 @@ impl Screen {
             captions: Vec::new(),
             scrolls: Vec::new(),
             ui: &self.ui,
-            pal: self.theme.palette(),
+            pal: super::theme::tavolozza(self.theme),
             theme: self.theme,
             simple: self.simple && !self.theme.is_labs(),
             w: w as f32 / scale,

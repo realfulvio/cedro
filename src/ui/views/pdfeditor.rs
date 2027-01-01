@@ -15,7 +15,7 @@ use crate::ui::impostazioni::{giu, su};
 use crate::ui::model::App;
 use crate::ui::pdfedact::{EdAct, EdField};
 use crate::ui::pdfeditor::{CommentRow, EdTab, PdfEd, Tool};
-use crate::ui::theme::{dietro, mix, pulito, se, va, velo, Palette, ThemeId};
+use crate::ui::theme::{cima, dietro, mix, perla, pulito, se, tavolozza, va, velo, Palette, ThemeId};
 
 pub(super) type Rgb = (u8, u8, u8);
 
@@ -62,8 +62,8 @@ fn tint_index(theme: ThemeId) -> usize {
 
 pub(super) fn colors(theme: ThemeId) -> E {
     if theme.pulito() {
-        let (t, p) = (theme.tint(), theme.palette());
-        return E { e1: p.surface, e2: mix(t.frame, t.line, 0.35), ink: p.text, muted: p.muted, acc: p.primary, on_acc: p.on_primary, ok: p.ok };
+        let (p, (su, giu)) = (tavolozza(theme), perla());
+        return E { e1: p.surface, e2: mix(su, giu, 0.85), ink: p.text, muted: p.muted, acc: p.primary, on_acc: p.on_primary, ok: p.ok };
     }
     let i = tint_index(theme);
     E { e1: mix(STAGES[i], WHITE, 0.10), e2: STAGES[i], ink: (0xEE, 0xE9, 0xF5), muted: (0xA9, 0x9F, 0xB8), acc: ACCENTS[i], on_acc: (0x1A, 0x12, 0x28), ok: (0x4B, 0xD9, 0x9E) }
@@ -73,7 +73,7 @@ pub(super) fn colors(theme: ThemeId) -> E {
 /// nei temi puliti è già quella giusta).
 fn palette(theme: ThemeId) -> &'static Palette {
     if theme.pulito() {
-        return theme.palette();
+        return tavolozza(theme);
     }
     static P: OnceLock<[Palette; 4]> = OnceLock::new();
     let all = P.get_or_init(|| {
@@ -157,7 +157,7 @@ pub(super) fn solid(f: &mut Frame, e: E, r: R, label: &str, size: f32, act: Act,
     let rr = Frame::pressed_rect(r, press);
     if enabled {
         f.p.shadow(rr.0 + 4.0, rr.1 + 6.0, rr.2 - 8.0, rr.3 - 6.0, 8.0, 10.0, 0.45, 4.0);
-        let top = mix(mix(e.acc, WHITE, if pulito() { 0.22 } else { 0.45 }), WHITE, 0.10 * t);
+        let top = mix(if pulito() { cima(e.acc, 0.2) } else { mix(e.acc, WHITE, 0.45) }, WHITE, 0.10 * t);
         let bot = mix(mix(e.acc, (0, 0, 0), 0.18), WHITE, 0.08 * t);
         f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 8.0, top, bot);
         f.p.rrect_a(rr.0 + 1.0, rr.1 + rr.3 * 0.55, rr.2 - 2.0, rr.3 * 0.45 - 1.0, 7.0, e.acc, 0.55);
@@ -732,7 +732,7 @@ fn tool_tile(f: &mut Frame, e: E, br: R, t: Tool, lines: &[String], on: bool, ac
         f.p.glow(rr.0 + rr.2 / 2.0, rr.1 + rr.3 - 2.0, rr.2 * 0.55, e.acc, 0.30);
         if pulito() {
             f.p.shadow(rr.0, rr.1, rr.2, rr.3, 9.0, 6.0, 0.35, 3.0);
-            f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 9.0, mix(e.acc, WHITE, 0.22), mix(e.acc, (0, 0, 0), 0.10));
+            f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 9.0, cima(e.acc, 0.2), mix(e.acc, (0, 0, 0), 0.08));
         } else {
             f.p.rrect_vgrad(rr.0, rr.1, rr.2, rr.3, 9.0, mix(top, e.acc, 0.48), mix(top, e.acc, 0.16));
         }
@@ -766,8 +766,8 @@ fn tool_tile(f: &mut Frame, e: E, br: R, t: Tool, lines: &[String], on: bool, ac
         let tag = crate::i18n::lit(&tag);
         let tw = f.measure(&tag, 8.5, BOLD) + 10.0;
         let (tx, tyy) = (rr.0 + rr.2 - tw - 2.0, rr.1 - 3.0);
-        f.p.rrect_vgrad(tx, tyy, tw, 13.0, 6.5, mix(GOLD, WHITE, 0.25), mix(GOLD, (0, 0, 0), 0.12));
-        f.p.text(&tag, tx, tyy, tw, 13.0, 8.5, BOLD, (0x3A, 0x2A, 0x00), TA::Center);
+        f.p.rrect_vgrad(tx, tyy, tw, 13.0, 6.5, se(mix(GOLD, WHITE, 0.25), (0xFD, 0xF2, 0xD0)), se(mix(GOLD, (0, 0, 0), 0.12), (0xFB, 0xEC, 0xBE)));
+        f.p.text(&tag, tx, tyy, tw, 13.0, 8.5, BOLD, se((0x3A, 0x2A, 0x00), (0x80, 0x58, 0x00)), TA::Center);
     }
 }
 

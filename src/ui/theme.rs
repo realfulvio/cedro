@@ -205,6 +205,7 @@ impl ThemeId {
 }
 
 /// I colori di un tema (design-system.json del kit), più due tinte derivate usate dalle tavole.
+#[derive(Clone, Copy)]
 pub struct Palette {
     pub bg: Rgb,
     pub surface: Rgb,
@@ -474,6 +475,9 @@ pub const STAGE: Palette = Palette {
 /// I due colori di una pagina del Cedro di partenza (pieno e acceso), come `lab_colors` per i laboratori.
 pub fn page_colors(lab: super::model::Lab) -> (Rgb, Rgb) {
     use super::model::Lab;
+    if pulito() {
+        return page_colors_pulito(lab);
+    }
     match lab {
         Lab::Home => (hex(0x793FCB), hex(0xB08CF5)),
         Lab::Pdf => (hex(0xC8323C), hex(0xFF6B78)),
@@ -579,8 +583,76 @@ pub const STAGE_PULITO: Palette = Palette {
     nav_sel: hex(0xE9E4FA),
 };
 
+/// I due colori di una pagina di «Cedro · Pulito»: gli stessi di sempre, appena più profondi (ci si scrive sopra in
+/// bianco e si leggono come scritte sul pannello), con il rosso del PDF più morbido.
+pub fn page_colors_pulito(lab: super::model::Lab) -> (Rgb, Rgb) {
+    use super::model::Lab;
+    match lab {
+        Lab::Home => (hex(0x6B45CC), hex(0xA58BF2)),
+        Lab::Pdf => (hex(0xBF3646), hex(0xF2808A)),
+        Lab::Trascrivi => (hex(0xBF4C0B), hex(0xFB9550)),
+        Lab::Video => (hex(0x197D4C), hex(0x46C98D)),
+        Lab::Firma => (hex(0x5B4BD1), hex(0x9A8CF8)),
+        _ => (hex(0x2563B8), hex(0x5AA3F5)),
+    }
+}
+
+/// I due colori di una pagina di «4 Labs · Pulito»: «Inizio» è petrolio, non il viola del marchio.
+pub fn lab_colors_pulito(lab: super::model::Lab) -> (Rgb, Rgb) {
+    use super::model::Lab;
+    match lab {
+        Lab::Home => (hex(0x1D5A68), hex(0x5BA3B3)),
+        Lab::Immagini => (hex(0x0A6AA6), hex(0x4DB0EF)),
+        Lab::Anonimizza => (hex(0xB54A04), hex(0xFB9550)),
+        Lab::Figura => (hex(0x007A5C), hex(0x3EC69B)),
+        Lab::Dati => (hex(0x8C5C00), hex(0xEBB53E)),
+        Lab::Referti => (hex(0xA83B74), hex(0xEC78B5)),
+        Lab::Trascrivi => (hex(0x7549C4), hex(0xA982EE)),
+        Lab::Converti => (hex(0x0B7780), hex(0x41C3CF)),
+        Lab::Pdf => (hex(0xBF3646), hex(0xF2808A)),
+        Lab::Video => (hex(0x197D4C), hex(0x46C98D)),
+        Lab::Firma => (hex(0x5B4BD1), hex(0x9A8CF8)),
+        Lab::Citometria => (hex(0x4350C8), hex(0x8C96F0)),
+        Lab::Sequenze => (hex(0x48720A), hex(0xA3D048)),
+    }
+}
+
+/// Le tavolozze dei temi puliti, una per attività: pannello e zona del file di Cedro, pannello e zona del file di
+/// 4 Labs. Interruttori, spunte, cursori e scelte prendono così il colore della pagina, e solo quello.
+fn tavolozze() -> &'static [[Palette; 13]; 4] {
+    use super::model::Lab;
+    static T: std::sync::OnceLock<[[Palette; 13]; 4]> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let tutte = [
+            Lab::Home,
+            Lab::Immagini,
+            Lab::Anonimizza,
+            Lab::Figura,
+            Lab::Dati,
+            Lab::Referti,
+            Lab::Trascrivi,
+            Lab::Converti,
+            Lab::Pdf,
+            Lab::Citometria,
+            Lab::Sequenze,
+            Lab::Video,
+            Lab::Firma,
+        ];
+        let fai = |base: Palette, colori: fn(Lab) -> (Rgb, Rgb)| {
+            tutte.map(|lab| {
+                let (pieno, acceso) = colori(lab);
+                Palette { primary: pieno, nav_sel: mix(acceso, (255, 255, 255), 0.8), ..base }
+            })
+        };
+        let banco = Palette { text: LABS_PULITO.text, muted: LABS_PULITO.muted, ..STAGE_PULITO };
+        [fai(CEDRO_PULITO, page_colors_pulito), fai(STAGE_PULITO, page_colors_pulito), fai(LABS_PULITO, lab_colors_pulito), fai(banco, lab_colors_pulito)]
+    })
+}
+
 thread_local! {
     static ASPETTO: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    /// La pagina che si sta disegnando: dà il colore ai comandi dei temi puliti.
+    static PAGINA: std::cell::Cell<Option<super::model::Lab>> = const { std::cell::Cell::new(None) };
 }
 
 /// Il tema del fotogramma che si sta disegnando: 0 = i temi di sempre, 1 = Cedro pulito, 2 = Labs pulito.
@@ -601,6 +673,20 @@ pub fn aspetto(t: ThemeId) -> Aspetto {
 impl Drop for Aspetto {
     fn drop(&mut self) {
         ASPETTO.with(|a| a.set(self.0));
+        PAGINA.with(|p| p.set(None));
+    }
+}
+
+/// La pagina del fotogramma (niente nelle Impostazioni e nella Guida, che hanno i colori del marchio).
+pub fn pagina(lab: Option<super::model::Lab>) {
+    PAGINA.with(|p| p.set(lab));
+}
+
+/// La tavolozza del pannello: quella del tema, nei puliti con il colore della pagina che si sta disegnando.
+pub fn tavolozza(t: ThemeId) -> &'static Palette {
+    match PAGINA.with(|p| p.get()).filter(|_| t.pulito()) {
+        Some(lab) => &tavolozze()[if t.is_labs() { 2 } else { 0 }][lab as usize],
+        None => t.palette(),
     }
 }
 
@@ -609,7 +695,8 @@ pub fn pulito() -> bool {
     ASPETTO.with(|a| a.get()) > 0
 }
 
-fn labs_pulito() -> bool {
+/// Si sta disegnando «4 Labs · Pulito».
+pub fn labs_pulito() -> bool {
     ASPETTO.with(|a| a.get()) == 2
 }
 
@@ -653,11 +740,36 @@ pub fn dietro(scuro: Rgb, forza: f32) -> (Rgb, f32) {
 
 /// I colori sopra la zona del file (barra, elenchi, pagine del PDF).
 pub fn stage_pal() -> &'static Palette {
-    if pulito() {
-        &STAGE_PULITO
-    } else {
-        &STAGE
+    if !pulito() {
+        return &STAGE;
     }
+    match PAGINA.with(|p| p.get()) {
+        Some(lab) => &tavolozze()[if labs_pulito() { 3 } else { 1 }][lab as usize],
+        None => &STAGE_PULITO,
+    }
+}
+
+/// La cima della sfumatura di un pulsante pieno: verso il bianco nei temi di sempre; nei puliti lo stesso colore più
+/// acceso, perché sul chiaro il bianco lo farebbe sembrare impolverato.
+pub fn cima(c: Rgb, k: f32) -> Rgb {
+    if !pulito() {
+        return mix(c, (255, 255, 255), k);
+    }
+    let alto = c.0.max(c.1).max(c.2).max(1) as f32;
+    let m = 1.0 + (255.0 / alto - 1.0).min(0.55) * (k * 2.4).min(0.8);
+    let su = |v: u8| (v as f32 * m).min(255.0).round() as u8;
+    mix((su(c.0), su(c.1), su(c.2)), (255, 255, 255), 0.05)
+}
+
+/// Il fondo neutro dietro al file nel tema pulito: grigio perla, dall'alto in basso. In Labs vira appena al verde acqua
+/// della cornice, perché accanto al petrolio un grigio azzurrato sembrerebbe sporco.
+pub fn perla() -> (Rgb, Rgb) {
+    if labs_pulito() { (hex(0xF3F7F7), hex(0xE6ECED)) } else { (hex(0xF4F6FA), hex(0xE8ECF3)) }
+}
+
+/// Il pannello dei comandi nel tema pulito: perla appena più scuro del foglio, così caselle e pagine bianche spiccano.
+pub fn pannello() -> (Rgb, Rgb) {
+    if labs_pulito() { (hex(0xFCFDFD), hex(0xF5F8F8)) } else { (hex(0xFCFDFE), hex(0xF6F8FB)) }
 }
 
 pub fn stage_ink() -> Rgb {
@@ -718,6 +830,13 @@ pub const LABS_STAGE: Rgb = hex(0x09070C);
 /// acceso che fa la sfumatura dell'icona e il bagliore sulla cornice scura.
 pub fn lab_colors(lab: super::model::Lab) -> (Rgb, Rgb) {
     use super::model::Lab;
+    if labs_pulito() {
+        return lab_colors_pulito(lab);
+    }
+    if pulito() {
+        // Le pagine in comune (il dettato, il pulsante grande) prendono il colore della pagina di Cedro.
+        return page_colors_pulito(lab);
+    }
     match lab {
         Lab::Home => (hex(0x793FCB), hex(0xB08CF5)),
         Lab::Immagini => (hex(0x0072B2), hex(0x3FA9F5)),
@@ -842,6 +961,26 @@ mod tests {
             }
             for c in [t.brand, t.leaf] {
                 assert!(contrasto(c, t.frame_hi) >= 4.5 && contrasto(c, t.stage) >= 4.5, "{c:?} in alto");
+            }
+        }
+    }
+
+    #[test]
+    fn nei_temi_puliti_ogni_pagina_ha_il_suo_colore_e_si_legge() {
+        let bianco = (255, 255, 255);
+        for p in tavolozze().iter().flatten() {
+            assert!(contrasto(p.primary, p.surface) >= 4.5, "{:?} sul pannello", p.primary);
+            assert!(contrasto(p.on_primary, p.primary) >= 4.5, "scritta su {:?}", p.primary);
+            assert!(contrasto(p.text, p.nav_sel) >= 7.0, "testo sulla scelta {:?}", p.nav_sel);
+        }
+        for t in [ThemeId::CedroPulito, ThemeId::LabsPulito] {
+            let _a = aspetto(t);
+            for c in [perla().0, perla().1, pannello().0, pannello().1] {
+                assert!(contrasto(stage_ink(), c) >= 7.0 && contrasto(stage_muted(), c) >= 4.5, "testo su {c:?}");
+            }
+            for p in tavolozze().iter().flatten() {
+                // La cima accesa dei pulsanti grandi porta una scritta bianca grande e grassa: basta 3.
+                assert!(contrasto(bianco, cima(p.primary, 0.2)) >= 3.0, "pulsante {:?}", p.primary);
             }
         }
     }

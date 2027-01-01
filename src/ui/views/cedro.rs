@@ -18,7 +18,7 @@ use crate::ui::voci;
 use crate::ui::core::{LinkFlag, LinkMenu, Scroll};
 use crate::ui::gfx::{Fit, Image, Rgb};
 use crate::ui::model::{FileState, Lab, PdfMode, AUDIO_QUALITY, SUBTITLES, VIDEO_QUALITY};
-use crate::ui::theme::{kind_bright, kind_color, page_colors, pulito, se, stage_ink, stage_muted, stage_pal, va, velo, Tint};
+use crate::ui::theme::{cima, kind_bright, kind_color, page_colors, pannello, perla, pulito, se, stage_ink, stage_muted, stage_pal, va, velo, Tint};
 
 pub(super) const TOP: f32 = 60.0;
 pub(super) const RAIL: f32 = 252.0;
@@ -65,9 +65,19 @@ fn page_icon(lab: Lab) -> &'static str {
     }
 }
 
-/// Le sei immagini di «Inizio» (disegnate per Cedro, 480×360), nell'ordine delle tessere.
+/// Le sei immagini di «Inizio» (disegnate per Cedro, 480×360), nell'ordine delle tessere; nel tema pulito le stesse
+/// sei scene su fondo chiaro, ognuna nella tinta del suo tipo di file.
 pub fn tile_image(i: usize) -> Option<Image> {
     static IMAGES: OnceLock<Vec<Option<Image>>> = OnceLock::new();
+    static CHIARE: OnceLock<Vec<Option<Image>>> = OnceLock::new();
+    const DATA_CHIARE: [&[u8]; 6] = [
+        include_bytes!("../../../assets/cedro/chiari/immagini.jpg"),
+        include_bytes!("../../../assets/cedro/chiari/pdf.jpg"),
+        include_bytes!("../../../assets/cedro/chiari/documenti.jpg"),
+        include_bytes!("../../../assets/cedro/chiari/audio.jpg"),
+        include_bytes!("../../../assets/cedro/chiari/video.jpg"),
+        include_bytes!("../../../assets/cedro/chiari/archivi.jpg"),
+    ];
     const DATA: [&[u8]; 6] = [
         include_bytes!("../../../assets/cedro/immagini.jpg"),
         include_bytes!("../../../assets/cedro/pdf.jpg"),
@@ -76,18 +86,8 @@ pub fn tile_image(i: usize) -> Option<Image> {
         include_bytes!("../../../assets/cedro/video.jpg"),
         include_bytes!("../../../assets/cedro/archivi.jpg"),
     ];
-    IMAGES
-        .get_or_init(|| {
-            DATA.iter()
-                .map(|d| {
-                    let img = image::load_from_memory(d).ok()?.to_rgba8();
-                    Image::from_rgba(img.width(), img.height(), img.as_raw())
-                })
-                .collect()
-        })
-        .get(i)
-        .cloned()
-        .flatten()
+    let (cache, data) = if pulito() { (&CHIARE, &DATA_CHIARE) } else { (&IMAGES, &DATA) };
+    cache.get_or_init(|| super::labs::leggi_tessere(data)).get(i).cloned().flatten()
 }
 
 /// «Scheda video attiva · Quadro RTX 4000»: si legge una volta, in un altro thread (su Windows chiedere
@@ -340,9 +340,7 @@ fn rail_item(f: &mut Frame, app: &App, t: &Tint, y: f32, lab: Lab) {
     if on {
         let k = if t.light { 0.80 } else { 0.68 };
         if pulito() {
-            f.p.shadow(r.0, r.1, r.2, r.3, 12.0, 9.0, 0.26, 3.0);
-            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 12.0, WHITE, mix(bright, WHITE, 0.84));
-            f.p.rrect_line(r.0, r.1, r.2, r.3, 12.0, mix(bright, WHITE, 0.45), 1.0, 1.0, None);
+            super::labs::voce_scelta(f, r, deep, bright);
         } else {
             f.p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(bright, t.frame, k)), Some((mix(bright, t.frame, 0.45), 1.0)));
         }
@@ -422,7 +420,7 @@ fn home(f: &mut Frame, app: &App, area: R) {
         let ty = top + (i / 3) as f32 * (th + gap) - 4.0 * h;
         f.p.shadow(tx, ty + 10.0, tw, th - 10.0, 16.0, 14.0 + 6.0 * h, 0.35 + 0.1 * h, 10.0);
         if pulito() {
-            super::labs::tessera_chiara(f, (tx, ty, tw, th), tile_image(i).as_ref(), (12, 10, 16), bright, 96.0, h);
+            super::labs::tessera_chiara(f, (tx, ty, tw, th), tile_image(i).as_ref(), WHITE, bright, 96.0, h);
         } else {
             f.p.rrect(tx, ty, tw, th, 16.0, Some((12, 10, 16)), None);
             if let Some(img) = tile_image(i) {
@@ -499,13 +497,24 @@ fn small_go(f: &mut Frame, r: R, label: &str, c: Rgb, act: Act, enabled: bool) {
     if enabled {
         let h = f.hover_t(&act, true);
         f.p.shadow(r.0, r.1, r.2, r.3, 10.0, 6.0, 0.25, 3.0);
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, mix(c, WHITE, 0.18 + 0.08 * h), c);
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, cima(c, 0.18 + 0.08 * h), c);
         f.focus_ring(r, 10.0, &act);
         f.hit(r, act);
+    } else if pulito() {
+        let ink = spento(f, r, 10.0, c);
+        f.text_c(label, r, 15.0, BOLD, ink);
+        return;
     } else {
         f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, c, 0.45);
     }
     f.text_c(label, r, 15.0, BOLD, WHITE);
+}
+
+/// Un pulsante pieno che ancora non si può premere, nel tema pulito: la tinta leggera e la scritta che si legge
+/// (non bianco su sbiadito). Restituisce il colore della scritta.
+pub(super) fn spento(f: &mut Frame, r: R, rad: f32, c: Rgb) -> Rgb {
+    f.p.rrect(r.0, r.1, r.2, r.3, rad, Some(mix(c, WHITE, 0.86)), Some((mix(c, WHITE, 0.72), 1.0)));
+    mix(c, WHITE, 0.24)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -515,15 +524,14 @@ fn small_go(f: &mut Frame, r: R, label: &str, c: Rgb, act: Act, enabled: bool) {
 fn stage_bg(f: &mut Frame, app: &App, r: R, halo_of: Option<usize>) {
     let t = f.theme.tint();
     if pulito() {
+        // Sul chiaro un alone colorato sembra una macchia: il fondo è perla neutro, e i colori sono solo quelli del file.
         f.p.shadow(r.0, r.1, r.2, r.3, 14.0, 14.0, 0.3, 5.0);
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, perla().0, perla().1);
+        f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, WHITE, 1.5, 0.85, None);
+        return;
     }
     f.p.rrect(r.0, r.1, r.2, r.3, 14.0, Some(t.stage), None);
     if let Some(img) = halo_of.and_then(|i| super::labs::halo(app, i)) {
-        if let Some(chiaro) = halo_of.filter(|_| pulito()).and_then(|i| super::labs::alone_chiaro(app, i)) {
-            f.p.image(&chiaro, r.0, r.1, r.2, r.3, 14.0, Fit::Cover);
-            f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, WHITE, 1.5, 0.85, None);
-            return;
-        }
         f.p.image(&img, r.0, r.1, r.2, r.3, 14.0, Fit::Cover);
         // Una pagina bianca abbaglierebbe: più il file è chiaro, più l'alone si spegne.
         f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, t.stage, 0.36 + 0.5 * img.luma().powf(1.5));
@@ -533,10 +541,7 @@ fn stage_bg(f: &mut Frame, app: &App, r: R, halo_of: Option<usize>) {
     let (cx, cy) = (r.0 + r.2 * 0.5, r.1 + r.3 * 0.4);
     let big = r.3.min(r.2) * 0.62;
     f.p.push_clip(r.0, r.1, r.2, r.3);
-    if pulito() {
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, mix(bright, WHITE, 0.90), WHITE);
-    }
-    f.p.glow(cx, cy, big, bright, if pulito() { 0.16 } else { 0.3 });
+    f.p.glow(cx, cy, big, bright, 0.3);
     f.p.pop_clip();
 }
 
@@ -548,7 +553,7 @@ fn bar_button(f: &mut Frame, x: f32, y: f32, label: &str, icon: &str, act: Act, 
     match primary {
         Some(c) if enabled => {
             f.p.shadow(r.0, r.1, r.2, r.3, 10.0, 6.0, 0.3, 3.0);
-            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, mix(c, WHITE, 0.2 + 0.08 * h), c);
+            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, cima(c, 0.2 + 0.08 * h), c);
         }
         _ => vetro(f, r, 10.0, 0.1 + 0.08 * h, h),
     }
@@ -625,7 +630,12 @@ fn view_switch(f: &mut Frame, right: f32, y: f32) {
 fn empty(f: &mut Frame, app: &App, r: R) {
     let (_, bright) = colors(app);
     let h = f.hover_t(&Act::AddFiles, true);
-    f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, velo(), va(0.03 + 0.03 * h));
+    if pulito() {
+        // Un foglio chiaro con appena il colore della pagina: il riquadro vuoto invita, non è una lastra grigia.
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, mix(bright, WHITE, 0.97 - 0.04 * h), mix(bright, WHITE, 0.9 - 0.04 * h));
+    } else {
+        f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, velo(), va(0.03 + 0.03 * h));
+    }
     f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, se(mix(bright, WHITE, 0.3), bright), 2.0, if pulito() { 0.75 } else { 0.55 }, Some((9.0, 6.0)));
     let cy = r.1 + r.3 / 2.0;
     f.p.disc_a(r.0 + r.2 / 2.0, cy - 64.0, 46.0, bright, 0.22);
@@ -705,8 +715,12 @@ fn strip(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: Option<usize>, kind
         f.thumb(app, i, (x, ty, tw, th), 9.0);
         if on {
             f.p.rrect_line(x - 3.0, ty - 3.0, tw + 6.0, th + 6.0, 12.0, bright, 2.5, 1.0, None);
+        } else if pulito() {
+            // Sul chiaro il velo la farebbe sparire: si vede intera, con un filo intorno.
+            f.p.rrect_a(x, ty, tw, th, 9.0, perla().0, 0.12 * (1.0 - h));
+            f.p.rrect_line(x, ty, tw, th, 9.0, velo(), 1.0, 0.22 + 0.2 * h, None);
         } else {
-            f.p.rrect_a(x, ty, tw, th, 9.0, se((9, 7, 12), WHITE), 0.4 * (1.0 - h));
+            f.p.rrect_a(x, ty, tw, th, 9.0, (9, 7, 12), 0.4 * (1.0 - h));
         }
         f.hit((x, ty, tw, th), act);
         match file.state {
@@ -928,6 +942,9 @@ fn panel_bg(f: &mut Frame, r: R) {
     let pal = f.pal;
     if pulito() {
         f.p.shadow(r.0, r.1, r.2, r.3, 14.0, 14.0, 0.3, 5.0);
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, pannello().0, pannello().1);
+        f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, WHITE, 1.5, 0.85, None);
+        return;
     }
     f.p.rrect(r.0, r.1, r.2, r.3, 14.0, Some(pal.surface), None);
 }
@@ -1491,7 +1508,7 @@ fn video_stage(f: &mut Frame, app: &App, r: R) {
     if enabled {
         let h = f.hover_t(&Act::LinkAdd(false), true);
         f.p.shadow(b.0, b.1, b.2, b.3, 10.0, 6.0, 0.3, 3.0);
-        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 10.0, mix(deep, WHITE, 0.2 + 0.08 * h), deep);
+        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 10.0, cima(deep, 0.2 + 0.08 * h), deep);
         f.hit(b, Act::LinkAdd(false));
     } else {
         vetro(f, b, 10.0, 0.1, 0.0);
@@ -1618,22 +1635,25 @@ fn link_go(f: &mut Frame, app: &App, r: R, deep: Rgb) {
         (n, true) => format!("Scarica {n} audio"),
     };
     let act = Act::Start;
+    let mut ink = WHITE;
     if ready {
         let h = f.hover_t(&act, true);
         let press = f.press_t(&act, true);
         let b = Frame::pressed_rect(r, press);
         f.p.shadow(b.0, b.1, b.2, b.3, 13.0, 9.0 * (1.0 + 0.3 * h - 0.6 * press), 0.26, 5.0);
-        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, mix(deep, WHITE, 0.16 + 0.06 * h), mix(deep, (0, 0, 0), 0.04));
+        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, cima(deep, 0.16 + 0.06 * h), mix(deep, (0, 0, 0), 0.04));
         f.focus_ring(r, 13.0, &act);
         f.hit(r, act);
+    } else if pulito() {
+        ink = spento(f, r, 13.0, deep);
     } else {
         let pal = f.pal;
         f.p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(mix(deep, pal.surface, 0.6)), None);
     }
     let tw = f.measure(&label, 19.0, BOLD);
     let x = r.0 + (r.2 - tw - 38.0) / 2.0;
-    f.icon(ic::DOWNLOAD, x, r.1 + (r.3 - 26.0) / 2.0, 26.0, WHITE);
-    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, 19.0, BOLD, WHITE, Align::Left);
+    f.icon(ic::DOWNLOAD, x, r.1 + (r.3 - 26.0) / 2.0, 26.0, ink);
+    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, 19.0, BOLD, ink, Align::Left);
 }
 
 /// La qualità in tessere due per riga: il nome grande e sotto la nota; «consigliata» in evidenza.

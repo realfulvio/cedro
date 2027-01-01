@@ -10,6 +10,8 @@ use crate::ui::vetrino::{livello_per, Misure, Vetrino, TESSERA, Z_MAX};
 const WHITE: Rgb = (255, 255, 255);
 /// Il fondo del vetrino dove non c'è tessuto (il vetro), come nei visori.
 const VETRO: Rgb = (0xF2, 0xEE, 0xF1);
+/// Lo stesso nei temi puliti: neutro, come il resto del banco (il rosato accanto al petrolio sembra sporco).
+const VETRO_PULITO: Rgb = (0xF1, 0xF5, 0xF5);
 /// La panoramica: larghezza e altezza del riquadro.
 const MAPPA: (f32, f32) = (160.0, 100.0);
 
@@ -72,7 +74,7 @@ pub(super) fn vetro(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, zona:
         (vista.z, vista.cx, vista.cy)
     };
     let (sx, sy) = (zona.0 + zona.2 / 2.0 - cx * z, zona.1 + zona.3 / 2.0 - cy * z);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(VETRO), None);
+    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(se(VETRO, VETRO_PULITO)), None);
     f.p.push_clip(r.0, r.1, r.2, r.3);
     let path = &app.files[i].path;
     let dpr = f.p.scale;
@@ -180,7 +182,7 @@ pub(super) fn sopra(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, x0: f
     super::labs::pillola(f, card, 12.0);
     // La panoramica: il vetrino intero, e il rettangolo rosso di quello che si sta guardando.
     let map = (x + pad, y + pad, mw, mh);
-    f.p.rrect(map.0, map.1, map.2, map.3, 7.0, Some(VETRO), None);
+    f.p.rrect(map.0, map.1, map.2, map.3, 7.0, Some(se(VETRO, VETRO_PULITO)), None);
     let k = (mw / w0).min(mh / h0);
     let (iw, ih) = (w0 * k, h0 * k);
     let img_r = (map.0 + (mw - iw) / 2.0, map.1 + (mh - ih) / 2.0, iw, ih);

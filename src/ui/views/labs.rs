@@ -12,7 +12,7 @@ use super::*;
 use crate::ui::core::{Scroll, UiState};
 use crate::ui::gfx::{Fit, Image, Rgb};
 use crate::ui::model::{FileState, Lab};
-use crate::ui::theme::{dietro, lab_colors, labs_frame, labs_frame_hi, labs_ink, labs_leaf, labs_line, labs_muted, labs_stage, pulito, se, stage_ink, stage_muted, va, velo, LABS_STAGE};
+use crate::ui::theme::{cima, dietro, lab_colors, labs_frame, labs_frame_hi, labs_ink, labs_leaf, labs_line, labs_muted, labs_stage, perla, pulito, se, stage_ink, stage_muted, va, velo, LABS_STAGE};
 use crate::ui::voci;
 
 pub(crate) const TOP: f32 = 64.0;
@@ -131,9 +131,29 @@ pub(super) fn lab_icon(lab: Lab) -> &'static str {
     }
 }
 
-/// Le sei immagini di «Inizio» (disegnate per Cedro, 480×360).
+/// Le immagini delle tessere, lette una volta dai file dentro l'eseguibile.
+pub(super) fn leggi_tessere(data: &[&[u8]]) -> Vec<Option<Image>> {
+    data.iter()
+        .map(|d| {
+            let img = image::load_from_memory(d).ok()?.to_rgba8();
+            Image::from_rgba(img.width(), img.height(), img.as_raw())
+        })
+        .collect()
+}
+
+/// Le sei immagini di «Inizio» (disegnate per Cedro, 480×360). Nel tema pulito piastra, referto e audio sono su fondo
+/// chiaro; vetrino, radiografia e microscopia restano com'è fatto il dato.
 fn tile_image(i: usize) -> Option<Image> {
     static IMAGES: OnceLock<Vec<Option<Image>>> = OnceLock::new();
+    static CHIARE: OnceLock<Vec<Option<Image>>> = OnceLock::new();
+    const DATA_CHIARE: [&[u8]; 3] = [
+        include_bytes!("../../../assets/labs/chiari/tabella.jpg"),
+        include_bytes!("../../../assets/labs/chiari/referto.jpg"),
+        include_bytes!("../../../assets/labs/chiari/audio.jpg"),
+    ];
+    if pulito() && i >= 3 {
+        return CHIARE.get_or_init(|| leggi_tessere(&DATA_CHIARE)).get(i - 3).cloned().flatten();
+    }
     const DATA: [&[u8]; 6] = [
         include_bytes!("../../../assets/labs/vetrino.jpg"),
         include_bytes!("../../../assets/labs/radiografia.jpg"),
@@ -142,18 +162,7 @@ fn tile_image(i: usize) -> Option<Image> {
         include_bytes!("../../../assets/labs/referto.jpg"),
         include_bytes!("../../../assets/labs/audio.jpg"),
     ];
-    IMAGES
-        .get_or_init(|| {
-            DATA.iter()
-                .map(|d| {
-                    let img = image::load_from_memory(d).ok()?.to_rgba8();
-                    Image::from_rgba(img.width(), img.height(), img.as_raw())
-                })
-                .collect()
-        })
-        .get(i)
-        .cloned()
-        .flatten()
+    IMAGES.get_or_init(|| leggi_tessere(&DATA)).get(i).cloned().flatten()
 }
 
 thread_local! {
@@ -183,27 +192,6 @@ pub(super) fn halo(app: &App, i: usize) -> Option<Image> {
 /// Sotto questa luminosità l'immagine è «al buio» (radiografia, fluorescenza): il fondo resta scuro anche nel tema pulito.
 pub(super) const BUIO: f32 = 0.24;
 
-/// L'alone del tema pulito: gli stessi colori del file, ma in pastello pulito (niente grigio sporco).
-pub(super) fn alone_chiaro(app: &App, i: usize) -> Option<Image> {
-    thread_local!(static CHIARI: RefCell<HashMap<PathBuf, (u32, u32, Image)>> = RefCell::new(HashMap::new()));
-    let file = app.files.get(i)?;
-    let thumb = app.media_of(&file.path)?.thumb.as_ref()?;
-    CHIARI.with(|h| {
-        let mut h = h.borrow_mut();
-        if let Some((w, hh, img)) = h.get(&file.path) {
-            if (*w, *hh) == (thumb.w, thumb.h) {
-                return Some(img.clone());
-            }
-        }
-        if h.len() > 64 {
-            h.clear();
-        }
-        let img = thumb.tiny(8, 6)?.pastello(0.82)?;
-        h.insert(file.path.clone(), (thumb.w, thumb.h, img.clone()));
-        Some(img)
-    })
-}
-
 /// Una tessera d'«Inizio» nel tema pulito: l'immagine nitida sopra, la didascalia su bianco sotto, un filo del colore in mezzo.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn tessera_chiara(f: &mut Frame, r: R, img: Option<&Image>, fondo: Rgb, bright: Rgb, cap: f32, t: f32) {
@@ -219,6 +207,13 @@ pub(super) fn tessera_chiara(f: &mut Frame, r: R, img: Option<&Image>, fondo: Rg
     f.p.pop_clip();
     f.p.fill(x, y + h - cap, w, 3.0, bright);
     f.p.rrect_line(x, y, w, h, 16.0, mix(bright, WHITE, 0.5 - 0.3 * t), 1.0, 0.8, None);
+}
+
+/// La voce scelta nella barra di sinistra, nel tema pulito: la sua tinta, in rilievo, e una barretta piena sul bordo.
+pub(super) fn voce_scelta(f: &mut Frame, r: R, deep: Rgb, bright: Rgb) {
+    f.p.shadow(r.0, r.1, r.2, r.3, 12.0, 8.0, 0.2, 3.0);
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 12.0, mix(bright, WHITE, 0.86), mix(bright, WHITE, 0.74));
+    f.p.rrect(r.0 - 6.0, r.1 + r.3 * 0.24, 4.0, r.3 * 0.52, 2.0, Some(deep), None);
 }
 
 /// La pagina su cui si sta lavorando (per i colori): a «Inizio» con un file quella del marchio.
@@ -539,9 +534,7 @@ fn rail_item(f: &mut Frame, y: f32, step: f32, lab: Lab, label: &str, on: bool, 
     let r = (if small { 8.0 } else { 12.0 }, y, rail_w(f) - if small { 16.0 } else { 24.0 }, step - 4.0);
     if on {
         if pulito() {
-            f.p.shadow(r.0, r.1, r.2, r.3, 12.0, 9.0, 0.26, 3.0);
-            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 12.0, WHITE, mix(bright, WHITE, 0.82));
-            f.p.rrect_line(r.0, r.1, r.2, r.3, 12.0, mix(bright, WHITE, 0.45), 1.0, 1.0, None);
+            voce_scelta(f, r, deep, bright);
         } else {
             f.p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(bright, labs_frame(), 0.74)), Some((mix(bright, labs_frame(), 0.45), 1.0)));
         }
@@ -708,6 +701,17 @@ fn spazio(f: &mut Frame, app: &App, area: R) {
     }
 }
 
+/// Il fondo di un pannello: bianco, perla nel tema pulito.
+pub(super) fn fondo_pannello(f: &mut Frame, r: R) {
+    if pulito() {
+        let tinta = crate::ui::theme::pannello();
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, tinta.0, tinta.1);
+    } else {
+        let c = f.pal.surface;
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(c), None);
+    }
+}
+
 /// Il pannello con la sua barra: «Opzioni» e il file, e i pulsanti riduci, aggancia, rimetti com'era, nascondi.
 fn pannello(f: &mut Frame, app: &App, r: R, home: bool) {
     let pal = f.pal;
@@ -720,7 +724,7 @@ fn pannello(f: &mut Frame, app: &App, r: R, home: bool) {
     }
     // Sotto tutto il pannello niente arriva all'immagine (né il trascinamento né la rotella).
     f.hit(r, Act::Nothing);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+    fondo_pannello(f, r);
     // La barra: un velo del colore della pagina, i puntini da prendere, il nome.
     f.p.push_clip(r.0, r.1, r.2, BAR);
     f.p.rrect_vgrad(r.0, r.1, r.2, BAR + 16.0, 16.0, mix(bright, WHITE, 0.7), mix(bright, WHITE, 0.84));
@@ -1322,7 +1326,11 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
     if pulito() {
         f.p.shadow(r.0, r.1, r.2, r.3, 16.0, 14.0, 0.3, 5.0);
     }
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(labs_stage()), None);
+    if pulito() {
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, perla().0, perla().1);
+    } else {
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(labs_stage()), None);
+    }
     // Il file di uno strumento (lettore di piastre, qPCR…) non ha un'immagine: si vede la sua piastra.
     let strum = app.strum_corrente().filter(|(j, _)| Some(*j) == sel);
     // Così un FCS o una corsa Sanger: il dot plot, il cromatogramma.
@@ -1341,15 +1349,14 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
         } else if luma < BUIO {
             // Radiografie e fluorescenze si leggono sul buio: il fondo resta scuro, neutro (niente viola).
             f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, (0x1A, 0x20, 0x24), (0x0C, 0x10, 0x12));
-        } else if let Some(chiaro) = sel.and_then(|i| alone_chiaro(app, i)) {
-            f.p.image(&chiaro, r.0, r.1, r.2, r.3, 16.0, Fit::Cover);
-            f.p.rrect_line(r.0, r.1, r.2, r.3, 16.0, WHITE, 1.5, 0.8, None);
         }
     }
     let Some(i) = sel else {
         // Senza file il fondo prende appena il colore della pagina, invece di restare un buco nero.
-        let (_, bright) = colors(app);
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), if pulito() { 0.93 } else { 0.84 }), mix(bright, labs_stage(), if pulito() { 0.985 } else { 0.95 }));
+        if !pulito() {
+            let (_, bright) = colors(app);
+            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), 0.84), mix(bright, labs_stage(), 0.95));
+        }
         empty(f, app, (free.0 + 28.0, free.1 + 28.0, free.2 - 56.0, free.3 - 56.0));
         return;
     };
@@ -1365,9 +1372,9 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
     let top = if solo { 12.0 } else { 56.0 };
     let bottom = if solo { 12.0 } else { low + 24.0 };
     let area = (free.0 + 18.0, r.1 + top, free.2 - 36.0, r.3 - top - bottom);
-    if dati {
+    if dati && !pulito() {
         let (_, bright) = colors(app);
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), if pulito() { 0.93 } else { 0.84 }), mix(bright, labs_stage(), if pulito() { 0.985 } else { 0.95 }));
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), 0.84), mix(bright, labs_stage(), 0.95));
     }
     let vetro = !dati && app.vetrino.as_ref().is_some_and(|v| v.path == app.files[i].path && v.misure().is_some());
     match (&strum, &cito, &seq) {
@@ -1645,7 +1652,11 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
 fn empty(f: &mut Frame, app: &App, r: R) {
     let (_, bright) = colors(app);
     let t = f.hover_t(&Act::AddFiles, true);
-    f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, velo(), va(0.03 + 0.03 * t));
+    if pulito() {
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, mix(bright, WHITE, 0.97 - 0.04 * t), mix(bright, WHITE, 0.9 - 0.04 * t));
+    } else {
+        f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, velo(), va(0.03 + 0.03 * t));
+    }
     f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, se(mix(bright, WHITE, 0.3), bright), 2.0, if pulito() { 0.75 } else { 0.55 }, Some((9.0, 6.0)));
     let cy = r.1 + r.3 / 2.0;
     f.p.disc_a(r.0 + r.2 / 2.0, cy - 64.0, 46.0, bright, 0.22);
@@ -2337,13 +2348,16 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
     let label = go_label_labs(app);
     let enabled = !app.busy() && !app.targets().is_empty();
     let act = Act::Start;
+    let mut ink = WHITE;
     if enabled {
         let t = f.hover_t(&act, true);
         let press = f.press_t(&act, true);
         let b = Frame::pressed_rect(r, press);
         f.p.shadow(b.0, b.1, b.2, b.3, 13.0, 9.0 * (1.0 + 0.3 * t - 0.6 * press), 0.26, 5.0);
-        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, mix(deep, WHITE, 0.16 + 0.06 * t), mix(deep, (0, 0, 0), 0.04));
+        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, cima(deep, 0.16 + 0.06 * t), mix(deep, (0, 0, 0), 0.04));
         f.p.rrect_line(b.0, b.1, b.2, b.3, 13.0, WHITE, 1.0, 0.2, None);
+    } else if pulito() && !app.busy() {
+        ink = super::cedro::spento(f, r, 13.0, deep);
     } else {
         f.p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(mix(deep, pal.surface, 0.6)), None);
     }
@@ -2356,9 +2370,9 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
         f.spinner(x + 12.0, r.1 + r.3 / 2.0, 10.0, WHITE);
     } else {
         let ip = f.icon_t(&act, enabled);
-        f.icon_live(icon, x, r.1 + (r.3 - 26.0) / 2.0, 26.0, WHITE, ip);
+        f.icon_live(icon, x, r.1 + (r.3 - 26.0) / 2.0, 26.0, ink, ip);
     }
-    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, size, BOLD, WHITE, Align::Left);
+    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, size, BOLD, ink, Align::Left);
     f.focus_ring(r, 13.0, &act);
     if enabled {
         f.hit(r, act);
@@ -2379,8 +2393,11 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
     let (deep, _) = colors(app);
     // Sotto la barra «Opzioni» il pannello è piatto in alto (la barra ha già gli angoli tondi).
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
-    f.p.fill(r.0, r.1, r.2, 16.0, pal.surface);
+    // Nel tema pulito il fondo perla l'ha già messo il pannello intero.
+    if !pulito() {
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+        f.p.fill(r.0, r.1, r.2, 16.0, pal.surface);
+    }
     let (x, w) = (r.0 + 14.0, r.2 - 28.0);
     let mut y = r.1 + 10.0;
     y += panel_head(f, app, x, y, w);
@@ -2601,7 +2618,7 @@ fn altra(f: &mut Frame, r: (f32, f32, f32), voce: &voci::Voce, lab: Lab, hint: &
 /// «Inizio» con un file: che cosa ci si può fare, e in quale pagina.
 pub(super) fn file_card(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+    fondo_pannello(f, r);
     let (x, w) = (r.0 + 24.0, r.2 - 48.0);
     let mut y = r.1 + 20.0;
     y += file_head(f, app, x, y, w) + 10.0;

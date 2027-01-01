@@ -3,7 +3,7 @@
 //! a un clic: solo onda, onda e testo (predefinita), solo testo. La parte già trascritta si colora mentre cresce.
 
 use super::cedro::{paper_box, colors, scelta, vetro, WHITE};
-use crate::ui::theme::{se, stage_ink, stage_muted, va, velo};
+use crate::ui::theme::{se, stage_ink, stage_muted, stage_pal, va, velo};
 use super::documento::play_glyph;
 use super::*;
 use crate::engine::Kind;
@@ -21,8 +21,13 @@ fn card_c() -> Rgb {
 }
 
 /// La parte dell'onda ancora da trascrivere.
-fn todo_c() -> Rgb {
-    se((0x5B, 0x43, 0x90), (0xB4, 0xA8, 0xDF))
+fn todo_c(bright: Rgb) -> Rgb {
+    se((0x5B, 0x43, 0x90), mix(bright, WHITE, 0.28))
+}
+
+/// La parte già trascritta: accesa sul fondo scuro, piena sul foglio chiaro.
+fn done_c(bright: Rgb) -> Rgb {
+    se(bright, stage_pal().primary)
 }
 
 /// Vero se per questo file si usa la disposizione con l'onda grande (audio con l'onda già letta).
@@ -102,7 +107,7 @@ fn wave_card(f: &mut Frame, app: &App, i: usize, r: R, with_wave: bool) {
 
     // Intestazione: nome e durata; a destra la legenda dei colori mentre trascrive.
     let running = with_wave && file.state == FileState::Running;
-    let legend = [("già trascritto", bright), ("da trascrivere", todo_c())];
+    let legend = [("già trascritto", done_c(bright)), ("da trascrivere", todo_c(bright))];
     let lw: f32 = if running { legend.iter().map(|(l, _)| f.measure(l, 13.0, SANS) + 32.0).sum() } else { 0.0 };
     f.text(&file.name(), x, r.1 + 12.0, iw - lw - 12.0, 28.0, 18.0, BOLD, stage_ink());
     let length = about.duration.map(|d| format!("{} {}", crate::i18n::tr("Durata"), crate::ui::preview::clock(d))).unwrap_or_default();
@@ -133,7 +138,7 @@ fn wave_card(f: &mut Frame, app: &App, i: usize, r: R, with_wave: bool) {
         for k in 0..nb {
             let t = (k as f32 + 0.5) / nb as f32;
             let h = (sample(&wave, t).max(0.03) * wh * 0.92).max(3.0);
-            let c = if t <= heard { se(mix(bright, WHITE, 0.55), mix(bright, (0, 0, 0), 0.28)) } else if t <= done { bright } else { todo_c() };
+            let c = if t <= heard { se(mix(bright, WHITE, 0.55), mix(stage_pal().primary, (0, 0, 0), 0.3)) } else if t <= done { done_c(bright) } else { todo_c(bright) };
             f.p.rrect(x + k as f32 * step, mid - h / 2.0, bw, h, bw.min(2.0), Some(c), None);
         }
         if heard >= 0.0 {

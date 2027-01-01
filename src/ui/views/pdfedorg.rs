@@ -47,10 +47,13 @@ fn bar_button(f: &mut Frame, e: E, x: f32, y: f32, icon: &str, label: &str, act:
 fn chip(f: &mut Frame, e: E, x: f32, y: f32, icon: &str, act: EdAct, danger: bool) {
     let act = Act::Ed(act);
     let t = f.hover_t(&act, true);
-    let fill = if danger { mix((0xC8, 0x32, 0x3C), WHITE, 0.15 * t) } else { se(mix((0x2A, 0x22, 0x3A), (0x4A, 0x3E, 0x66), t), giu(WHITE, 0.7 * t)) };
+    // Nei temi puliti la pagina scelta è già rossa come l'editor: il cestino resta bianco col segno rosso, e non si confonde.
+    let rosso = (0xC8, 0x32, 0x3C);
+    let pieno = danger && (!pulito() || t > 0.5);
+    let fill = if pieno { mix(rosso, WHITE, 0.15 * t) } else { se(mix((0x2A, 0x22, 0x3A), (0x4A, 0x3E, 0x66), t), giu(WHITE, 0.7 * t)) };
     f.p.shadow(x, y, 28.0, 28.0, 14.0, 8.0, 0.5, 3.0);
-    f.p.circle(x + 14.0, y + 14.0, 14.0, Some(fill), Some((if danger { mix(fill, WHITE, 0.3) } else { mix(fill, velo(), if pulito() { 0.22 } else { 0.3 }) }, 1.0)));
-    f.p.icon(icon, x + 6.0, y + 6.0, 16.0, if danger { WHITE } else { forte(e) });
+    f.p.circle(x + 14.0, y + 14.0, 14.0, Some(fill), Some((if pieno { mix(fill, WHITE, 0.3) } else { mix(fill, velo(), if pulito() { 0.22 } else { 0.3 }) }, 1.0)));
+    f.p.icon(icon, x + 6.0, y + 6.0, 16.0, if pieno { WHITE } else if danger { rosso } else { forte(e) });
     f.hit((x, y, 28.0, 28.0), act);
 }
 
@@ -132,7 +135,7 @@ pub(super) fn organizer(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
         let act = Act::Ed(EdAct::OrgCard(p));
         let hot = f.hovered(&act);
         if on {
-            f.p.rrect(cx - 8.0, cy - 8.0, tw + 16.0, box_h + 36.0, 10.0, Some(mix(e.e2, e.acc, 0.18)), Some((e.acc, 2.0)));
+            f.p.rrect(cx - 8.0, cy - 8.0, tw + 16.0, box_h + 36.0, 10.0, Some(se(mix(e.e2, e.acc, 0.18), mix(e.acc, WHITE, 0.88))), Some((e.acc, 2.0)));
         } else if hot {
             f.p.rrect_a(cx - 8.0, cy - 8.0, tw + 16.0, box_h + 36.0, 10.0, velo(), va(0.05));
         }

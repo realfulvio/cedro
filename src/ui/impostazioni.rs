@@ -19,7 +19,7 @@ use super::core::{inside, Act, Field, Frame, HitKind, Scroll, BOLD, R, SANS, SEM
 use super::gfx::{Align, Fit, Rgb, Weight};
 use super::model::App;
 use super::screen::{Platform, Screen, Surface};
-use super::theme::{mix, pulito, se, va, velo, ThemeId, Tint, THEMES};
+use super::theme::{labs_pulito, mix, pulito, se, va, velo, ThemeId, Tint, THEMES};
 use crate::{Dest, Settings};
 
 // ---------------------------------------------------------------------------------------------
@@ -145,6 +145,18 @@ const SEZ: [Sez; 9] = [
     Sez { nome: "Sistema", sub: "Questo PC e le accelerazioni che Cedro può usare", icon: I_SYS, c: hex(0x55657A), cb: hex(0x9AAABF) },
     Sez { nome: "Informazioni", sub: "Chi siamo e il codice aperto che Cedro usa", icon: I_INFO, c: hex(0xA2760A), cb: hex(0xF2B631) },
 ];
+
+/// «Aspetto» in «4 Labs · Pulito»: petrolio, perché lì il viola del marchio non c'è.
+const ASPETTO_LABS: Sez = Sez { nome: SEZ[1].nome, sub: SEZ[1].sub, icon: SEZ[1].icon, c: hex(0x1D5A68), cb: hex(0x5BA3B3) };
+
+/// La sezione `i`, con i colori del tema che si sta disegnando.
+fn sezione(i: usize) -> &'static Sez {
+    if i == 1 && labs_pulito() {
+        &ASPETTO_LABS
+    } else {
+        &SEZ[i]
+    }
+}
 
 const SALVATAGGIO: usize = 3;
 const DPI: [u32; 4] = [100, 144, 200, 300];
@@ -1014,14 +1026,15 @@ fn nav(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
     let q = norm(&imp.query);
     // La fascia della sezione in vista: scivola da una voce all'altra.
     let py = f.tween(&Act::Imp(ImpAct::Anchor(0)), Slot::Glide, top + active as f32 * NAV_ROW, 380, ease_out);
-    let s = &SEZ[active];
+    let s = sezione(active);
     let pr = (r.0 + 10.0, py, r.2 - 20.0, NAV_ROW - 2.0);
     f.p.shadow(pr.0, pr.1, pr.2, pr.3, 11.0, 9.0, 0.4, 6.0);
     f.p.glow(pr.0 + 30.0, pr.1 + pr.3 / 2.0, 60.0, s.cb, 0.12);
     f.p.rrect_vgrad(pr.0, pr.1, pr.2, pr.3, 11.0, mix(col.stage, s.cb, 0.38), mix(col.stage, s.cb, 0.16));
     f.p.rrect_line(pr.0, pr.1, pr.2, pr.3, 11.0, s.cb, 1.0, 0.5, None);
     f.p.fill_a(pr.0 + 10.0, pr.1 + 1.0, pr.2 - 20.0, 1.0, WHITE, 0.22);
-    for (i, s) in SEZ.iter().enumerate() {
+    for i in 0..SEZ.len() {
+        let s = sezione(i);
         let act = Act::Imp(ImpAct::Nav(i as u8));
         let b = (r.0 + 10.0, top + i as f32 * NAV_ROW, r.2 - 20.0, NAV_ROW - 2.0);
         let on = i == active;
@@ -1373,7 +1386,7 @@ impl Pane<'_, '_, '_> {
     }
 
     fn s(&self) -> &'static Sez {
-        &SEZ[self.sez]
+        sezione(self.sez)
     }
 
     /// Il titolino maiuscolo sopra un gruppo.
@@ -1921,7 +1934,7 @@ fn pane(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
 
 /// La testata di una sezione: l'incavo grande, il nome e una riga che spiega.
 fn section_head(pg: &mut Pane, i: usize, x: f32, y: f32, w: f32) -> f32 {
-    let s = &SEZ[i];
+    let s = sezione(i);
     let h = 22.0 + 56.0 + 8.0;
     if pg.shows(y, h) {
         let col = pg.col;
@@ -1935,7 +1948,7 @@ fn section_head(pg: &mut Pane, i: usize, x: f32, y: f32, w: f32) -> f32 {
 /// «Aspetto»: la vista e i temi, con le anteprime vere.
 fn aspetto(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
     let col = pg.col;
-    let s = &SEZ[1];
+    let s = sezione(1);
     let mut cy = y;
     let show_vista = all || has("Vista", &pg.q) || has("Semplice", &pg.q) || has("Completa", &pg.q);
     let show_tema = all || ["Tema", "Cedro", "Melanzana", "Notte", "Bosco", "Carta", "Labs", "colori"].iter().any(|k| has(k, &pg.q));

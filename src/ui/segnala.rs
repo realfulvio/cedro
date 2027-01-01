@@ -733,7 +733,7 @@ fn allegato(f: &mut Frame, s: &Segnala, k: u8, r: R) {
             f.hit(br, act);
             bx += bw + 6.0;
         }
-        f.switch(r.0 + r.2 - 62.0, r.1 + (r.3 - 28.0) / 2.0, 50.0, 28.0, on, Act::Segnala(SegAct::Allega(k)), Some((0x5B, 0x6C, 0xF0)));
+        f.switch(r.0 + r.2 - 62.0, r.1 + (r.3 - 28.0) / 2.0, 50.0, 28.0, on, Act::Segnala(SegAct::Allega(k)), Some(se((0x5B, 0x6C, 0xF0), f.theme.tint().brand)));
     }
 }
 

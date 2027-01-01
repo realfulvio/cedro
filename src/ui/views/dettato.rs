@@ -11,7 +11,7 @@ use crate::ui::core::Scroll;
 use crate::ui::dett::{Fase, ACCESE};
 use crate::ui::gfx::Rgb;
 use crate::ui::model::Lab;
-use crate::ui::theme::{lab_colors, labs_ink, labs_muted, labs_stage, se, va, velo};
+use crate::ui::theme::{cima, lab_colors, labs_ink, labs_muted, labs_stage, pulito, se, va, velo};
 
 const WHITE: Rgb = (255, 255, 255);
 const ICON_PAUSA: &str = "M9 5v14M15 5v14";
@@ -88,8 +88,8 @@ pub(super) fn schede(f: &mut Frame, app: &App, x: f32, y: f32, scuro: bool) -> f
         if *vivo {
             let lw = f.measure(label, 15.0, SEMI);
             let (nx, ny) = (b.0 + 17.0 + lw + 6.0, b.1 + (b.3 - 18.0) / 2.0);
-            f.p.rrect(nx, ny, nw, 18.0, 6.0, Some((0xFF, 0xD4, 0x3B)), None);
-            f.p.text(nuovo, nx, ny, nw, 18.0, 10.0, BOLD, (0x3A, 0x26, 0x00), Align::Center);
+            f.p.rrect(nx, ny, nw, 18.0, 6.0, Some(se((0xFF, 0xD4, 0x3B), (0xFB, 0xEC, 0xBE))), None);
+            f.p.text(nuovo, nx, ny, nw, 18.0, 10.0, BOLD, se((0x3A, 0x26, 0x00), (0x80, 0x58, 0x00)), Align::Center);
         }
         f.focus_ring(b, 8.0, &act);
         f.hit(b, act);
@@ -149,8 +149,13 @@ fn pulsante(f: &mut Frame, r: R, label: &str, icon: Option<&str>, colori: (Rgb, 
 fn centro(f: &mut Frame, app: &App, r: R) {
     let d = &app.dett;
     let (deep, bright) = lab_colors(Lab::Trascrivi);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(labs_stage()), None);
-    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), 0.82), mix(bright, labs_stage(), 0.95));
+    if pulito() {
+        let (su, giu) = crate::ui::theme::perla();
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, su, giu);
+    } else {
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(labs_stage()), None);
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), 0.82), mix(bright, labs_stage(), 0.95));
+    }
     let (x, w) = (r.0 + 18.0, r.2 - 36.0);
     let mut y = r.1 + 16.0;
     // In alto: le schede e il microfono.
@@ -614,7 +619,7 @@ fn pannello(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
     let d = &app.dett;
     let (deep, bright) = lab_colors(Lab::Trascrivi);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+    super::labs::fondo_pannello(f, r);
     let (x, w) = (r.0 + 24.0, r.2 - 48.0);
     let mut y = r.1 + 20.0;
     // In testa: la pagina, il microfono, quanto si è dettato.
@@ -798,7 +803,8 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb)
     let go = (x, fy, w, 58.0);
     let (label, attivo, rosso) = testo_vai(app);
     let act = Act::DettVai;
-    let colori = if rosso { ROSSO } else { (mix(deep, WHITE, 0.16), mix(deep, (0, 0, 0), 0.04)) };
+    let colori = if rosso { ROSSO } else { (cima(deep, 0.16), mix(deep, (0, 0, 0), 0.04)) };
+    let mut ink = WHITE;
     if attivo {
         let t = f.hover_t(&act, true);
         let press = f.press_t(&act, true);
@@ -806,6 +812,8 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb)
         f.p.shadow(b.0, b.1, b.2, b.3, 13.0, 9.0 * (1.0 + 0.3 * t - 0.6 * press), 0.26, 5.0);
         f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, mix(colori.0, WHITE, 0.06 * t), colori.1);
         f.p.rrect_line(b.0, b.1, b.2, b.3, 13.0, WHITE, 1.0, 0.2, None);
+    } else if pulito() && d.fase != Fase::Finisce {
+        ink = super::cedro::spento(f, go, 13.0, deep);
     } else {
         f.p.rrect(go.0, go.1, go.2, go.3, 13.0, Some(mix(deep, pal.surface, 0.6)), None);
     }
@@ -815,9 +823,9 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb)
     if d.fase == Fase::Finisce {
         f.spinner(lx + 12.0, go.1 + go.3 / 2.0, 10.0, WHITE);
     } else {
-        f.icon(if rosso { ICON_FINE } else { ICON_SALVA }, lx, go.1 + (go.3 - 26.0) / 2.0, 26.0, WHITE);
+        f.icon(if rosso { ICON_FINE } else { ICON_SALVA }, lx, go.1 + (go.3 - 26.0) / 2.0, 26.0, ink);
     }
-    f.text(&label, lx + 38.0, go.1, tw + 4.0, go.3, size, BOLD, WHITE);
+    f.text(&label, lx + 38.0, go.1, tw + 4.0, go.3, size, BOLD, ink);
     f.focus_ring(go, 13.0, &act);
     if attivo {
         f.hit(go, act);
