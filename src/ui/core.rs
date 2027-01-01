@@ -1256,7 +1256,7 @@ impl<'a> Frame<'a> {
         if word_size > 0.0 {
             let c = word.unwrap_or(self.pal.text);
             self.p.text("Cedro", x + sym + gap, y, 200.0, sym, word_size, SEMI, c, Align::Left);
-            if self.theme == ThemeId::CedroLabs {
+            if self.theme.is_labs() {
                 // Cedro 4 Labs: «4 LABS» in un'etichetta magenta, accanto alla scritta.
                 let w0 = self.measure("Cedro", word_size, SEMI);
                 let bs = (word_size * 0.6).round().max(9.0);

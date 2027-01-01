@@ -11,4 +11,6 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-- **Comprimi PDF: firme e timbri restano a colori.** Con «Scansioni in bianco e nero», accesa di fabbrica, una firma blu, una sigla o un timbro rosso su una pagina di testo diventavano neri. Ora il testo va in bianco e nero, nitido e leggero come prima, e l'inchiostro colorato tiene la sua tinta, anche quando è poco. Vale a tutti e tre i livelli e non c'è niente da impostare. Se hai compresso documenti firmati con una versione precedente e ti serve il colore, ricomprimi gli originali.
+- **Due temi chiari: «Cedro · Pulito» e «4 Labs · Pulito».** Cornice bianco perla, pannelli bianchi, e i colori li mettono i file e i comandi: stessi pulsanti negli stessi posti, con i rilievi e le ombre di sempre. Dietro al file c'è un alone tenue preso dai suoi colori. In 4 Labs radiografie e fluorescenze restano su fondo scuro, perché lì si leggono meglio. Sono chiari anche l'editor dei PDF, la Guida, le Impostazioni, Rivedi, la dettatura e le finestrelle.
+- Si scelgono in Impostazioni › Aspetto. Il tema che usi adesso non cambia.
+- **Segnala un problema:** in Cedro 4 Labs ogni riga del testo cominciava con un simbolo che non c'entrava. Non esce più.

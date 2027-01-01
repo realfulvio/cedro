@@ -4,7 +4,7 @@
 use super::*;
 use crate::ui::core::HitKind;
 use crate::ui::gfx::Rgb;
-use crate::ui::theme::{LABS_FRAME, LABS_FRAME_HI, LABS_INK};
+use crate::ui::theme::{labs_frame, labs_frame_hi, labs_ink, se, va, velo};
 use crate::ui::vetrino::{livello_per, Misure, Vetrino, TESSERA, Z_MAX};
 
 const WHITE: Rgb = (255, 255, 255);
@@ -53,7 +53,7 @@ fn angoli(f: &mut Frame, r: R, raggio: f32) {
         pb.cubic_to(cx + sx * (raggio - k), cy, cx, cy + sy * (raggio - k), cx, cy + sy * raggio);
         pb.close();
         // Il fondo della finestra sfuma dall'alto a metà altezza.
-        let c = mix(LABS_FRAME_HI, LABS_FRAME, (cy / (h * 0.5)).clamp(0.0, 1.0));
+        let c = mix(labs_frame_hi(), labs_frame(), (cy / (h * 0.5)).clamp(0.0, 1.0));
         if let Some(p) = pb.finish() {
             f.p.fill_path(&p, c, 1.0, false);
         }
@@ -214,16 +214,16 @@ pub(super) fn sopra(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, x0: f
             let (deep, bright) = super::labs::colors(app);
             f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 8.0, bright, mix(bright, deep, 0.35));
         } else {
-            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, WHITE, if forte { 0.09 } else { 0.05 } + 0.09 * t);
+            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, velo(), va(if forte { 0.09 } else { 0.05 } + 0.09 * t));
         }
-        f.p.text(&crate::i18n::lit(label), b.0, b.1, b.2, b.3, size, BOLD, if on { (0x0D, 0x0A, 0x12) } else { LABS_INK }, Align::Center);
+        f.p.text(&crate::i18n::lit(label), b.0, b.1, b.2, b.3, size, BOLD, if on { se((0x0D, 0x0A, 0x12), WHITE) } else { labs_ink() }, Align::Center);
         f.focus_ring(b, 8.0, &act);
         f.hit(b, act);
     };
     tasto(f, (bx, ry, 30.0, 26.0), "−", 16.0, false, Act::VetZoom(-1), true);
     tasto(f, (bx + bw - 30.0, ry, 30.0, 26.0), "+", 16.0, false, Act::VetZoom(1), true);
     let val = crate::i18n::lit(&valore(&m, vista.z));
-    f.p.text(&val, bx + 30.0, ry, bw - 60.0, 26.0, 13.5, BOLD, LABS_INK, Align::Center);
+    f.p.text(&val, bx + 30.0, ry, bw - 60.0, 26.0, 13.5, BOLD, labs_ink(), Align::Center);
     ry += 30.0;
     let presets = preset(&m);
     let fit = Vetrino::intero(&m, vista.zona);
@@ -235,8 +235,8 @@ pub(super) fn sopra(f: &mut Frame, app: &App, i: usize, v: &Vetrino, r: R, x0: f
         let b = (bx + (k - 1) as f32 * (cw + 3.0), ry, cw, 26.0);
         if *z <= fit * 1.001 {
             // Un vetrino piccolo intero è già più grande di così: l'ingrandimento c'è ma non serve.
-            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, WHITE, 0.03);
-            f.p.text(&crate::i18n::lit(label), b.0, b.1, b.2, b.3, 12.5, BOLD, mix(LABS_INK, (22, 15, 30), 0.55), Align::Center);
+            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, velo(), va(0.03));
+            f.p.text(&crate::i18n::lit(label), b.0, b.1, b.2, b.3, 12.5, BOLD, mix(labs_ink(), se((22, 15, 30), WHITE), 0.55), Align::Center);
             continue;
         }
         let on = !vista.intero && (vista.z - z).abs() <= vista.z * 0.01;

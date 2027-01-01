@@ -57,7 +57,9 @@ fn main() {
     let temi = [
         ThemeId::Cedro,
         ThemeId::CedroNotte,
+        ThemeId::CedroPulito,
         ThemeId::CedroLabs,
+        ThemeId::LabsPulito,
         ThemeId::WindowsEssenziale,
         ThemeId::PercorsoGuidato,
         ThemeId::CedroCompatto,
@@ -86,7 +88,7 @@ fn main() {
         s.text_input("Ho aperto il referto di ieri e Cedro mostra una pagina bianca.\nCon Acrobat si apre.");
         settle(&mut s, size);
         s.render(size.0, size.1, 1.0).save_png(&out.join(format!("{key}-1-finestrella.png"))).unwrap();
-        if theme == ThemeId::Cedro || theme == ThemeId::CedroLabs {
+        if theme == ThemeId::Cedro || theme == ThemeId::CedroLabs || theme.pulito() {
             s.act(Act::Segnala(SegAct::Guarda(0)), &mut plat);
             settle(&mut s, size);
             if let Some(seg) = s.app.segnala.as_mut() {

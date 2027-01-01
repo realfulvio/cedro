@@ -16,10 +16,10 @@ use super::anim::{back_out, ease_out, Slot};
 use super::assets as ic;
 use super::core::{inside, Act, Field, Frame, HitKind, Scroll, BOLD, R, SANS, SEMI};
 use super::gfx::{Align, Rgb};
-use super::impostazioni::{btn_w, colori, find_field, hex, own_frame, relief, socket, Col, BLACK, GOLD, WHITE};
+use super::impostazioni::{btn_w, colori, fa, filo, find_field, giu, hex, own_frame, relief, socket, su, Col, GOLD, WHITE};
 use super::model::{App, Lab};
 use super::screen::{Platform, Screen};
-use super::theme::{mix, ThemeId};
+use super::theme::{mix, pulito, se, va, velo, ThemeId};
 
 // ---------------------------------------------------------------------------------------------
 // Chi la chiede
@@ -361,7 +361,7 @@ const CAPS: [Cap; 23] = [
     },
     Cap {
         passi: &[
-            ("Aspetto", "Cedro, Notte, Bosco, Carta, Cedro 4 Labs (e Comune di Bondeno); vista Semplice o Completa; caratteri più grandi."),
+            ("Aspetto", "Cedro, Notte, Bosco, Carta, Pulito, Cedro 4 Labs e 4 Labs Pulito (e Comune di Bondeno); vista Semplice o Completa; caratteri più grandi."),
             ("Lingua", "Italiano, English, Deutsch, Español, Français, Português, o quella del sistema."),
             ("Salvataggio e qualità", "Dove nascono le copie, nomi dei file, qualità di partenza di foto e video, lingua dell'OCR."),
             ("Salva", "Il conto delle modifiche da salvare è accanto al pulsante."),
@@ -392,14 +392,14 @@ const CAPS: [Cap; 23] = [
 
 /// I capitoli del tema in uso, nell'ordine in cui si vedono (indici in `CAPS`).
 fn ordine(theme: ThemeId) -> Vec<usize> {
-    let labs = theme == ThemeId::CedroLabs;
+    let labs = theme.is_labs();
     let gruppi = if labs { [Gruppo::Inizio, Gruppo::Labs, Gruppo::Cedro, Gruppo::Resto] } else { [Gruppo::Inizio, Gruppo::Cedro, Gruppo::Resto, Gruppo::Labs] };
     gruppi.iter().flat_map(|g| (0..CAPS.len()).filter(move |&i| CAPS[i].g == *g && !(labs && CAPS[i].no_labs))).collect()
 }
 
 /// Il nome della pagina della barra che apre `lab` nel tema in uso.
 fn nome_lab(theme: ThemeId, lab: Lab) -> &'static str {
-    if theme == ThemeId::CedroLabs {
+    if theme.is_labs() {
         lab_in_labs(lab).name()
     } else {
         lab.cedro_name()
@@ -416,7 +416,7 @@ fn lab_in_labs(lab: Lab) -> Lab {
 
 /// L'etichetta del pulsante «Apri…» del capitolo, se ce l'ha.
 fn etichetta_apri(theme: ThemeId, c: &Cap) -> Option<String> {
-    let labs = theme == ThemeId::CedroLabs;
+    let labs = theme.is_labs();
     let nome = match c.apri {
         Apri::No => return None,
         Apri::Lab(l) => crate::i18n::tr(nome_lab(theme, l)).into_owned(),
@@ -535,7 +535,7 @@ impl Screen {
             GuidaAct::Nav(i) => self.guida_goto(i as usize),
             GuidaAct::Apri(i) => {
                 let Some(c) = CAPS.get(i as usize) else { return };
-                let labs = self.theme == ThemeId::CedroLabs;
+                let labs = self.theme.is_labs();
                 match c.apri {
                     Apri::No => {}
                     Apri::Lab(l) => {
@@ -679,8 +679,8 @@ pub fn draw(f: &mut Frame, app: &App, g: &Guida) {
     let col = colori(f.theme);
     let (x, y, w, h) = area;
     f.p.shadow(x, y, w, h, 14.0, 18.0, 0.5, 12.0);
-    f.p.rrect_vgrad(x, y, w, h, 14.0, mix(col.e1, hex(0x4A3D5C), 0.22), col.stage);
-    f.p.glow(x + w * 0.6, y, w * 0.55, mix(col.e1, hex(0x4A3D5C), 0.4), 0.35);
+    f.p.rrect_vgrad(x, y, w, h, 14.0, mix(col.e1, se(hex(0x4A3D5C), WHITE), 0.22), col.stage);
+    f.p.glow(x + w * 0.6, y, w * 0.55, mix(col.e1, se(hex(0x4A3D5C), WHITE), 0.4), 0.35);
     f.p.rrect_line(x, y, w, h, 14.0, WHITE, 1.0, 0.09, None);
     let body = (x, y + HEAD, w, h - HEAD - FOOT);
     let caps = ordine(f.theme);
@@ -694,16 +694,16 @@ pub fn draw(f: &mut Frame, app: &App, g: &Guida) {
 
 fn head(f: &mut Frame, g: &Guida, r: R, col: &Col) {
     f.p.push_clip(r.0, r.1, r.2, r.3);
-    f.p.rrect_vgrad(r.0, r.1, r.2, r.3 + 14.0, 14.0, mix(col.e1, WHITE, 0.10), mix(col.e1, BLACK, 0.02));
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3 + 14.0, 14.0, su(col.e1, 0.10), giu(col.e1, 0.02));
     f.p.pop_clip();
     f.p.fill_a(r.0 + 14.0, r.1 + 1.0, r.2 - 28.0, 1.0, WHITE, 0.12);
-    f.p.fill_a(r.0, r.1 + r.3 - 1.0, r.2, 1.0, BLACK, 0.5);
-    f.p.fill_a(r.0, r.1 + r.3, r.2, 6.0, BLACK, 0.12);
+    f.p.fill_a(r.0, r.1 + r.3 - 1.0, r.2, 1.0, filo(), fa(0.5));
+    f.p.fill_a(r.0, r.1 + r.3, r.2, 6.0, filo(), fa(0.12));
     let cy = r.1 + r.3 / 2.0;
     let (tc, tcb) = (hex(0x0E7C86), hex(0x35D0D8));
     socket(f, r.0 + 40.0, cy, 21.0, I_HELP, 22.0, tc, tcb, true, col);
     f.p.text("Guida", r.0 + 74.0, cy - 22.0, 300.0, 26.0, 20.0, BOLD, col.txt, Align::Left);
-    let nome = if f.theme == ThemeId::CedroLabs { "Cedro 4 Labs" } else { "Cedro" };
+    let nome = if f.theme.is_labs() { "Cedro 4 Labs" } else { "Cedro" };
     let sub = format!("{nome} {} · {}", crate::update::CURRENT, crate::i18n::tr("tutto quello che sa fare, passo per passo"));
     f.p.text(&crate::i18n::lit(&sub), r.0 + 74.0, cy + 2.0, 420.0, 20.0, 13.0, SANS, col.dim, Align::Left);
     let close = Act::Guida(GuidaAct::Close);
@@ -712,9 +712,9 @@ fn head(f: &mut Frame, g: &Guida, r: R, col: &Col) {
     let fr = (cb.0 - 12.0 - fw, cy - 19.0, fw, 38.0);
     find_field(f, fr, Field::GuidaCerca, &g.query, "Cerca: «oscura», «fcs», «sottotitoli»…", Act::Guida(GuidaAct::ClearQuery), col);
     let t = f.hover_t(&close, true);
-    f.p.rrect_vgrad(cb.0, cb.1, cb.2, cb.3, 10.0, mix(col.e1, WHITE, 0.10 + 0.08 * t), mix(col.e1, WHITE, 0.03 + 0.03 * t));
-    f.p.rrect_line(cb.0, cb.1, cb.2, cb.3, 10.0, BLACK, 1.0, 0.3, None);
-    f.p.icon(ic::CLOSE, cb.0 + 11.0, cb.1 + 11.0, 16.0, mix(col.dim, WHITE, t));
+    f.p.rrect_vgrad(cb.0, cb.1, cb.2, cb.3, 10.0, su(col.e1, 0.10 + 0.08 * t), su(col.e1, 0.03 + 0.03 * t));
+    f.p.rrect_line(cb.0, cb.1, cb.2, cb.3, 10.0, filo(), 1.0, fa(0.3), None);
+    f.p.icon(ic::CLOSE, cb.0 + 11.0, cb.1 + 11.0, 16.0, mix(col.dim, se(WHITE, col.txt), t));
     f.focus_ring(cb, 10.0, &close);
     f.hit(cb, close);
 }
@@ -727,7 +727,7 @@ fn nav(f: &mut Frame, g: &Guida, caps: &[usize], r: R, col: &Col) {
             f.p.fill_a(r.0, r.1 + k as f32 * 10.0, r.2, h, WHITE, 0.05 * (1.0 - k as f32 / 16.0));
         }
     }
-    f.p.fill_a(r.0 + r.2 - 1.0, r.1, 1.0, r.3, BLACK, 0.4);
+    f.p.fill_a(r.0 + r.2 - 1.0, r.1, 1.0, r.3, filo(), fa(0.4));
     f.p.fill_a(r.0 + r.2 - 2.0, r.1, 1.0, r.3, WHITE, 0.04);
     let q = norm(&g.query);
     // Dove sta ogni voce: con poco spazio in altezza le righe si stringono.
@@ -778,7 +778,7 @@ fn nav(f: &mut Frame, g: &Guida, caps: &[usize], r: R, col: &Col) {
         let lift = f.tween(&act, Slot::Icon, hot, 300, back_out);
         let rad = (14.0 * k.max(0.8)) + lift * 0.6;
         socket(f, b.0 + 22.0, b.1 + b.3 / 2.0 - lift * 1.5, rad, c.icon, 17.0 * k.max(0.8), c.c, c.cb, on, col);
-        let ink = if on { WHITE } else { mix(col.dim, col.txt, hot) };
+        let ink = if on { se(WHITE, col.txt) } else { mix(col.dim, col.txt, hot) };
         let ink = if off { mix(ink, col.stage, 0.62) } else { ink };
         f.p.text(c.nome, b.0 + 46.0, b.1, b.2 - 50.0, b.3, 14.5 * k.max(0.85), if on { BOLD } else { SEMI }, ink, Align::Left);
         f.focus_ring(b, 11.0, &act);
@@ -787,10 +787,10 @@ fn nav(f: &mut Frame, g: &Guida, caps: &[usize], r: R, col: &Col) {
 }
 
 fn foot(f: &mut Frame, r: R, col: &Col) {
-    f.p.fill_a(r.0, r.1, r.2, 1.0, BLACK, 0.5);
+    f.p.fill_a(r.0, r.1, r.2, 1.0, filo(), fa(0.5));
     f.p.fill_a(r.0, r.1 + 1.0, r.2, 1.0, WHITE, 0.05);
     f.p.push_clip(r.0, r.1 + 1.0, r.2, r.3);
-    f.p.rrect_vgrad(r.0, r.1 - 14.0, r.2, r.3 + 14.0, 14.0, mix(col.e1, BLACK, 0.1), mix(col.stage, BLACK, 0.1));
+    f.p.rrect_vgrad(r.0, r.1 - 14.0, r.2, r.3 + 14.0, 14.0, giu(col.e1, 0.1), giu(col.stage, 0.1));
     f.p.pop_clip();
     let cy = r.1 + r.3 / 2.0;
     let mut x = r.0 + 18.0;
@@ -804,9 +804,9 @@ fn foot(f: &mut Frame, r: R, col: &Col) {
         let b = (x - 6.0, cy - 14.0, tw + 30.0, 28.0);
         let t = f.hover_t(&act, true);
         if t > 0.01 {
-            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, WHITE, 0.07 * t);
+            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, velo(), va(0.07 * t));
         }
-        f.p.text(label, x, cy - 10.0, tw + 2.0, 20.0, 13.0, SEMI, mix(col.acc, WHITE, 0.2 * t), Align::Left);
+        f.p.text(label, x, cy - 10.0, tw + 2.0, 20.0, 13.0, SEMI, mix(col.acc, velo(), 0.2 * t), Align::Left);
         f.p.icon(I_EXT, x + tw + 6.0, cy - 6.0, 12.0, col.acc);
         f.focus_ring(b, 8.0, &act);
         f.hit(b, act);
@@ -841,9 +841,9 @@ fn kbd_w(f: &Frame, k: &str, size: f32) -> f32 {
 /// Un tasto in rilievo, con il suo nome.
 fn kbd(f: &mut Frame, k: &str, x: f32, y: f32, h: f32, size: f32, col: &Col) -> f32 {
     let w = kbd_w(f, k, size);
-    f.p.fill_a(x + 2.0, y + h - 1.0, w - 4.0, 2.0, BLACK, 0.55);
-    f.p.rrect_vgrad(x, y, w, h, 7.0, mix(col.e1, WHITE, 0.17), mix(col.e1, WHITE, 0.05));
-    f.p.rrect_line(x, y, w, h, 7.0, BLACK, 1.0, 0.5, None);
+    f.p.fill_a(x + 2.0, y + h - 1.0, w - 4.0, 2.0, filo(), fa(0.55));
+    f.p.rrect_vgrad(x, y, w, h, 7.0, su(col.e1, 0.17), su(col.e1, 0.05));
+    f.p.rrect_line(x, y, w, h, 7.0, filo(), 1.0, fa(0.5), None);
     f.p.fill_a(x + 5.0, y + 1.0, w - 10.0, 1.0, WHITE, 0.22);
     f.p.text(&tasto(k), x, y, w, h, size, BOLD, col.txt, Align::Center);
     w
@@ -907,14 +907,14 @@ impl Pane<'_, '_, '_> {
         let col = self.col;
         let p = &mut self.f.p;
         p.shadow(r.0, r.1, r.2, r.3, 14.0, 12.0, 0.5, 9.0);
-        p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, mix(col.e1, WHITE, 0.09), mix(col.e1, BLACK, 0.07));
-        p.rrect_line(r.0, r.1, r.2, r.3, 14.0, BLACK, 1.0, 0.45, None);
+        p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, su(col.e1, 0.09), giu(col.e1, 0.07));
+        p.rrect_line(r.0, r.1, r.2, r.3, 14.0, filo(), 1.0, fa(0.45), None);
         p.fill_a(r.0 + 12.0, r.1 + 1.0, r.2 - 24.0, 1.0, WHITE, 0.11);
     }
 
     fn sep(&mut self, x: f32, y: f32, w: f32) {
         if self.shows(y, 2.0) {
-            self.f.p.fill_a(x, y, w, 1.0, BLACK, 0.38);
+            self.f.p.fill_a(x, y, w, 1.0, filo(), fa(0.38));
             self.f.p.fill_a(x, y + 1.0, w, 1.0, WHITE, 0.05);
         }
     }
@@ -988,9 +988,9 @@ impl Pane<'_, '_, '_> {
                     self.f.p.fill_a(cx - 7.0, ccy - 13.0, 14.0, 1.0, WHITE, 0.45);
                     self.f.p.text(&crate::i18n::lit(&(k + 1).to_string()), cx - 14.0, ccy - 14.0, 28.0, 28.0, 14.0, BOLD, WHITE, Align::Center);
                 } else {
-                    self.f.p.rrect_a(mx, my, 30.0, 30.0, 9.0, c.c, 0.22);
+                    self.f.p.rrect_a(mx, my, 30.0, 30.0, 9.0, c.c, if pulito() { 0.12 } else { 0.22 });
                     self.f.p.rrect_line(mx, my, 30.0, 30.0, 9.0, c.cb, 1.0, 0.28, None);
-                    self.f.p.icon(I_BULB, mx + 6.5, my + 6.5, 17.0, mix(c.cb, WHITE, 0.25));
+                    self.f.p.icon(I_BULB, mx + 6.5, my + 6.5, 17.0, se(mix(c.cb, WHITE, 0.25), c.c));
                 }
             }
             let tx = x + 16.0 + 30.0 + 12.0;
@@ -1091,9 +1091,9 @@ impl Pane<'_, '_, '_> {
                     continue;
                 }
                 let hit = !self.q.is_empty() && ch.to_lowercase().contains(&self.q);
-                self.f.p.rrect_a(px, py, cw, 22.0, 7.0, if hit { GOLD } else { c.c }, if hit { 0.45 } else { 0.22 });
+                self.f.p.rrect_a(px, py, cw, 22.0, 7.0, if hit { GOLD } else { c.c }, if hit { 0.45 } else if pulito() { 0.10 } else { 0.22 });
                 self.f.p.rrect_line(px, py, cw, 22.0, 7.0, c.cb, 1.0, 0.28, None);
-                self.f.p.text(&formato(ch), px, py, cw, 22.0, 12.5, BOLD, mix(c.cb, WHITE, 0.5), Align::Center);
+                self.f.p.text(&formato(ch), px, py, cw, 22.0, 12.5, BOLD, se(mix(c.cb, WHITE, 0.5), mix(c.c, col.txt, 0.25)), Align::Center);
             }
         }
         h
@@ -1132,7 +1132,7 @@ impl Pane<'_, '_, '_> {
             if self.shows(cy, rh) {
                 let hot = self.f.hover_t(&act, true);
                 if hot > 0.01 {
-                    self.f.p.rrect_a(x + 1.0, cy + 1.0, w - 2.0, head - 2.0, 13.0, WHITE, 0.04 * hot);
+                    self.f.p.rrect_a(x + 1.0, cy + 1.0, w - 2.0, head - 2.0, 13.0, velo(), va(0.04 * hot));
                 }
                 self.lines(&title, x + 16.0, cy + 14.0, tw, 15.0, BOLD, col.txt, 20.0);
                 self.f.p.icon_turned(I_DOWN, x + w - 34.0, cy + (head - 16.0) / 2.0, 16.0, col.dim, 180.0 * t);
@@ -1159,9 +1159,10 @@ impl Pane<'_, '_, '_> {
         let p = &mut self.f.p;
         // Il fondo infossato, con la luce del colore del capitolo dall'alto.
         p.rrect_a(r.0, r.1 + 1.0, r.2, r.3, 14.0, WHITE, 0.06);
-        p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, mix(col.stage, c.c, 0.30), col.stage);
+        let (alto, basso) = (se(mix(col.stage, c.c, 0.30), mix(WHITE, c.cb, 0.22)), se(col.stage, mix(WHITE, c.cb, 0.07)));
+        p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, alto, basso);
         p.glow(r.0 + r.2 / 2.0, r.1, r.2 * 0.5, c.cb, 0.12);
-        p.rrect_line(r.0, r.1, r.2, r.3, 14.0, BLACK, 1.4, 0.55, None);
+        p.rrect_line(r.0, r.1, r.2, r.3, 14.0, filo(), 1.4, fa(0.55), None);
         let up = crate::i18n::tr("Esempio").to_uppercase();
         p.text(&crate::i18n::lit(&up), r.0 + 16.0, r.1 + 12.0, 200.0, 16.0, 11.5, BOLD, col.faint, Align::Left);
         // Il giro dell'animazione: 0..1 (fermo a 0.75 = tutto visibile, quando è finita).
@@ -1191,12 +1192,12 @@ impl Pane<'_, '_, '_> {
         let bw = mid_w - 10.0;
         let by = cy + 12.0;
         let p = &mut self.f.p;
-        p.rrect_vgrad(mx - bw / 2.0, by, bw, 5.0, 2.5, mix(col.stage, BLACK, 0.5), mix(col.stage, BLACK, 0.3));
+        p.rrect_vgrad(mx - bw / 2.0, by, bw, 5.0, 2.5, giu(col.stage, 0.5), giu(col.stage, 0.3));
         if fill > 0.0 {
             p.glow(mx - bw / 2.0 + bw * fill, by + 2.5, 10.0, c.cb, 0.35);
             p.rrect_vgrad(mx - bw / 2.0, by, bw * fill, 5.0, 2.5, c.cb, c.c);
         }
-        p.text(d.verbo, mx - mid_w / 2.0 - 10.0, by + 10.0, mid_w + 20.0, 18.0, 12.0, BOLD, mix(c.cb, WHITE, 0.45), Align::Center);
+        p.text(d.verbo, mx - mid_w / 2.0 - 10.0, by + 10.0, mid_w + 20.0, 18.0, 12.0, BOLD, se(mix(c.cb, WHITE, 0.45), mix(c.c, col.txt, 0.25)), Align::Center);
         let col2 = col.dim;
         let ny = r.1 + r.3 - 12.0 - nota_h;
         self.lines(&nota, r.0 + 16.0, ny, r.2 - 32.0, 12.8, SANS, col2, 18.0);
@@ -1214,11 +1215,11 @@ fn doc(f: &mut Frame, cx: f32, cy: f32, file: (&str, &str), sotto: &str, a: f32,
     let fade = |c: Rgb| mix(col.stage, c, a);
     let p = &mut f.p;
     p.shadow(x, y, w, h, 8.0, 10.0, 0.5 * a, 7.0);
-    p.rrect_vgrad(x, y, w, h, 8.0, fade(WHITE), fade(hex(0xE6E0EE)));
+    p.rrect_vgrad(x, y, w, h, 8.0, fade(WHITE), fade(se(hex(0xE6E0EE), hex(0xEEF2F8))));
     // L'angolo piegato in alto a destra.
-    p.rrect_vgrad(x + w - 16.0, y, 16.0, 16.0, 4.0, fade(hex(0xC9C0D6)), fade(hex(0xB8AECA)));
+    p.rrect_vgrad(x + w - 16.0, y, 16.0, 16.0, 4.0, fade(se(hex(0xC9C0D6), hex(0xCBD5E3))), fade(se(hex(0xB8AECA), hex(0xB5C2D4))));
     for (k, wl) in [(0.0, 0.72), (1.0, 0.56), (2.0, 0.72)] {
-        p.rrect_a(x + 10.0, y + 22.0 + k * 9.0, (w - 20.0) * wl, 4.0, 2.0, hex(0xD8D1E2), a);
+        p.rrect_a(x + 10.0, y + 22.0 + k * 9.0, (w - 20.0) * wl, 4.0, 2.0, se(hex(0xD8D1E2), hex(0xD5DDE8)), a);
     }
     let tag = crate::i18n::lit(file.1);
     let tw = f.measure(&tag, 10.5, BOLD) + 10.0;
@@ -1270,7 +1271,7 @@ fn cap_head(pg: &mut Pane, i: usize, c: &Cap, x: f32, y: f32, w: f32) -> f32 {
         if let Some(l) = label {
             let act = Act::Guida(GuidaAct::Apri(i as u8));
             let b = (x + w - bw, top + 28.0 - 20.0, bw, 40.0);
-            relief(pg.f, b, &crate::i18n::lit(&l), Some(I_EXT), act.clone(), true, Some(c.cb), &col);
+            relief(pg.f, b, &crate::i18n::lit(&l), Some(I_EXT), act.clone(), true, Some(se(c.cb, c.c)), &col);
             pg.hit(b, act);
         }
     }
@@ -1392,7 +1393,7 @@ fn pane(f: &mut Frame, g: &Guida, caps: &[usize], r: R, col: &Col) {
     if max > 0.0 {
         let bar = (r.3 * r.3 / content).max(36.0);
         let by = r.1 + 4.0 + (r.3 - 8.0 - bar) * (off / max).clamp(0.0, 1.0);
-        f.p.rrect_a(r.0 + r.2 - 9.0, by, 5.0, bar, 2.5, WHITE, 0.16);
+        f.p.rrect_a(r.0 + r.2 - 9.0, by, 5.0, bar, 2.5, velo(), if pulito() { 0.19 } else { 0.16 });
     }
     // Il capitolo in vista: l'ultimo che comincia sopra la cima della pagina (più un poco).
     let probe = off + 60.0;

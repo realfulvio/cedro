@@ -44,7 +44,7 @@ use super::core::{Act, Field, Fold, Frame, Scroll, BOLD, R, SANS, SEMI};
 use super::gfx::Align;
 use super::model::{Activity, App};
 use super::screen::Surface;
-use super::theme::{mix, ThemeId};
+use super::theme::{dietro, mix, ThemeId};
 use crate::conversioni::{self, Control, OptionDef};
 use crate::engine::{ExistsChoice, Kind};
 use crate::trascrizione;
@@ -107,8 +107,8 @@ pub fn draw(f: &mut Frame, app: &App, surface: Surface) {
     }
     match f.theme {
         ThemeId::WindowsEssenziale | ThemeId::Bondeno => essenziale::draw(f, app),
-        ThemeId::CedroLabs => labs::draw(f, app),
-        ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta => cedro::draw(f, app),
+        ThemeId::CedroLabs | ThemeId::LabsPulito => labs::draw(f, app),
+        ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta | ThemeId::CedroPulito => cedro::draw(f, app),
         ThemeId::PercorsoGuidato => guidato::draw(f, app),
         ThemeId::CedroCompatto => compatto::draw_full(f, app),
         ThemeId::BancoDiLavoro => banco::draw(f, app),
@@ -204,7 +204,8 @@ pub fn overlays(f: &mut Frame, app: &App) {
         f.text_c("Lascia qui i file da aggiungere", (x, y + 78.0, w, 40.0), 22.0, SEMI, pal.text);
     }
     if let Some(ask) = &app.ask {
-        f.p.fill_a(0.0, 0.0, f.w, f.h, (0, 0, 0), 0.35);
+        let (c, a) = dietro((0, 0, 0), 0.35);
+        f.p.fill_a(0.0, 0.0, f.w, f.h, c, a);
         f.hit((0.0, 0.0, f.w, f.h), Act::Nothing);
         let (w, h) = (620.0f32.min(f.w - 40.0), 250.0);
         let (x, y) = ((f.w - w) / 2.0, (f.h - h) / 2.0);
@@ -245,7 +246,8 @@ pub fn voices_hint(n: u8) -> String {
 fn voices_dialog(f: &mut Frame, app: &App) {
     let pal = f.pal;
     let sel = app.transcribe.speakers;
-    f.p.fill_a(0.0, 0.0, f.w, f.h, (0, 0, 0), 0.35);
+    let (c, a) = dietro((0, 0, 0), 0.35);
+    f.p.fill_a(0.0, 0.0, f.w, f.h, c, a);
     f.hit((0.0, 0.0, f.w, f.h), Act::Nothing);
     let w = 640.0f32.min(f.w - 32.0);
     let pad = if w < 520.0 { 20.0 } else { 30.0 };

@@ -2,7 +2,7 @@
 //! che serve allo strumento in mano (colori, dimensioni, cerca e sostituisci, l'elenco dei campi, le aree da
 //! oscurare…), in fondo il salvataggio con le sue opzioni. Il corpo scorre; l'intestazione e il piede restano.
 
-use super::pdfeditor::{clip_hits, ghost, icons, input, outline, seg, slim, solid, swatches, tool_icon, veil, E, AMBER, WHITE};
+use super::pdfeditor::{ambra, clip_hits, forte, ghost, icons, input, outline, seg, slim, solid, swatches, tool_icon, veil, E, AMBER, WHITE};
 use crate::pdfmod::{form, Align, Color, Edit, FieldKind, FontChoice, MarkKind, ShapeKind};
 use crate::ui::assets as ic;
 use crate::ui::core::{Act, Frame, Scroll, BOLD, R, SANS, SEMI};
@@ -10,7 +10,7 @@ use crate::ui::gfx::Align as TA;
 use crate::ui::model::App;
 use crate::ui::pdfedact::{EdAct, EdField};
 use crate::ui::pdfeditor::{PdfEd, Target, Tool, FONTS, INK_COLORS, MARK_COLORS, STAMPS};
-use crate::ui::theme::mix;
+use crate::ui::theme::{mix, pulito, se, va, velo};
 
 type Rgb = (u8, u8, u8);
 
@@ -34,7 +34,7 @@ impl Flow {
 }
 
 fn line_c(e: E) -> Rgb {
-    mix(e.e1, WHITE, 0.09)
+    mix(e.e1, velo(), 0.09)
 }
 
 pub(super) fn panel(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
@@ -66,11 +66,11 @@ pub(super) fn panel(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
 fn head(f: &mut Frame, ed: &PdfEd, e: E, r: R) {
     f.p.fill(r.0, r.1, r.2, HEAD, e.e1);
     f.p.fill(r.0, r.1 + HEAD - 1.0, r.2, 1.0, line_c(e));
-    f.p.text("Proprietà", r.0 + PAD, r.1, 120.0, HEAD, 16.0, BOLD, WHITE, TA::Left);
+    f.p.text("Proprietà", r.0 + PAD, r.1, 120.0, HEAD, 16.0, BOLD, forte(e), TA::Left);
     let w = 172.0;
     let tr = (r.0 + r.2 - PAD - w, r.1 + 11.0, w, 28.0);
     veil(f, tr, 8.0, 0.07);
-    f.p.rrect(tr.0, tr.1, tr.2, tr.3, 8.0, None, Some((mix(e.e1, WHITE, 0.16), 1.0)));
+    f.p.rrect(tr.0, tr.1, tr.2, tr.3, 8.0, None, Some((mix(e.e1, velo(), 0.16), 1.0)));
     for (i, (label, simple)) in [("Semplice", true), ("Completa", false)].into_iter().enumerate() {
         let on = ed.complete != simple;
         let cell = (tr.0 + 2.0 + i as f32 * (w - 4.0) / 2.0, tr.1 + 2.0, (w - 4.0) / 2.0, tr.3 - 4.0);
@@ -113,11 +113,11 @@ fn callout(f: &mut Frame, fl: &Flow, y: f32, tint: Rgb, title: &str, sub: &str) 
     let h = 12.0 + 20.0 + sh + 10.0;
     if fl.vis(y, h) {
         f.p.rrect_a(fl.x, y, fl.w, h, 9.0, tint, 0.13);
-        f.p.rrect(fl.x, y, fl.w, h, 9.0, None, Some((mix(tint, (0, 0, 0), 0.25), 1.0)));
+        f.p.rrect(fl.x, y, fl.w, h, 9.0, None, Some((mix(tint, (0, 0, 0), if pulito() { 0.0 } else { 0.25 }), 1.0)));
         f.p.rrect(fl.x, y + 8.0, 3.0, h - 16.0, 1.5, Some(tint), None);
-        f.p.text(title, fl.x + 14.0, y + 10.0, tw, 22.0, 13.5, BOLD, WHITE, TA::Left);
+        f.p.text(title, fl.x + 14.0, y + 10.0, tw, 22.0, 13.5, BOLD, se(WHITE, f.pal.text), TA::Left);
         if !sub.is_empty() {
-            f.para(sub, fl.x + 14.0, y + 34.0, tw, 12.5, SANS, (0xD5, 0xCC, 0xE2), 1.4, 0);
+            f.para(sub, fl.x + 14.0, y + 34.0, tw, 12.5, SANS, se((0xD5, 0xCC, 0xE2), f.pal.muted), 1.4, 0);
         }
     }
     y + h + 14.0
@@ -126,7 +126,7 @@ fn callout(f: &mut Frame, fl: &Flow, y: f32, tint: Rgb, title: &str, sub: &str) 
 fn slider_row(f: &mut Frame, e: E, fl: &Flow, y: f32, name: &str, value: &str, frac: f32, act: EdAct) -> f32 {
     if fl.vis(y, 52.0) {
         f.p.text(name, fl.x, y, fl.w * 0.55, 20.0, 13.0, SEMI, e.ink, TA::Left);
-        f.p.text(value, fl.x + fl.w * 0.5, y, fl.w * 0.5, 20.0, 13.0, BOLD, WHITE, TA::Right);
+        f.p.text(value, fl.x + fl.w * 0.5, y, fl.w * 0.5, 20.0, 13.0, BOLD, forte(e), TA::Right);
         slim(f, e, (fl.x + 10.0, y + 24.0, fl.w - 20.0, 20.0), frac, Act::Ed(act));
     }
     y + 54.0
@@ -140,9 +140,9 @@ fn toggle_row(f: &mut Frame, e: E, fl: &Flow, y: f32, title: &str, sub: &str, on
         let sw = 44.0;
         let tw = fl.w - sw - 12.0;
         if sub.is_empty() {
-            f.p.text(title, fl.x, y, tw, h, 13.5, BOLD, WHITE, TA::Left);
+            f.p.text(title, fl.x, y, tw, h, 13.5, BOLD, forte(e), TA::Left);
         } else {
-            f.p.text(title, fl.x, y + 4.0, tw, 22.0, 13.5, BOLD, WHITE, TA::Left);
+            f.p.text(title, fl.x, y + 4.0, tw, 22.0, 13.5, BOLD, forte(e), TA::Left);
             f.p.text(sub, fl.x, y + 26.0, tw, 18.0, 12.0, SANS, e.muted, TA::Left);
         }
         f.switch(fl.x + fl.w - sw, y + (h - 24.0) / 2.0, sw, 24.0, on, act, Some(e.acc));
@@ -163,9 +163,9 @@ fn chips(f: &mut Frame, e: E, fl: &Flow, mut y: f32, items: &[(String, Rgb, bool
         let act = Act::Ed(act.clone());
         let t = f.hover_t(&act, true);
         veil(f, r, 8.0, if *on { 0.13 } else { 0.05 + 0.05 * t });
-        f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if *on { (e.acc, 1.5) } else { (mix(e.e1, WHITE, 0.16), 1.0) }));
+        f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if *on { (e.acc, 1.5) } else { (mix(e.e1, velo(), 0.16), 1.0) }));
         f.p.circle(r.0 + 15.0, r.1 + r.3 / 2.0, 6.0, Some(*c), Some((mix(*c, (0, 0, 0), 0.3), 1.0)));
-        f.p.text(name, r.0 + 28.0, r.1, r.2 - 34.0, r.3, 12.5, BOLD, if *on { WHITE } else { e.ink }, TA::Left);
+        f.p.text(name, r.0 + 28.0, r.1, r.2 - 34.0, r.3, 12.5, BOLD, if *on { forte(e) } else { e.ink }, TA::Left);
         f.focus_ring(r, 8.0, &act);
         f.hit(r, act);
     }
@@ -212,7 +212,7 @@ fn tool_head(f: &mut Frame, e: E, fl: &Flow, ed: &PdfEd, y: f32) -> f32 {
         let tile = (fl.x, y, 38.0, 38.0);
         f.p.rrect_a(tile.0, tile.1, tile.2, tile.3, 10.0, e.acc, 0.16);
         f.icon(tool_icon(ed.tool), tile.0 + 8.0, tile.1 + 8.0, 22.0, e.acc);
-        f.p.text(ed.tool.label(), fl.x + 50.0, y - 1.0, tw, 22.0, 15.5, BOLD, WHITE, TA::Left);
+        f.p.text(ed.tool.label(), fl.x + 50.0, y - 1.0, tw, 22.0, 15.5, BOLD, forte(e), TA::Left);
         f.para(about, fl.x + 50.0, y + 22.0, tw, 12.5, SANS, e.muted, 1.4, 0);
     }
     let y = y + h + 10.0;
@@ -320,9 +320,9 @@ fn select_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     if let Some(edit) = ed.sel.and_then(|i| ed.edits.get(i)) {
         let (name, icon) = edit_name(edit);
         if fl.vis(y, 36.0) {
-            f.p.rrect_a(fl.x, y, 34.0, 34.0, 9.0, WHITE, 0.08);
-            f.icon(icon, fl.x + 8.0, y + 8.0, 18.0, (0xE7, 0xE0, 0xF1));
-            f.p.text(name, fl.x + 46.0, y, fl.w - 46.0, 34.0, 14.0, BOLD, WHITE, TA::Left);
+            f.p.rrect_a(fl.x, y, 34.0, 34.0, 9.0, velo(), va(0.08));
+            f.icon(icon, fl.x + 8.0, y + 8.0, 18.0, se((0xE7, 0xE0, 0xF1), e.ink));
+            f.p.text(name, fl.x + 46.0, y, fl.w - 46.0, 34.0, 14.0, BOLD, forte(e), TA::Left);
         }
         y += 48.0;
         let list: Option<(&[Color], fn(Color) -> EdAct)> = match edit {
@@ -348,9 +348,9 @@ fn select_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     }
     if let Some(c) = ed.sel_file.and_then(|id| ed.opened.as_ref().and_then(|o| o.comments.iter().find(|c| c.id == id))) {
         if fl.vis(y, 36.0) {
-            f.p.rrect_a(fl.x, y, 34.0, 34.0, 9.0, WHITE, 0.08);
-            f.icon(super::pdfeditor::comment_icon(&c.kind), fl.x + 8.0, y + 8.0, 18.0, (0xE7, 0xE0, 0xF1));
-            f.p.text(&crate::i18n::lit(&c.kind), fl.x + 46.0, y, fl.w - 46.0, 34.0, 14.0, BOLD, WHITE, TA::Left);
+            f.p.rrect_a(fl.x, y, 34.0, 34.0, 9.0, velo(), va(0.08));
+            f.icon(super::pdfeditor::comment_icon(&c.kind), fl.x + 8.0, y + 8.0, 18.0, se((0xE7, 0xE0, 0xF1), e.ink));
+            f.p.text(&crate::i18n::lit(&c.kind), fl.x + 46.0, y, fl.w - 46.0, 34.0, 14.0, BOLD, forte(e), TA::Left);
         }
         y += 48.0;
         if !c.author.is_empty() {
@@ -474,12 +474,12 @@ fn find_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     }
     // «3 trovate» con le frecce per scorrerle.
     if fl.vis(y, 30.0) {
-        f.p.text(&if n == 1 { "1 trovata".to_string() } else { format!("{n} trovate") }, fl.x, y, fl.w - 80.0, 30.0, 13.5, BOLD, WHITE, TA::Left);
+        f.p.text(&if n == 1 { "1 trovata".to_string() } else { format!("{n} trovate") }, fl.x, y, fl.w - 80.0, 30.0, 13.5, BOLD, forte(e), TA::Left);
         for (i, (icon, d)) in [(icons::PREV, -1), (icons::NEXT, 1)].into_iter().enumerate() {
             let br = (fl.x + fl.w - 68.0 + i as f32 * 36.0, y, 32.0, 30.0);
             let act = Act::Ed(EdAct::FindNext(d));
             ghost(f, br, 7.0, act, false, true);
-            f.icon(icon, br.0 + 7.0, br.1 + 5.0, 18.0, (0xE7, 0xE0, 0xF1));
+            f.icon(icon, br.0 + 7.0, br.1 + 5.0, 18.0, se((0xE7, 0xE0, 0xF1), e.ink));
         }
     }
     y += 40.0;
@@ -563,7 +563,7 @@ fn fill_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     }
     let done = list.iter().filter(|(_, fld)| ed.field_filled(fld)).count();
     if fl.vis(y, 24.0) {
-        f.p.text("Campi del modulo", fl.x, y, fl.w * 0.6, 22.0, 13.5, BOLD, WHITE, TA::Left);
+        f.p.text("Campi del modulo", fl.x, y, fl.w * 0.6, 22.0, 13.5, BOLD, forte(e), TA::Left);
         f.p.text(&format!("{done} di {} compilati", list.len()), fl.x + fl.w * 0.4, y, fl.w * 0.6, 22.0, 12.5, SEMI, e.muted, TA::Right);
     }
     y += 32.0;
@@ -578,7 +578,7 @@ fn fill_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
                 f.p.circle(c.0, c.1, 9.0, Some(e.ok), None);
                 f.icon(ic::CHECK, c.0 - 6.0, c.1 - 6.0, 12.0, (0x10, 0x2A, 0x20));
             } else {
-                f.p.circle(c.0, c.1, 8.5, None, Some((mix(e.e1, WHITE, 0.35), 1.5)));
+                f.p.circle(c.0, c.1, 8.5, None, Some((mix(e.e1, velo(), 0.35), 1.5)));
             }
             f.p.text(&crate::i18n::lit(&fld.name), fl.x + 28.0, r.1, fl.w - 100.0, r.3, 13.0, SEMI, e.ink, TA::Left);
             f.p.text(if ok { "fatto" } else { "vuoto" }, fl.x + fl.w - 60.0, r.1, 60.0, r.3, 12.0, SEMI, if ok { e.ok } else { e.muted }, TA::Right);
@@ -662,8 +662,8 @@ fn search_redact_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -
             let act = Act::Ed(EdAct::Pattern(i));
             let t = f.hover_t(&act, true);
             veil(f, r, 8.0, if marked.is_some() { 0.13 } else { 0.05 + 0.05 * t });
-            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if marked.is_some() { (RED, 1.5) } else { (mix(e.e1, WHITE, 0.16), 1.0) }));
-            f.p.text(p.label(), r.0 + 14.0, r.1, r.2 - 100.0, r.3, 13.5, BOLD, WHITE, TA::Left);
+            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if marked.is_some() { (RED, 1.5) } else { (mix(e.e1, velo(), 0.16), 1.0) }));
+            f.p.text(p.label(), r.0 + 14.0, r.1, r.2 - 100.0, r.3, 13.5, BOLD, forte(e), TA::Left);
             let state = match (marked, busy) {
                 (_, true) => "cerco…".to_string(),
                 (Some(0), _) => "nessuno".to_string(),
@@ -716,7 +716,7 @@ fn hidden_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     for (k, v) in rows {
         if fl.vis(y, 28.0) {
             f.p.text(k, fl.x, y, fl.w * 0.4, 28.0, 12.5, SEMI, e.muted, TA::Left);
-            f.p.text(&v, fl.x + fl.w * 0.38, y, fl.w * 0.62, 28.0, 13.0, BOLD, WHITE, TA::Right);
+            f.p.text(&v, fl.x + fl.w * 0.38, y, fl.w * 0.62, 28.0, 13.0, BOLD, forte(e), TA::Right);
         }
         y += 30.0;
     }
@@ -742,18 +742,18 @@ fn foot_height(ed: &PdfEd) -> f32 {
 }
 
 fn foot(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
-    f.p.fill(r.0, r.1, r.2, r.3, mix(e.e1, WHITE, 0.03));
+    f.p.fill(r.0, r.1, r.2, r.3, mix(e.e1, velo(), 0.03));
     f.p.fill(r.0, r.1, r.2, 1.0, line_c(e));
     let fl = Flow { x: r.0 + PAD, w: r.2 - 2.0 * PAD, view: r };
     let mut y = r.1 + 14.0;
     if let (Some(path), false) = (ed.saved.as_ref(), ed.saving) {
         f.p.circle(fl.x + 13.0, y + 14.0, 13.0, Some(e.ok), None);
         f.icon(ic::CHECK, fl.x + 6.0, y + 7.0, 14.0, (0x10, 0x2A, 0x20));
-        f.p.text("PDF salvato", fl.x + 36.0, y, fl.w - 36.0, 28.0, 17.0, BOLD, WHITE, TA::Left);
+        f.p.text("PDF salvato", fl.x + 36.0, y, fl.w - 36.0, 28.0, 17.0, BOLD, forte(e), TA::Left);
         y += 36.0;
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let msg = if ed.save_msg.is_empty() { format!("Salvato come {}.", crate::i18n::lit(&name)) } else { format!("Salvato come {}: {}.", crate::i18n::lit(&name), ed.save_msg) };
-        y = note(f, &fl, y, &msg, 12.5, (0xD5, 0xCC, 0xE2));
+        y = note(f, &fl, y, &msg, 12.5, se((0xD5, 0xCC, 0xE2), e.muted));
         let (a, b) = two(&fl, y, 40.0);
         solid(f, e, a, "Apri il PDF", 13.5, Act::Ed(EdAct::OpenSaved), true);
         outline(f, e, b, "Apri la cartella", 13.5, Act::Ed(EdAct::OpenFolder), true);
@@ -768,9 +768,9 @@ fn foot(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
     let or = (fl.x - 8.0, y, fl.w + 16.0, 34.0);
     let oact = Act::Ed(EdAct::Options);
     ghost(f, or, 7.0, oact, false, true);
-    f.p.text("Opzioni di salvataggio", fl.x, or.1, fl.w - 30.0, or.3, 13.5, BOLD, WHITE, TA::Left);
+    f.p.text("Opzioni di salvataggio", fl.x, or.1, fl.w - 30.0, or.3, 13.5, BOLD, forte(e), TA::Left);
     let turn = if ed.options_open { 180.0 } else { 0.0 };
-    f.p.icon_turned(ic::CHEVRON_DOWN, fl.x + fl.w - 18.0, or.1 + 8.0, 18.0, (0xD5, 0xCC, 0xE2), turn);
+    f.p.icon_turned(ic::CHEVRON_DOWN, fl.x + fl.w - 18.0, or.1 + 8.0, 18.0, se((0xD5, 0xCC, 0xE2), e.muted), turn);
     y += 40.0;
     if ed.options_open {
         y = toggle_row(f, e, &fl, y, "Appiattisci commenti e campi", "diventano parte della pagina", ed.flatten, EdAct::Flatten);
@@ -788,7 +788,7 @@ fn foot(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
     let pend = ed.pending_redacts();
     if pend > 0 {
         let msg = if pend == 1 { "1 area è solo segnata: il testo sotto resta leggibile finché non applichi l'oscuramento.".to_string() } else { format!("{pend} aree sono solo segnate: il testo sotto resta leggibile finché non applichi l'oscuramento.") };
-        y = note(f, &fl, y - 4.0, &msg, 12.0, AMBER) - 4.0;
+        y = note(f, &fl, y - 4.0, &msg, 12.0, ambra()) - 4.0;
     }
     let n = ed.unsaved();
     let label = if ed.saving {
@@ -820,15 +820,15 @@ fn pick_row(f: &mut Frame, e: E, fl: &Flow, y: f32, title: &str, sub: &str, on: 
         let act = Act::Ed(act);
         let t = f.hover_t(&act, true);
         veil(f, r, 8.0, if on { 0.13 } else { 0.05 + 0.05 * t });
-        f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if on { (e.acc, 1.5) } else { (mix(e.e1, WHITE, 0.16), 1.0) }));
-        f.p.circle(r.0 + 18.0, r.1 + h / 2.0, 7.0, if on { Some(e.acc) } else { None }, Some((if on { e.acc } else { mix(e.e1, WHITE, 0.35) }, 1.5)));
+        f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if on { (e.acc, 1.5) } else { (mix(e.e1, velo(), 0.16), 1.0) }));
+        f.p.circle(r.0 + 18.0, r.1 + h / 2.0, 7.0, if on { Some(e.acc) } else { None }, Some((if on { e.acc } else { mix(e.e1, velo(), 0.35) }, 1.5)));
         if on {
             f.p.circle(r.0 + 18.0, r.1 + h / 2.0, 3.0, Some(e.on_acc), None);
         }
         if sub.is_empty() {
-            f.p.text(title, r.0 + 34.0, r.1, r.2 - 44.0, h, 13.5, BOLD, WHITE, TA::Left);
+            f.p.text(title, r.0 + 34.0, r.1, r.2 - 44.0, h, 13.5, BOLD, forte(e), TA::Left);
         } else {
-            f.p.text(title, r.0 + 34.0, r.1 + 7.0, r.2 - 44.0, 20.0, 13.5, BOLD, WHITE, TA::Left);
+            f.p.text(title, r.0 + 34.0, r.1 + 7.0, r.2 - 44.0, 20.0, 13.5, BOLD, forte(e), TA::Left);
             f.p.text(sub, r.0 + 34.0, r.1 + 27.0, r.2 - 44.0, 18.0, 12.0, SANS, e.muted, TA::Left);
         }
         f.focus_ring(r, 8.0, &act);
@@ -841,7 +841,7 @@ fn pick_row(f: &mut Frame, e: E, fl: &Flow, y: f32, title: &str, sub: &str, on: 
 fn kv(f: &mut Frame, e: E, fl: &Flow, y: f32, k: &str, v: &str) -> f32 {
     if fl.vis(y, 26.0) {
         f.p.text(k, fl.x, y, fl.w * 0.6, 26.0, 12.5, SEMI, e.muted, TA::Left);
-        f.p.text(v, fl.x + fl.w * 0.4, y, fl.w * 0.6, 26.0, 13.0, BOLD, WHITE, TA::Right);
+        f.p.text(v, fl.x + fl.w * 0.4, y, fl.w * 0.6, 26.0, 13.0, BOLD, forte(e), TA::Right);
     }
     y + 28.0
 }
@@ -920,8 +920,8 @@ fn fonts_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
             let act = Act::Ed(EdAct::FontRow(i));
             let t = f.hover_t(&act, true);
             veil(f, r, 8.0, if on { 0.13 } else { 0.05 + 0.05 * t });
-            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if on { (e.acc, 1.5) } else { (mix(e.e1, WHITE, 0.16), 1.0) }));
-            f.p.text(&crate::i18n::lit(&row.name), r.0 + 12.0, r.1 + 6.0, r.2 - 24.0, 22.0, 13.5, BOLD, WHITE, TA::Left);
+            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some(if on { (e.acc, 1.5) } else { (mix(e.e1, velo(), 0.16), 1.0) }));
+            f.p.text(&crate::i18n::lit(&row.name), r.0 + 12.0, r.1 + 6.0, r.2 - 24.0, 22.0, 13.5, BOLD, forte(e), TA::Left);
             let pages = crate::pdfmod::pages::ranges_text(&row.pages);
             let emb = match row.embedded {
                 2 => "incorporato, tutte le lettere",
@@ -1060,7 +1060,7 @@ fn merge_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
             if fl.vis(y, 30.0) {
                 f.p.circle(fl.x + 8.0, y + 13.0, 7.0, Some(mix(e.acc, (0, 0, 0), 0.1)), None);
                 f.p.text("✓", fl.x + 1.0, y + 1.0, 14.0, 24.0, 10.5, BOLD, e.on_acc, TA::Center);
-                f.p.text(&crate::i18n::lit(n), fl.x + 24.0, y, fl.w - 24.0, 26.0, 13.0, SEMI, WHITE, TA::Left);
+                f.p.text(&crate::i18n::lit(n), fl.x + 24.0, y, fl.w - 24.0, 26.0, 13.0, SEMI, forte(e), TA::Left);
             }
             y += 30.0;
         }
@@ -1109,7 +1109,7 @@ fn ocr_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     y = label(f, e, fl, y, "Lingue del documento");
     let items: Vec<(String, Rgb, bool, EdAct)> = crate::ui::pdfedplan::OCR_LANGS.iter().enumerate().map(|(i, (code, name))| {
         let on = ed.pr.ocr_langs.contains(code);
-        (name.to_string(), if on { e.acc } else { mix(e.e1, WHITE, 0.22) }, on, EdAct::OcrLang(i))
+        (name.to_string(), if on { e.acc } else { mix(e.e1, velo(), 0.22) }, on, EdAct::OcrLang(i))
     }).collect();
     y = chips(f, e, fl, y, &items, 2);
     y = label(f, e, fl, y + 4.0, "Quali pagine");
@@ -1140,7 +1140,7 @@ fn ocr_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
                 f.p.rrect_a(fl.x, y, fl.w, 44.0, 8.0, e.acc, 0.16);
                 let frac = if total == 0 { 0.0 } else { done as f32 / total as f32 };
                 f.p.rrect(fl.x, y, (fl.w * frac).max(16.0), 44.0, 8.0, Some(mix(e.acc, e.e1, 0.35)), None);
-                f.p.text(&format!("Leggo la pagina {} di {total}…", (done + 1).min(total)), fl.x, y, fl.w, 44.0, 13.5, BOLD, WHITE, TA::Center);
+                f.p.text(&format!("Leggo la pagina {} di {total}…", (done + 1).min(total)), fl.x, y, fl.w, 44.0, 13.5, BOLD, forte(e), TA::Center);
                 f.animating = true;
             }
             y + 54.0
@@ -1157,15 +1157,15 @@ fn unsure_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
     }
     let todo = live.iter().filter(|(_, u)| !u.ok).count();
     if fl.vis(y, 24.0) {
-        f.p.text("Parole incerte", fl.x, y, fl.w * 0.6, 22.0, 13.5, BOLD, WHITE, TA::Left);
-        f.p.text(&if todo > 0 { format!("{todo} da controllare") } else { "tutte a posto".to_string() }, fl.x + fl.w * 0.4, y, fl.w * 0.6, 22.0, 12.5, SEMI, if todo > 0 { AMBER } else { e.muted }, TA::Right);
+        f.p.text("Parole incerte", fl.x, y, fl.w * 0.6, 22.0, 13.5, BOLD, forte(e), TA::Left);
+        f.p.text(&if todo > 0 { format!("{todo} da controllare") } else { "tutte a posto".to_string() }, fl.x + fl.w * 0.4, y, fl.w * 0.6, 22.0, 12.5, SEMI, if todo > 0 { ambra() } else { e.muted }, TA::Right);
     }
     y += 32.0;
     for (i, u) in live {
         let r = (fl.x, y, fl.w, 76.0);
         if fl.vis(r.1, r.3) {
             veil(f, r, 8.0, if u.ok { 0.03 } else { 0.07 });
-            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some((if u.ok { mix(e.e1, WHITE, 0.12) } else { mix(AMBER, e.e1, 0.4) }, 1.0)));
+            f.p.rrect(r.0, r.1, r.2, r.3, 8.0, None, Some((if u.ok { mix(e.e1, velo(), 0.12) } else { mix(AMBER, e.e1, 0.4) }, 1.0)));
             let go = Act::Ed(EdAct::UnsureGo(i));
             let head = (r.0 + 10.0, r.1 + 6.0, r.2 - 20.0, 22.0);
             f.p.text(&format!("Pag. {} · letto «{}»", u.page + 1, crate::i18n::lit(&u.read)), head.0, head.1, head.2, head.3, 12.0, SEMI, e.muted, TA::Left);
@@ -1175,7 +1175,7 @@ fn unsure_panel(f: &mut Frame, ed: &PdfEd, e: E, fl: &Flow, mut y: f32) -> f32 {
             let b = (r.0 + r.2 - bw - 10.0, r.1 + 32.0, bw, 34.0);
             if u.ok {
                 f.p.rrect(b.0, b.1, b.2, b.3, 8.0, Some(mix((0x3D, 0xCB, 0x8A), e.e1, 0.55)), None);
-                f.p.text("✓ a posto", b.0, b.1, b.2, b.3, 12.5, BOLD, WHITE, TA::Center);
+                f.p.text("✓ a posto", b.0, b.1, b.2, b.3, 12.5, BOLD, se(WHITE, mix(e.ok, (0, 0, 0), 0.35)), TA::Center);
             } else {
                 solid(f, e, b, "Va bene", 12.5, Act::Ed(EdAct::UnsureOk(i)), true);
             }
