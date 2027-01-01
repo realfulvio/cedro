@@ -1060,7 +1060,8 @@ fn foot(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
     let n = imp.changes();
     let shown = f.tween(&Act::Imp(ImpAct::Anchor(1)), Slot::Open, (n > 0) as u8 as f32, 260, ease_out);
     if shown > 0.01 {
-        let text = if n == 1 { "1 modifica da salvare".to_string() } else { format!("{n} modifiche da salvare") };
+        // Mentre la scritta sfuma (n è già 0) non deve leggersi «0 modifiche».
+        let text = if n <= 1 { "1 modifica da salvare".to_string() } else { format!("{n} modifiche da salvare") };
         let text = crate::i18n::tr(&text).into_owned();
         let tw = f.measure(&text, 13.5, BOLD);
         let tx = cbx.0 - 16.0 - tw + 8.0 * (1.0 - shown);
@@ -2047,7 +2048,7 @@ fn thumb(pg: &mut Pane, r: R, theme: ThemeId, simple: bool) {
             pg.f.p.rrect_line(r.0, r.1, r.2, r.3, 8.0, WHITE, 1.0, 0.1, None);
         }
         None => {
-            pg.f.p.rrect_a(r.0, r.1, r.2, r.3, 8.0, BLACK, 0.3);
+            pg.f.p.rrect_a(r.0, r.1, r.2, r.3, 8.0, BLACK, if pulito() { 0.05 } else { 0.3 });
             pg.f.p.text("Preparo l'anteprima…", r.0, r.1, r.2, r.3, 12.0, SANS, col.faint, Align::Center);
             pg.f.animating = true;
         }
