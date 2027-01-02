@@ -176,6 +176,18 @@ impl Platform for Plat {
         }
     }
 
+    fn paste_files(&mut self) -> Vec<PathBuf> {
+        unsafe {
+            if OpenClipboard(Some(self.hwnd)).is_err() {
+                return Vec::new();
+            }
+            // La memoria resta degli appunti: si legge e non si libera.
+            let paths = GetClipboardData(CF_HDROP.0 as u32).map(|h| hdrop_paths(HDROP(h.0))).unwrap_or_default();
+            let _ = CloseClipboard();
+            paths
+        }
+    }
+
     fn open_guide(&mut self) {
         open_guide();
     }
@@ -259,21 +271,26 @@ fn paths_from(data: &IDataObject) -> Vec<PathBuf> {
     unsafe {
         let format = FORMATETC { cfFormat: CF_HDROP.0, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: -1, tymed: TYMED_HGLOBAL.0 as u32 };
         let Ok(mut medium) = data.GetData(&format) else { return Vec::new() };
-        let hdrop = HDROP(medium.u.hGlobal.0);
-        let count = DragQueryFileW(hdrop, 0xFFFF_FFFF, None);
-        let mut paths = Vec::new();
-        for i in 0..count {
-            let len = DragQueryFileW(hdrop, i, None) as usize;
-            let mut buf = vec![0u16; len + 1];
-            DragQueryFileW(hdrop, i, Some(&mut buf));
-            if buf.last() == Some(&0) {
-                buf.pop();
-            }
-            paths.push(PathBuf::from(String::from_utf16_lossy(&buf)));
-        }
+        let paths = hdrop_paths(HDROP(medium.u.hGlobal.0));
         ReleaseStgMedium(&mut medium);
         paths
     }
+}
+
+/// I percorsi di un elenco di file di Windows (trascinamento o appunti).
+unsafe fn hdrop_paths(hdrop: HDROP) -> Vec<PathBuf> {
+    let count = DragQueryFileW(hdrop, 0xFFFF_FFFF, None);
+    let mut paths = Vec::new();
+    for i in 0..count {
+        let len = DragQueryFileW(hdrop, i, None) as usize;
+        let mut buf = vec![0u16; len + 1];
+        DragQueryFileW(hdrop, i, Some(&mut buf));
+        if buf.last() == Some(&0) {
+            buf.pop();
+        }
+        paths.push(PathBuf::from(String::from_utf16_lossy(&buf)));
+    }
+    paths
 }
 
 #[allow(non_snake_case)]

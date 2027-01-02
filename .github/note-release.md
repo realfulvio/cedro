@@ -11,6 +11,6 @@ I motori della trascrizione non vanno scaricati a mano: Cedro li prende da solo 
 
 ## Novità della {versione}
 
-- **Due temi chiari: «Cedro · Pulito» e «4 Labs · Pulito».** Cornice e pannelli perla, schede iniziali con disegni chiari, e un colore solo per ogni pagina: blu Converti, rosso PDF, arancio Trascrivi, verde Video. Stessi pulsanti negli stessi posti, con i rilievi e le ombre di sempre. Dietro al file il fondo è neutro, così i colori che vedi sono i suoi. In 4 Labs radiografie e fluorescenze restano su fondo scuro, perché lì si leggono meglio. Sono chiari anche l'editor dei PDF, la Guida, le Impostazioni, Rivedi, la dettatura e le finestrelle.
-- Si scelgono in Impostazioni › Aspetto. Il tema che usi adesso non cambia.
-- **Segnala un problema:** in Cedro 4 Labs ogni riga del testo cominciava con un simbolo che non c'entrava. Non esce più.
+- **Ctrl+V con i file copiati.** Copi i file in Esplora file, Dolphin o Nautilus, vai su Cedro e premi Ctrl+V: entrano in coda come quelli trascinati. Prima non succedeva niente, anche se la Guida lo diceva.
+- **Ruota di Windows e nomi uguali.** Con le estensioni nascoste, due file come «foto.jpg» e «foto.webp» si leggono uguali e la ruota diceva «Nessun file sotto il cursore». Ora lavora proprio quello che hai cliccato. Con più schede aperte in Esplora file guarda solo la cartella della scheda in vista.
+- **Trascrivi a finestra stretta.** La scelta «Solo onda, Onda e testo, Solo testo» non copre più «Rimuovi».

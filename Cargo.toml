@@ -1,6 +1,6 @@
 [package]
 name = "cedro"
-version = "0.74.0"
+version = "0.74.1"
 edition = "2021"
 license = "MIT"
 description = "Converti e modifica file in locale, con una ruota al cursore. Windows e Linux."
@@ -134,6 +134,7 @@ windows = { version = "0.61", features = [
     "Win32_Graphics_GdiPlus",
     "Win32_Media_MediaFoundation",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Console",

@@ -10,6 +10,7 @@ Ogni versione pubblicata finora, dalla più recente alla prima. Le note complete
 
 | Versione | Data | Cosa porta |
 | --- | --- | --- |
+| [0.74.1](https://github.com/realfulvio/cedro/releases/tag/v0.74.1) | 02/01 | **Correzioni**: Ctrl+V mette in coda i file copiati da Esplora file, Dolphin o Nautilus; con le estensioni nascoste la ruota di Windows distingue due file che si leggono uguali e guarda solo la scheda in vista; in Trascrivi a finestra stretta la scelta delle viste non copre più «Rimuovi» |
 | [0.74.0](https://github.com/realfulvio/cedro/releases/tag/v0.74.0) | 02/01 | **Due temi chiari**, «Cedro · Pulito» e «4 Labs · Pulito», in Impostazioni › Aspetto: cornice e pannelli perla, disegni chiari e un colore solo per ogni pagina; chiari anche editor dei PDF e Guida; gli altri temi restano identici |
 
 ## Dicembre 2026

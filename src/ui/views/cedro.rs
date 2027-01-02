@@ -545,9 +545,14 @@ fn stage_bg(f: &mut Frame, app: &App, r: R, halo_of: Option<usize>) {
     f.p.pop_clip();
 }
 
+/// Quanto è largo un pulsante della barra (senza scritta resta l'icona).
+fn bar_button_w(f: &Frame, label: &str, primary: bool) -> f32 {
+    12.0 + 20.0 + if label.is_empty() { 0.0 } else { 8.0 + f.measure(label, 14.5, if primary { BOLD } else { SEMI }) } + 13.0
+}
+
 /// Un pulsante della barra sulla zona scura: vetro chiaro, oppure pieno del colore della pagina.
 fn bar_button(f: &mut Frame, x: f32, y: f32, label: &str, icon: &str, act: Act, primary: Option<Rgb>, enabled: bool) -> f32 {
-    let w = 12.0 + 20.0 + if label.is_empty() { 0.0 } else { 8.0 + f.measure(label, 14.5, if primary.is_some() { BOLD } else { SEMI }) } + 13.0;
+    let w = bar_button_w(f, label, primary.is_some());
     let r = (x, y, w, 38.0);
     let h = if enabled { f.hover_t(&act, true) } else { 0.0 };
     match primary {
@@ -590,25 +595,35 @@ pub(super) fn scelta(f: &mut Frame, b: R, rad: f32, c: Rgb) {
     }
 }
 
-/// Aggiungi file, Cartella, Rimuovi. Restituisce dove finiscono.
-fn toolbar(f: &mut Frame, app: &App, r: R, list: bool) -> f32 {
+/// Aggiungi file, Cartella, Rimuovi, a sinistra nella barra. `right` è dove cominciano i comandi di destra: se non ci
+/// si arriva con le scritte, «Rimuovi» e poi «Cartella» restano con la sola icona, e per ultimo «Aggiungi file».
+fn toolbar(f: &mut Frame, app: &App, r: R, list: bool, right: f32) {
     let (deep, _) = colors(app);
     let y = r.1 + 12.0;
     let mut x = r.0 + 14.0;
-    x += bar_button(f, x, y, "Aggiungi file", ic::ADD, Act::AddFiles, Some(deep), true) + 6.0;
-    x += bar_button(f, x, y, "Cartella", ic::FOLDER, Act::AddFolder, None, true) + 6.0;
+    let mut labels = ["Aggiungi file", "Cartella", "Rimuovi"];
+    for k in [2, 1, 0] {
+        let end = x + labels.iter().enumerate().map(|(i, l)| bar_button_w(f, l, i == 0) + 6.0).sum::<f32>();
+        if end <= right {
+            break;
+        }
+        labels[k] = "";
+    }
+    x += bar_button(f, x, y, labels[0], ic::ADD, Act::AddFiles, Some(deep), true) + 6.0;
+    x += bar_button(f, x, y, labels[1], ic::FOLDER, Act::AddFolder, None, true) + 6.0;
     let vis = app.visible();
     let sel = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied());
     let remove = if list { Some(Act::RemoveChecked) } else { sel.filter(|&i| app.files[i].state == FileState::Waiting).map(Act::Remove) };
     let enabled = remove.is_some() && !app.busy() && !vis.is_empty();
-    x += bar_button(f, x, y, "Rimuovi", ic::TRASH, remove.unwrap_or(Act::Nothing), None, enabled) + 6.0;
-    x
+    bar_button(f, x, y, labels[2], ic::TRASH, remove.unwrap_or(Act::Nothing), None, enabled);
 }
+
+const SWITCH_W: f32 = 82.0;
 
 /// File grande | Elenco, a destra nella barra.
 fn view_switch(f: &mut Frame, right: f32, y: f32) {
     let list = f.ui.is_open(Fold::ListView);
-    let r = (right - 82.0, y, 82.0, 38.0);
+    let r = (right - SWITCH_W, y, SWITCH_W, 38.0);
     vetro(f, r, 10.0, 0.1, 0.0);
     for (k, (icon, on)) in [(ICON_BIG, !list), (ICON_LIST, list)].into_iter().enumerate() {
         let b = (r.0 + 3.0 + k as f32 * 38.0, r.1 + 3.0, 38.0, 32.0);
@@ -784,8 +799,13 @@ fn convert_stage(f: &mut Frame, app: &App, r: R) {
     let mode = if pdf { app.pdf_mode() } else { PdfMode::Convert };
     let halo = sel.filter(|&i| !list && app.files[i].kind == Kind::Image);
     stage_bg(f, app, r, halo);
-    toolbar(f, app, r, list);
     let right = r.0 + r.2 - 14.0;
+    let tools_w = match (pdf, mode, sel) {
+        (true, PdfMode::Pages, Some(i)) => super::pagine::pages_tools_w(f, app, i, 38.0, 14.5),
+        (_, PdfMode::Convert | PdfMode::Compress, _) => SWITCH_W,
+        _ => 0.0,
+    };
+    toolbar(f, app, r, list, right - tools_w);
     match (pdf, mode, sel) {
         (true, PdfMode::Pages, Some(i)) => {
             on_stage(f, |f| super::pagine::pages_tools(f, app, i, right, r.1 + 12.0, 38.0, 14.5));
@@ -1303,7 +1323,12 @@ fn transcribe_stage(f: &mut Frame, app: &App, r: R) {
     let vis = app.visible();
     let sel = selected(app);
     stage_bg(f, app, r, None);
-    toolbar(f, app, r, false);
+    // Con un audio, a destra nella barra ci sono le tre viste: i pulsanti di sinistra si fermano prima.
+    let right = r.0 + r.2 - 14.0;
+    let wave = sel.filter(|&i| super::onda::applies(app, i));
+    let icons = 3.0 * (bar_button_w(f, "", false) + 6.0);
+    let views_w = if wave.is_some() { super::onda::view_toggle_w(f, r.2 - 28.0 - icons) } else { 0.0 };
+    toolbar(f, app, r, false, right - views_w);
     let c = (r.0 + 16.0, r.1 + BAR, r.2 - 32.0, r.3 - BAR - STRIP);
     let Some(i) = sel else {
         empty(f, app, c);
@@ -1311,8 +1336,8 @@ fn transcribe_stage(f: &mut Frame, app: &App, r: R) {
         return;
     };
     // Un audio con la sua onda: l'onda prende tutto il centro, con i comandi d'ascolto e il testo a scelta.
-    if super::onda::applies(app, i) {
-        super::onda::view_toggle(f, app, r.0 + r.2 - 14.0, r.1 + 12.0);
+    if wave.is_some() {
+        super::onda::view_toggle(f, app, right, r.1 + 12.0, views_w);
         super::onda::stage(f, app, i, c);
         strip(f, app, (r.0, r.1 + r.3 - STRIP, r.2, STRIP), &vis, sel, false, &count_line(app, &vis));
         return;

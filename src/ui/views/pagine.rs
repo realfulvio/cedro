@@ -609,16 +609,27 @@ fn chip(f: &mut Frame, x: f32, y: f32, h: f32, label: &str, icon: &str, size: f3
     w
 }
 
+/// «Togli», o «Rimetti» se le pagine scelte sono già tutte tolte.
+fn remove_label(app: &App, i: usize) -> &'static str {
+    let b = app.board(i).unwrap_or_default();
+    let all_gone = !b.sel.is_empty() && !app.busy() && b.sel.iter().all(|&s| b.pages.get(s).is_some_and(|p| p.2));
+    if all_gone { "Rimetti" } else { "Togli" }
+}
+
+/// Quanto è larga la barra di «Pagine» con pulsanti alti `h`.
+pub fn pages_tools_w(f: &Frame, app: &App, i: usize, h: f32, size: f32) -> f32 {
+    let isz = (h * 0.5).round();
+    let wid = |label: &str| 12.0 + isz + if label.is_empty() { 0.0 } else { f.measure(label, size, SEMI) + 8.0 } + 12.0;
+    wid("") * 2.0 + wid(remove_label(app, i)) + wid("Estrai") + 3.0 * 8.0
+}
+
 /// La barra di «Pagine»: gira a sinistra, gira a destra, Togli, Estrai. `x` è il bordo destro.
 /// Restituisce la larghezza usata.
 pub fn pages_tools(f: &mut Frame, app: &App, i: usize, right: f32, y: f32, h: f32, size: f32) -> f32 {
     let b = app.board(i).unwrap_or_default();
     let on = !b.sel.is_empty() && !app.busy();
-    let all_gone = on && b.sel.iter().all(|&s| b.pages.get(s).is_some_and(|p| p.2));
-    let remove = if all_gone { "Rimetti" } else { "Togli" };
-    let isz = (h * 0.5).round();
-    let wid = |f: &Frame, label: &str| 12.0 + isz + if label.is_empty() { 0.0 } else { f.measure(label, size, SEMI) + 8.0 } + 12.0;
-    let total = wid(f, "") * 2.0 + wid(f, remove) + wid(f, "Estrai") + 3.0 * 8.0;
+    let remove = remove_label(app, i);
+    let total = pages_tools_w(f, app, i, h, size);
     let mut x = right - total;
     x += chip(f, x, y, h, "", ROTATE_L, size, Act::PagesRotate(i, -1), on) + 8.0;
     x += chip(f, x, y, h, "", ROTATE_R, size, Act::PagesRotate(i, 1), on) + 8.0;
