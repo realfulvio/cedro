@@ -24,19 +24,21 @@ fn accent(f: &Frame) -> Rgb {
 fn go_button(f: &mut Frame, r: R, label: &str, icon: Option<&str>, act: Act, enabled: bool) {
     let c = accent(f);
     let hot = f.hovered(&act);
+    let pulito = crate::ui::theme::pulito();
     if enabled {
         f.glossy_fill(r, 9.0, c, hot);
     } else {
-        f.p.rrect(r.0, r.1, r.2, r.3, 9.0, Some(mix(c, f.pal.surface, 0.55)), None);
+        f.p.rrect(r.0, r.1, r.2, r.3, 9.0, Some(mix(c, f.pal.surface, if pulito { 0.86 } else { 0.55 })), None);
     }
+    let ink = if pulito && !enabled { mix(c, f.pal.surface, 0.24) } else { (255, 255, 255) };
     let tw = f.measure(label, 17.0, SEMI);
     let total = tw + if icon.is_some() { 30.0 } else { 0.0 };
     let mut x = r.0 + (r.2 - total) / 2.0;
     if let Some(i) = icon {
-        f.icon(i, x, r.1 + (r.3 - 20.0) / 2.0, 20.0, (255, 255, 255));
+        f.icon(i, x, r.1 + (r.3 - 20.0) / 2.0, 20.0, ink);
         x += 30.0;
     }
-    f.text(label, x, r.1, tw + 2.0, r.3, 17.0, SEMI, (255, 255, 255));
+    f.text(label, x, r.1, tw + 2.0, r.3, 17.0, SEMI, ink);
     if enabled {
         f.focus_ring(r, 9.0, &act);
         f.hit(r, act);

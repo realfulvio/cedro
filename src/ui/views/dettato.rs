@@ -11,7 +11,7 @@ use crate::ui::core::Scroll;
 use crate::ui::dett::{Fase, ACCESE};
 use crate::ui::gfx::Rgb;
 use crate::ui::model::Lab;
-use crate::ui::theme::{lab_colors, LABS_INK, LABS_MUTED, LABS_STAGE};
+use crate::ui::theme::{cima, lab_colors, labs_ink, labs_muted, labs_stage, pulito, se, va, velo};
 
 const WHITE: Rgb = (255, 255, 255);
 const ICON_PAUSA: &str = "M9 5v14M15 5v14";
@@ -59,8 +59,8 @@ pub(super) fn schede(f: &mut Frame, app: &App, x: f32, y: f32, scuro: bool) -> f
     let larghe: Vec<f32> = voci.iter().map(|(l, v)| f.measure(l, 15.0, SEMI) + 34.0 + if *v { nw + 6.0 } else { 0.0 }).collect();
     let w = larghe.iter().sum::<f32>() + 6.0;
     let h = 40.0;
-    let fondo = if scuro { (0x0C, 0x08, 0x12) } else { pal.alt };
-    f.p.rrect(x, y, w, h, 11.0, Some(fondo), if scuro { Some(((0x3A, 0x30, 0x48), 1.0)) } else { None });
+    let fondo = if scuro { se((0x0C, 0x08, 0x12), WHITE) } else { pal.alt };
+    f.p.rrect(x, y, w, h, 11.0, Some(fondo), if scuro { Some((se((0x3A, 0x30, 0x48), labs_muted()), 1.0)) } else { None });
     let mut bx = x + 3.0;
     for ((label, vivo), bw) in voci.iter().zip(larghe) {
         let on = app.dett.vivo == *vivo;
@@ -80,7 +80,7 @@ pub(super) fn schede(f: &mut Frame, app: &App, x: f32, y: f32, scuro: bool) -> f
                 pal.text
             }
         } else if scuro {
-            LABS_MUTED
+            labs_muted()
         } else {
             pal.muted
         };
@@ -88,8 +88,8 @@ pub(super) fn schede(f: &mut Frame, app: &App, x: f32, y: f32, scuro: bool) -> f
         if *vivo {
             let lw = f.measure(label, 15.0, SEMI);
             let (nx, ny) = (b.0 + 17.0 + lw + 6.0, b.1 + (b.3 - 18.0) / 2.0);
-            f.p.rrect(nx, ny, nw, 18.0, 6.0, Some((0xFF, 0xD4, 0x3B)), None);
-            f.p.text(nuovo, nx, ny, nw, 18.0, 10.0, BOLD, (0x3A, 0x26, 0x00), Align::Center);
+            f.p.rrect(nx, ny, nw, 18.0, 6.0, Some(se((0xFF, 0xD4, 0x3B), (0xFB, 0xEC, 0xBE))), None);
+            f.p.text(nuovo, nx, ny, nw, 18.0, 10.0, BOLD, se((0x3A, 0x26, 0x00), (0x80, 0x58, 0x00)), Align::Center);
         }
         f.focus_ring(b, 8.0, &act);
         f.hit(b, act);
@@ -124,7 +124,7 @@ fn pulsante(f: &mut Frame, r: R, label: &str, icon: Option<&str>, colori: (Rgb, 
         let k = ((f.ms as f32 / 1600.0 * std::f32::consts::TAU).sin() * 0.5 + 0.5) * 0.25;
         f.p.rrect_line(r.0 - 4.0, r.1 - 4.0, r.2 + 8.0, r.3 + 8.0, r.3 / 2.0 + 4.0, top, 4.0, k, None);
     }
-    let c = if a < 1.0 { mix(testo, LABS_STAGE, 0.35) } else { testo };
+    let c = if a < 1.0 { mix(testo, labs_stage(), 0.35) } else { testo };
     let lw = f.measure(label, 16.0, BOLD);
     let iw = 30.0;
     let x = r.0 + (r.2 - lw - iw) / 2.0;
@@ -133,7 +133,7 @@ fn pulsante(f: &mut Frame, r: R, label: &str, icon: Option<&str>, colori: (Rgb, 
         None => {
             // Il pallino della registrazione: lampeggia mentre registra.
             let on = !acceso || (f.ms / 500) % 2 == 0;
-            f.p.disc_a(x + 9.0, r.1 + r.3 / 2.0, 11.0, WHITE, 0.3);
+            f.p.disc_a(x + 9.0, r.1 + r.3 / 2.0, 11.0, velo(), va(0.3));
             if on {
                 f.p.circle(x + 9.0, r.1 + r.3 / 2.0, 8.0, Some(WHITE), None);
             }
@@ -149,8 +149,13 @@ fn pulsante(f: &mut Frame, r: R, label: &str, icon: Option<&str>, colori: (Rgb, 
 fn centro(f: &mut Frame, app: &App, r: R) {
     let d = &app.dett;
     let (deep, bright) = lab_colors(Lab::Trascrivi);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(LABS_STAGE), None);
-    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.82), mix(bright, LABS_STAGE, 0.95));
+    if pulito() {
+        let (su, giu) = crate::ui::theme::perla();
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, su, giu);
+    } else {
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(labs_stage()), None);
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), 0.82), mix(bright, labs_stage(), 0.95));
+    }
     let (x, w) = (r.0 + 18.0, r.2 - 36.0);
     let mut y = r.1 + 16.0;
     // In alto: le schede e il microfono.
@@ -158,13 +163,13 @@ fn centro(f: &mut Frame, app: &App, r: R) {
     let chip = lt(&format!("{} · 16 kHz", crate::i18n::tr_string(&format!("Microfono: {}", nome_microfono(app)))));
     let cw = (f.measure(&chip, 14.0, SEMI) + 28.0).min(w - sw - 16.0);
     if cw > 120.0 {
-        f.p.rrect_line(x + w - cw, y + 4.0, cw, 32.0, 16.0, crate::ui::theme::LABS_LINE, 1.5, 1.0, None);
-        f.p.text(&chip, x + w - cw + 14.0, y + 4.0, cw - 28.0, 32.0, 14.0, SEMI, LABS_MUTED, Align::Left);
+        f.p.rrect_line(x + w - cw, y + 4.0, cw, 32.0, 16.0, crate::ui::theme::labs_line(), 1.5, 1.0, None);
+        f.p.text(&chip, x + w - cw + 14.0, y + 4.0, cw - 28.0, 32.0, 14.0, SEMI, labs_muted(), Align::Left);
     }
     y += 52.0;
     // Il registratore.
     let deck = (x, y, w, 118.0);
-    f.p.rrect_a(deck.0, deck.1, deck.2, deck.3, 14.0, (0x0C, 0x08, 0x12), 0.72);
+    f.p.rrect_a(deck.0, deck.1, deck.2, deck.3, 14.0, se((0x0C, 0x08, 0x12), WHITE), 0.72);
     f.p.rrect_line(deck.0, deck.1, deck.2, deck.3, 14.0, WHITE, 1.0, 0.14, None);
     let (bx, by) = (deck.0 + 12.0, deck.1 + 10.0);
     let registra = d.fase == Fase::Registra;
@@ -183,7 +188,7 @@ fn centro(f: &mut Frame, app: &App, r: R) {
     pulsante(f, (bx + rw + pw + 20.0, by, fw, 48.0), "Fine", Some(ICON_FINE), PRUGNA, WHITE, Act::DettFine, fine_ok, false);
     // L'orologio.
     let ox = bx + rw + pw + fw + 34.0;
-    f.p.text(&orologio(d.secondi), ox, by - 2.0, 110.0, 32.0, 26.0, BOLD, LABS_INK, Align::Left);
+    f.p.text(&orologio(d.secondi), ox, by - 2.0, 110.0, 32.0, 26.0, BOLD, labs_ink(), Align::Left);
     let sotto = match d.fase {
         Fase::Pronto => "pronto",
         Fase::Registra => "● registra",
@@ -192,24 +197,24 @@ fn centro(f: &mut Frame, app: &App, r: R) {
         Fase::Finito => "finito",
         Fase::Salvato => "salvato",
     };
-    f.text(sotto, ox, by + 28.0, 110.0, 18.0, 12.5, SEMI, if registra { (0xFF, 0x8A, 0x8A) } else { LABS_MUTED });
+    f.text(sotto, ox, by + 28.0, 110.0, 18.0, 12.5, SEMI, if registra { se((0xFF, 0x8A, 0x8A), (0xC6, 0x28, 0x28)) } else { labs_muted() });
     // Il volume, a destra.
     // In pausa la barra va a zero (il microfono è chiuso, l'ultimo volume resterebbe fermo).
     let liv = d.prova.as_ref().map(|p| p.misure.livello().min(1.0)).or(d.sessione.as_ref().filter(|_| registra).map(|s| s.misure.livello())).unwrap_or(0.0);
     let muto = d.prova.as_ref().is_some_and(|p| p.misure.muto()) || (registra && d.sessione.as_ref().is_some_and(|s| s.misure.muto()));
     let vx = deck.0 + deck.2 - 12.0 - 110.0;
     if vx > ox + 100.0 {
-        f.text_r("volume del microfono", (vx - 40.0, by + 4.0, 150.0, 18.0), 12.5, SANS, LABS_MUTED);
-        f.p.rrect_a(vx + 14.0, by + 26.0, 96.0, 7.0, 3.5, WHITE, 0.12);
+        f.text_r("volume del microfono", (vx - 40.0, by + 4.0, 150.0, 18.0), 12.5, SANS, labs_muted());
+        f.p.rrect_a(vx + 14.0, by + 26.0, 96.0, 7.0, 3.5, velo(), va(0.12));
         livello(f, vx + 14.0, by + 26.0, 96.0, 7.0, liv);
     }
     // L'onda: gli ultimi volumi, i più vecchi più spenti.
     let wy = deck.1 + 66.0;
-    f.p.fill_a(deck.0 + 12.0, wy, deck.2 - 24.0, 1.0, WHITE, 0.1);
+    f.p.fill_a(deck.0 + 12.0, wy, deck.2 - 24.0, 1.0, velo(), va(0.1));
     let wr = (deck.0 + 12.0, wy + 6.0, deck.2 - 24.0, 40.0);
     let n = (wr.2 / 4.0) as usize;
     let storia: Vec<f32> = d.sessione.as_ref().and_then(|s| s.misure.onda.lock().ok().map(|o| o.iter().copied().collect())).unwrap_or_default();
-    let col = if registra { (0xFF, 0x8A, 0x8A) } else { (0x8E, 0x7F, 0xA4) };
+    let col = if registra { se((0xFF, 0x8A, 0x8A), (0xC6, 0x28, 0x28)) } else { (0x8E, 0x7F, 0xA4) };
     let parte = storia.len().saturating_sub(n);
     for (i, v) in storia[parte..].iter().enumerate() {
         let k = n - (storia.len() - parte) + i;
@@ -218,14 +223,14 @@ fn centro(f: &mut Frame, app: &App, r: R) {
     }
     if muto {
         // Su due righe: è lungo, e dice dove guardare.
-        f.para(MUTO, wr.0 + 8.0, wr.1 + 2.0, wr.2 - 16.0, 13.0, SEMI, (0xFF, 0xC8, 0x6A), 1.3, 2);
+        f.para(MUTO, wr.0 + 8.0, wr.1 + 2.0, wr.2 - 16.0, 13.0, SEMI, se((0xFF, 0xC8, 0x6A), (0x9A, 0x62, 0x00)), 1.3, 2);
     } else if d.fase == Fase::Pronto && d.sessione.is_none() {
-        f.text("Il microfono è pronto. Premi «Registra» o F9.", wr.0 + 8.0, wr.1, wr.2, wr.3, 14.0, SEMI, (0xB9, 0xAD, 0xCA));
+        f.text("Il microfono è pronto. Premi «Registra» o F9.", wr.0 + 8.0, wr.1, wr.2, wr.3, 14.0, SEMI, labs_muted());
     } else if d.fase == Fase::Pausa {
         f.text_r("In pausa · F9 per riprendere", (wr.0, wr.1, wr.2 - 8.0, wr.3), 14.0, BOLD, OCRA.0);
     } else if registra && d.gpu.is_none() && !d.stato.is_empty() {
         // Il motore si sta accendendo (la prima volta scarica il modello): la registrazione va già.
-        f.text(&lt(&d.stato), wr.0 + 8.0, wr.1, wr.2, wr.3, 13.5, SEMI, (0xB9, 0xAD, 0xCA));
+        f.text(&lt(&d.stato), wr.0 + 8.0, wr.1, wr.2, wr.3, 13.5, SEMI, labs_muted());
     }
     y += deck.3 + 14.0;
     // Un dettato rimasto a metà, da riprendere.
@@ -244,7 +249,7 @@ fn centro(f: &mut Frame, app: &App, r: R) {
     // In fondo: la legenda e la ripassata.
     let strip_h = 48.0;
     let strip_y = r.1 + r.3 - strip_h;
-    f.p.fill_a(r.0, strip_y, r.2, 1.0, WHITE, 0.08);
+    f.p.fill_a(r.0, strip_y, r.2, 1.0, velo(), va(0.08));
     legenda(f, app, (x, strip_y, w, strip_h));
     // Il foglio.
     let ph = strip_y - 12.0 - y;
@@ -298,16 +303,16 @@ fn legenda(f: &mut Frame, app: &App, r: R) {
     let rw_lab = f.measure("Ripassata", 14.0, SANS) + 10.0;
     let rw = rw_lab + 90.0 + 12.0 + f.measure(&lt(&quanto), 14.0, BOLD) + 12.0 + f.measure(extra, 14.0, SANS);
     let rx = r.0 + r.2 - rw;
-    f.text("Ripassata", rx, r.1, rw_lab, r.3, 14.0, SANS, LABS_MUTED);
+    f.text("Ripassata", rx, r.1, rw_lab, r.3, 14.0, SANS, labs_muted());
     let (_, bright) = lab_colors(Lab::Trascrivi);
-    f.p.rrect_a(rx + rw_lab, r.1 + r.3 / 2.0 - 4.0, 90.0, 8.0, 4.0, WHITE, 0.12);
+    f.p.rrect_a(rx + rw_lab, r.1 + r.3 / 2.0 - 4.0, 90.0, 8.0, 4.0, velo(), va(0.12));
     if t0 > 0 {
         f.p.rrect_vgrad(rx + rw_lab, r.1 + r.3 / 2.0 - 4.0, 90.0 * f0 as f32 / t0 as f32, 8.0, 4.0, bright, WHITE);
     }
     let qx = rx + rw_lab + 102.0;
-    f.p.text(&lt(&quanto), qx, r.1, 200.0, r.3, 14.0, BOLD, LABS_INK, Align::Left);
+    f.p.text(&lt(&quanto), qx, r.1, 200.0, r.3, 14.0, BOLD, labs_ink(), Align::Left);
     let ex = qx + f.measure(&lt(&quanto), 14.0, BOLD) + 12.0;
-    f.text(extra, ex, r.1, 200.0, r.3, 14.0, SANS, LABS_MUTED);
+    f.text(extra, ex, r.1, 200.0, r.3, 14.0, SANS, labs_muted());
     // La legenda, se ci sta (a capo su due righe se serve).
     let room = rx - r.0 - 16.0;
     let mut lx = r.0;
@@ -330,7 +335,7 @@ fn legenda(f: &mut Frame, app: &App, r: R) {
             3 => f.p.fill(lx, cy + 1.0, 26.0, 2.0, VERDE),
             _ => f.p.rrect(lx, cy - 6.0, 26.0, 12.0, 3.0, Some(GIALLO), None),
         }
-        f.text(label, lx + 32.0, ly, lw, riga, 12.5, SANS, LABS_MUTED);
+        f.text(label, lx + 32.0, ly, lw, riga, 12.5, SANS, labs_muted());
         lx += lw + 14.0;
     }
 }
@@ -614,7 +619,7 @@ fn pannello(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
     let d = &app.dett;
     let (deep, bright) = lab_colors(Lab::Trascrivi);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+    super::labs::fondo_pannello(f, r);
     let (x, w) = (r.0 + 24.0, r.2 - 48.0);
     let mut y = r.1 + 20.0;
     // In testa: la pagina, il microfono, quanto si è dettato.
@@ -798,7 +803,8 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb)
     let go = (x, fy, w, 58.0);
     let (label, attivo, rosso) = testo_vai(app);
     let act = Act::DettVai;
-    let colori = if rosso { ROSSO } else { (mix(deep, WHITE, 0.16), mix(deep, (0, 0, 0), 0.04)) };
+    let colori = if rosso { ROSSO } else { (cima(deep, 0.16), mix(deep, (0, 0, 0), 0.04)) };
+    let mut ink = WHITE;
     if attivo {
         let t = f.hover_t(&act, true);
         let press = f.press_t(&act, true);
@@ -806,6 +812,8 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb)
         f.p.shadow(b.0, b.1, b.2, b.3, 13.0, 9.0 * (1.0 + 0.3 * t - 0.6 * press), 0.26, 5.0);
         f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, mix(colori.0, WHITE, 0.06 * t), colori.1);
         f.p.rrect_line(b.0, b.1, b.2, b.3, 13.0, WHITE, 1.0, 0.2, None);
+    } else if pulito() && d.fase != Fase::Finisce {
+        ink = super::cedro::spento(f, go, 13.0, deep);
     } else {
         f.p.rrect(go.0, go.1, go.2, go.3, 13.0, Some(mix(deep, pal.surface, 0.6)), None);
     }
@@ -815,9 +823,9 @@ fn piede(f: &mut Frame, app: &App, r: R, foot_y: f32, x: f32, w: f32, deep: Rgb)
     if d.fase == Fase::Finisce {
         f.spinner(lx + 12.0, go.1 + go.3 / 2.0, 10.0, WHITE);
     } else {
-        f.icon(if rosso { ICON_FINE } else { ICON_SALVA }, lx, go.1 + (go.3 - 26.0) / 2.0, 26.0, WHITE);
+        f.icon(if rosso { ICON_FINE } else { ICON_SALVA }, lx, go.1 + (go.3 - 26.0) / 2.0, 26.0, ink);
     }
-    f.text(&label, lx + 38.0, go.1, tw + 4.0, go.3, size, BOLD, WHITE);
+    f.text(&label, lx + 38.0, go.1, tw + 4.0, go.3, size, BOLD, ink);
     f.focus_ring(go, 13.0, &act);
     if attivo {
         f.hit(go, act);

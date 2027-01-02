@@ -2481,7 +2481,7 @@ impl App {
 /// Il carattere di ogni tema, come lo dice «Aspetto».
 fn nome_carattere(t: ThemeId) -> &'static str {
     match t {
-        ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta | ThemeId::CedroLabs => "Figtree",
+        ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta | ThemeId::CedroPulito | ThemeId::CedroLabs | ThemeId::LabsPulito => "Figtree",
         ThemeId::WindowsEssenziale => "Roboto, quello del telefono",
         ThemeId::PercorsoGuidato => "Atkinson Hyperlegible",
         ThemeId::CedroCompatto => "Figtree",

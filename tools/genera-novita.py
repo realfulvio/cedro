@@ -73,6 +73,9 @@ def markdown(md):
 
 
 NOTE_EN = {
+    "v0.74.0": """- **Two light themes: "Cedro · Clean" and "4 Labs · Clean".** A pearl white frame, white panels, and the colour comes from the files and the commands: same buttons in the same places, with the relief and shadows you know. Behind the file there is a soft glow taken from its own colours. In 4 Labs, X-rays and fluorescence images stay on a dark background, because they read better there. The PDF editor, the Guide, Settings, Review, dictation and the small windows are light too.
+- You choose them in Settings › Appearance. The theme you use now does not change.
+- **Report a problem:** in Cedro 4 Labs every line of the text began with a symbol that did not belong there. It is gone.""",
     "v0.73.7": """- **Compress PDF: signatures and stamps keep their colour.** With "Black and white scans", on by default, a blue signature, a set of initials or a red stamp on a page of text turned black. Now the text goes to black and white, as sharp and light as before, and coloured ink keeps its tint, even when there is very little of it. It works at all three levels and there is nothing to set. If you compressed signed documents with an earlier version and need the colour, compress the originals again.""",
     "v0.73.6": """- **Compress PDF: print photos no longer come out as negatives.** In PDFs with CMYK photos stored losslessly or with a palette, typical of files for a print shop, compression inverted the colours and the photo came out almost black. This had been happening since 0.73.3.
 - **Compress PDF: faithful colours in rare cases too.** Some images (JPEGs whose colours only the PDF describes, transparency already blended with the background, JPEG 2000 with inverted values) could change colour: now they stay as they are. A PDF with an incomplete palette now compresses, and a damaged one no longer closes Cedro or fills up the memory.

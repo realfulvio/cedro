@@ -13,7 +13,7 @@ use super::core::{Act, Field, Frame, HitKind, Scroll, BOLD, R, SANS, SEMI};
 use super::gfx::{Align, Fit, Image, Rgb, Weight};
 use super::model::App;
 use super::screen::{Platform, Screen};
-use super::theme::mix;
+use super::theme::{dietro, mix, se};
 use crate::segnala::{Esito, Tipo};
 
 /// Il fumetto con il punto esclamativo.
@@ -481,7 +481,8 @@ pub fn draw(f: &mut Frame, app: &App) {
 }
 
 fn velo(f: &mut Frame) {
-    f.p.fill_a(0.0, 0.0, f.w, f.h, (0x0E, 0x09, 0x16), 0.55);
+    let (c, a) = dietro((0x0E, 0x09, 0x16), 0.55);
+    f.p.fill_a(0.0, 0.0, f.w, f.h, c, a);
     // Un clic fuori non la chiude: quel che si è scritto non si perde per sbaglio.
     f.hit((0.0, 0.0, f.w, f.h), Act::Nothing);
 }
@@ -732,7 +733,7 @@ fn allegato(f: &mut Frame, s: &Segnala, k: u8, r: R) {
             f.hit(br, act);
             bx += bw + 6.0;
         }
-        f.switch(r.0 + r.2 - 62.0, r.1 + (r.3 - 28.0) / 2.0, 50.0, 28.0, on, Act::Segnala(SegAct::Allega(k)), Some((0x5B, 0x6C, 0xF0)));
+        f.switch(r.0 + r.2 - 62.0, r.1 + (r.3 - 28.0) / 2.0, 50.0, 28.0, on, Act::Segnala(SegAct::Allega(k)), Some(se((0x5B, 0x6C, 0xF0), f.theme.tint().brand)));
     }
 }
 
@@ -767,7 +768,8 @@ fn area(f: &mut Frame, r: R, field: Field, text: &str, placeholder: &str) {
         if editing && f.ui.sel_all {
             f.p.rrect_a(r.0 + pad, y + 2.0, xs.last().copied().unwrap_or(0.0).max(4.0), lh - 4.0, 2.0, pal.primary, 0.3);
         }
-        f.p.text_at(&crate::i18n::lit(&t), r.0 + pad, base, size, SANS, pal.text);
+        // `text_at` disegna le lettere così come sono: con `lit` i suoi segni uscirebbero in testa alla riga.
+        f.p.text_at(&t, r.0 + pad, base, size, SANS, pal.text);
         if acceso && i == riga {
             let cx = xs.get(caret - s).copied().unwrap_or(0.0);
             f.p.rrect_a(r.0 + pad + cx, y + 3.0, 1.5, lh - 6.0, 0.0, pal.text, 1.0);
@@ -833,7 +835,8 @@ fn righe(f: &Frame, text: &str, size: f32, weight: Weight, w: f32) -> Vec<(usize
 /// Un allegato in grande: la foto (dove si coprono le parti) o il testo che parte.
 fn guarda(f: &mut Frame, s: &Segnala, k: u8) {
     let pal = f.pal;
-    f.p.fill_a(0.0, 0.0, f.w, f.h, (0x0E, 0x09, 0x16), 0.45);
+    let (c, a) = dietro((0x0E, 0x09, 0x16), 0.45);
+    f.p.fill_a(0.0, 0.0, f.w, f.h, c, a);
     f.hit((0.0, 0.0, f.w, f.h), Act::Nothing);
     let w = (f.w - 80.0).min(1320.0);
     let h = f.h - 60.0;
@@ -867,7 +870,7 @@ fn guarda(f: &mut Frame, s: &Segnala, k: u8) {
         }
         _ => {
             let testo = if k == 1 { &s.registro } else { &s.pc };
-            f.p.rrect(body.0, body.1, body.2, body.3, 10.0, Some((0x18, 0x12, 0x1F)), None);
+            f.p.rrect(body.0, body.1, body.2, body.3, 10.0, Some(se((0x18, 0x12, 0x1F), pal.alt)), None);
             let inner = (body.0 + 12.0, body.1 + 10.0, body.2 - 24.0, body.3 - 20.0);
             let lh = 19.0;
             let lines: Vec<&str> = testo.lines().collect();
@@ -875,11 +878,11 @@ fn guarda(f: &mut Frame, s: &Segnala, k: u8) {
                 for (i, l) in lines.iter().enumerate() {
                     let low = l.to_lowercase();
                     let c = if low.contains("errore") || low.contains("panic") || low.contains("error") {
-                        (0xFF, 0x8A, 0x8A)
+                        se((0xFF, 0x8A, 0x8A), pal.bad)
                     } else if low.contains("avviso") || low.contains("warn") {
-                        (0xFF, 0xC8, 0x6B)
+                        se((0xFF, 0xC8, 0x6B), (0x8A, 0x5A, 0x00))
                     } else {
-                        (0xDC, 0xD3, 0xE8)
+                        se((0xDC, 0xD3, 0xE8), pal.text)
                     };
                     f.p.text(&crate::i18n::lit(l), inner.0, inner.1 + i as f32 * lh, inner.2, lh, 12.5, Weight::Mono, c, Align::Left);
                 }

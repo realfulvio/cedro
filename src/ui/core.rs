@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use super::assets as ic;
 use super::gfx::{Align, Fit, Painter, Rgb, Weight};
 use super::model::{Activity, App, FileState, PdfMode};
-use super::theme::{mix, Palette, ThemeId};
+use super::theme::{cima, mix, pulito, Palette, ThemeId};
 use crate::conversioni::Opt;
 use crate::engine::{ExistsChoice, Kind};
 
@@ -740,7 +740,7 @@ impl<'a> Frame<'a> {
         if hot {
             (mix(c, (255, 255, 255), 0.04), mix(c, (0, 0, 0), 0.2))
         } else {
-            (mix(c, (255, 255, 255), 0.16), mix(c, (0, 0, 0), 0.06))
+            (cima(c, 0.16), mix(c, (0, 0, 0), 0.06))
         }
     }
 
@@ -818,18 +818,20 @@ impl<'a> Frame<'a> {
         if enabled {
             self.glossy_fill_t(r, 8.0, pal.primary, t, press);
         } else {
-            self.p.rrect(r.0, r.1, r.2, r.3, 8.0, Some(mix(pal.primary, pal.surface, 0.55)), None);
+            self.p.rrect(r.0, r.1, r.2, r.3, 8.0, Some(mix(pal.primary, pal.surface, if pulito() { 0.86 } else { 0.55 })), None);
         }
+        // Spento nel tema pulito: la tinta leggera con la scritta che si legge, non bianco su sbiadito.
+        let ink = if pulito() && !enabled { mix(pal.primary, pal.surface, 0.24) } else { pal.on_primary };
         let size = self.p.fit_size(label, size, SEMI, r.2 - 24.0 - if icon.is_some() { (size * 1.35).round() + 14.0 } else { 0.0 });
         let isz = (size * 1.35).round();
         let tw = self.measure(label, size, SEMI);
         let total = tw + if icon.is_some() { isz + 14.0 } else { 0.0 };
         let mut x = r.0 + (r.2 - total) / 2.0;
         if let Some(d) = icon {
-            self.icon_live(d, x, r.1 + (r.3 - isz) / 2.0, isz, pal.on_primary, ip);
+            self.icon_live(d, x, r.1 + (r.3 - isz) / 2.0, isz, ink, ip);
             x += isz + 14.0;
         }
-        self.p.text(label, x, r.1, tw + 2.0, r.3, size, SEMI, pal.on_primary, Align::Left);
+        self.p.text(label, x, r.1, tw + 2.0, r.3, size, SEMI, ink, Align::Left);
         self.focus_ring(r, 8.0, &act);
         if enabled {
             self.hit(r, act);
@@ -1256,7 +1258,7 @@ impl<'a> Frame<'a> {
         if word_size > 0.0 {
             let c = word.unwrap_or(self.pal.text);
             self.p.text("Cedro", x + sym + gap, y, 200.0, sym, word_size, SEMI, c, Align::Left);
-            if self.theme == ThemeId::CedroLabs {
+            if self.theme.is_labs() {
                 // Cedro 4 Labs: «4 LABS» in un'etichetta magenta, accanto alla scritta.
                 let w0 = self.measure("Cedro", word_size, SEMI);
                 let bs = (word_size * 0.6).round().max(9.0);

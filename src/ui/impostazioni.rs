@@ -19,7 +19,7 @@ use super::core::{inside, Act, Field, Frame, HitKind, Scroll, BOLD, R, SANS, SEM
 use super::gfx::{Align, Fit, Rgb, Weight};
 use super::model::App;
 use super::screen::{Platform, Screen, Surface};
-use super::theme::{mix, ThemeId, Tint, THEMES};
+use super::theme::{labs_pulito, mix, pulito, se, va, velo, ThemeId, Tint, THEMES};
 use crate::{Dest, Settings};
 
 // ---------------------------------------------------------------------------------------------
@@ -145,6 +145,18 @@ const SEZ: [Sez; 9] = [
     Sez { nome: "Sistema", sub: "Questo PC e le accelerazioni che Cedro può usare", icon: I_SYS, c: hex(0x55657A), cb: hex(0x9AAABF) },
     Sez { nome: "Informazioni", sub: "Chi siamo e il codice aperto che Cedro usa", icon: I_INFO, c: hex(0xA2760A), cb: hex(0xF2B631) },
 ];
+
+/// «Aspetto» in «4 Labs · Pulito»: petrolio, perché lì il viola del marchio non c'è.
+const ASPETTO_LABS: Sez = Sez { nome: SEZ[1].nome, sub: SEZ[1].sub, icon: SEZ[1].icon, c: hex(0x1D5A68), cb: hex(0x5BA3B3) };
+
+/// La sezione `i`, con i colori del tema che si sta disegnando.
+fn sezione(i: usize) -> &'static Sez {
+    if i == 1 && labs_pulito() {
+        &ASPETTO_LABS
+    } else {
+        &SEZ[i]
+    }
+}
 
 const SALVATAGGIO: usize = 3;
 const DPI: [u32; 4] = [100, 144, 200, 300];
@@ -755,6 +767,9 @@ const CORAL: Rgb = hex(0xFF8A80);
 
 pub(super) fn colori(theme: ThemeId) -> Col {
     let t: &Tint = theme.tint();
+    if theme.pulito() {
+        return Col { stage: mix(t.frame, WHITE, 0.45), e1: WHITE, txt: t.ink, dim: t.muted, faint: mix(t.muted, WHITE, 0.18), acc: t.brand };
+    }
     let stage = t.stage;
     let e1 = mix(stage, WHITE, 0.12);
     let (acc, dim, faint) = match theme {
@@ -763,6 +778,36 @@ pub(super) fn colori(theme: ThemeId) -> Col {
         _ => (hex(0xB08CF5), hex(0xA99DBB), hex(0x7F7492)),
     };
     Col { stage, e1, txt: hex(0xEEE8F6), dim, faint, acc }
+}
+
+/// Più giù del fondo (incavi) e più su (rilievi): sul chiaro un'ombra d'inchiostro leggera, sullo scuro nero e bianco.
+pub(super) fn giu(c: Rgb, k: f32) -> Rgb {
+    if pulito() {
+        mix(c, velo(), k * 0.16)
+    } else {
+        mix(c, BLACK, k)
+    }
+}
+
+pub(super) fn su(c: Rgb, k: f32) -> Rgb {
+    if pulito() {
+        c
+    } else {
+        mix(c, WHITE, k)
+    }
+}
+
+/// Il filo scuro che stacca i rilievi, e la sua forza.
+pub(super) fn filo() -> Rgb {
+    se(BLACK, velo())
+}
+
+pub(super) fn fa(a: f32) -> f32 {
+    if pulito() {
+        a * 0.3
+    } else {
+        a
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -790,7 +835,7 @@ pub fn draw(f: &mut Frame, app: &App, imp: &Imp) {
 
 /// La cornice dei temi che non sono Cedro: la barra con il nome e i pulsanti della finestra.
 pub(super) fn own_frame(f: &mut Frame) {
-    let t = ThemeId::Cedro.tint();
+    let t = if pulito() { f.theme.tint() } else { ThemeId::Cedro.tint() };
     f.p.clear(t.frame);
     f.p.rrect_vgrad(0.0, 0.0, f.w, (f.h * 0.55).round(), 0.0, t.frame_hi, t.frame);
     f.caption((0.0, 0.0, f.w, 60.0));
@@ -803,17 +848,26 @@ pub(super) fn own_frame(f: &mut Frame) {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn socket(f: &mut Frame, cx: f32, cy: f32, r: f32, icon: &str, isz: f32, c: Rgb, cb: Rgb, on: bool, col: &Col) {
     let p = &mut f.p;
+    if pulito() {
+        p.shadow(cx - r, cy - r, 2.0 * r, 2.0 * r, r, 5.0, 0.35, 2.0);
+        let (hi, lo) = if on { (cb, c) } else { (mix(cb, WHITE, 0.78), mix(cb, WHITE, 0.62)) };
+        p.rrect_vgrad(cx - r, cy - r, 2.0 * r, 2.0 * r, r, hi, lo);
+        p.rrect_line(cx - r, cy - r, 2.0 * r, 2.0 * r, r, if on { WHITE } else { mix(c, WHITE, 0.45) }, 1.0, if on { 0.35 } else { 0.7 }, None);
+        let s = if on { WHITE } else { c };
+        p.icon_vgrad(icon, cx - isz / 2.0, cy - isz / 2.0, isz, s, s, 2.0);
+        return;
+    }
     if on {
         p.glow(cx, cy, r + 14.0, cb, 0.32);
     }
     // Il filo chiaro sotto l'incavo e l'incavo, più chiaro in alto (la luce viene da sopra).
     p.disc_a(cx, cy + 1.0, r, WHITE, 0.09);
-    let dark = mix(col.stage, BLACK, 0.35);
+    let dark = giu(col.stage, 0.35);
     let k = if on { 0.45 } else { 0.22 };
     p.rrect_vgrad(cx - r, cy - r, 2.0 * r, 2.0 * r, r, mix(dark, c, k), mix(dark, c, k * 0.25));
     // L'ombra dentro, in alto.
-    p.rrect_line(cx - r, cy - r, 2.0 * r, 2.0 * r, r, BLACK, 2.2, 0.55, None);
-    p.rrect_line(cx - r + 1.0, cy - r + 2.0, 2.0 * r - 2.0, 2.0 * r - 3.0, r - 1.0, BLACK, 1.5, 0.25, None);
+    p.rrect_line(cx - r, cy - r, 2.0 * r, 2.0 * r, r, filo(), 2.2, fa(0.55), None);
+    p.rrect_line(cx - r + 1.0, cy - r + 2.0, 2.0 * r - 2.0, 2.0 * r - 3.0, r - 1.0, filo(), 1.5, fa(0.25), None);
     if on {
         p.circle(cx, cy, r + 1.2, None, Some((mix(cb, col.stage, 0.15), 1.5)));
     }
@@ -825,8 +879,8 @@ pub(super) fn socket(f: &mut Frame, cx: f32, cy: f32, r: f32, icon: &str, isz: f
 /// Il fondo infossato dei campi e delle scelte (più scuro, ombra dentro in alto, filo chiaro sotto).
 pub(super) fn sunken(f: &mut Frame, r: R, rad: f32, col: &Col) {
     f.p.rrect_a(r.0, r.1 + 1.0, r.2, r.3, rad, WHITE, 0.07);
-    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, rad, mix(col.e1, BLACK, 0.34), mix(col.e1, BLACK, 0.16));
-    f.p.rrect_line(r.0, r.1, r.2, r.3, rad, BLACK, 1.2, 0.45, None);
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, rad, giu(col.e1, 0.34), giu(col.e1, 0.16));
+    f.p.rrect_line(r.0, r.1, r.2, r.3, rad, filo(), 1.2, fa(0.45), None);
 }
 
 /// Un pulsante in rilievo (chiaro su scuro); `go` è quello pieno del colore della tinta.
@@ -838,16 +892,17 @@ pub(super) fn relief(f: &mut Frame, r: R, label: &str, icon: Option<&str>, act: 
     if let Some(a) = go {
         f.p.shadow(r.0, r.1, r.2, r.3, 10.0, 10.0, 0.45 + 0.15 * t, 6.0);
         f.p.glow(r.0 + r.2 / 2.0, r.1 + r.3, r.2 * 0.5, a, 0.18 + 0.12 * t);
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, mix(mix(a, WHITE, 0.5), WHITE, 0.08 * t), mix(a, BLACK, 0.18 - 0.08 * t));
-        f.p.rrect_line(r.0, r.1, r.2, r.3, 10.0, mix(a, BLACK, 0.5), 1.0, 1.0, None);
-        f.p.fill_a(r.0 + 8.0, r.1 + 1.0, r.2 - 16.0, 1.0, WHITE, 0.6);
+        let (alto, basso) = if pulito() { (0.2, 0.1) } else { (0.5, 0.18) };
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, mix(mix(a, WHITE, alto), WHITE, 0.08 * t), mix(a, BLACK, basso - 0.08 * t));
+        f.p.rrect_line(r.0, r.1, r.2, r.3, 10.0, mix(a, BLACK, if pulito() { 0.12 } else { 0.5 }), 1.0, 1.0, None);
+        f.p.fill_a(r.0 + 8.0, r.1 + 1.0, r.2 - 16.0, 1.0, WHITE, if pulito() { 0.35 } else { 0.6 });
     } else {
         let a = if en { 1.0 } else { 0.45 };
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, mix(col.e1, WHITE, (0.12 + 0.1 * t) * a), mix(col.e1, WHITE, (0.03 + 0.05 * t) * a));
-        f.p.rrect_line(r.0, r.1, r.2, r.3, 10.0, BLACK, 1.0, 0.35, None);
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 10.0, su(col.e1, (0.12 + 0.1 * t) * a), su(col.e1, (0.03 + 0.05 * t) * a));
+        f.p.rrect_line(r.0, r.1, r.2, r.3, 10.0, filo(), 1.0, fa(0.35), None);
         f.p.fill_a(r.0 + 8.0, r.1 + 1.0, r.2 - 16.0, 1.0, WHITE, 0.14 * a);
     }
-    let ink = if go.is_some() { hex(0x1A1228) } else if en { col.txt } else { mix(col.txt, col.e1, 0.55) };
+    let ink = if go.is_some() { se(hex(0x1A1228), WHITE) } else if en { col.txt } else { mix(col.txt, col.e1, 0.55) };
     let size = 14.0;
     let isz = 17.0;
     let tw = f.measure(label, size, BOLD);
@@ -915,8 +970,8 @@ fn page(f: &mut Frame, imp: &Imp, area: R) {
     let (x, y, w, h) = area;
     // Il fondo della pagina: scuro come la zona del file, appena più chiaro in alto.
     f.p.shadow(x, y, w, h, 14.0, 18.0, 0.5, 12.0);
-    f.p.rrect_vgrad(x, y, w, h, 14.0, mix(col.e1, hex(0x4A3D5C), 0.22), col.stage);
-    f.p.glow(x + w * 0.6, y, w * 0.55, mix(col.e1, hex(0x4A3D5C), 0.4), 0.35);
+    f.p.rrect_vgrad(x, y, w, h, 14.0, mix(col.e1, se(hex(0x4A3D5C), WHITE), 0.22), col.stage);
+    f.p.glow(x + w * 0.6, y, w * 0.55, mix(col.e1, se(hex(0x4A3D5C), WHITE), 0.4), 0.35);
     f.p.rrect_line(x, y, w, h, 14.0, WHITE, 1.0, 0.09, None);
     let body = (x, y + HEAD, w, h - HEAD - FOOT);
     f.p.push_clip(x, y, w, h);
@@ -933,11 +988,11 @@ fn page(f: &mut Frame, imp: &Imp, area: R) {
 
 fn head(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
     f.p.push_clip(r.0, r.1, r.2, r.3);
-    f.p.rrect_vgrad(r.0, r.1, r.2, r.3 + 14.0, 14.0, mix(col.e1, WHITE, 0.10), mix(col.e1, BLACK, 0.02));
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3 + 14.0, 14.0, su(col.e1, 0.10), giu(col.e1, 0.02));
     f.p.pop_clip();
     f.p.fill_a(r.0 + 14.0, r.1 + 1.0, r.2 - 28.0, 1.0, WHITE, 0.12);
-    f.p.fill_a(r.0, r.1 + r.3 - 1.0, r.2, 1.0, BLACK, 0.5);
-    f.p.fill_a(r.0, r.1 + r.3, r.2, 6.0, BLACK, 0.12);
+    f.p.fill_a(r.0, r.1 + r.3 - 1.0, r.2, 1.0, filo(), fa(0.5));
+    f.p.fill_a(r.0, r.1 + r.3, r.2, 6.0, filo(), fa(0.12));
     let cy = r.1 + r.3 / 2.0;
     socket(f, r.0 + 40.0, cy, 21.0, I_GEAR, 22.0, col.acc, col.acc, false, col);
     f.p.text("Impostazioni", r.0 + 74.0, cy - 22.0, 300.0, 26.0, 20.0, BOLD, col.txt, Align::Left);
@@ -949,9 +1004,9 @@ fn head(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
     let fr = (cb.0 - 12.0 - fw, cy - 19.0, fw, 38.0);
     find_field(f, fr, Field::ImpCerca, &imp.query, "Cerca un'impostazione", Act::Imp(ImpAct::ClearQuery), col);
     let t = f.hover_t(&close, true);
-    f.p.rrect_vgrad(cb.0, cb.1, cb.2, cb.3, 10.0, mix(col.e1, WHITE, 0.10 + 0.08 * t), mix(col.e1, WHITE, 0.03 + 0.03 * t));
-    f.p.rrect_line(cb.0, cb.1, cb.2, cb.3, 10.0, BLACK, 1.0, 0.3, None);
-    f.p.icon(ic::CLOSE, cb.0 + 11.0, cb.1 + 11.0, 16.0, mix(col.dim, WHITE, t));
+    f.p.rrect_vgrad(cb.0, cb.1, cb.2, cb.3, 10.0, su(col.e1, 0.10 + 0.08 * t), su(col.e1, 0.03 + 0.03 * t));
+    f.p.rrect_line(cb.0, cb.1, cb.2, cb.3, 10.0, filo(), 1.0, fa(0.3), None);
+    f.p.icon(ic::CLOSE, cb.0 + 11.0, cb.1 + 11.0, 16.0, mix(col.dim, se(WHITE, col.txt), t));
     f.focus_ring(cb, 10.0, &close);
     f.hit(cb, close);
 }
@@ -964,21 +1019,22 @@ fn nav(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
             f.p.fill_a(r.0, r.1 + k as f32 * 10.0, r.2, h, WHITE, 0.05 * (1.0 - k as f32 / 16.0));
         }
     }
-    f.p.fill_a(r.0 + r.2 - 1.0, r.1, 1.0, r.3, BLACK, 0.4);
+    f.p.fill_a(r.0 + r.2 - 1.0, r.1, 1.0, r.3, filo(), fa(0.4));
     f.p.fill_a(r.0 + r.2 - 2.0, r.1, 1.0, r.3, WHITE, 0.04);
     let active = imp.active.get();
     let top = r.1 + 12.0;
     let q = norm(&imp.query);
     // La fascia della sezione in vista: scivola da una voce all'altra.
     let py = f.tween(&Act::Imp(ImpAct::Anchor(0)), Slot::Glide, top + active as f32 * NAV_ROW, 380, ease_out);
-    let s = &SEZ[active];
+    let s = sezione(active);
     let pr = (r.0 + 10.0, py, r.2 - 20.0, NAV_ROW - 2.0);
     f.p.shadow(pr.0, pr.1, pr.2, pr.3, 11.0, 9.0, 0.4, 6.0);
     f.p.glow(pr.0 + 30.0, pr.1 + pr.3 / 2.0, 60.0, s.cb, 0.12);
     f.p.rrect_vgrad(pr.0, pr.1, pr.2, pr.3, 11.0, mix(col.stage, s.cb, 0.38), mix(col.stage, s.cb, 0.16));
     f.p.rrect_line(pr.0, pr.1, pr.2, pr.3, 11.0, s.cb, 1.0, 0.5, None);
     f.p.fill_a(pr.0 + 10.0, pr.1 + 1.0, pr.2 - 20.0, 1.0, WHITE, 0.22);
-    for (i, s) in SEZ.iter().enumerate() {
+    for i in 0..SEZ.len() {
+        let s = sezione(i);
         let act = Act::Imp(ImpAct::Nav(i as u8));
         let b = (r.0 + 10.0, top + i as f32 * NAV_ROW, r.2 - 20.0, NAV_ROW - 2.0);
         let on = i == active;
@@ -986,7 +1042,7 @@ fn nav(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
         let off = !q.is_empty() && !section_matches(i, &q);
         let lift = f.tween(&act, Slot::Icon, hot, 300, back_out);
         socket(f, b.0 + 24.0, b.1 + b.3 / 2.0 - lift * 1.5, 16.0 + lift * 0.8, s.icon, 20.0, s.c, s.cb, on, col);
-        let c = if on { WHITE } else { mix(col.dim, col.txt, hot) };
+        let c = if on { se(WHITE, col.txt) } else { mix(col.dim, col.txt, hot) };
         let c = if off { mix(c, col.stage, 0.62) } else { c };
         f.p.text(s.nome, b.0 + 50.0, b.1, b.2 - 56.0, b.3, 15.0, if on { BOLD } else { SEMI }, c, Align::Left);
         f.focus_ring(b, 11.0, &act);
@@ -995,10 +1051,10 @@ fn nav(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
 }
 
 fn foot(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
-    f.p.fill_a(r.0, r.1, r.2, 1.0, BLACK, 0.5);
+    f.p.fill_a(r.0, r.1, r.2, 1.0, filo(), fa(0.5));
     f.p.fill_a(r.0, r.1 + 1.0, r.2, 1.0, WHITE, 0.05);
     f.p.push_clip(r.0, r.1 + 1.0, r.2, r.3);
-    f.p.rrect_vgrad(r.0, r.1 - 14.0, r.2, r.3 + 14.0, 14.0, mix(col.e1, BLACK, 0.1), mix(col.stage, BLACK, 0.1));
+    f.p.rrect_vgrad(r.0, r.1 - 14.0, r.2, r.3 + 14.0, 14.0, giu(col.e1, 0.1), giu(col.stage, 0.1));
     f.p.pop_clip();
     let cy = r.1 + r.3 / 2.0;
     let pw = f.measure("Powered by ", 13.0, SANS);
@@ -1017,11 +1073,12 @@ fn foot(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
     let n = imp.changes();
     let shown = f.tween(&Act::Imp(ImpAct::Anchor(1)), Slot::Open, (n > 0) as u8 as f32, 260, ease_out);
     if shown > 0.01 {
-        let text = if n == 1 { "1 modifica da salvare".to_string() } else { format!("{n} modifiche da salvare") };
+        // Mentre la scritta sfuma (n è già 0) non deve leggersi «0 modifiche».
+        let text = if n <= 1 { "1 modifica da salvare".to_string() } else { format!("{n} modifiche da salvare") };
         let text = crate::i18n::tr(&text).into_owned();
         let tw = f.measure(&text, 13.5, BOLD);
         let tx = cbx.0 - 16.0 - tw + 8.0 * (1.0 - shown);
-        let c = mix(col.stage, hex(0xFFD98A), shown);
+        let c = mix(col.stage, se(hex(0xFFD98A), hex(0x8A5C00)), shown);
         f.p.glow(tx - 12.0, cy, 9.0, GOLD, 0.5 * shown);
         f.p.circle(tx - 12.0, cy, 4.0, Some(mix(col.stage, GOLD, shown)), None);
         f.p.text(&crate::i18n::lit(&text), tx, cy - 10.0, tw + 2.0, 20.0, 13.5, BOLD, c, Align::Left);
@@ -1064,8 +1121,8 @@ fn lingua_menu(f: &mut Frame, imp: &Imp, col: &Col) {
     let a = f.tween(&Act::Imp(ImpAct::Anchor(2)), Slot::Menu, 1.0, 1, ease_out);
     let _ = a;
     f.p.shadow(x, y, w, h, 12.0, 18.0, 0.6, 12.0);
-    f.p.rrect_vgrad(x, y, w, h, 12.0, mix(col.e1, WHITE, 0.16), col.e1);
-    f.p.rrect_line(x, y, w, h, 12.0, BLACK, 1.0, 0.5, None);
+    f.p.rrect_vgrad(x, y, w, h, 12.0, su(col.e1, 0.16), col.e1);
+    f.p.rrect_line(x, y, w, h, 12.0, filo(), 1.0, fa(0.5), None);
     f.p.fill_a(x + 10.0, y + 1.0, w - 20.0, 1.0, WHITE, 0.16);
     let sez = &SEZ[0];
     for (i, name) in names.iter().enumerate() {
@@ -1077,7 +1134,7 @@ fn lingua_menu(f: &mut Frame, imp: &Imp, col: &Col) {
             f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, sez.cb, 0.30);
         }
         if t > 0.01 {
-            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, WHITE, 0.08 * t);
+            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, velo(), va(0.08 * t));
         }
         if on {
             f.p.icon(I_CHECK, b.0 + 8.0, b.1 + 10.0, 14.0, sez.cb);
@@ -1329,7 +1386,7 @@ impl Pane<'_, '_, '_> {
     }
 
     fn s(&self) -> &'static Sez {
-        &SEZ[self.sez]
+        sezione(self.sez)
     }
 
     /// Il titolino maiuscolo sopra un gruppo.
@@ -1349,8 +1406,8 @@ impl Pane<'_, '_, '_> {
         let col = self.col;
         let p = &mut self.f.p;
         p.shadow(r.0, r.1, r.2, r.3, 14.0, 12.0, 0.5, 9.0);
-        p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, mix(col.e1, WHITE, 0.09), mix(col.e1, BLACK, 0.07));
-        p.rrect_line(r.0, r.1, r.2, r.3, 14.0, BLACK, 1.0, 0.45, None);
+        p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, su(col.e1, 0.09), giu(col.e1, 0.07));
+        p.rrect_line(r.0, r.1, r.2, r.3, 14.0, filo(), 1.0, fa(0.45), None);
         p.fill_a(r.0 + 12.0, r.1 + 1.0, r.2 - 24.0, 1.0, WHITE, 0.11);
     }
 
@@ -1400,7 +1457,7 @@ impl Pane<'_, '_, '_> {
         self.group_bg((x, cy, w, total));
         for (k, (r, l)) in shown.iter().zip(layouts).enumerate() {
             if k > 0 && self.shows(cy, 2.0) {
-                self.f.p.fill_a(x + 60.0, cy, w - 76.0, 1.0, BLACK, 0.38);
+                self.f.p.fill_a(x + 60.0, cy, w - 76.0, 1.0, filo(), fa(0.38));
                 self.f.p.fill_a(x + 60.0, cy + 1.0, w - 76.0, 1.0, WHITE, 0.05);
             }
             let lh = l.0;
@@ -1431,7 +1488,7 @@ impl Pane<'_, '_, '_> {
         let icon_y = if matches!(r.ctl, Ctl::Dest) { text_top + 2.0 } else { y + (h - 18.0).min(h * 0.5 + 9.0) / 2.0 };
         let icon_y = if r.tag.is_some() || matches!(r.ctl, Ctl::Dest) { text_top + 2.0 } else { icon_y };
         if !r.icon.is_empty() {
-            self.f.p.icon(r.icon, x + 16.0 + 6.0, icon_y, 18.0, mix(s.cb, WHITE, 0.3));
+            self.f.p.icon(r.icon, x + 16.0 + 6.0, icon_y, 18.0, se(mix(s.cb, WHITE, 0.3), s.c));
         }
         let tx = x + 16.0 + 30.0 + 14.0;
         let mut ty = text_top;
@@ -1482,7 +1539,7 @@ impl Pane<'_, '_, '_> {
                 let turn = self.f.tween(&act, Slot::Open, open as u8 as f32, 250, ease_out);
                 let t = self.f.hover_t(&act, true);
                 if t > 0.01 {
-                    self.f.p.rrect_a(b.0, b.1, b.2, b.3, 10.0, WHITE, 0.05 * t);
+                    self.f.p.rrect_a(b.0, b.1, b.2, b.3, 10.0, velo(), va(0.05 * t));
                 }
                 self.f.p.text(&crate::i18n::lit(label), b.0 + 13.0, b.1, b.2 - 46.0, b.3, 14.0, SEMI, col.txt, Align::Left);
                 self.f.p.icon_turned(I_DOWN, b.0 + b.2 - 28.0, b.1 + 10.0, 16.0, col.dim, 180.0 * turn);
@@ -1497,7 +1554,7 @@ impl Pane<'_, '_, '_> {
             Ctl::Status(text, ok) => {
                 let sw = cw - 10.0;
                 let b = (right - sw, cy - 15.0, sw, 30.0);
-                let (c, ink) = if *ok { (GREEN, MINT) } else { (hex(0xFF8A3D), hex(0xFFB38A)) };
+                let (c, ink) = if *ok { (GREEN, se(MINT, hex(0x14845B))) } else { (hex(0xFF8A3D), se(hex(0xFFB38A), hex(0xA84400))) };
                 self.f.p.rrect_a(b.0, b.1, b.2, b.3, 15.0, c, 0.14);
                 self.f.p.rrect_line(b.0, b.1, b.2, b.3, 15.0, c, 1.0, 0.35, None);
                 self.f.p.glow(b.0 + 15.0, cy, 8.0, ink, 0.5);
@@ -1549,7 +1606,7 @@ impl Pane<'_, '_, '_> {
         let kw = self.f.tween(&key, Slot::Open, ws[sel], 340, ease_out);
         let k = (kx, b.1 + 3.0, kw, b.3 - 6.0);
         self.f.p.shadow(k.0, k.1, k.2, k.3, 8.0, 8.0, 0.45, 4.0);
-        self.f.p.glow(k.0 + k.2 / 2.0, k.1 + k.3, k.2 * 0.5, s.cb, 0.18);
+        self.f.p.glow(k.0 + k.2 / 2.0, k.1 + k.3, k.2 * 0.5, s.cb, fa(0.18));
         self.f.p.rrect_vgrad(k.0, k.1, k.2, k.3, 8.0, mix(s.cb, s.c, 0.2), mix(s.c, BLACK, 0.18));
         self.f.p.fill_a(k.0 + 6.0, k.1 + 1.0, k.2 - 12.0, 1.0, WHITE, 0.45);
         for (i, (label, sub)) in items.iter().enumerate() {
@@ -1587,7 +1644,7 @@ impl Pane<'_, '_, '_> {
         let frac = (q as f32 - 40.0) / 55.0;
         let shown = self.f.tween(&Act::Imp(ImpAct::Anchor(11)), Slot::Glide, frac, 90, ease_out);
         self.f.p.rrect_a(tr.0, tr.1 + 1.0, tr.2, tr.3, 4.0, WHITE, 0.07);
-        self.f.p.rrect(tr.0, tr.1, tr.2, tr.3, 4.0, Some(mix(col.e1, BLACK, 0.4)), None);
+        self.f.p.rrect(tr.0, tr.1, tr.2, tr.3, 4.0, Some(giu(col.e1, 0.4)), None);
         if shown > 0.0 {
             self.f.p.rrect_vgrad(tr.0, tr.1, (tr.2 * shown).max(8.0), tr.3, 4.0, mix(s.cb, WHITE, 0.15), s.c);
         }
@@ -1595,7 +1652,7 @@ impl Pane<'_, '_, '_> {
         let act = Act::Imp(ImpAct::Quality);
         let hot = self.f.hover_t(&act, true).max(self.f.ui.drag.as_ref().is_some_and(|d| d.0 == act) as u8 as f32);
         self.f.p.glow(kx, cy, 18.0 + 4.0 * hot, s.cb, 0.25 + 0.2 * hot);
-        self.f.p.circle(kx, cy + 2.0, 12.0, Some(mix(col.stage, BLACK, 0.4)), None);
+        self.f.p.circle(kx, cy + 2.0, 12.0, Some(giu(col.stage, 0.4)), None);
         self.f.p.circle(kx, cy, 12.5, Some(mix(s.cb, col.e1, 0.4)), None);
         self.f.p.rrect_vgrad(kx - 10.0, cy - 10.0, 20.0, 20.0, 10.0, WHITE, hex(0xD9D2E4));
         let vb = (x + w - 48.0, cy - 15.0, 48.0, 30.0);
@@ -1621,7 +1678,7 @@ impl Pane<'_, '_, '_> {
         let b = (right - bw, cy - 18.0, bw, 36.0);
         let busy = state == Controllo::InCorso;
         let a = Act::Imp(act);
-        relief(self.f, b, label, Some(I_AUTO), a.clone(), !busy, if matches!(state, Controllo::Nuova(_)) { Some(SEZ[6].cb) } else { None }, &col);
+        relief(self.f, b, label, Some(I_AUTO), a.clone(), !busy, if matches!(state, Controllo::Nuova(_)) { Some(se(SEZ[6].cb, SEZ[6].c)) } else { None }, &col);
         if !busy {
             self.hit(b, a);
         }
@@ -1629,7 +1686,7 @@ impl Pane<'_, '_, '_> {
             Controllo::Fermo => return,
             Controllo::InCorso => (scarico.unwrap_or_else(|| "Controllo…".into()), col.dim),
             Controllo::Ultima => (format!("Hai già l'ultima versione ({}).", crate::update::CURRENT), MINT),
-            Controllo::Nuova(v) => (format!("C'è la versione {v}"), hex(0xFFD98A)),
+            Controllo::Nuova(v) => (format!("C'è la versione {v}"), se(hex(0xFFD98A), hex(0x8A5C00))),
             Controllo::Errore => ("Non riesco a controllare adesso".into(), CORAL),
         };
         let text = crate::i18n::tr(&text).into_owned();
@@ -1666,7 +1723,7 @@ impl Pane<'_, '_, '_> {
             let r = (x + i as f32 * (cw + gap), y - 2.0 * lift, cw, ch);
             if on {
                 self.f.p.shadow(r.0, r.1, r.2, r.3, 12.0, 10.0, 0.4, 8.0);
-                self.f.p.glow(r.0 + r.2 / 2.0, r.1 + r.3, r.2 * 0.45, s.cb, 0.18);
+                self.f.p.glow(r.0 + r.2 / 2.0, r.1 + r.3, r.2 * 0.45, s.cb, fa(0.18));
                 self.f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 12.0, mix(col.e1, s.cb, 0.30), mix(col.e1, s.c, 0.12));
                 self.f.p.rrect_line(r.0, r.1, r.2, r.3, 12.0, s.cb, 1.5, 0.7, None);
                 self.f.p.fill_a(r.0 + 10.0, r.1 + 1.0, r.2 - 20.0, 1.0, WHITE, 0.25);
@@ -1683,7 +1740,7 @@ impl Pane<'_, '_, '_> {
                 self.f.p.circle(rx, ry, 9.0, Some(s.cb), None);
                 self.f.p.circle(rx, ry, 4.0, Some(WHITE), None);
             } else {
-                self.f.p.circle(rx, ry, 8.0, None, Some((mix(col.e1, WHITE, 0.3), 2.0)));
+                self.f.p.circle(rx, ry, 8.0, None, Some((su(col.e1, 0.3), 2.0)));
             }
             let lines = self.f.p.wrap_lines(title, 14.0, BOLD, r.2 - 24.0, 2);
             let mut ty = pic.1 + pic.3 + 8.0;
@@ -1772,17 +1829,17 @@ fn toggle(f: &mut Frame, x: f32, y: f32, on: bool, act: &Act, en: bool, s: &Sez)
     let press = f.press_t(act, en);
     let r = (x, y, 48.0, 28.0);
     f.p.rrect_a(r.0, r.1 + 1.0, r.2, r.3, 14.0, WHITE, 0.08);
-    let off_top = mix(col.e1, BLACK, 0.42);
-    let off_bot = mix(col.e1, BLACK, 0.22);
+    let off_top = giu(col.e1, 0.42);
+    let off_bot = giu(col.e1, 0.22);
     let kk = k.clamp(0.0, 1.0);
-    let top = mix(off_top, mix(s.cb, WHITE, 0.3), kk);
+    let top = mix(off_top, se(mix(s.cb, WHITE, 0.3), s.c), kk);
     let bot = mix(off_bot, mix(s.c, s.cb, 0.3), kk);
     let (top, bot) = if en { (top, bot) } else { (mix(top, col.e1, 0.6), mix(bot, col.e1, 0.6)) };
     if kk > 0.01 && en {
         f.p.glow(x + 24.0, y + 22.0, 26.0, s.cb, 0.22 * kk);
     }
     f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, top, bot);
-    f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, BLACK, 1.0, 0.45 - 0.15 * kk, None);
+    f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, filo(), 1.0, fa(0.45 - 0.15 * kk), None);
     if kk > 0.5 {
         f.p.fill_a(r.0 + 10.0, r.1 + 1.0, r.2 - 20.0, 1.0, WHITE, 0.35 * kk);
     }
@@ -1845,7 +1902,7 @@ fn pane(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
     if max > 0.0 {
         let bar = (r.3 * r.3 / content).max(36.0);
         let by = r.1 + 4.0 + (r.3 - 8.0 - bar) * (off / max).clamp(0.0, 1.0);
-        f.p.rrect_a(r.0 + r.2 - 9.0, by, 5.0, bar, 2.5, WHITE, 0.16);
+        f.p.rrect_a(r.0 + r.2 - 9.0, by, 5.0, bar, 2.5, velo(), if pulito() { 0.19 } else { 0.16 });
     }
     // La sezione in vista: l'ultima che comincia sopra il primo terzo della pagina.
     let mut active = imp.active.get();
@@ -1877,7 +1934,7 @@ fn pane(f: &mut Frame, imp: &Imp, r: R, col: &Col) {
 
 /// La testata di una sezione: l'incavo grande, il nome e una riga che spiega.
 fn section_head(pg: &mut Pane, i: usize, x: f32, y: f32, w: f32) -> f32 {
-    let s = &SEZ[i];
+    let s = sezione(i);
     let h = 22.0 + 56.0 + 8.0;
     if pg.shows(y, h) {
         let col = pg.col;
@@ -1891,7 +1948,7 @@ fn section_head(pg: &mut Pane, i: usize, x: f32, y: f32, w: f32) -> f32 {
 /// «Aspetto»: la vista e i temi, con le anteprime vere.
 fn aspetto(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
     let col = pg.col;
-    let s = &SEZ[1];
+    let s = sezione(1);
     let mut cy = y;
     let show_vista = all || has("Vista", &pg.q) || has("Semplice", &pg.q) || has("Completa", &pg.q);
     let show_tema = all || ["Tema", "Cedro", "Melanzana", "Notte", "Bosco", "Carta", "Labs", "colori"].iter().any(|k| has(k, &pg.q));
@@ -1923,7 +1980,7 @@ fn aspetto(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
         cy += pg.cap("Tema", x, cy, w);
         let gap = 12.0;
         let n = THEMES.len();
-        let cols = if w >= 820.0 { n } else if w >= 560.0 { 3 } else { 2 };
+        let cols = if w >= 820.0 { 4 } else if w >= 560.0 { 3 } else { 2 };
         let cw = (w - 32.0 - gap * (cols as f32 - 1.0)) / cols as f32;
         let th = (cw - 16.0) * 0.62;
         let ch = 8.0 + th + 8.0 + 20.0 + 2.0 + 2.0 * 17.0 + 10.0;
@@ -1944,6 +2001,8 @@ fn aspetto(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
             let name = match t {
                 ThemeId::Cedro => "Cedro",
                 ThemeId::CedroLabs => "Cedro 4 Labs",
+                ThemeId::CedroPulito => "Cedro · Pulito",
+                ThemeId::LabsPulito => "4 Labs · Pulito",
                 _ => t.name(),
             };
             let note = match t {
@@ -1951,6 +2010,8 @@ fn aspetto(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
                 ThemeId::CedroNotte => "Lo stesso Cedro, cornice blu notte",
                 ThemeId::CedroBosco => "Lo stesso Cedro, cornice verde bosco",
                 ThemeId::CedroCarta => "Cornice chiara, zona del file scura",
+                ThemeId::CedroPulito => "Tutto chiaro: il colore lo mettono i file",
+                ThemeId::LabsPulito => "Tutto chiaro; le immagini scure restano al buio",
                 _ => "Per i laboratori: casi, immagini, strumenti",
             };
             let ty = r.1 + 8.0 + th + 8.0;
@@ -1977,13 +2038,13 @@ fn card(pg: &mut Pane, r: R, on: bool, act: &Act, s: &Sez) -> f32 {
     let r = (r.0, r.1 - lift, r.2, r.3);
     if on {
         pg.f.p.shadow(r.0, r.1, r.2, r.3, 13.0, 12.0, 0.45, 8.0);
-        pg.f.p.glow(r.0 + r.2 / 2.0, r.1 + r.3, r.2 * 0.5, s.cb, 0.2);
-        pg.f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 13.0, mix(col.e1, s.cb, 0.12), mix(col.e1, BLACK, 0.12));
+        pg.f.p.glow(r.0 + r.2 / 2.0, r.1 + r.3, r.2 * 0.5, s.cb, fa(0.2));
+        pg.f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 13.0, mix(col.e1, s.cb, 0.12), giu(col.e1, 0.12));
         pg.f.p.rrect_line(r.0, r.1, r.2, r.3, 13.0, s.cb, 2.0, 0.85, None);
     } else {
         sunken(pg.f, r, 13.0, &col);
         if hot > 0.01 {
-            pg.f.p.rrect_a(r.0, r.1, r.2, r.3, 13.0, WHITE, 0.04 * hot);
+            pg.f.p.rrect_a(r.0, r.1, r.2, r.3, 13.0, velo(), va(0.04 * hot));
         }
     }
     pg.f.focus_ring(r, 13.0, act);
@@ -2000,7 +2061,7 @@ fn thumb(pg: &mut Pane, r: R, theme: ThemeId, simple: bool) {
             pg.f.p.rrect_line(r.0, r.1, r.2, r.3, 8.0, WHITE, 1.0, 0.1, None);
         }
         None => {
-            pg.f.p.rrect_a(r.0, r.1, r.2, r.3, 8.0, BLACK, 0.3);
+            pg.f.p.rrect_a(r.0, r.1, r.2, r.3, 8.0, BLACK, if pulito() { 0.05 } else { 0.3 });
             pg.f.p.text("Preparo l'anteprima…", r.0, r.1, r.2, r.3, 12.0, SANS, col.faint, Align::Center);
             pg.f.animating = true;
         }
@@ -2021,7 +2082,7 @@ fn sistema(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
         let mut ry = cy + 14.0;
         for (icon, label, value, detail) in rows {
             if pg.shows(ry, 40.0) {
-                pg.f.p.icon(icon, x + 18.0, ry + 2.0, 16.0, mix(s.cb, WHITE, 0.3));
+                pg.f.p.icon(icon, x + 18.0, ry + 2.0, 16.0, se(mix(s.cb, WHITE, 0.3), s.c));
                 pg.f.p.text(label, x + 44.0, ry, 120.0, 22.0, 14.0, SANS, col.dim, Align::Left);
                 pg.f.p.text(&crate::i18n::lit(value), x + 176.0, ry, w - 196.0, 22.0, 14.5, BOLD, col.txt, Align::Left);
                 if !detail.is_empty() {
@@ -2058,15 +2119,15 @@ fn sistema(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
                 let r = (x + 16.0 + cx, ry, cw, 24.0);
                 let hot = *on && name.contains("512");
                 if hot {
-                    pg.f.p.glow(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0, r.2 * 0.55, GREEN, 0.25);
+                    pg.f.p.glow(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0, r.2 * 0.55, GREEN, fa(0.25));
                     pg.f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 7.0, hex(0xC9F5DF), hex(0x5BD69C));
                 } else if *on {
-                    pg.f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 7.0, mix(col.e1, WHITE, 0.13), mix(col.e1, WHITE, 0.04));
+                    pg.f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 7.0, su(col.e1, 0.13), su(col.e1, 0.04));
                 } else {
                     pg.f.p.rrect_a(r.0, r.1, r.2, r.3, 7.0, BLACK, 0.25);
                 }
-                pg.f.p.rrect_line(r.0, r.1, r.2, r.3, 7.0, BLACK, 1.0, 0.4, None);
-                let ink = if hot { hex(0x1A1228) } else if *on { hex(0xE9F1FF) } else { col.faint };
+                pg.f.p.rrect_line(r.0, r.1, r.2, r.3, 7.0, filo(), 1.0, fa(0.4), None);
+                let ink = if hot { se(hex(0x1A1228), WHITE) } else if *on { se(hex(0xE9F1FF), col.txt) } else { col.faint };
                 pg.f.p.text(&crate::i18n::lit(name), r.0, r.1, r.2, r.3, 12.0, BOLD, ink, Align::Center);
                 cx += cw + 6.0;
             }
@@ -2092,7 +2153,7 @@ fn informazioni(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
     let gh = 96.0;
     pg.group_bg((x, cy, w, gh));
     if pg.shows(cy, gh) {
-        pg.f.p.glow(x + 46.0, cy + 52.0, 40.0, BLACK, 0.4);
+        pg.f.p.glow(x + 46.0, cy + 52.0, 40.0, BLACK, fa(0.4));
         pg.f.p.symbol(x + 16.0, cy + 18.0, 60.0);
         let tx = x + 92.0;
         pg.f.p.text(&crate::i18n::lit(&format!("Cedro {}", crate::update::CURRENT)), tx, cy + 16.0, w - 110.0, 28.0, 20.0, BOLD, col.txt, Align::Left);
@@ -2161,10 +2222,10 @@ fn informazioni(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
             let act = Act::Imp(ImpAct::Credit(*k as u16));
             let hot = pg.f.hover_t(&act, true);
             if hot > 0.01 {
-                pg.f.p.fill_a(lr.0, ry, lr.2, row_h, WHITE, 0.04 * hot);
+                pg.f.p.fill_a(lr.0, ry, lr.2, row_h, velo(), va(0.04 * hot));
             }
             if n > 0 {
-                pg.f.p.fill_a(lr.0 + 12.0, ry, lr.2 - 24.0, 1.0, BLACK, 0.35);
+                pg.f.p.fill_a(lr.0 + 12.0, ry, lr.2 - 24.0, 1.0, filo(), fa(0.35));
             }
             let lic = crate::i18n::lit(comp.license);
             let lw = pg.f.measure(&lic, 11.5, BOLD) + 16.0;
@@ -2180,7 +2241,7 @@ fn informazioni(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
             let lb = (lr.0 + lr.2 - 12.0 - lw, ry + (row_h - 22.0) / 2.0, lw, 22.0);
             pg.f.p.rrect_a(lb.0, lb.1, lb.2, lb.3, 7.0, s.c, 0.28);
             pg.f.p.rrect_line(lb.0, lb.1, lb.2, lb.3, 7.0, s.cb, 1.0, 0.45, None);
-            pg.f.p.text(&lic, lb.0, lb.1, lb.2, lb.3, 11.5, BOLD, hex(0xFFE7A8), Align::Center);
+            pg.f.p.text(&lic, lb.0, lb.1, lb.2, lb.3, 11.5, BOLD, se(hex(0xFFE7A8), hex(0x7A5200)), Align::Center);
             pg.hit((lr.0, ry, lr.2, row_h), act);
         }
         if items.is_empty() {
@@ -2191,7 +2252,7 @@ fn informazioni(pg: &mut Pane, x: f32, y: f32, w: f32, all: bool) -> f32 {
         if max > 0.0 {
             let bar = (lr.3 * lr.3 / content).max(30.0);
             let by = lr.1 + 3.0 + (lr.3 - 6.0 - bar) * off / max;
-            pg.f.p.rrect_a(lr.0 + lr.2 - 8.0, by, 4.0, bar, 2.0, WHITE, 0.18);
+            pg.f.p.rrect_a(lr.0 + lr.2 - 8.0, by, 4.0, bar, 2.0, velo(), if pulito() { 0.19 } else { 0.18 });
         }
     }
     let fy = lr.1 + lr.3 + 12.0;

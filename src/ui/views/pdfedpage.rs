@@ -2,14 +2,15 @@
 //! fondo), il testo che si sta scrivendo, il paragrafo sotto il mouse, quel che si trascina e quel che è scelto.
 //! Scrive in `PdfEd::lay` dove stanno le pagine sullo schermo: i clic e i tasti lo leggono da lì.
 
-use super::pdfeditor::{rgb, E, AMBER, BLUE, WHITE};
+use super::pdfeditor::{forte, rgb, E, AMBER, BLUE, WHITE};
 use crate::pdfmod::{Edit, Rect, ShapeKind};
 use crate::ui::core::{inside, Act, Field, Frame, HitKind, Scroll, BOLD, R, SANS, SEMI};
 use crate::ui::gfx::{Align as TA, Fit, Weight};
+use crate::ui::impostazioni::{giu, su};
 use crate::ui::model::App;
 use crate::ui::pdfedact::{EdAct, EdField};
 use crate::ui::pdfeditor::{Drag, PdfEd, Target, TextEdit, Tool, MARK_COLORS};
-use crate::ui::theme::mix;
+use crate::ui::theme::{mix, se, velo};
 
 /// Lo spazio attorno alle pagine e tra una e l'altra.
 const MARGIN: f32 = 24.0;
@@ -39,8 +40,8 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
     let msg = (ed.text.is_some() || ed.field.is_some() || ed.applied.is_some()).then(|| ed.banner());
     let top = match &msg {
         Some(m) => {
-            f.p.fill(r.0, r.1, r.2, BANNER, mix(e.e2, WHITE, 0.07));
-            f.p.fill(r.0, r.1 + BANNER - 1.0, r.2, 1.0, mix(e.e2, WHITE, 0.09));
+            f.p.fill(r.0, r.1, r.2, BANNER, mix(e.e2, velo(), 0.07));
+            f.p.fill(r.0, r.1 + BANNER - 1.0, r.2, 1.0, mix(e.e2, velo(), 0.09));
             f.p.circle(r.0 + 20.0, r.1 + BANNER / 2.0, 4.0, Some(e.acc), None);
             f.p.text(m, r.0 + 34.0, r.1, r.2 - 48.0, BANNER, 13.5, SEMI, e.ink, TA::Left);
             BANNER
@@ -117,7 +118,7 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
     for (pg, pr) in &visible {
         let (pg, pr) = (*pg, *pr);
         // «Pagina 2» sopra la pagina.
-        f.p.text(&format!("Pagina {}", pg + 1), pr.0, pr.1 - LABEL + 2.0, pr.2, 20.0, 13.0, SEMI, (0xCF, 0xC6, 0xDC), TA::Center);
+        f.p.text(&format!("Pagina {}", pg + 1), pr.0, pr.1 - LABEL + 2.0, pr.2, 20.0, 13.0, SEMI, se((0xCF, 0xC6, 0xDC), e.muted), TA::Center);
         f.p.shadow(pr.0, pr.1, pr.2, pr.3, 2.0, 16.0, 0.6, 6.0);
         f.p.rrect(pr.0, pr.1, pr.2, pr.3, 1.0, Some(WHITE), None);
         let side = ((ed.size_of(pg).0.max(ed.size_of(pg).1) * k * scale).ceil() as u32).next_multiple_of(128).clamp(256, 4096);
@@ -205,9 +206,9 @@ pub(super) fn canvas(f: &mut Frame, app: &App, ed: &PdfEd, e: E, r: R) {
         let tw = (cv.2 * cv.2 / content_w).max(40.0);
         let tx = cv.0 + (cv.2 - tw) * offx / max_x;
         let act = Act::Ed(EdAct::HBar);
-        f.p.rrect_a(bar.0, bar.1 + 4.0, bar.2, 6.0, 3.0, WHITE, 0.07);
+        f.p.rrect_a(bar.0, bar.1 + 4.0, bar.2, 6.0, 3.0, velo(), 0.07);
         let hot = f.hovered(&act) || f.ui.drag.as_ref().is_some_and(|d| d.0 == act);
-        f.p.rrect(tx, bar.1 + 4.0, tw, 6.0, 3.0, Some(mix(e.e2, WHITE, if hot { 0.55 } else { 0.35 })), None);
+        f.p.rrect(tx, bar.1 + 4.0, tw, 6.0, 3.0, Some(mix(e.e2, velo(), if hot { 0.55 } else { 0.35 })), None);
         f.hit_kind(bar, act, HitKind::Slider);
     }
     // Gli avvisi («Non riesco a fare questa modifica», «Sostituite 3 occorrenze») in basso, sopra la pagina.
@@ -628,17 +629,17 @@ fn sel_bar(f: &mut Frame, e: E, first: R, pr: R) {
     let x = first.0.clamp(pr.0 + 4.0, (pr.0 + pr.2 - bw - 4.0).max(pr.0 + 4.0));
     let y = (first.1 - bh - 8.0).max(pr.1 + 4.0);
     f.p.shadow(x, y, bw, bh, 9.0, 14.0, 0.55, 5.0);
-    f.p.rrect_vgrad(x, y, bw, bh, 9.0, mix(e.e1, WHITE, 0.10), mix(e.e1, (0, 0, 0), 0.15));
-    f.p.rrect(x, y, bw, bh, 9.0, None, Some((mix(e.e1, WHITE, 0.22), 1.0)));
+    f.p.rrect_vgrad(x, y, bw, bh, 9.0, su(e.e1, 0.10), giu(e.e1, 0.15));
+    f.p.rrect(x, y, bw, bh, 9.0, None, Some((mix(e.e1, velo(), 0.22), 1.0)));
     let mut cx = x + 4.0;
     for ((label, act), w) in items.into_iter().zip(widths) {
         let r = (cx, y + 3.0, w, bh - 6.0);
         let act = Act::Ed(act);
         let t = f.hover_t(&act, true);
         if t > 0.01 {
-            f.p.rrect_a(r.0, r.1, r.2, r.3, 6.0, WHITE, 0.10 * t);
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 6.0, velo(), 0.10 * t);
         }
-        let c = if label == "Oscura" { (0xFF, 0x8A, 0x94) } else { WHITE };
+        let c = if label == "Oscura" { se((0xFF, 0x8A, 0x94), (0xB8, 0x26, 0x32)) } else { forte(e) };
         f.p.text(label, r.0, r.1, r.2, r.3, 12.5, BOLD, c, TA::Center);
         f.hit(r, act);
         cx += w;

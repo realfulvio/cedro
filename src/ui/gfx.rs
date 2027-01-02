@@ -266,9 +266,9 @@ impl Fonts {
             }};
         }
         match theme {
-            ThemeId::WindowsEssenziale | ThemeId::CedroLabs => Fonts::shared(),
+            ThemeId::WindowsEssenziale | ThemeId::CedroLabs | ThemeId::LabsPulito => Fonts::shared(),
             ThemeId::PercorsoGuidato => famiglia!("atkinson"),
-            ThemeId::CedroCompatto | ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta => famiglia!("figtree"),
+            ThemeId::CedroCompatto | ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta | ThemeId::CedroPulito => famiglia!("figtree"),
             ThemeId::BancoDiLavoro => famiglia!("plex"),
             ThemeId::DocumentoAlCentro => famiglia!("source"),
             ThemeId::Bondeno => Fonts::bondeno(),
@@ -1587,9 +1587,11 @@ impl<'a> Painter<'a> {
             let k = i as f32 / steps as f32;
             let g = spread * k;
             let (lx, ly, lw, lh, lr) = (x - g, y - g + dy, w + 2.0 * g, h + 2.0 * g, r + g);
-            let al = a / steps as f32 * (1.0 - k * 0.6);
-            if !self.rrect_veloce_buco(lx, ly, lw, lh, lr, (0, 0, 0), al, &buchi) {
-                self.rrect_a(lx, ly, lw, lh, lr, (0, 0, 0), al);
+            let chiaro = crate::ui::theme::pulito();
+            let al = a / steps as f32 * (1.0 - k * 0.6) * if chiaro { 0.5 } else { 1.0 };
+            let oc = if chiaro { (0x1C, 0x33, 0x5C) } else { (0, 0, 0) };
+            if !self.rrect_veloce_buco(lx, ly, lw, lh, lr, oc, al, &buchi) {
+                self.rrect_a(lx, ly, lw, lh, lr, oc, al);
             }
         }
     }

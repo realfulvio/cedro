@@ -157,7 +157,7 @@ fn every_tab_and_tool_draws_in_every_tint() {
         }
     }
     // Le altre tinte: una scheda per una.
-    for tema in [ThemeId::CedroNotte, ThemeId::CedroBosco, ThemeId::CedroCarta] {
+    for tema in [ThemeId::CedroNotte, ThemeId::CedroBosco, ThemeId::CedroCarta, ThemeId::CedroPulito, ThemeId::LabsPulito] {
         s.request_appearance(tema, false);
         for tab in EdTab::ALL {
             s.act(Act::Ed(EdAct::Tab(tab)), &mut plat);

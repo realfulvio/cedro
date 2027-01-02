@@ -6,6 +6,12 @@ Ogni versione pubblicata finora, dalla più recente alla prima. Le note complete
 
 > Dal 21 ottobre all'8 dicembre 2026: **oltre 110 versioni** per Windows e Linux.
 
+## Gennaio 2027
+
+| Versione | Data | Cosa porta |
+| --- | --- | --- |
+| [0.74.0](https://github.com/realfulvio/cedro/releases/tag/v0.74.0) | 02/01 | **Due temi chiari**, «Cedro · Pulito» e «4 Labs · Pulito», in Impostazioni › Aspetto: cornice e pannelli perla, disegni chiari e un colore solo per ogni pagina; chiari anche editor dei PDF e Guida; gli altri temi restano identici |
+
 ## Dicembre 2026
 
 | Versione | Data | Cosa porta |

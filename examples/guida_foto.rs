@@ -59,7 +59,7 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     let size = (1440u32, 920u32);
     let mut plat = Finta;
-    for theme in [ThemeId::Cedro, ThemeId::CedroNotte, ThemeId::CedroLabs, ThemeId::WindowsEssenziale] {
+    for theme in [ThemeId::Cedro, ThemeId::CedroNotte, ThemeId::CedroPulito, ThemeId::CedroLabs, ThemeId::LabsPulito, ThemeId::WindowsEssenziale] {
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
         s.request_appearance(theme, false);
         s.simple = false;

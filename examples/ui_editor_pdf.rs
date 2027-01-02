@@ -1,5 +1,5 @@
 //! Fotografie dell'editor dei PDF (scheda PDF → «Modifica»), senza schermo.
-//! `cargo run --example ui_editor_pdf -- <cartella> [tinta]`; la tinta è una di cedro, notte, bosco, carta.
+//! `cargo run --example ui_editor_pdf -- <cartella> [tinta]`; la tinta è una di cedro, notte, bosco, carta, pulito, labs-pulito.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -84,6 +84,8 @@ fn theme_of(name: &str) -> ThemeId {
         "notte" => ThemeId::CedroNotte,
         "bosco" => ThemeId::CedroBosco,
         "carta" => ThemeId::CedroCarta,
+        "pulito" => ThemeId::CedroPulito,
+        "labs-pulito" => ThemeId::LabsPulito,
         _ => ThemeId::Cedro,
     }
 }

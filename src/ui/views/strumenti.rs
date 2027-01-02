@@ -14,7 +14,7 @@ use crate::ui::core::{HitKind, Scroll};
 use crate::ui::gfx::{Rgb, Weight};
 use crate::ui::model::FileState;
 use crate::ui::strumenti::{pozzetto_di, Pronta, StrumAct, Uscita, Vista};
-use crate::ui::theme::{LABS_INK, LABS_LEAF, LABS_LINE, LABS_MUTED, LABS_STAGE};
+use crate::ui::theme::{labs_ink, labs_leaf, labs_line, labs_muted, labs_stage, se, va, velo};
 
 const WHITE: Rgb = (255, 255, 255);
 const AMBRA: Rgb = (0xB2, 0x6A, 0x00);
@@ -185,10 +185,10 @@ pub fn stage(f: &mut Frame, app: &App, i: usize, l: &Arc<Lettura>, area: R) {
     // la lettura di prima: sarebbe di un altro strumento.
     if pf.rileggendo || matches!(pf.riletto, Some(Err(_))) {
         let (_, bright) = super::labs::colors(app);
-        f.p.rrect_a(area.0, area.1, area.2, area.3, 14.0, WHITE, 0.03);
-        f.p.rrect_line(area.0, area.1, area.2, area.3, 14.0, mix(bright, WHITE, 0.3), 2.0, 0.4, Some((9.0, 6.0)));
+        f.p.rrect_a(area.0, area.1, area.2, area.3, 14.0, velo(), va(0.03));
+        f.p.rrect_line(area.0, area.1, area.2, area.3, 14.0, se(mix(bright, WHITE, 0.3), bright), 2.0, 0.4, Some((9.0, 6.0)));
         let msg = if pf.rileggendo { "Rileggo il file…" } else { "Con questo strumento il file non si legge." };
-        f.text_c(msg, (area.0, area.1, area.2, area.3), 18.0, SEMI, LABS_MUTED);
+        f.text_c(msg, (area.0, area.1, area.2, area.3), 18.0, SEMI, labs_muted());
         return;
     }
     let g = app.strum_gruppo(&path, l);
@@ -199,18 +199,18 @@ pub fn stage(f: &mut Frame, app: &App, i: usize, l: &Arc<Lettura>, area: R) {
     let labels: Vec<String> = tab.iter().map(|v| v.nome().to_string()).collect();
     let widths: Vec<f32> = labels.iter().map(|t| f.measure(t, 15.0, SEMI) + 32.0).collect();
     let total: f32 = widths.iter().sum::<f32>() + 8.0;
-    f.p.rrect_a(area.0, area.1, total, bar_h, 20.0, WHITE, 0.08);
+    f.p.rrect_a(area.0, area.1, total, bar_h, 20.0, velo(), va(0.08));
     let mut bx = area.0 + 4.0;
     for (k, v) in tab.iter().enumerate() {
         let r = (bx, area.1 + 4.0, widths[k], bar_h - 8.0);
         let act = a(StrumAct::Vista(*v));
         let on = *v == vista;
         if on {
-            f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some((246, 242, 252)), None);
+            f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(se((246, 242, 252), (255, 255, 255))), None);
         } else if f.hovered(&act) {
-            f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, WHITE, 0.1);
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, velo(), va(0.1));
         }
-        f.text_c(&labels[k], r, 15.0, SEMI, if on { LABS_STAGE } else { LABS_INK });
+        f.text_c(&labels[k], r, 15.0, SEMI, if on { se(crate::ui::theme::LABS_STAGE, labs_ink()) } else { labs_ink() });
         f.focus_ring(r, 16.0, &act);
         f.hit(r, act);
         bx += widths[k];
@@ -220,8 +220,8 @@ pub fn stage(f: &mut Frame, app: &App, i: usize, l: &Arc<Lettura>, area: R) {
     let cw = f.measure(&chip, 14.5, SEMI) + 28.0;
     if area.0 + total + 16.0 + cw <= area.0 + area.2 {
         let r = (area.0 + area.2 - cw, area.1 + 4.0, cw, bar_h - 8.0);
-        f.p.rrect_line(r.0, r.1, r.2, r.3, 16.0, LABS_LINE, 1.5, 1.0, None);
-        f.text_c(&chip, r, 14.5, SEMI, LABS_MUTED);
+        f.p.rrect_line(r.0, r.1, r.2, r.3, 16.0, labs_line(), 1.5, 1.0, None);
+        f.text_c(&chip, r, 14.5, SEMI, labs_muted());
     }
     let mut top = area.1 + bar_h + 12.0;
     // Più piastre nello stesso file: si sfogliano.
@@ -235,15 +235,15 @@ pub fn stage(f: &mut Frame, app: &App, i: usize, l: &Arc<Lettura>, area: R) {
                 Some(t) => {
                     let act = a(StrumAct::Gruppo(t));
                     if f.hovered(&act) {
-                        f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, WHITE, 0.12);
+                        f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, velo(), va(0.12));
                     }
-                    f.icon(icon, r.0 + 6.0, r.1 + 4.0, 24.0, LABS_INK);
+                    f.icon(icon, r.0 + 6.0, r.1 + 4.0, 24.0, labs_ink());
                     f.hit(r, act);
                 }
-                None => f.icon(icon, r.0 + 6.0, r.1 + 4.0, 24.0, mix(LABS_INK, LABS_STAGE, 0.65)),
+                None => f.icon(icon, r.0 + 6.0, r.1 + 4.0, 24.0, mix(labs_ink(), labs_stage(), 0.65)),
             }
         }
-        f.p.text(&titolo, area.0 + 40.0, top, f.measure(&titolo, 15.0, SEMI) + 8.0, 32.0, 15.0, SEMI, LABS_INK, Align::Left);
+        f.p.text(&titolo, area.0 + 40.0, top, f.measure(&titolo, 15.0, SEMI) + 8.0, 32.0, 15.0, SEMI, labs_ink(), Align::Left);
         top += 40.0;
     }
     let body = (area.0, top, area.2, area.1 + area.3 - top);
@@ -274,13 +274,13 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
     let dec = decimali(lo, hi);
     // Titolo e scala dei colori.
     let titolo = d(if gr.titolo.is_empty() { l.nome } else { &gr.titolo });
-    f.p.text(&titolo, body.0, body.1, body.2 * 0.6, 30.0, 21.0, BOLD, LABS_INK, Align::Left);
+    f.p.text(&titolo, body.0, body.1, body.2 * 0.6, 30.0, 21.0, BOLD, labs_ink(), Align::Left);
     let unita = if l.unita.is_empty() { String::new() } else { format!(" ({})", l.unita) };
     let sotto = match l.curva().filter(|_| l.principale == crate::strumenti::PRINCIPALE_CURVA) {
         Some(c) => format!("{} · {}{}", tradotto(c.nome_riassunto()), d(&c.concetto), d(&unita)),
         None => d(&format!("{}{}", l.principale, unita)),
     };
-    f.p.text(&sotto, body.0, body.1 + 28.0, body.2 * 0.6, 22.0, 14.5, SANS, LABS_MUTED, Align::Left);
+    f.p.text(&sotto, body.0, body.1 + 28.0, body.2 * 0.6, 22.0, 14.5, SANS, labs_muted(), Align::Left);
     if !vals.is_empty() {
         let (lt, ht) = (num(lo, dec), num(hi, dec));
         let (lw, hw) = (f.measure(&lt, 13.5, SANS), f.measure(&ht, 13.5, SANS));
@@ -292,10 +292,10 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
             let t = k as f32 / 23.0;
             f.p.fill(bx + bw * k as f32 / 24.0, by, bw / 24.0 + 0.5, 10.0, colore(t, &scala));
         }
-        f.p.text(&lt, bx - 8.0 - lw, by - 6.0, lw + 4.0, 22.0, 13.5, SANS, LABS_MUTED, Align::Left);
-        f.p.text(&ht, hx, by - 6.0, hw + 4.0, 22.0, 13.5, SANS, LABS_MUTED, Align::Left);
+        f.p.text(&lt, bx - 8.0 - lw, by - 6.0, lw + 4.0, 22.0, 13.5, SANS, labs_muted(), Align::Left);
+        f.p.text(&ht, hx, by - 6.0, hw + 4.0, 22.0, 13.5, SANS, labs_muted(), Align::Left);
         if bianco.is_some() {
-            f.p.text("meno il bianco", bx - 8.0 - lw - 160.0, by + 14.0, 160.0 + lw, 20.0, 13.0, SANS, LABS_LEAF, Align::Right);
+            f.p.text("meno il bianco", bx - 8.0 - lw - 160.0, by + 14.0, 160.0 + lw, 20.0, 13.0, SANS, labs_leaf(), Align::Right);
         }
     }
     // La griglia.
@@ -316,10 +316,10 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
         let r = (x, top, cw, testa_h);
         let act = a(StrumAct::Colonna(c));
         if f.hovered(&act) {
-            f.p.rrect_a(r.0, r.1, r.2, r.3, 6.0, WHITE, 0.12);
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 6.0, velo(), va(0.12));
         }
         if c % passo_c == 0 {
-            f.p.text(&(c + 1).to_string(), x - 4.0, top, cw + 8.0, testa_h, 12.5, SEMI, LABS_MUTED, Align::Center);
+            f.p.text(&(c + 1).to_string(), x - 4.0, top, cw + 8.0, testa_h, 12.5, SEMI, labs_muted(), Align::Center);
         }
         f.hit(r, act);
     }
@@ -329,12 +329,12 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
         let rect = (gx - testa_w - 2.0, y, testa_w, ch);
         let act = a(StrumAct::Riga(r));
         if f.hovered(&act) {
-            f.p.rrect_a(rect.0, rect.1, rect.2, rect.3, 6.0, WHITE, 0.12);
+            f.p.rrect_a(rect.0, rect.1, rect.2, rect.3, 6.0, velo(), va(0.12));
         }
         if r % passo_r == 0 {
             let nome = strumenti::pozzetto_nome(r, 0);
             let lettera = nome.trim_end_matches(|c: char| c.is_ascii_digit());
-            f.p.text(lettera, rect.0, y, testa_w, ch, 12.5, SEMI, LABS_MUTED, Align::Center);
+            f.p.text(lettera, rect.0, y, testa_w, ch, 12.5, SEMI, labs_muted(), Align::Center);
         }
         f.hit(rect, act);
     }
@@ -349,7 +349,7 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
             let (x, y) = (gx + c as f32 * (cw + gap), gy + r as f32 * (ch + gap));
             let (cx, cy) = (x + cw / 2.0, y + ch / 2.0);
             let Some(m) = pozzetto_di(l, g, r, c) else {
-                f.p.circle(cx, cy, dm / 2.0, None, Some((LABS_LINE, 1.0)));
+                f.p.circle(cx, cy, dm / 2.0, None, Some((labs_line(), 1.0)));
                 continue;
             };
             let v = valore_eff(l, m, bianco);
@@ -358,9 +358,9 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
                     let col = colore(((v - lo) / (hi - lo).max(1e-12)) as f32, &scala);
                     (col, num(v, dec))
                 }
-                None => ((70, 62, 84), l.testo(m).map(|t| if t.eq_ignore_ascii_case("undetermined") { "n.d.".to_string() } else { d(&t) }).unwrap_or_default()),
+                None => (se((70, 62, 84), (0xDC, 0xE6, 0xE8)), l.testo(m).map(|t| if t.eq_ignore_ascii_case("undetermined") { "n.d.".to_string() } else { d(&t) }).unwrap_or_default()),
             };
-            f.p.circle(cx, cy, dm / 2.0, Some(fondo), Some(((0, 0, 0), 1.0)));
+            f.p.circle(cx, cy, dm / 2.0, Some(fondo), Some((se((0, 0, 0), mix(fondo, (0, 0, 0), 0.25)), 1.0)));
             let scuro = luma(fondo) > 0.58;
             if grande && !testo.is_empty() {
                 // Il numero va nel cerchio: si prova un carattere più piccolo, poi meno decimali (il valore esatto sta nella riga sotto).
@@ -383,9 +383,9 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
             }
             let (sel, hot) = (pf.sel.contains(&(r, c)), sopra == Some((r, c)));
             if sel {
-                f.p.circle(cx, cy, dm / 2.0 + 2.0, None, Some((WHITE, 3.0)));
+                f.p.circle(cx, cy, dm / 2.0 + 2.0, None, Some((se(WHITE, labs_ink()), 3.0)));
             } else if hot {
-                f.p.circle(cx, cy, dm / 2.0 + 1.0, None, Some((WHITE, 1.5)));
+                f.p.circle(cx, cy, dm / 2.0 + 1.0, None, Some((se(WHITE, labs_ink()), 1.5)));
             }
         }
     }
@@ -406,18 +406,18 @@ fn piastra(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, g: usize, bo
                 p.push(d(b));
             }
             p.push(valore);
-            f.p.text(&p.join(" · "), body.0, hy, body.2, riga_h, 14.5, SEMI, LABS_INK, Align::Left);
+            f.p.text(&p.join(" · "), body.0, hy, body.2, riga_h, 14.5, SEMI, labs_ink(), Align::Left);
         }
     } else {
-        f.p.text("Passa sopra un pozzetto per vederne il valore.", body.0, hy, body.2, riga_h, 14.0, SANS, LABS_MUTED, Align::Left);
+        f.p.text("Passa sopra un pozzetto per vederne il valore.", body.0, hy, body.2, riga_h, 14.0, SANS, labs_muted(), Align::Left);
     }
     scelta(f, l, &sc, &pf.sel, g, bianco, (body.0, hy + riga_h + 6.0, body.2, sbox_h));
 }
 
 /// La scelta sulla piastra: quanti pozzetti, media, DS e CV; i ruoli da segnare.
 fn scelta(f: &mut Frame, l: &Lettura, sc: &Scelte, sel: &std::collections::BTreeSet<(usize, usize)>, g: usize, bianco: Option<f64>, r: R) {
-    f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, WHITE, 0.07);
-    f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, LABS_LINE, 1.0, 1.0, None);
+    f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, velo(), va(0.07));
+    f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, labs_line(), 1.0, 1.0, None);
     let ruoli = sc.ruoli_veri();
     let n = sel.len();
     let nessuno = a(StrumAct::Nessuno);
@@ -429,7 +429,7 @@ fn scelta(f: &mut Frame, l: &Lettura, sc: &Scelte, sel: &std::collections::BTree
         rx -= w;
         if attivo {
             let hot = f.hovered(&act);
-            f.p.text(&label, rx, r.1 + 6.0, w + 4.0, 24.0, 13.5, SEMI, if hot { WHITE } else { LABS_LEAF }, Align::Left);
+            f.p.text(&label, rx, r.1 + 6.0, w + 4.0, 24.0, 13.5, SEMI, if hot { se(WHITE, labs_ink()) } else { labs_leaf() }, Align::Left);
             f.hit((rx - 6.0, r.1 + 6.0, w + 12.0, 24.0), act);
         }
         rx -= 18.0;
@@ -439,7 +439,7 @@ fn scelta(f: &mut Frame, l: &Lettura, sc: &Scelte, sel: &std::collections::BTree
         let w = (rx - r.0 - 14.0).max(100.0);
         // Nel riquadro ci stanno due righe: se ne servono tre, il carattere si stringe.
         let size = [14.0f32, 13.0, 12.0].into_iter().find(|&sz| f.p.wrap_lines(&hint, sz, SANS, w, 3).len() <= 2).unwrap_or(12.0);
-        f.para(&hint, r.0 + 14.0, r.1 + 10.0, w, size, SANS, LABS_MUTED, 1.3, 2);
+        f.para(&hint, r.0 + 14.0, r.1 + 10.0, w, size, SANS, labs_muted(), 1.3, 2);
         return;
     }
     // Media, DS e CV dei pozzetti scelti: calcolati da Cedro, e lo dice.
@@ -471,13 +471,13 @@ fn scelta(f: &mut Frame, l: &Lettura, sc: &Scelte, sel: &std::collections::BTree
     let riga = d(&riga);
     let w = (rx - r.0 - 14.0).max(100.0);
     let size = [14.5f32, 13.5, 12.5].into_iter().find(|&sz| f.measure(&riga, sz, SEMI) <= w).unwrap_or(12.5);
-    f.p.text(&riga, r.0 + 14.0, r.1 + 6.0, w, 24.0, size, SEMI, LABS_INK, Align::Left);
+    f.p.text(&riga, r.0 + 14.0, r.1 + 6.0, w, 24.0, size, SEMI, labs_ink(), Align::Left);
     if vs.len() > 1 {
         let rw = f.measure(&riga, size, SEMI);
         let nota = "calcolato da Cedro".to_string();
         let nw = f.measure(&nota, 13.0, SANS);
         if r.0 + 14.0 + rw + 10.0 + nw <= rx - 8.0 {
-            f.p.text(&nota, r.0 + 14.0 + rw + 10.0, r.1 + 6.0, nw + 4.0, 24.0, 13.0, SANS, LABS_MUTED, Align::Left);
+            f.p.text(&nota, r.0 + 14.0 + rw + 10.0, r.1 + 6.0, nw + 4.0, 24.0, 13.0, SANS, labs_muted(), Align::Left);
         }
     }
     // I ruoli: se tutti i pozzetti scelti ne hanno uno solo, quello si accende.
@@ -498,11 +498,11 @@ fn scelta(f: &mut Frame, l: &Lettura, sc: &Scelte, sel: &std::collections::BTree
         let hot = f.hovered(&act);
         let rect = (x, y, w, 24.0);
         if on {
-            f.p.rrect(rect.0, rect.1, rect.2, rect.3, 12.0, Some((246, 242, 252)), None);
+            f.p.rrect(rect.0, rect.1, rect.2, rect.3, 12.0, Some(se((246, 242, 252), (255, 255, 255))), None);
         } else {
-            f.p.rrect_a(rect.0, rect.1, rect.2, rect.3, 12.0, WHITE, if hot { 0.2 } else { 0.1 });
+            f.p.rrect_a(rect.0, rect.1, rect.2, rect.3, 12.0, velo(), va(if hot { 0.2 } else { 0.1 }));
         }
-        f.text_c(&label, rect, 14.0, SEMI, if on { LABS_STAGE } else { LABS_INK });
+        f.text_c(&label, rect, 14.0, SEMI, if on { se(crate::ui::theme::LABS_STAGE, labs_ink()) } else { labs_ink() });
         f.focus_ring(rect, 12.0, &act);
         f.hit(rect, act);
         x += w + 8.0;
@@ -543,10 +543,10 @@ fn elenco(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, body: R) {
     let cols = cols.max(1).min(p.tab.intest.len());
     let larg: Vec<f32> = p.larghezze.iter().take(cols).map(|w| w.min(body.2 - 8.0)).collect();
     let head_h = 34.0;
-    f.p.rrect_a(body.0, body.1, body.2, head_h, 10.0, WHITE, 0.1);
+    f.p.rrect_a(body.0, body.1, body.2, head_h, 10.0, velo(), va(0.1));
     let mut x = body.0 + 4.0;
     for (c, t) in p.tab.intest.iter().take(cols).enumerate() {
-        f.p.text(&titolo_colonna(t), x + 10.0, body.1, larg[c] - 12.0, head_h, 14.0, SEMI, LABS_INK, Align::Left);
+        f.p.text(&titolo_colonna(t), x + 10.0, body.1, larg[c] - 12.0, head_h, 14.0, SEMI, labs_ink(), Align::Left);
         x += larg[c];
     }
     let area = (body.0, body.1 + head_h + 4.0, body.2, (body.3 - head_h - 4.0 - 28.0).max(60.0));
@@ -558,7 +558,7 @@ fn elenco(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, body: R) {
         for idx in first..(first + visibili).min(n) {
             let y = area.1 + idx as f32 * ROW_H;
             if idx % 2 == 1 {
-                f.p.rrect_a(area.0, y, area.2 - 8.0, ROW_H, 6.0, WHITE, 0.035);
+                f.p.rrect_a(area.0, y, area.2 - 8.0, ROW_H, 6.0, velo(), va(0.035));
             }
             let mut x = area.0 + 4.0;
             for (c, cella) in tab.righe[idx].iter().take(cols).enumerate() {
@@ -568,9 +568,9 @@ fn elenco(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, body: R) {
                     // I nomi dei ruoli sono di Cedro e si traducono; il resto viene dal file.
                     let t = if numero || tab.intest[c] == "Ruolo" { t } else { d(&t) };
                     if numero {
-                        f.p.text(&t, x, y, w - 14.0, ROW_H, 14.0, SANS, LABS_INK, Align::Right);
+                        f.p.text(&t, x, y, w - 14.0, ROW_H, 14.0, SANS, labs_ink(), Align::Right);
                     } else {
-                        f.p.text(&t, x + 10.0, y, w - 12.0, ROW_H, 14.0, SANS, LABS_INK, Align::Left);
+                        f.p.text(&t, x + 10.0, y, w - 12.0, ROW_H, 14.0, SANS, labs_ink(), Align::Left);
                     }
                 }
                 x += larg[c];
@@ -582,7 +582,7 @@ fn elenco(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, body: R) {
     if cols < p.tab.intest.len() {
         nota = format!("{nota} {}", tradotto(&format!("Qui le prime {cols} colonne di {}: nell'Excel ci sono tutte.", p.tab.intest.len())));
     }
-    f.p.text(&d(&nota), body.0, body.1 + body.3 - 24.0, body.2, 22.0, 13.5, SANS, LABS_MUTED, Align::Left);
+    f.p.text(&d(&nota), body.0, body.1 + body.3 - 24.0, body.2, 22.0, 13.5, SANS, labs_muted(), Align::Left);
 }
 
 /// Una sola riga (una lettura sola): colonna per colonna, con il nome a sinistra.
@@ -598,10 +598,10 @@ fn elenco_verticale(f: &mut Frame, p: &Pronto, body: R) {
                 continue;
             }
             let v = if numero || t == "Ruolo" { v } else { d(&v) };
-            f.p.text(&titolo_colonna(t), body.0 + 8.0, y, kw - 8.0, 26.0, 14.5, SEMI, LABS_MUTED, Align::Left);
-            f.p.text(&v, body.0 + kw + 8.0, y, vw, 26.0, 14.5, SANS, LABS_INK, Align::Left);
+            f.p.text(&titolo_colonna(t), body.0 + 8.0, y, kw - 8.0, 26.0, 14.5, SEMI, labs_muted(), Align::Left);
+            f.p.text(&v, body.0 + kw + 8.0, y, vw, 26.0, 14.5, SANS, labs_ink(), Align::Left);
             y += 30.0;
-            f.p.fill_a(body.0, y - 3.0, body.2 - 12.0, 1.0, LABS_LINE, 0.7);
+            f.p.fill_a(body.0, y - 3.0, body.2 - 12.0, 1.0, labs_line(), 0.7);
         }
         y - body.1 + 8.0
     });
@@ -623,14 +623,14 @@ fn dati_strumento(f: &mut Frame, l: &Lettura, body: R) {
                 _ => d(v),
             };
             let h = if !v.contains(' ') && v.chars().count() > 30 {
-                f.p.text(&v, body.0 + kw + 8.0, y, vw, 24.0, 13.5, Weight::Mono, LABS_INK, Align::Left);
+                f.p.text(&v, body.0 + kw + 8.0, y, vw, 24.0, 13.5, Weight::Mono, labs_ink(), Align::Left);
                 24.0
             } else {
-                f.para(&v, body.0 + kw + 8.0, y + 2.0, vw, 15.0, SANS, LABS_INK, 1.35, 6).max(24.0)
+                f.para(&v, body.0 + kw + 8.0, y + 2.0, vw, 15.0, SANS, labs_ink(), 1.35, 6).max(24.0)
             };
-            f.p.text(k, body.0 + 8.0, y, kw - 8.0, 24.0, 14.5, SEMI, LABS_MUTED, Align::Left);
+            f.p.text(k, body.0 + 8.0, y, kw - 8.0, 24.0, 14.5, SEMI, labs_muted(), Align::Left);
             y += h + 10.0;
-            f.p.fill_a(body.0, y - 5.0, body.2 - 12.0, 1.0, LABS_LINE, 0.7);
+            f.p.fill_a(body.0, y - 5.0, body.2 - 12.0, 1.0, labs_line(), 0.7);
         }
         y - body.1 + 8.0
     });
@@ -647,21 +647,21 @@ fn json(f: &mut Frame, app: &App, path: &Path, l: &Arc<Lettura>, body: R) {
         f.text_c(t, (x, body.1, w, 26.0), 13.5, SEMI, c);
         x += w + 8.0;
     };
-    pillola(f, &d(&asm::schema_breve(l.tecnica)), LABS_INK);
+    pillola(f, &d(&asm::schema_breve(l.tecnica)), labs_ink());
     if sc.asm_controlla {
         match asm::controlla(&asm::scrivi(l, &sc.asm_opz(&path.display().to_string(), &format!("{}.asm.json", crate::engine::stem(path))))) {
-            Ok(()) => pillola(f, "controllato", LABS_LEAF),
-            Err(_) => pillola(f, "non passa il controllo", (240, 160, 80)),
+            Ok(()) => pillola(f, "controllato", labs_leaf()),
+            Err(_) => pillola(f, "non passa il controllo", se((240, 160, 80), (0xA6, 0x55, 0x00))),
         }
     }
     if sc.asm_calcoli {
-        pillola(f, "con i calcoli di Cedro", LABS_MUTED);
+        pillola(f, "con i calcoli di Cedro", labs_muted());
     }
     if p.asm_tagliato {
-        pillola(f, "estratto: il file intero ha tutte le misure", LABS_MUTED);
+        pillola(f, "estratto: il file intero ha tutte le misure", labs_muted());
     }
     let area = (body.0, body.1 + 36.0, body.2, body.3 - 36.0);
-    f.p.rrect_a(area.0, area.1, area.2, area.3, 12.0, (255, 255, 255), 0.05);
+    f.p.rrect_a(area.0, area.1, area.2, area.3, 12.0, WHITE, if crate::ui::theme::pulito() { 0.9 } else { 0.05 });
     let off = f.ui.scroll(Scroll::Strum);
     let first = (off / MONO_H).floor().max(0.0) as usize;
     let visibili = (area.3 / MONO_H).ceil() as usize + 2;
@@ -682,16 +682,16 @@ fn riga_json(f: &mut Frame, riga: &str, x: f32, y: f32, w: f32) {
     let indent = riga.chars().take_while(|c| *c == ' ').count();
     let mut px = x + indent as f32 * cw;
     let resto = riga.trim_start();
-    let chiave = (255, 214, 140);
-    let testo = LABS_LEAF;
-    let numero = (150, 200, 255);
+    let chiave = se((255, 214, 140), (0x8A, 0x55, 0x00));
+    let testo = labs_leaf();
+    let numero = se((150, 200, 255), (0x1F, 0x5F, 0xB0));
     let mut parti: Vec<(String, Rgb)> = Vec::new();
     let mut chars = resto.chars().peekable();
     let mut buf = String::new();
     while let Some(c) = chars.next() {
         if c == '"' {
             if !buf.is_empty() {
-                parti.push((std::mem::take(&mut buf), LABS_MUTED));
+                parti.push((std::mem::take(&mut buf), labs_muted()));
             }
             let mut s = String::from('"');
             while let Some(d) = chars.next() {
@@ -708,7 +708,7 @@ fn riga_json(f: &mut Frame, riga: &str, x: f32, y: f32, w: f32) {
             parti.push((s, if e_chiave { chiave } else { testo }));
         } else if c.is_ascii_digit() || c == '-' {
             if !buf.is_empty() {
-                parti.push((std::mem::take(&mut buf), LABS_MUTED));
+                parti.push((std::mem::take(&mut buf), labs_muted()));
             }
             let mut s = String::from(c);
             while let Some(&d) = chars.peek() {
@@ -725,7 +725,7 @@ fn riga_json(f: &mut Frame, riga: &str, x: f32, y: f32, w: f32) {
         }
     }
     if !buf.is_empty() {
-        parti.push((buf, LABS_MUTED));
+        parti.push((buf, labs_muted()));
     }
     for (t, c) in parti {
         let tw = f.measure(&d(&t), sz, Weight::Mono);

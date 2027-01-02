@@ -12,7 +12,7 @@ use super::*;
 use crate::ui::core::{Scroll, UiState};
 use crate::ui::gfx::{Fit, Image, Rgb};
 use crate::ui::model::{FileState, Lab};
-use crate::ui::theme::{lab_colors, LABS_FRAME, LABS_FRAME_HI, LABS_INK, LABS_LEAF, LABS_LINE, LABS_MUTED, LABS_STAGE};
+use crate::ui::theme::{cima, dietro, lab_colors, labs_frame, labs_frame_hi, labs_ink, labs_leaf, labs_line, labs_muted, labs_stage, perla, pulito, se, stage_ink, stage_muted, va, velo, LABS_STAGE};
 use crate::ui::voci;
 
 pub(crate) const TOP: f32 = 64.0;
@@ -75,7 +75,7 @@ fn side_w(f: &Frame, area_w: f32) -> f32 {
 /// Un bordo che si trascina (la barra o il pannello): una lineetta che si accende sotto il mouse.
 fn grip(f: &mut Frame, r: R, act: Act) {
     let hot = f.hovered(&act) || f.ui.drag.as_ref().is_some_and(|d| d.0 == act);
-    let c = if hot { LABS_INK } else { mix(LABS_INK, LABS_FRAME, 0.72) };
+    let c = if hot { labs_ink() } else { mix(labs_ink(), labs_frame(), 0.72) };
     f.p.rrect(r.0 + r.2 / 2.0 - 2.0, r.1 + r.3 / 2.0 - 28.0, 4.0, 56.0, 2.0, Some(c), None);
     f.hit_kind(r, act, crate::ui::core::HitKind::Slider);
 }
@@ -131,9 +131,29 @@ pub(super) fn lab_icon(lab: Lab) -> &'static str {
     }
 }
 
-/// Le sei immagini di «Inizio» (disegnate per Cedro, 480×360).
+/// Le immagini delle tessere, lette una volta dai file dentro l'eseguibile.
+pub(super) fn leggi_tessere(data: &[&[u8]]) -> Vec<Option<Image>> {
+    data.iter()
+        .map(|d| {
+            let img = image::load_from_memory(d).ok()?.to_rgba8();
+            Image::from_rgba(img.width(), img.height(), img.as_raw())
+        })
+        .collect()
+}
+
+/// Le sei immagini di «Inizio» (disegnate per Cedro, 480×360). Nel tema pulito piastra, referto e audio sono su fondo
+/// chiaro; vetrino, radiografia e microscopia restano com'è fatto il dato.
 fn tile_image(i: usize) -> Option<Image> {
     static IMAGES: OnceLock<Vec<Option<Image>>> = OnceLock::new();
+    static CHIARE: OnceLock<Vec<Option<Image>>> = OnceLock::new();
+    const DATA_CHIARE: [&[u8]; 3] = [
+        include_bytes!("../../../assets/labs/chiari/tabella.jpg"),
+        include_bytes!("../../../assets/labs/chiari/referto.jpg"),
+        include_bytes!("../../../assets/labs/chiari/audio.jpg"),
+    ];
+    if pulito() && i >= 3 {
+        return CHIARE.get_or_init(|| leggi_tessere(&DATA_CHIARE)).get(i - 3).cloned().flatten();
+    }
     const DATA: [&[u8]; 6] = [
         include_bytes!("../../../assets/labs/vetrino.jpg"),
         include_bytes!("../../../assets/labs/radiografia.jpg"),
@@ -142,18 +162,7 @@ fn tile_image(i: usize) -> Option<Image> {
         include_bytes!("../../../assets/labs/referto.jpg"),
         include_bytes!("../../../assets/labs/audio.jpg"),
     ];
-    IMAGES
-        .get_or_init(|| {
-            DATA.iter()
-                .map(|d| {
-                    let img = image::load_from_memory(d).ok()?.to_rgba8();
-                    Image::from_rgba(img.width(), img.height(), img.as_raw())
-                })
-                .collect()
-        })
-        .get(i)
-        .cloned()
-        .flatten()
+    IMAGES.get_or_init(|| leggi_tessere(&DATA)).get(i).cloned().flatten()
 }
 
 thread_local! {
@@ -180,38 +189,65 @@ pub(super) fn halo(app: &App, i: usize) -> Option<Image> {
     })
 }
 
+/// Sotto questa luminosità l'immagine è «al buio» (radiografia, fluorescenza): il fondo resta scuro anche nel tema pulito.
+pub(super) const BUIO: f32 = 0.24;
+
+/// Una tessera d'«Inizio» nel tema pulito: l'immagine nitida sopra, la didascalia su bianco sotto, un filo del colore in mezzo.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn tessera_chiara(f: &mut Frame, r: R, img: Option<&Image>, fondo: Rgb, bright: Rgb, cap: f32, t: f32) {
+    let (x, y, w, h) = r;
+    f.p.rrect(x, y, w, h, 16.0, Some(fondo), None);
+    f.p.push_clip(x, y, w, h - cap);
+    if let Some(img) = img {
+        f.p.image(img, x, y, w, h - cap + 16.0, 16.0, Fit::Cover);
+    }
+    f.p.pop_clip();
+    f.p.push_clip(x, y + h - cap, w, cap);
+    f.p.rrect_vgrad(x, y + h - cap - 16.0, w, cap + 16.0, 16.0, WHITE, mix(bright, WHITE, 0.87 - 0.05 * t));
+    f.p.pop_clip();
+    f.p.fill(x, y + h - cap, w, 3.0, bright);
+    f.p.rrect_line(x, y, w, h, 16.0, mix(bright, WHITE, 0.5 - 0.3 * t), 1.0, 0.8, None);
+}
+
+/// La voce scelta nella barra di sinistra, nel tema pulito: la sua tinta, in rilievo, e una barretta piena sul bordo.
+pub(super) fn voce_scelta(f: &mut Frame, r: R, deep: Rgb, bright: Rgb) {
+    f.p.shadow(r.0, r.1, r.2, r.3, 12.0, 8.0, 0.2, 3.0);
+    f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 12.0, mix(bright, WHITE, 0.86), mix(bright, WHITE, 0.74));
+    f.p.rrect(r.0 - 6.0, r.1 + r.3 * 0.24, 4.0, r.3 * 0.52, 2.0, Some(deep), None);
+}
+
 /// La pagina su cui si sta lavorando (per i colori): a «Inizio» con un file quella del marchio.
 pub(super) fn colors(app: &App) -> (Rgb, Rgb) {
     lab_colors(app.lab)
 }
 
 fn frame(f: &mut Frame, app: &App) {
-    f.p.clear(LABS_FRAME);
-    f.p.rrect_vgrad(0.0, 0.0, f.w, (f.h * 0.5).round(), 0.0, LABS_FRAME_HI, LABS_FRAME);
+    f.p.clear(labs_frame());
+    f.p.rrect_vgrad(0.0, 0.0, f.w, (f.h * 0.5).round(), 0.0, labs_frame_hi(), labs_frame());
     f.caption((0.0, 0.0, f.w, TOP));
     f.p.symbol_labs(24.0, 17.0, 30.0);
-    f.p.text("Cedro", 64.0, 17.0, 120.0, 30.0, 22.0, BOLD, LABS_INK, Align::Left);
+    f.p.text("Cedro", 64.0, 17.0, 120.0, 30.0, 22.0, BOLD, labs_ink(), Align::Left);
     let cw = f.measure("Cedro", 22.0, BOLD);
-    f.p.text("4 Labs", 64.0 + cw + 8.0, 17.0, 120.0, 30.0, 22.0, BOLD, LABS_LEAF, Align::Left);
-    f.window_controls(f.w, 0.0, 48.0, LABS_INK, LABS_FRAME_HI);
+    f.p.text("4 Labs", 64.0 + cw + 8.0, 17.0, 120.0, 30.0, 22.0, BOLD, labs_leaf(), Align::Left);
+    f.window_controls(f.w, 0.0, 48.0, labs_ink(), labs_frame_hi());
     // Mentre lavora o scarica un componente, la riga dice cosa usa; a riposo che tutto resta sul PC.
-    let left = match super::cedro::status_line(f, app, &crate::ui::theme::TINT_MELANZANA, false, 32.0) {
+    let left = match super::cedro::status_line(f, app, if pulito() { &crate::ui::theme::TINT_LABS_PULITO } else { &crate::ui::theme::TINT_MELANZANA }, false, 32.0) {
         Some(x) => x,
         None => {
             // Cedro lavora tutto sul computer: lo si dice in alto, dove in laboratorio lo si cerca.
             let local = "Niente esce da questo PC";
             let lw = f.measure(local, 15.0, SEMI);
             let lx = f.w - 3.0 * 46.0 - 26.0 - lw;
-            f.p.disc_a(lx - 16.0, 32.0, 9.0, LABS_LEAF, 0.22);
-            f.p.circle(lx - 16.0, 32.0, 5.0, Some(LABS_LEAF), None);
-            f.p.text(local, lx, 17.0, lw + 4.0, 30.0, 15.0, SEMI, LABS_LEAF, Align::Left);
+            f.p.disc_a(lx - 16.0, 32.0, 9.0, labs_leaf(), 0.22);
+            f.p.circle(lx - 16.0, 32.0, 5.0, Some(labs_leaf()), None);
+            f.p.text(local, lx, 17.0, lw + 4.0, 30.0, 15.0, SEMI, labs_leaf(), Align::Left);
             lx - 16.0 - 9.0
         }
     };
     // Il caso su cui si lavora e l'elenco dei lavori di oggi.
     let jobs_w = lavori_button(f, app, left - 14.0);
     // Annulla e Ripeti, prima di «Lavori»: per quel che si vede (come Ctrl+Z e Ctrl+Y).
-    let ax = super::undo_arrows(f, app, left - 14.0 - jobs_w - 10.0, 32.0, LABS_INK, mix(LABS_FRAME_HI, WHITE, 0.10));
+    let ax = super::undo_arrows(f, app, left - 14.0 - jobs_w - 10.0, 32.0, labs_ink(), mix(labs_frame_hi(), velo(), 0.10));
     let cx = 64.0 + cw + 8.0 + f.measure("4 Labs", 22.0, BOLD) + 22.0;
     campione_field(f, app, cx, ax - 12.0 - cx);
 
@@ -227,8 +263,8 @@ fn rail(f: &mut Frame, app: &App) {
     if open {
         let h = f.h - TOP - STATUS;
         f.p.shadow(0.0, TOP, RAIL_OPEN, h, 0.0, 26.0, 0.55, 8.0);
-        f.p.rrect_vgrad(0.0, TOP, RAIL_OPEN, h, 0.0, mix(LABS_FRAME_HI, LABS_FRAME, 0.35), LABS_FRAME);
-        f.p.fill(RAIL_OPEN - 1.0, TOP, 1.0, h, LABS_LINE);
+        f.p.rrect_vgrad(0.0, TOP, RAIL_OPEN, h, 0.0, mix(labs_frame_hi(), labs_frame(), 0.35), labs_frame());
+        f.p.fill(RAIL_OPEN - 1.0, TOP, 1.0, h, labs_line());
         f.hit((0.0, TOP, RAIL_OPEN, h), Act::Nothing);
     } else if !f.ui.lab_pin && f.ui.lab_rail_hover.is_some() {
         // Il mouse è appena arrivato sulle icone: fra un attimo la barra si apre.
@@ -261,22 +297,22 @@ fn rail(f: &mut Frame, app: &App) {
     let small = rail_icons(f);
     let (toggle_label, toggle_icon) = if f.ui.lab_pin { ("Solo icone", ICON_SOLO_ICONE) } else { ("Tieni aperta", ICON_FISSA) };
     // «Segnala un problema» sopra le voci di fondo (ridotta: la piastrella, il nome col mouse).
-    crate::ui::segnala::rail_item(f, (12.0, f.h - PAD - STATUS - 180.0, rw - 24.0, 44.0), small, LABS_INK, WHITE, 16.0);
+    crate::ui::segnala::rail_item(f, (12.0, f.h - PAD - STATUS - 180.0, rw - 24.0, 44.0), small, labs_ink(), velo(), 16.0);
     let items = [(toggle_label, toggle_icon, Act::LabRailPin), ("Impostazioni", ic::SETTINGS, Act::OpenSettings), ("Guida", ic::HELP, Act::OpenGuide)];
     for (k, (label, icon, act)) in items.into_iter().enumerate() {
         let r = (12.0, f.h - PAD - STATUS - 132.0 + k as f32 * 44.0, rw - 24.0, 40.0);
         let t = f.hover_t(&act, true);
         if t > 0.01 {
-            f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, WHITE, 0.07 * t);
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 10.0, velo(), va(0.07 * t));
         }
         if small {
-            f.icon(icon, r.0 + (r.2 - 22.0) / 2.0, r.1 + 9.0, 22.0, LABS_MUTED);
+            f.icon(icon, r.0 + (r.2 - 22.0) / 2.0, r.1 + 9.0, 22.0, labs_muted());
             if f.ui.lab_pin {
                 rail_tip(f, r, &act, label);
             }
         } else {
-            f.icon(icon, r.0 + 14.0, r.1 + 9.0, 22.0, LABS_MUTED);
-            f.p.text(label, r.0 + 50.0, r.1, r.2 - 56.0, r.3, 16.0, SANS, LABS_MUTED, Align::Left);
+            f.icon(icon, r.0 + 14.0, r.1 + 9.0, 22.0, labs_muted());
+            f.p.text(label, r.0 + 50.0, r.1, r.2 - 56.0, r.3, 16.0, SANS, labs_muted(), Align::Left);
         }
         f.focus_ring(r, 10.0, &act);
         f.hit(r, act);
@@ -287,9 +323,9 @@ fn rail(f: &mut Frame, app: &App) {
 fn rail_heading(f: &mut Frame, label: &str, y: f32) {
     let w = rail_w(f);
     if rail_icons(f) {
-        f.p.rrect_a(22.0, y + 20.0, w - 44.0, 2.0, 1.0, LABS_MUTED, 0.45);
+        f.p.rrect_a(22.0, y + 20.0, w - 44.0, 2.0, 1.0, labs_muted(), 0.45);
     } else {
-        f.p.text(label, 24.0, y + 8.0, w - 40.0, 26.0, 14.5, SEMI, LABS_MUTED, Align::Left);
+        f.p.text(label, 24.0, y + 8.0, w - 40.0, 26.0, 14.5, SEMI, labs_muted(), Align::Left);
     }
 }
 
@@ -318,18 +354,18 @@ fn campione_field(f: &mut Frame, app: &App, x: f32, room: f32) {
         w += 10.0 + nw;
     }
     let w = w.min(room.max(80.0));
-    f.p.rrect_a(x, y, w, h, 8.0, WHITE, 0.07 + 0.06 * hover);
-    f.p.rrect_line(x, y, w, h, 8.0, LABS_LINE, 1.5, 1.0, None);
+    f.p.rrect_a(x, y, w, h, 8.0, velo(), va(0.07 + 0.06 * hover));
+    f.p.rrect_line(x, y, w, h, 8.0, labs_line(), 1.5, 1.0, None);
     let mut tx = x + 12.0;
-    f.p.text(&label, tx, y, lw + 2.0, h, 14.5, SEMI, LABS_MUTED, Align::Left);
+    f.p.text(&label, tx, y, lw + 2.0, h, 14.5, SEMI, labs_muted(), Align::Left);
     tx += lw + 10.0;
     let room_code = (x + w - 36.0 - tx).max(10.0);
     let shown = crate::i18n::lit(&f.p.ellipsize(&code, 14.5, if set { BOLD } else { SANS }, room_code));
-    f.p.text(&shown, tx, y, room_code + 2.0, h, 14.5, if set { BOLD } else { SANS }, if set { LABS_INK } else { LABS_MUTED }, Align::Left);
+    f.p.text(&shown, tx, y, room_code + 2.0, h, 14.5, if set { BOLD } else { SANS }, if set { labs_ink() } else { labs_muted() }, Align::Left);
     if show_note {
-        f.p.text(note.as_deref().unwrap_or(""), tx + cw + 10.0, y, nw + 4.0, h, 14.0, SANS, LABS_MUTED, Align::Left);
+        f.p.text(note.as_deref().unwrap_or(""), tx + cw + 10.0, y, nw + 4.0, h, 14.0, SANS, labs_muted(), Align::Left);
     }
-    f.icon(ic::CHEVRON_DOWN, x + w - 28.0, y + 9.0, 18.0, LABS_MUTED);
+    f.icon(ic::CHEVRON_DOWN, x + w - 28.0, y + 9.0, 18.0, labs_muted());
     f.focus_ring((x, y, w, h), 8.0, &act);
     f.hit((x, y, w, h), act);
 }
@@ -337,12 +373,12 @@ fn campione_field(f: &mut Frame, app: &App, x: f32, room: f32) {
 /// La riga di stato in fondo: quanti file sono scelti, il campione, dove si salva, l'ultimo lavoro.
 fn status_bar(f: &mut Frame, app: &App) {
     let y = f.h - STATUS;
-    f.p.fill(0.0, y, f.w, 1.0, LABS_LINE);
+    f.p.fill(0.0, y, f.w, 1.0, labs_line());
     let mut x = 22.0;
     let mut item = |f: &mut Frame, text: &str, strong: bool| {
         let font = if strong { SEMI } else { SANS };
         let w = f.measure(text, 13.5, font);
-        f.p.text(text, x, y, w + 4.0, STATUS, 13.5, font, if strong { LABS_INK } else { LABS_MUTED }, Align::Left);
+        f.p.text(text, x, y, w + 4.0, STATUS, 13.5, font, if strong { labs_ink() } else { labs_muted() }, Align::Left);
         x += w + 26.0;
     };
     if !app.files.is_empty() && app.lab != Lab::Home {
@@ -367,7 +403,7 @@ fn status_bar(f: &mut Frame, app: &App) {
         let line = crate::i18n::lit(&format!("{} {} · {} · {}", crate::i18n::tr_string("Ultimo lavoro:"), l.ora(), crate::i18n::tr_string(&l.what), fatti));
         let w = f.measure(&line, 13.5, SANS);
         let lx = (f.w - 22.0 - w).max(x);
-        f.p.text(&line, lx, y, f.w - 22.0 - lx, STATUS, 13.5, SANS, LABS_MUTED, Align::Left);
+        f.p.text(&line, lx, y, f.w - 22.0 - lx, STATUS, 13.5, SANS, labs_muted(), Align::Left);
     }
 }
 
@@ -383,14 +419,14 @@ fn lavori_button(f: &mut Frame, app: &App, right: f32) -> f32 {
     let x = right - w;
     let hover = f.hover_t(&act, true);
     if app.lavori_aperti {
-        f.p.rrect_a(x, y, w, h, 10.0, WHITE, 0.14);
+        f.p.rrect_a(x, y, w, h, 10.0, velo(), va(0.14));
     } else {
-        f.p.rrect_a(x, y, w, h, 10.0, WHITE, 0.06 * hover);
+        f.p.rrect_a(x, y, w, h, 10.0, velo(), va(0.06 * hover));
     }
-    f.p.rrect_line(x, y, w, h, 10.0, LABS_LINE, 1.5, 1.0, None);
-    f.p.text(&label, x + 14.0, y, lw + 2.0, h, 14.5, SEMI, LABS_INK, Align::Left);
+    f.p.rrect_line(x, y, w, h, 10.0, labs_line(), 1.5, 1.0, None);
+    f.p.text(&label, x + 14.0, y, lw + 2.0, h, 14.5, SEMI, labs_ink(), Align::Left);
     if n > 0 {
-        f.p.text(&count, x + 14.0 + lw + 6.0, y, cw, h, 14.5, BOLD, LABS_LEAF, Align::Left);
+        f.p.text(&count, x + 14.0 + lw + 6.0, y, cw, h, 14.5, BOLD, labs_leaf(), Align::Left);
     }
     f.focus_ring((x, y, w, h), 10.0, &act);
     f.hit((x, y, w, h), act);
@@ -459,7 +495,8 @@ fn lavori_page(f: &mut Frame, app: &App, area: R) {
 /// La finestrella del caso: il codice (entra nei nomi dei file) e una nota libera.
 pub fn caso_dialog(f: &mut Frame, app: &App) {
     let pal = f.pal;
-    f.p.fill_a(0.0, 0.0, f.w, f.h, (0, 0, 0), 0.35);
+    let (c, a) = dietro((0, 0, 0), 0.35);
+    f.p.fill_a(0.0, 0.0, f.w, f.h, c, a);
     f.hit((0.0, 0.0, f.w, f.h), Act::CasoChiudi);
     let w = 560.0f32.min(f.w - 32.0);
     let h = 348.0;
@@ -496,11 +533,15 @@ fn rail_item(f: &mut Frame, y: f32, step: f32, lab: Lab, label: &str, on: bool, 
     let small = rail_icons(f);
     let r = (if small { 8.0 } else { 12.0 }, y, rail_w(f) - if small { 16.0 } else { 24.0 }, step - 4.0);
     if on {
-        f.p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(bright, LABS_FRAME, 0.74)), Some((mix(bright, LABS_FRAME, 0.45), 1.0)));
+        if pulito() {
+            voce_scelta(f, r, deep, bright);
+        } else {
+            f.p.rrect(r.0, r.1, r.2, r.3, 12.0, Some(mix(bright, labs_frame(), 0.74)), Some((mix(bright, labs_frame(), 0.45), 1.0)));
+        }
     } else {
         let t = f.hover_t(&act, true);
         if t > 0.01 {
-            f.p.rrect_a(r.0, r.1, r.2, r.3, 12.0, WHITE, 0.07 * t);
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 12.0, velo(), va(0.07 * t));
         }
     }
     // La piastrella di 37 con il disegno di 26: grande abbastanza da riconoscerlo al volo.
@@ -519,7 +560,7 @@ fn rail_item(f: &mut Frame, y: f32, step: f32, lab: Lab, label: &str, on: bool, 
         f.hit(r, act);
         return;
     }
-    let c = if on { WHITE } else { LABS_INK };
+    let c = if on { se(WHITE, labs_ink()) } else { labs_ink() };
     // Si traduce prima di andare a capo: le righe spezzate non si ritroverebbero nella tabella.
     let label = &crate::i18n::lit(&crate::i18n::tr_string(label));
     let (lx, lw) = (r.0 + 56.0, r.2 - 64.0);
@@ -660,6 +701,17 @@ fn spazio(f: &mut Frame, app: &App, area: R) {
     }
 }
 
+/// Il fondo di un pannello: bianco, perla nel tema pulito.
+pub(super) fn fondo_pannello(f: &mut Frame, r: R) {
+    if pulito() {
+        let tinta = crate::ui::theme::pannello();
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, tinta.0, tinta.1);
+    } else {
+        let c = f.pal.surface;
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(c), None);
+    }
+}
+
 /// Il pannello con la sua barra: «Opzioni» e il file, e i pulsanti riduci, aggancia, rimetti com'era, nascondi.
 fn pannello(f: &mut Frame, app: &App, r: R, home: bool) {
     let pal = f.pal;
@@ -672,7 +724,7 @@ fn pannello(f: &mut Frame, app: &App, r: R, home: bool) {
     }
     // Sotto tutto il pannello niente arriva all'immagine (né il trascinamento né la rotella).
     f.hit(r, Act::Nothing);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+    fondo_pannello(f, r);
     // La barra: un velo del colore della pagina, i puntini da prendere, il nome.
     f.p.push_clip(r.0, r.1, r.2, BAR);
     f.p.rrect_vgrad(r.0, r.1, r.2, BAR + 16.0, 16.0, mix(bright, WHITE, 0.7), mix(bright, WHITE, 0.84));
@@ -789,7 +841,7 @@ fn riapri(f: &mut Frame, app: &App, area: R, home: bool) {
     let act = Act::LabPanShow;
     let t = f.hover_t(&act, true);
     f.p.shadow(b.0, b.1, b.2, b.3, 14.0, 16.0 + 4.0 * t, 0.6, 8.0);
-    f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 14.0, WHITE, (0xEF, 0xEA, 0xF5));
+    f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 14.0, WHITE, se((0xEF, 0xEA, 0xF5), (0xEC, 0xF3, 0xF4)));
     f.p.rrect_line(b.0, b.1, b.2, b.3, 14.0, WHITE, 1.0, 0.6, None);
     f.icon(ICON_OPZIONI, b.0 + 14.0, b.1 + 12.0, 20.0, pal.text);
     f.p.text(label, b.0 + 42.0, b.1, lw + 4.0, b.3, 15.0, BOLD, pal.text, Align::Left);
@@ -807,22 +859,27 @@ fn riapri(f: &mut Frame, app: &App, area: R, home: bool) {
 fn tasto(f: &mut Frame, k: &str, x: f32, y: f32, chiaro: bool) -> f32 {
     let w = f.measure(&crate::i18n::lit(k), 11.0, BOLD) + 12.0;
     if chiaro {
-        f.p.rrect(x, y, w, 20.0, 5.0, Some((0xE4, 0xDC, 0xEE)), Some(((0xCF, 0xC4, 0xDC), 1.0)));
+        f.p.rrect(x, y, w, 20.0, 5.0, Some(se((0xE4, 0xDC, 0xEE), (0xE6, 0xEE, 0xF0))), Some((se((0xCF, 0xC4, 0xDC), (0xC6, 0xD6, 0xDA)), 1.0)));
         f.p.text(&crate::i18n::lit(k), x, y, w, 20.0, 11.0, BOLD, f.pal.text, Align::Center);
     } else {
-        f.p.rrect_a(x, y + 1.0, w, 20.0, 5.0, (0, 0, 0), 0.4);
-        f.p.rrect_a(x, y, w, 20.0, 5.0, WHITE, 0.14);
-        f.p.rrect_line(x, y, w, 20.0, 5.0, WHITE, 1.0, 0.2, None);
-        f.p.text(&crate::i18n::lit(k), x, y, w, 20.0, 11.0, BOLD, LABS_INK, Align::Center);
+        f.p.rrect_a(x, y + 1.0, w, 20.0, 5.0, (0, 0, 0), if pulito() { 0.12 } else { 0.4 });
+        f.p.rrect_a(x, y, w, 20.0, 5.0, velo(), va(0.14));
+        f.p.rrect_line(x, y, w, 20.0, 5.0, velo(), 1.0, 0.2, None);
+        f.p.text(&crate::i18n::lit(k), x, y, w, 20.0, 11.0, BOLD, labs_ink(), Align::Center);
     }
     w
 }
 
 /// Una pillola scura che galleggia sopra l'immagine (sfocatura finta: scuro quasi pieno, filo chiaro in alto).
 pub(super) fn pillola(f: &mut Frame, r: R, raggio: f32) {
-    f.p.shadow(r.0, r.1, r.2, r.3, raggio, 18.0, 0.5, 8.0);
-    f.p.rrect_a(r.0, r.1, r.2, r.3, raggio, (22, 15, 30), 0.88);
-    f.p.rrect_line(r.0, r.1, r.2, r.3, raggio, WHITE, 1.0, 0.1, None);
+    f.p.shadow(r.0, r.1, r.2, r.3, raggio, if pulito() { 13.0 } else { 18.0 }, if pulito() { 0.42 } else { 0.5 }, if pulito() { 5.0 } else { 8.0 });
+    if pulito() {
+        f.p.rrect_a(r.0, r.1, r.2, r.3, raggio, WHITE, 0.94);
+        f.p.rrect_line(r.0, r.1, r.2, r.3, raggio, velo(), 1.0, 0.12, None);
+    } else {
+        f.p.rrect_a(r.0, r.1, r.2, r.3, raggio, (22, 15, 30), 0.88);
+        f.p.rrect_line(r.0, r.1, r.2, r.3, raggio, WHITE, 1.0, 0.1, None);
+    }
     f.hit(r, Act::Nothing);
 }
 
@@ -1040,25 +1097,25 @@ fn cerca_campo(f: &mut Frame, app: &App, r: R) {
     let field = Field::LabsCerca;
     let editing = f.ui.edit == Some(field);
     let text = app.labs_cerca.as_str();
-    f.p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(LABS_FRAME_HI), Some((if editing { LABS_LEAF } else { LABS_LINE }, 1.5)));
-    f.icon(ic::SEARCH, r.0 + 16.0, r.1 + (r.3 - 22.0) / 2.0, 22.0, LABS_MUTED);
+    f.p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(labs_frame_hi()), Some((if editing { labs_leaf() } else { labs_line() }, 1.5)));
+    f.icon(ic::SEARCH, r.0 + 16.0, r.1 + (r.3 - 22.0) / 2.0, 22.0, labs_muted());
     let tx = r.0 + 50.0;
     let room = r.2 - 50.0 - if text.is_empty() { 14.0 } else { 44.0 };
     let size = 17.0;
     f.p.push_clip(tx, r.1, room, r.3);
     if text.is_empty() && !editing {
-        f.p.text("Cerca un formato o uno strumento: FCS, AB1, CZI, NanoZoomer, Tecan…", tx, r.1, room, r.3, size, SANS, LABS_MUTED, Align::Left);
+        f.p.text("Cerca un formato o uno strumento: FCS, AB1, CZI, NanoZoomer, Tecan…", tx, r.1, room, r.3, size, SANS, labs_muted(), Align::Left);
     } else {
         if editing && f.ui.sel_all && !text.is_empty() {
             let tw = f.measure(text, size, SANS).min(room);
-            f.p.rrect_a(tx - 2.0, r.1 + r.3 * 0.2, tw + 4.0, r.3 * 0.6, 3.0, LABS_LEAF, 0.35);
+            f.p.rrect_a(tx - 2.0, r.1 + r.3 * 0.2, tw + 4.0, r.3 * 0.6, 3.0, labs_leaf(), 0.35);
         }
         let caret: String = text.chars().take(f.ui.caret.min(text.chars().count())).collect();
         let cx = f.measure(&crate::i18n::lit(&caret), size, SANS);
         let shift = if editing && cx > room - 4.0 { cx - room + 4.0 } else { 0.0 };
-        f.p.text(&crate::i18n::lit(text), tx - shift, r.1, room + shift + 400.0, r.3, size, SANS, LABS_INK, Align::Left);
+        f.p.text(&crate::i18n::lit(text), tx - shift, r.1, room + shift + 400.0, r.3, size, SANS, labs_ink(), Align::Left);
         if editing && f.lampeggio() {
-            f.p.rrect_a(tx - shift + cx, r.1 + r.3 * 0.24, 1.5, r.3 * 0.52, 0.0, LABS_INK, 1.0);
+            f.p.rrect_a(tx - shift + cx, r.1 + r.3 * 0.24, 1.5, r.3 * 0.52, 0.0, labs_ink(), 1.0);
         }
     }
     f.p.pop_clip();
@@ -1067,8 +1124,8 @@ fn cerca_campo(f: &mut Frame, app: &App, r: R) {
         let b = (r.0 + r.2 - 38.0, r.1 + (r.3 - 26.0) / 2.0, 26.0, 26.0);
         let via = Act::LabsCercaVia;
         let h = f.hover_t(&via, true);
-        f.p.disc_a(b.0 + 13.0, b.1 + 13.0, 13.0, WHITE, 0.10 + 0.1 * h);
-        f.icon(ic::CLOSE, b.0 + 6.0, b.1 + 6.0, 14.0, LABS_INK);
+        f.p.disc_a(b.0 + 13.0, b.1 + 13.0, 13.0, velo(), va(0.10 + 0.1 * h));
+        f.icon(ic::CLOSE, b.0 + 6.0, b.1 + 6.0, 14.0, labs_ink());
         f.hit(b, via);
     }
 }
@@ -1077,16 +1134,16 @@ fn cerca_campo(f: &mut Frame, app: &App, r: R) {
 fn risultati(f: &mut Frame, app: &App, r: R) {
     let righe = cerca(&app.labs_cerca);
     if righe.is_empty() {
-        f.p.rrect(r.0, r.1, r.2, 90.0f32.min(r.3), 14.0, Some(LABS_FRAME_HI), Some((LABS_LINE, 1.0)));
+        f.p.rrect(r.0, r.1, r.2, 90.0f32.min(r.3), 14.0, Some(labs_frame_hi()), Some((labs_line(), 1.0)));
         let t = crate::i18n::lit(&format!("{} «{}». {}", crate::i18n::tr_string("Nessun formato per"), app.labs_cerca.trim(), crate::i18n::tr_string("Trascina comunque il file: se Cedro lo sa leggere, apre la pagina giusta.")));
-        f.text_c(&t, (r.0 + 20.0, r.1, r.2 - 40.0, 90.0), 16.0, SANS, LABS_MUTED);
+        f.text_c(&t, (r.0 + 20.0, r.1, r.2 - 40.0, 90.0), 16.0, SANS, labs_muted());
         return;
     }
     let rh = 50.0;
     let max = (((r.3 - 8.0) / rh).floor() as usize).max(1);
     // Il riquadro è alto quanto le righe che mostra, non fino in fondo.
     let alto = (righe.len().min(max) as f32 * rh + 8.0).min(r.3);
-    f.p.rrect(r.0, r.1, r.2, alto, 14.0, Some(LABS_FRAME_HI), Some((LABS_LINE, 1.0)));
+    f.p.rrect(r.0, r.1, r.2, alto, 14.0, Some(labs_frame_hi()), Some((labs_line(), 1.0)));
     // Sigla, che cos'è, chi lo scrive e la pagina (a destra): le colonne di mezzo si dividono lo spazio.
     let (c1, c2) = (r.0 + 16.0, r.0 + 16.0 + 170.0);
     let pw = 250.0f32.min(r.2 * 0.24);
@@ -1099,33 +1156,33 @@ fn risultati(f: &mut Frame, app: &App, r: R) {
         let act = Act::Lab(*lab);
         let (deep, bright) = lab_colors(*lab);
         if k > 0 {
-            f.p.fill(r.0 + 1.0, y, r.2 - 2.0, 1.0, LABS_LINE);
+            f.p.fill(r.0 + 1.0, y, r.2 - 2.0, 1.0, labs_line());
         }
         if f.hovered(&act) {
-            f.p.fill_a(r.0 + 1.0, y + 1.0, r.2 - 2.0, rh - 1.0, WHITE, 0.06);
+            f.p.fill_a(r.0 + 1.0, y + 1.0, r.2 - 2.0, rh - 1.0, velo(), va(0.06));
         }
         let s = crate::i18n::lit(sigla);
         let sw = (f.measure(&s, 12.5, BOLD) + 16.0).min(160.0);
         f.p.rrect(c1, y + (rh - 26.0) / 2.0, sw, 26.0, 6.0, Some(deep), None);
         f.text_c(&s, (c1, y + (rh - 26.0) / 2.0, sw, 26.0), 12.5, BOLD, WHITE);
-        f.p.text(&crate::i18n::lit(cosa), c2, y, c3 - c2 - 16.0, rh, 15.5, BOLD, LABS_INK, Align::Left);
-        f.p.text(&crate::i18n::lit(chi), c3, y, c4 - 16.0 - c3, rh, 14.5, SANS, LABS_MUTED, Align::Left);
+        f.p.text(&crate::i18n::lit(cosa), c2, y, c3 - c2 - 16.0, rh, 15.5, BOLD, labs_ink(), Align::Left);
+        f.p.text(&crate::i18n::lit(chi), c3, y, c4 - 16.0 - c3, rh, 14.5, SANS, labs_muted(), Align::Left);
         let pagina = crate::i18n::lit(&format!("→ {}", crate::i18n::tr_string(lab.name())));
-        f.p.text(&pagina, c4, y, pw, rh, 15.0, BOLD, bright, Align::Right);
+        f.p.text(&pagina, c4, y, pw, rh, 15.0, BOLD, se(bright, deep), Align::Right);
         f.hit((r.0, y, r.2, rh), act);
     }
     if righe.len() > mostrate {
         let y = r.1 + 4.0 + mostrate as f32 * rh;
         let t = crate::i18n::lit(&format!("{} {}", righe.len() - mostrate, crate::i18n::tr_string("altri: scrivi qualcosa di più preciso")));
-        f.p.text(&t, c1, y, r.2 - 32.0, rh, 14.5, SANS, LABS_MUTED, Align::Left);
+        f.p.text(&t, c1, y, r.2 - 32.0, rh, 14.5, SANS, labs_muted(), Align::Left);
     }
 }
 
 fn home(f: &mut Frame, app: &App, area: R) {
     let x = area.0 + 12.0;
     let w = area.2 - 24.0;
-    f.p.text("Che file hai?", x, area.1 + 6.0, w, 50.0, 38.0, BOLD, LABS_INK, Align::Left);
-    f.p.text("Trascinalo qui dentro: Cedro apre la pagina giusta. Oppure cerca il formato, o scegli il tipo di dato.", x, area.1 + 58.0, w, 28.0, 17.0, SANS, LABS_MUTED, Align::Left);
+    f.p.text("Che file hai?", x, area.1 + 6.0, w, 50.0, 38.0, BOLD, labs_ink(), Align::Left);
+    f.p.text("Trascinalo qui dentro: Cedro apre la pagina giusta. Oppure cerca il formato, o scegli il tipo di dato.", x, area.1 + 58.0, w, 28.0, 17.0, SANS, labs_muted(), Align::Left);
     cerca_campo(f, app, (x, area.1 + 100.0, w, 50.0));
     let top = area.1 + 100.0 + 50.0 + 18.0;
     let bottom = area.1 + area.3 - 44.0;
@@ -1149,27 +1206,31 @@ fn home(f: &mut Frame, app: &App, area: R) {
         let tw = ((w - (cols - 1) as f32 * gap) / cols as f32).floor();
         let th = ((bottom - top - 2.0 * gap - 8.0) / 3.0).clamp(90.0, 220.0).floor();
         for (i, (name, kinds, lab, (src, idx))) in tiles.into_iter().enumerate() {
-            let (deep, _) = lab_colors(lab);
+            let (deep, bright) = lab_colors(lab);
             let act = Act::LabGo(Lab::Home, kinds);
             let t = f.hover_t(&act, true);
             let tx = x + (i % cols) as f32 * (tw + gap);
             let ty = top + (i / cols) as f32 * (th + gap) - 4.0 * t;
             f.p.shadow(tx, ty, tw, th, 16.0, 12.0 + 6.0 * t, 0.45, 8.0);
-            f.p.rrect(tx, ty, tw, th, 16.0, Some(LABS_STAGE), None);
+            f.p.rrect(tx, ty, tw, th, 16.0, Some(labs_stage()), None);
             let img = if src == 0 { tile_image(idx) } else { tile_dati(idx) };
-            if let Some(img) = img {
-                f.p.image(&img, tx, ty, tw, th, 16.0, Fit::Cover);
+            if pulito() {
+                tessera_chiara(f, (tx, ty, tw, th), img.as_ref(), (0x10, 0x16, 0x1A), bright, 70.0, t);
+            } else {
+                if let Some(img) = img {
+                    f.p.image(&img, tx, ty, tw, th, 16.0, Fit::Cover);
+                }
+                // La didascalia sfuma nel colore del tipo di file: un velo sempre più pieno, poi il fondo arrotondato.
+                let c = mix(deep, (0, 0, 0), 0.06);
+                let (g0, g1) = (ty + th * 0.38, ty + th - 16.0);
+                f.p.velo(tx, g0, tw, g1 - g0, c, 1.5, 0.96);
+                f.p.push_clip(tx, ty + th - 16.0, tw, 16.0);
+                f.p.rrect_a(tx, ty + th - 48.0, tw, 48.0, 16.0, c, 0.96);
+                f.p.pop_clip();
+                f.p.rrect_line(tx, ty, tw, th, 16.0, WHITE, 1.0, 0.14, None);
             }
-            // La didascalia sfuma nel colore del tipo di file: un velo sempre più pieno, poi il fondo arrotondato.
-            let c = mix(deep, (0, 0, 0), 0.06);
-            let (g0, g1) = (ty + th * 0.38, ty + th - 16.0);
-            f.p.velo(tx, g0, tw, g1 - g0, c, 1.5, 0.96);
-            f.p.push_clip(tx, ty + th - 16.0, tw, 16.0);
-            f.p.rrect_a(tx, ty + th - 48.0, tw, 48.0, 16.0, c, 0.96);
-            f.p.pop_clip();
-            f.p.rrect_line(tx, ty, tw, th, 16.0, WHITE, 1.0, 0.14, None);
-            f.p.text(name, tx + 18.0, ty + th - 62.0, tw - 36.0, 30.0, 22.0, BOLD, WHITE, Align::Left);
-            f.p.text(kinds, tx + 18.0, ty + th - 34.0, tw - 36.0, 22.0, 14.5, SEMI, WHITE, Align::Left);
+            f.p.text(name, tx + 18.0, ty + th - 62.0, tw - 36.0, 30.0, 22.0, BOLD, se(WHITE, mix(deep, (0, 0, 0), 0.15)), Align::Left);
+            f.p.text(kinds, tx + 18.0, ty + th - 34.0, tw - 36.0, 22.0, 14.5, SEMI, se(WHITE, labs_ink()), Align::Left);
             f.focus_ring((tx, ty, tw, th), 16.0, &act);
             f.hit((tx, ty, tw, th), act);
             // L'audio si può anche dettare ora, dal microfono.
@@ -1189,12 +1250,12 @@ fn home(f: &mut Frame, app: &App, area: R) {
     }
     let by = bottom + 8.0;
     let q = "Foto, documenti, video o archivi?";
-    f.p.text(q, x, by, w, 26.0, 16.0, SANS, LABS_MUTED, Align::Left);
+    f.p.text(q, x, by, w, 26.0, 16.0, SANS, labs_muted(), Align::Left);
     let qx = x + f.measure(q, 16.0, SANS) + 8.0;
     let link = "Converti file";
     let lw = f.measure(link, 16.0, SEMI);
     let act = Act::Lab(Lab::Converti);
-    let c = lab_colors(Lab::Converti).1;
+    let c = if pulito() { lab_colors(Lab::Converti).0 } else { lab_colors(Lab::Converti).1 };
     f.p.text(link, qx, by, lw + 4.0, 26.0, 16.0, SEMI, c, Align::Left);
     f.p.fill(qx, by + 23.0, lw, 1.0, c);
     f.focus_ring((qx - 4.0, by - 2.0, lw + 8.0, 30.0), 6.0, &act);
@@ -1262,7 +1323,14 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
     let vis = app.visible();
     let sel = app.selected.filter(|i| vis.contains(i)).or(vis.first().copied());
     let solo = f.ui.lab_solo;
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(LABS_STAGE), None);
+    if pulito() {
+        f.p.shadow(r.0, r.1, r.2, r.3, 16.0, 14.0, 0.3, 5.0);
+    }
+    if pulito() {
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, perla().0, perla().1);
+    } else {
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(labs_stage()), None);
+    }
     // Il file di uno strumento (lettore di piastre, qPCR…) non ha un'immagine: si vede la sua piastra.
     let strum = app.strum_corrente().filter(|(j, _)| Some(*j) == sel);
     // Così un FCS o una corsa Sanger: il dot plot, il cromatogramma.
@@ -1273,14 +1341,22 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
     let dati = strum.is_some() || cito.is_some() || seq.is_some() || elet.is_some();
     let free = libera(r, panel);
     if let Some(img) = sel.filter(|_| !dati).and_then(|i| halo(app, i)) {
-        f.p.image(&img, r.0, r.1, r.2, r.3, 16.0, Fit::Cover);
         // Una pagina bianca abbaglierebbe: più il file è chiaro, più l'alone si spegne.
-        f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, LABS_STAGE, 0.34 + 0.5 * img.luma().powf(1.5));
+        let luma = img.luma();
+        if !pulito() {
+            f.p.image(&img, r.0, r.1, r.2, r.3, 16.0, Fit::Cover);
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, labs_stage(), 0.34 + 0.5 * luma.powf(1.5));
+        } else if luma < BUIO {
+            // Radiografie e fluorescenze si leggono sul buio: il fondo resta scuro, neutro (niente viola).
+            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, (0x1A, 0x20, 0x24), (0x0C, 0x10, 0x12));
+        }
     }
     let Some(i) = sel else {
         // Senza file il fondo prende appena il colore della pagina, invece di restare un buco nero.
-        let (_, bright) = colors(app);
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.84), mix(bright, LABS_STAGE, 0.95));
+        if !pulito() {
+            let (_, bright) = colors(app);
+            f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), 0.84), mix(bright, labs_stage(), 0.95));
+        }
         empty(f, app, (free.0 + 28.0, free.1 + 28.0, free.2 - 56.0, free.3 - 56.0));
         return;
     };
@@ -1296,9 +1372,9 @@ pub(super) fn stage_draw(f: &mut Frame, app: &App, r: R, panel: Option<R>) {
     let top = if solo { 12.0 } else { 56.0 };
     let bottom = if solo { 12.0 } else { low + 24.0 };
     let area = (free.0 + 18.0, r.1 + top, free.2 - 36.0, r.3 - top - bottom);
-    if dati {
+    if dati && !pulito() {
         let (_, bright) = colors(app);
-        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, LABS_STAGE, 0.84), mix(bright, LABS_STAGE, 0.95));
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 16.0, mix(bright, labs_stage(), 0.84), mix(bright, labs_stage(), 0.95));
     }
     let vetro = !dati && app.vetrino.as_ref().is_some_and(|v| v.path == app.files[i].path && v.misure().is_some());
     match (&strum, &cito, &seq) {
@@ -1370,17 +1446,17 @@ fn pillola_nome(f: &mut Frame, app: &App, i: usize, r: (f32, f32, f32), vetro: b
         f.p.text(&kind, cx, y + 6.0, kwid, h - 12.0, 12.5, BOLD, WHITE, Align::Center);
         cx += kwid + 6.0;
         if nw > 0.0 {
-            f.p.text(&crate::i18n::lit(&nome), cx, y, nw, h, 13.5, SEMI, LABS_INK, Align::Left);
+            f.p.text(&crate::i18n::lit(&nome), cx, y, nw, h, 13.5, SEMI, labs_ink(), Align::Left);
             cx += nw;
         }
     }
     let b = (cx, y + 5.0, bw, h - 10.0);
     let act = Act::LabSolo;
     let t = f.hover_t(&act, true);
-    f.p.rrect_a(b.0, b.1, b.2, b.3, b.3 / 2.0, WHITE, 0.07 + 0.08 * t);
-    f.p.rrect_line(b.0, b.1, b.2, b.3, b.3 / 2.0, WHITE, 1.0, 0.18, None);
-    f.icon(ICON_SOLO, b.0 + 12.0, b.1 + (b.3 - 17.0) / 2.0, 17.0, LABS_INK);
-    f.p.text(label, b.0 + 36.0, b.1, lw + 4.0, b.3, 13.0, BOLD, LABS_INK, Align::Left);
+    f.p.rrect_a(b.0, b.1, b.2, b.3, b.3 / 2.0, velo(), va(0.07 + 0.08 * t));
+    f.p.rrect_line(b.0, b.1, b.2, b.3, b.3 / 2.0, velo(), 1.0, 0.18, None);
+    f.icon(ICON_SOLO, b.0 + 12.0, b.1 + (b.3 - 17.0) / 2.0, 17.0, labs_ink());
+    f.p.text(label, b.0 + 36.0, b.1, lw + 4.0, b.3, 13.0, BOLD, labs_ink(), Align::Left);
     tasto(f, "Tab", b.0 + 36.0 + lw + 8.0, b.1 + (b.3 - 20.0) / 2.0, false);
     f.focus_ring(b, b.3 / 2.0, &act);
     f.hit(b, act);
@@ -1430,18 +1506,18 @@ fn view_switch(f: &mut Frame, app: &App, right: f32, y: f32) -> f32 {
     let ws: Vec<f32> = items.iter().map(|(l, _)| f.measure(l, 13.5, SEMI) + 22.0).collect();
     let total: f32 = ws.iter().sum::<f32>() + 4.0;
     let x0 = right - total;
-    f.p.rrect_line(x0, y, total, 30.0, 8.0, LABS_LINE, 1.2, 1.0, None);
+    f.p.rrect_line(x0, y, total, 30.0, 8.0, labs_line(), 1.2, 1.0, None);
     let mut x = x0 + 2.0;
     for ((label, mini), w) in items.into_iter().zip(ws) {
         let on = app.lab_miniature == mini;
         let act = Act::LabMiniature(mini);
         let t = f.hover_t(&act, !on);
         if on {
-            f.p.rrect_a(x, y + 2.0, w, 26.0, 6.0, WHITE, 0.16);
+            f.p.rrect_a(x, y + 2.0, w, 26.0, 6.0, velo(), va(0.16));
         } else if t > 0.01 {
-            f.p.rrect_a(x, y + 2.0, w, 26.0, 6.0, WHITE, 0.07 * t);
+            f.p.rrect_a(x, y + 2.0, w, 26.0, 6.0, velo(), va(0.07 * t));
         }
-        f.p.text(label, x, y + 2.0, w, 26.0, 13.5, SEMI, if on { LABS_INK } else { LABS_MUTED }, Align::Center);
+        f.p.text(label, x, y + 2.0, w, 26.0, 13.5, SEMI, if on { labs_ink() } else { labs_muted() }, Align::Center);
         f.focus_ring((x, y + 2.0, w, 26.0), 6.0, &act);
         f.hit((x, y + 2.0, w, 26.0), act);
         x += w;
@@ -1453,8 +1529,8 @@ fn view_switch(f: &mut Frame, app: &App, right: f32, y: f32) -> f32 {
 /// Clic sulla riga = la guardi nell'anteprima; la casella = entra nel lavoro. Spazio e Ctrl+A come in Esplora file.
 fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
     let (deep, bright) = colors(app);
-    f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, LABS_FRAME_HI, 1.0);
-    f.p.fill(r.0 + 16.0, r.1, r.2 - 32.0, 1.0, LABS_LINE);
+    f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, labs_frame_hi(), 1.0);
+    f.p.fill(r.0 + 16.0, r.1, r.2 - 32.0, 1.0, labs_line());
     let (x0, w) = (r.0 + 14.0, r.2 - 28.0);
     // Intestazione: «File · 2 scelti su 3», gli altri tipi in coda, «Aggiungi», Elenco | Miniature.
     let hy = r.1 + 8.0;
@@ -1465,24 +1541,24 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
             f.p.rrect(x, y, 18.0, 18.0, 4.0, Some(deep), None);
             f.icon(ic::CHECK, x + 2.0, y + 2.0, 14.0, WHITE);
         } else {
-            f.p.rrect(x, y, 18.0, 18.0, 4.0, None, Some((LABS_MUTED, 1.6)));
+            f.p.rrect(x, y, 18.0, 18.0, 4.0, None, Some((labs_muted(), 1.6)));
         }
         f.hit((x - 7.0, y - 7.0, 32.0, 32.0), act);
     };
     cb(f, x0 + 2.0, hy + 6.0, all, Act::CheckAll);
     let head = if vis.len() == 1 { tt(&format!("{n_on} scelto su 1")) } else if n_on == 1 { tt(&format!("{n_on} scelto su {}", vis.len())) } else { tt(&format!("{n_on} scelti su {}", vis.len())) };
-    f.p.text("File", x0 + 32.0, hy, 60.0, 30.0, 15.0, BOLD, LABS_INK, Align::Left);
+    f.p.text("File", x0 + 32.0, hy, 60.0, 30.0, 15.0, BOLD, labs_ink(), Align::Left);
     let fw = f.measure("File", 15.0, BOLD);
-    f.p.text(&head, x0 + 32.0 + fw + 10.0, hy, 160.0, 30.0, 13.5, SANS, LABS_MUTED, Align::Left);
+    f.p.text(&head, x0 + 32.0 + fw + 10.0, hy, 160.0, 30.0, 13.5, SANS, labs_muted(), Align::Left);
     let sw_x = view_switch(f, app, x0 + w, hy);
     let add_label = "Aggiungi";
     let aw = f.measure(add_label, 13.5, SEMI) + 34.0;
     let add = (sw_x - 10.0 - aw, hy, aw, 30.0);
     let act = Act::AddFiles;
     let t = f.hover_t(&act, true);
-    f.p.rrect_a(add.0, add.1, add.2, add.3, 8.0, WHITE, 0.06 + 0.08 * t);
-    f.icon(ic::ADD, add.0 + 8.0, add.1 + 6.0, 18.0, LABS_INK);
-    f.p.text(add_label, add.0 + 28.0, add.1, add.2 - 30.0, add.3, 13.5, SEMI, LABS_INK, Align::Left);
+    f.p.rrect_a(add.0, add.1, add.2, add.3, 8.0, velo(), va(0.06 + 0.08 * t));
+    f.icon(ic::ADD, add.0 + 8.0, add.1 + 6.0, 18.0, labs_ink());
+    f.p.text(add_label, add.0 + 28.0, add.1, add.2 - 30.0, add.3, 13.5, SEMI, labs_ink(), Align::Left);
     f.focus_ring(add, 8.0, &act);
     f.hit(add, act);
     let ox = x0 + 32.0 + fw + 10.0 + f.measure(&head, 13.5, SANS) + 24.0;
@@ -1506,7 +1582,7 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
     }
     cols.extend([("Dimensione", col_size), ("Stato", col_stato)]);
     for (label, x) in cols {
-        f.p.text(label, x, cy - 22.0, 110.0, 18.0, 12.5, SEMI, LABS_MUTED, Align::Left);
+        f.p.text(label, x, cy - 22.0, 110.0, 18.0, 12.5, SEMI, labs_muted(), Align::Left);
     }
     let body = (r.0 + 1.0, cy, r.2 - 2.0, r.1 + r.3 - cy - 6.0);
     let rows = vis.to_vec();
@@ -1517,38 +1593,38 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
                 continue;
             }
             let file = &app.files[i];
-            f.p.fill_a(x0, y, w, 1.0, WHITE, 0.07);
+            f.p.fill_a(x0, y, w, 1.0, velo(), va(0.07));
             let on = i == sel;
             let act = Act::Select(i);
             let t = f.hover_t(&act, !on);
             if on {
                 f.p.rrect_a(x0 - 6.0, y + 1.0, w + 12.0, LIST_ROW - 2.0, 6.0, bright, 0.2);
             } else if t > 0.01 {
-                f.p.rrect_a(x0 - 6.0, y + 1.0, w + 12.0, LIST_ROW - 2.0, 6.0, WHITE, 0.05 * t);
+                f.p.rrect_a(x0 - 6.0, y + 1.0, w + 12.0, LIST_ROW - 2.0, 6.0, velo(), va(0.05 * t));
             }
             f.hit((x0 - 6.0, y, w + 12.0, LIST_ROW), act);
             cb(f, x0 + 2.0, y + (LIST_ROW - 18.0) / 2.0, file.checked, Act::Check(i));
             let name = crate::i18n::lit(&f.p.ellipsize(&file.name(), 14.5, SEMI, col_tipo - name_x - 14.0));
-            f.p.text(&name, name_x, y, col_tipo - name_x - 10.0, LIST_ROW, 14.5, if on { SEMI } else { SANS }, LABS_INK, Align::Left);
+            f.p.text(&name, name_x, y, col_tipo - name_x - 10.0, LIST_ROW, 14.5, if on { SEMI } else { SANS }, labs_ink(), Align::Left);
             let tipo = tt(kind_label(app, i));
-            f.p.text(&tipo, col_tipo, y, 98.0, LIST_ROW, 13.5, SANS, LABS_MUTED, Align::Left);
+            f.p.text(&tipo, col_tipo, y, 98.0, LIST_ROW, 13.5, SANS, labs_muted(), Align::Left);
             let (size, extra) = super::file_meta(app, i);
             if misure {
-                f.p.text(&extra, col_extra, y, 110.0, LIST_ROW, 13.5, SANS, LABS_MUTED, Align::Left);
+                f.p.text(&extra, col_extra, y, 110.0, LIST_ROW, 13.5, SANS, labs_muted(), Align::Left);
             }
-            f.p.text(&size, col_size, y, 80.0, LIST_ROW, 13.5, SANS, LABS_MUTED, Align::Left);
+            f.p.text(&size, col_size, y, 80.0, LIST_ROW, 13.5, SANS, labs_muted(), Align::Left);
             // Fatto con scelte diverse da quelle di adesso: torna «Da fare».
             let stato = if file.state == FileState::Done && !app.is_fresh_done(i) { FileState::Waiting } else { file.state };
             let (label, c) = match stato {
-                FileState::Waiting if file.checked => ("Da fare", LABS_INK),
-                FileState::Waiting => ("Escluso", LABS_MUTED),
-                FileState::Running => ("In corso", bright),
-                FileState::Done | FileState::Skipped => ("Fatto", LABS_LEAF),
-                FileState::Failed => ("Errore", (0xFF, 0x8A, 0x8F)),
+                FileState::Waiting if file.checked => ("Da fare", labs_ink()),
+                FileState::Waiting => ("Escluso", labs_muted()),
+                FileState::Running => ("In corso", se(bright, deep)),
+                FileState::Done | FileState::Skipped => ("Fatto", labs_leaf()),
+                FileState::Failed => ("Errore", se((0xFF, 0x8A, 0x8F), (0xB3, 0x26, 0x1E))),
             };
             f.p.text(label, col_stato, y, stato_w - 26.0, LIST_ROW, 13.5, SEMI, c, Align::Left);
             if let Some(p) = file.percent.filter(|_| file.state == FileState::Running) {
-                f.p.rrect_a(col_stato, y + LIST_ROW - 7.0, 90.0, 3.0, 1.5, WHITE, 0.25);
+                f.p.rrect_a(col_stato, y + LIST_ROW - 7.0, 90.0, 3.0, 1.5, velo(), va(0.25));
                 f.p.rrect(col_stato, y + LIST_ROW - 7.0, 90.0 * p.clamp(0.0, 1.0), 3.0, 1.5, Some(bright), None);
             }
             let cx = x0 + w - 14.0;
@@ -1556,9 +1632,9 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
                 let rm = Act::Remove(i);
                 if on || t > 0.5 || f.hovered(&rm) {
                     if f.hovered(&rm) {
-                        f.p.disc_a(cx, y + LIST_ROW / 2.0, 13.0, WHITE, 0.12);
+                        f.p.disc_a(cx, y + LIST_ROW / 2.0, 13.0, velo(), va(0.12));
                     }
-                    f.icon(ic::CLOSE, cx - 8.0, y + LIST_ROW / 2.0 - 8.0, 16.0, LABS_MUTED);
+                    f.icon(ic::CLOSE, cx - 8.0, y + LIST_ROW / 2.0 - 8.0, 16.0, labs_muted());
                     f.hit((cx - 14.0, y + 3.0, 28.0, LIST_ROW - 6.0), rm);
                 }
             } else {
@@ -1576,13 +1652,17 @@ fn file_table(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
 fn empty(f: &mut Frame, app: &App, r: R) {
     let (_, bright) = colors(app);
     let t = f.hover_t(&Act::AddFiles, true);
-    f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, WHITE, 0.03 + 0.03 * t);
-    f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, mix(bright, WHITE, 0.3), 2.0, 0.55, Some((9.0, 6.0)));
+    if pulito() {
+        f.p.rrect_vgrad(r.0, r.1, r.2, r.3, 14.0, mix(bright, WHITE, 0.97 - 0.04 * t), mix(bright, WHITE, 0.9 - 0.04 * t));
+    } else {
+        f.p.rrect_a(r.0, r.1, r.2, r.3, 14.0, velo(), va(0.03 + 0.03 * t));
+    }
+    f.p.rrect_line(r.0, r.1, r.2, r.3, 14.0, se(mix(bright, WHITE, 0.3), bright), 2.0, if pulito() { 0.75 } else { 0.55 }, Some((9.0, 6.0)));
     let cy = r.1 + r.3 / 2.0;
     f.p.disc_a(r.0 + r.2 / 2.0, cy - 64.0, 46.0, bright, 0.22);
     f.p.circle(r.0 + r.2 / 2.0, cy - 64.0, 36.0, Some(bright), None);
     f.icon(ic::DOWNLOAD, r.0 + r.2 / 2.0 - 20.0, cy - 84.0, 40.0, WHITE);
-    f.p.text("Trascina qui i file oppure fai clic", r.0, cy, r.2, 32.0, 23.0, SEMI, LABS_INK, Align::Center);
+    f.p.text("Trascina qui i file oppure fai clic", r.0, cy, r.2, 32.0, 23.0, SEMI, labs_ink(), Align::Center);
     let cat = &conversioni::CATEGORIES[app.category];
     let accepts = match app.lab {
         Lab::Immagini | Lab::Figura => "Vetrini SVS, NDPI e MRXS, DICOM, CZI, ND2, LIF, TIFF a 16 bit, PNG, JPEG e le altre immagini".to_string(),
@@ -1595,7 +1675,7 @@ fn empty(f: &mut Frame, app: &App, r: R) {
     };
     let lines = f.p.wrap_lines(&accepts, 16.0, SANS, r.2 - 80.0, 3);
     for (k, line) in lines.iter().enumerate() {
-        f.p.text(&crate::i18n::lit(line), r.0 + 40.0, cy + 40.0 + k as f32 * 23.0, r.2 - 80.0, 23.0, 16.0, SANS, LABS_MUTED, Align::Center);
+        f.p.text(&crate::i18n::lit(line), r.0 + 40.0, cy + 40.0 + k as f32 * 23.0, r.2 - 80.0, 23.0, 16.0, SANS, labs_muted(), Align::Center);
     }
     f.focus_ring(r, 14.0, &Act::AddFiles);
     f.hit(r, Act::AddFiles);
@@ -1610,7 +1690,7 @@ fn others(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
         return 0.0;
     }
     let head = "In coda anche:";
-    f.p.text(head, x, y, w, 26.0, 14.5, SANS, LABS_MUTED, Align::Left);
+    f.p.text(head, x, y, w, 26.0, 14.5, SANS, labs_muted(), Align::Left);
     let mut cx = x + f.measure(head, 14.5, SANS) + 10.0;
     for (ci, n) in list {
         let label = format!("{n} {}", crate::i18n::tr(conversioni::CATEGORIES[ci].name));
@@ -1620,8 +1700,8 @@ fn others(f: &mut Frame, app: &App, x: f32, y: f32, w: f32) -> f32 {
         }
         let act = Act::Category(ci);
         let hot = f.hovered(&act);
-        f.p.rrect_a(cx - 8.0, y - 1.0, lw + 16.0, 28.0, 14.0, WHITE, if hot { 0.2 } else { 0.1 });
-        f.p.text(&label, cx, y, lw + 4.0, 26.0, 14.5, SEMI, LABS_INK, Align::Left);
+        f.p.rrect_a(cx - 8.0, y - 1.0, lw + 16.0, 28.0, 14.0, velo(), va(if hot { 0.2 } else { 0.1 }));
+        f.p.text(&label, cx, y, lw + 4.0, 26.0, 14.5, SEMI, labs_ink(), Align::Left);
         f.hit((cx - 8.0, y - 1.0, lw + 16.0, 28.0), act);
         cx += lw + 26.0;
     }
@@ -1640,11 +1720,11 @@ pub(super) fn viewer(f: &mut Frame, app: &App, i: usize, area: R) {
     let Some(img) = img else {
         // Un file che non si è potuto leggere (troncato, danneggiato) lo dice, invece di girare per sempre.
         if app.previews_failed.contains(&(file.path.clone(), page)) {
-            f.p.text("Anteprima non disponibile: il file sembra danneggiato o incompleto.", area.0, area.1 + area.3 / 2.0 - 15.0, area.2, 30.0, 17.0, SANS, LABS_MUTED, Align::Center);
+            f.p.text("Anteprima non disponibile: il file sembra danneggiato o incompleto.", area.0, area.1 + area.3 / 2.0 - 15.0, area.2, 30.0, 17.0, SANS, stage_muted(), Align::Center);
             return;
         }
-        f.spinner(area.0 + area.2 / 2.0, area.1 + area.3 / 2.0 - 20.0, 16.0, LABS_INK);
-        f.p.text("Preparo l'anteprima…", area.0, area.1 + area.3 / 2.0 + 10.0, area.2, 30.0, 17.0, SANS, LABS_MUTED, Align::Center);
+        f.spinner(area.0 + area.2 / 2.0, area.1 + area.3 / 2.0 - 20.0, 16.0, stage_ink());
+        f.p.text("Preparo l'anteprima…", area.0, area.1 + area.3 / 2.0 + 10.0, area.2, 30.0, 17.0, SANS, stage_muted(), Align::Center);
         f.animating = true;
         return;
     };
@@ -1656,7 +1736,8 @@ pub(super) fn viewer(f: &mut Frame, app: &App, i: usize, area: R) {
         let (px, py) = (area.0 + (area.2 - pw) / 2.0, area.1 + (area.3 - ph) / 2.0);
         f.p.shadow(px, py, pw, ph, 12.0, 22.0, 0.55, 10.0);
         f.p.image(&img, px, py, pw, ph, 12.0, Fit::Cover);
-        f.p.rrect_line(px, py, pw, ph, 12.0, WHITE, 1.0, 0.12, None);
+        let buio = !pulito() || halo(app, i).is_some_and(|h| h.luma() < BUIO);
+        f.p.rrect_line(px, py, pw, ph, 12.0, WHITE, if buio { 1.0 } else { 2.5 }, if buio { 0.12 } else { 0.95 }, None);
         return;
     }
     // Documenti, PDF e testi: la pagina larga, che scorre, con i comandi per sfogliare.
@@ -1674,18 +1755,22 @@ pub(super) fn viewer(f: &mut Frame, app: &App, i: usize, area: R) {
         let (bx, by) = (area.0 + 4.0, area.1 + 4.0);
         let label = format!("{} / {pages}", page + 1);
         let lw = f.measure(&label, 15.0, SEMI);
-        f.p.rrect_a(bx, by, 88.0 + lw, 40.0, 20.0, LABS_STAGE, 0.82);
+        if pulito() {
+            super::cedro::vetro(f, (bx, by, 88.0 + lw, 40.0), 20.0, 0.1, 0.0);
+        } else {
+            f.p.rrect_a(bx, by, 88.0 + lw, 40.0, 20.0, LABS_STAGE, 0.82);
+        }
         for (k, (icon, act, on)) in [(ic::ARROW_LEFT, Act::PagePrev, page > 0), (ic::ARROW_RIGHT, Act::PageNext, page + 1 < pages)].into_iter().enumerate() {
             let ax = bx + 8.0 + k as f32 * (40.0 + lw);
             if on && f.hovered(&act) {
-                f.p.disc_a(ax + 14.0, by + 20.0, 16.0, WHITE, 0.16);
+                f.p.disc_a(ax + 14.0, by + 20.0, 16.0, velo(), va(0.16));
             }
-            f.icon(icon, ax + 2.0, by + 8.0, 24.0, if on { LABS_INK } else { mix(LABS_INK, LABS_STAGE, 0.6) });
+            f.icon(icon, ax + 2.0, by + 8.0, 24.0, if on { stage_ink() } else { mix(stage_ink(), se(LABS_STAGE, WHITE), 0.6) });
             if on {
                 f.hit((ax - 4.0, by, 36.0, 40.0), act);
             }
         }
-        f.p.text(&label, bx + 40.0, by, lw + 8.0, 40.0, 15.0, SEMI, LABS_INK, Align::Center);
+        f.p.text(&label, bx + 40.0, by, lw + 8.0, 40.0, 15.0, SEMI, stage_ink(), Align::Center);
     }
 }
 
@@ -1731,12 +1816,12 @@ fn strip(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
                 Some(t) => {
                     let act = Act::Select(vis[t]);
                     if f.hovered(&act) {
-                        f.p.disc_a(ax + 14.0, ay + 14.0, 15.0, WHITE, 0.16);
+                        f.p.disc_a(ax + 14.0, ay + 14.0, 15.0, velo(), va(0.16));
                     }
-                    f.icon(icon, ax + 2.0, ay + 2.0, 24.0, LABS_INK);
+                    f.icon(icon, ax + 2.0, ay + 2.0, 24.0, labs_ink());
                     f.hit((ax, ay, 28.0, 28.0), act);
                 }
-                None => f.icon(icon, ax + 2.0, ay + 2.0, 24.0, mix(LABS_INK, LABS_STAGE, 0.6)),
+                None => f.icon(icon, ax + 2.0, ay + 2.0, 24.0, mix(labs_ink(), labs_stage(), 0.6)),
             }
         }
         x += arrows_w;
@@ -1753,7 +1838,7 @@ fn strip(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
         if on {
             f.p.rrect_line(x - 3.0, ty - 3.0, tw + 6.0, tt + 6.0, 12.0, bright, 2.5, 1.0, None);
         } else {
-            f.p.rrect_a(x, ty, tw, tt, 9.0, LABS_STAGE, 0.42 * (1.0 - t));
+            f.p.rrect_a(x, ty, tw, tt, 9.0, labs_stage(), 0.42 * (1.0 - t));
         }
         f.hit((x, ty, tw, tt), act);
         if stato == FileState::Waiting {
@@ -1761,8 +1846,8 @@ fn strip(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
             let rm = Act::Remove(i);
             if on || t > 0.5 || f.hovered(&rm) {
                 let (cx, cy) = (x + tw - 12.0, ty + 12.0);
-                f.p.disc_a(cx, cy, 10.0, LABS_STAGE, if f.hovered(&rm) { 0.95 } else { 0.7 });
-                f.icon(ic::CLOSE, cx - 7.0, cy - 7.0, 14.0, WHITE);
+                f.p.disc_a(cx, cy, 10.0, labs_stage(), if f.hovered(&rm) { 0.95 } else { 0.7 });
+                f.icon(ic::CLOSE, cx - 7.0, cy - 7.0, 14.0, se(WHITE, labs_ink()));
                 f.hit((cx - 12.0, cy - 12.0, 24.0, 24.0), rm);
             }
         } else {
@@ -1772,7 +1857,7 @@ fn strip(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
             }
         }
         if let Some(p) = file.percent.filter(|_| file.state == FileState::Running) {
-            f.p.rrect_a(x + 6.0, ty + tt - 10.0, tw - 12.0, 4.0, 2.0, WHITE, 0.3);
+            f.p.rrect_a(x + 6.0, ty + tt - 10.0, tw - 12.0, 4.0, 2.0, velo(), va(0.3));
             f.p.rrect(x + 6.0, ty + tt - 10.0, (tw - 12.0) * p.clamp(0.0, 1.0), 4.0, 2.0, Some(bright), None);
         }
         x += tw + gap;
@@ -1780,14 +1865,14 @@ fn strip(f: &mut Frame, app: &App, r: R, vis: &[usize], sel: usize) {
     let add = (x, y, add_w, th);
     let act = Act::AddFiles;
     let t = f.hover_t(&act, true);
-    f.p.rrect_a(add.0, add.1, add.2, add.3, 9.0, WHITE, 0.05 + 0.07 * t);
-    f.p.rrect_line(add.0, add.1, add.2, add.3, 9.0, WHITE, 1.5, 0.32, Some((6.0, 5.0)));
-    f.icon(ic::ADD, add.0 + 14.0, add.1 + (th - 22.0) / 2.0, 22.0, LABS_INK);
-    f.p.text("Aggiungi", add.0 + 44.0, add.1, add.2 - 50.0, th, 15.0, SEMI, LABS_INK, Align::Left);
+    f.p.rrect_a(add.0, add.1, add.2, add.3, 9.0, velo(), va(0.05 + 0.07 * t));
+    f.p.rrect_line(add.0, add.1, add.2, add.3, 9.0, velo(), 1.5, 0.32, Some((6.0, 5.0)));
+    f.icon(ic::ADD, add.0 + 14.0, add.1 + (th - 22.0) / 2.0, 22.0, labs_ink());
+    f.p.text("Aggiungi", add.0 + 44.0, add.1, add.2 - 50.0, th, 15.0, SEMI, labs_ink(), Align::Left);
     f.focus_ring(add, 9.0, &act);
     f.hit(add, act);
     let sw_x = view_switch(f, app, r.0 + r.2 - 18.0, y + (th - 30.0) / 2.0);
-    f.p.text(&count, sw_x - 14.0 - cw - 4.0, y, cw + 4.0, th, 14.5, SEMI, LABS_MUTED, Align::Right);
+    f.p.text(&count, sw_x - 14.0 - cw - 4.0, y, cw + 4.0, th, 14.5, SEMI, labs_muted(), Align::Right);
     let ox = add.0 + add.2 + 18.0;
     let ow = sw_x - 14.0 - cw - 20.0 - ox;
     if ow > 160.0 {
@@ -2263,13 +2348,16 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
     let label = go_label_labs(app);
     let enabled = !app.busy() && !app.targets().is_empty();
     let act = Act::Start;
+    let mut ink = WHITE;
     if enabled {
         let t = f.hover_t(&act, true);
         let press = f.press_t(&act, true);
         let b = Frame::pressed_rect(r, press);
         f.p.shadow(b.0, b.1, b.2, b.3, 13.0, 9.0 * (1.0 + 0.3 * t - 0.6 * press), 0.26, 5.0);
-        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, mix(deep, WHITE, 0.16 + 0.06 * t), mix(deep, (0, 0, 0), 0.04));
+        f.p.rrect_vgrad(b.0, b.1, b.2, b.3, 13.0, cima(deep, 0.16 + 0.06 * t), mix(deep, (0, 0, 0), 0.04));
         f.p.rrect_line(b.0, b.1, b.2, b.3, 13.0, WHITE, 1.0, 0.2, None);
+    } else if pulito() && !app.busy() {
+        ink = super::cedro::spento(f, r, 13.0, deep);
     } else {
         f.p.rrect(r.0, r.1, r.2, r.3, 13.0, Some(mix(deep, pal.surface, 0.6)), None);
     }
@@ -2282,9 +2370,9 @@ pub(super) fn go_button(f: &mut Frame, app: &App, r: R, deep: Rgb) {
         f.spinner(x + 12.0, r.1 + r.3 / 2.0, 10.0, WHITE);
     } else {
         let ip = f.icon_t(&act, enabled);
-        f.icon_live(icon, x, r.1 + (r.3 - 26.0) / 2.0, 26.0, WHITE, ip);
+        f.icon_live(icon, x, r.1 + (r.3 - 26.0) / 2.0, 26.0, ink, ip);
     }
-    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, size, BOLD, WHITE, Align::Left);
+    f.p.text(&label, x + 38.0, r.1, tw + 4.0, r.3, size, BOLD, ink, Align::Left);
     f.focus_ring(r, 13.0, &act);
     if enabled {
         f.hit(r, act);
@@ -2305,8 +2393,11 @@ fn side_panel(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
     let (deep, _) = colors(app);
     // Sotto la barra «Opzioni» il pannello è piatto in alto (la barra ha già gli angoli tondi).
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
-    f.p.fill(r.0, r.1, r.2, 16.0, pal.surface);
+    // Nel tema pulito il fondo perla l'ha già messo il pannello intero.
+    if !pulito() {
+        f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+        f.p.fill(r.0, r.1, r.2, 16.0, pal.surface);
+    }
     let (x, w) = (r.0 + 14.0, r.2 - 28.0);
     let mut y = r.1 + 10.0;
     y += panel_head(f, app, x, y, w);
@@ -2527,7 +2618,7 @@ fn altra(f: &mut Frame, r: (f32, f32, f32), voce: &voci::Voce, lab: Lab, hint: &
 /// «Inizio» con un file: che cosa ci si può fare, e in quale pagina.
 pub(super) fn file_card(f: &mut Frame, app: &App, r: R) {
     let pal = f.pal;
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(pal.surface), None);
+    fondo_pannello(f, r);
     let (x, w) = (r.0 + 24.0, r.2 - 48.0);
     let mut y = r.1 + 20.0;
     y += file_head(f, app, x, y, w) + 10.0;

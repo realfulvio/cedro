@@ -170,8 +170,8 @@ pub fn modes(f: &mut Frame, app: &App, x: f32, y: f32, w: f32, h: f32) -> f32 {
         if m == PdfMode::Edit {
             // «NUOVO» sul bordo in alto a destra.
             let (bw2, bh2) = (f.measure("NUOVO", 9.5, BOLD) + 12.0, 15.0);
-            f.p.rrect(r.0 + r.2 - bw2 - 4.0, r.1 - 6.0, bw2, bh2, 7.5, Some((0xE8, 0xA3, 0x1C)), Some((pal.surface, 1.5)));
-            f.p.text("NUOVO", r.0 + r.2 - bw2 - 4.0, r.1 - 6.0, bw2, bh2, 9.5, BOLD, (0x2A, 0x1A, 0x00), Align::Center);
+            f.p.rrect(r.0 + r.2 - bw2 - 4.0, r.1 - 6.0, bw2, bh2, 7.5, Some(crate::ui::theme::se((0xE8, 0xA3, 0x1C), (0xFB, 0xEC, 0xBE))), Some((pal.surface, 1.5)));
+            f.p.text("NUOVO", r.0 + r.2 - bw2 - 4.0, r.1 - 6.0, bw2, bh2, 9.5, BOLD, crate::ui::theme::se((0x2A, 0x1A, 0x00), (0x80, 0x58, 0x00)), Align::Center);
         }
         f.focus_ring(r, 8.0, &act);
         f.hit(r, act);

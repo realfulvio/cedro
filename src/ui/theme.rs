@@ -14,6 +14,8 @@ pub enum ThemeId {
     CedroNotte,
     CedroBosco,
     CedroCarta,
+    /// La stessa disposizione tutta chiara: cornice perla, zona del file e pannelli bianchi, l'alone in pastello.
+    CedroPulito,
     WindowsEssenziale,
     PercorsoGuidato,
     CedroCompatto,
@@ -25,6 +27,8 @@ pub enum ThemeId {
     /// Cedro 4 Labs: la disposizione di «Windows essenziale» pensata per i laboratori (biotech, ricerca,
     /// veterinaria) e il loro ufficio: colori da bancone, bersagli grandi, niente YouTube né video dal web.
     CedroLabs,
+    /// Cedro 4 Labs tutto chiaro, con l'ottanio al posto del viola. Le immagini nate sul nero restano al buio.
+    LabsPulito,
 }
 #[cfg(target_os="android")]
 impl std::fmt::Debug for ThemeId {
@@ -33,12 +37,14 @@ impl std::fmt::Debug for ThemeId {
 
 
 /// I soli temi selezionabili sul desktop (Linux e Windows).
-pub const THEMES: [ThemeId; 5] = [
+pub const THEMES: [ThemeId; 7] = [
     ThemeId::Cedro,
     ThemeId::CedroNotte,
     ThemeId::CedroBosco,
     ThemeId::CedroCarta,
+    ThemeId::CedroPulito,
     ThemeId::CedroLabs,
+    ThemeId::LabsPulito,
 ];
 
 /// Catalogo Android, anche quando il renderer del telefono viene compilato su host desktop.
@@ -63,6 +69,8 @@ impl ThemeId {
             ThemeId::CedroNotte => "cedro-notte",
             ThemeId::CedroBosco => "cedro-bosco",
             ThemeId::CedroCarta => "cedro-carta",
+            ThemeId::CedroPulito => "cedro-pulito",
+            ThemeId::LabsPulito => "labs-pulito",
             ThemeId::WindowsEssenziale => "windows-essenziale",
             ThemeId::PercorsoGuidato => "percorso-guidato",
             ThemeId::CedroCompatto => "cedro-compatto",
@@ -83,14 +91,24 @@ impl ThemeId {
         ANDROID_THEMES.into_iter().find(|t| t.key() == key.trim()).unwrap_or(ThemeId::Cedro)
     }
 
-    /// Il Cedro di partenza, in una delle sue quattro tinte.
+    /// Il Cedro di partenza, in una delle sue cinque tinte.
     pub fn is_cedro(self) -> bool {
-        matches!(self, ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta)
+        matches!(self, ThemeId::Cedro | ThemeId::CedroNotte | ThemeId::CedroBosco | ThemeId::CedroCarta | ThemeId::CedroPulito)
+    }
+
+    /// Cedro 4 Labs, scuro o pulito: stessa disposizione, stessi comandi.
+    pub fn is_labs(self) -> bool {
+        matches!(self, ThemeId::CedroLabs | ThemeId::LabsPulito)
+    }
+
+    /// I due temi tutti chiari.
+    pub fn pulito(self) -> bool {
+        matches!(self, ThemeId::CedroPulito | ThemeId::LabsPulito)
     }
 
     /// Le disposizioni a pagine (la barra con le icone a gradiente, il file al centro, il pannello a destra).
     pub fn paged(self) -> bool {
-        self.is_cedro() || self == ThemeId::CedroLabs
+        self.is_cedro() || self.is_labs()
     }
 
     /// I colori della cornice di questo tema (solo per le disposizioni a pagine).
@@ -99,6 +117,8 @@ impl ThemeId {
             ThemeId::CedroNotte => &TINT_NOTTE,
             ThemeId::CedroBosco => &TINT_BOSCO,
             ThemeId::CedroCarta => &TINT_CARTA,
+            ThemeId::CedroPulito => &TINT_PULITO,
+            ThemeId::LabsPulito => &TINT_LABS_PULITO,
             _ => &TINT_MELANZANA,
         }
     }
@@ -109,6 +129,8 @@ impl ThemeId {
             ThemeId::CedroNotte => "Cedro · Notte",
             ThemeId::CedroBosco => "Cedro · Bosco",
             ThemeId::CedroCarta => "Cedro · Carta",
+            ThemeId::CedroPulito => "Cedro · Pulito",
+            ThemeId::LabsPulito => "Cedro for Labs · Pulito",
             ThemeId::WindowsEssenziale => "Windows essenziale",
             ThemeId::PercorsoGuidato => "Percorso guidato",
             ThemeId::CedroCompatto => "Cedro compatto",
@@ -128,6 +150,8 @@ impl ThemeId {
             ThemeId::CedroNotte => "Lo stesso Cedro, con la cornice blu notte.",
             ThemeId::CedroBosco => "Lo stesso Cedro, con la cornice verde bosco.",
             ThemeId::CedroCarta => "Lo stesso Cedro, con la cornice chiara.",
+            ThemeId::CedroPulito => "Tutto chiaro: bianco perla, e i colori li mettono i file.",
+            ThemeId::LabsPulito => "Tutto chiaro, come un bancone in ordine.",
             ThemeId::WindowsEssenziale => "Attività a sinistra, coda con ispettore.",
             ThemeId::PercorsoGuidato => "Tre passi: File, Operazione, Salvataggio.",
             ThemeId::CedroCompatto => "Finestrella dall'icona vicino all'orologio.",
@@ -144,6 +168,8 @@ impl ThemeId {
     pub fn palette(self) -> &'static Palette {
         match self {
             ThemeId::Cedro | ThemeId::CedroCarta => &CEDRO,
+            ThemeId::CedroPulito => &CEDRO_PULITO,
+            ThemeId::LabsPulito => &LABS_PULITO,
             ThemeId::CedroNotte => &CEDRO_NOTTE,
             ThemeId::CedroBosco => &CEDRO_BOSCO,
             ThemeId::WindowsEssenziale => &ESSENZIALE,
@@ -162,14 +188,14 @@ impl ThemeId {
         use super::model::Activity;
         const LABS: [Activity; 3] = [Activity::Convert, Activity::Transcribe, Activity::Firma];
         match self {
-            ThemeId::CedroLabs => &LABS,
+            ThemeId::CedroLabs | ThemeId::LabsPulito => &LABS,
             _ => &Activity::ALL,
         }
     }
 
     /// Se il tema ha YouTube e i video dal web (Cedro 4 Labs no: la Guida e la scelta della vista li saltano).
     pub fn has_web(self) -> bool {
-        self != ThemeId::CedroLabs
+        !self.is_labs()
     }
 
     /// Il tema scuro vuole il logo con la scritta chiara.
@@ -179,6 +205,7 @@ impl ThemeId {
 }
 
 /// I colori di un tema (design-system.json del kit), più due tinte derivate usate dalle tavole.
+#[derive(Clone, Copy)]
 pub struct Palette {
     pub bg: Rgb,
     pub surface: Rgb,
@@ -448,6 +475,9 @@ pub const STAGE: Palette = Palette {
 /// I due colori di una pagina del Cedro di partenza (pieno e acceso), come `lab_colors` per i laboratori.
 pub fn page_colors(lab: super::model::Lab) -> (Rgb, Rgb) {
     use super::model::Lab;
+    if pulito() {
+        return page_colors_pulito(lab);
+    }
     match lab {
         Lab::Home => (hex(0x793FCB), hex(0xB08CF5)),
         Lab::Pdf => (hex(0xC8323C), hex(0xFF6B78)),
@@ -474,6 +504,319 @@ pub fn kind_bright(kind: crate::engine::Kind) -> Rgb {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Il tema pulito: le stesse schermate, tutte chiare
+
+/// «Cedro · Pulito»: i colori del pannello dei comandi.
+pub const CEDRO_PULITO: Palette = Palette {
+    bg: hex(0xF3F6FA),
+    surface: hex(0xFFFFFF),
+    alt: hex(0xF1F4F9),
+    text: hex(0x1B2436),
+    muted: hex(0x5B6679),
+    primary: hex(0x6B45CC),
+    on_primary: hex(0xFFFFFF),
+    border: hex(0xDFE5EE),
+    ok: hex(0x0F7D54),
+    bad: hex(0xB3261E),
+    work: hex(0xFAFBFD),
+    nav_sel: hex(0xE9E4FA),
+};
+
+/// «4 Labs · Pulito»: i colori del pannello dei comandi.
+pub const LABS_PULITO: Palette = Palette {
+    bg: hex(0xF1F6F7),
+    surface: hex(0xFFFFFF),
+    alt: hex(0xEEF4F5),
+    text: hex(0x12303A),
+    muted: hex(0x4F6973),
+    primary: hex(0x0B7C86),
+    on_primary: hex(0xFFFFFF),
+    border: hex(0xD6E2E5),
+    ok: hex(0x0A7857),
+    bad: hex(0xB3261E),
+    work: hex(0xFAFCFC),
+    nav_sel: hex(0xD9EEEE),
+};
+
+pub const TINT_PULITO: Tint = Tint {
+    frame: hex(0xE9EEF5),
+    frame_hi: hex(0xFBFCFE),
+    line: hex(0xD8DFEA),
+    ink: hex(0x1B2436),
+    muted: hex(0x5B6679),
+    sel: hex(0x1B2436),
+    brand: hex(0x6B45CC),
+    leaf: hex(0x0F7D54),
+    stage: hex(0xFFFFFF),
+    hover: hex(0x1F3A66),
+    light: true,
+};
+
+pub const TINT_LABS_PULITO: Tint = Tint {
+    frame: hex(0xE0EAEC),
+    frame_hi: hex(0xF9FCFC),
+    line: hex(0xCBDADE),
+    ink: hex(0x12303A),
+    muted: hex(0x4F6973),
+    sel: hex(0x12303A),
+    brand: hex(0x0B7C86),
+    leaf: hex(0x0A7857),
+    stage: hex(0xFFFFFF),
+    hover: hex(0x0F4A57),
+    light: true,
+};
+
+/// Come `STAGE`, sulla zona del file chiara.
+pub const STAGE_PULITO: Palette = Palette {
+    bg: hex(0xFFFFFF),
+    surface: hex(0xFFFFFF),
+    alt: hex(0xEFF3F8),
+    text: hex(0x1B2436),
+    muted: hex(0x5B6679),
+    primary: hex(0x6B45CC),
+    on_primary: hex(0xFFFFFF),
+    border: hex(0xD5DDE8),
+    ok: hex(0x0F7D54),
+    bad: hex(0xB3261E),
+    work: hex(0xF7F9FC),
+    nav_sel: hex(0xE9E4FA),
+};
+
+/// I due colori di una pagina di «Cedro · Pulito»: gli stessi di sempre, appena più profondi (ci si scrive sopra in
+/// bianco e si leggono come scritte sul pannello), con il rosso del PDF più morbido.
+pub fn page_colors_pulito(lab: super::model::Lab) -> (Rgb, Rgb) {
+    use super::model::Lab;
+    match lab {
+        Lab::Home => (hex(0x6B45CC), hex(0xA58BF2)),
+        Lab::Pdf => (hex(0xBF3646), hex(0xF2808A)),
+        Lab::Trascrivi => (hex(0xBF4C0B), hex(0xFB9550)),
+        Lab::Video => (hex(0x197D4C), hex(0x46C98D)),
+        Lab::Firma => (hex(0x5B4BD1), hex(0x9A8CF8)),
+        _ => (hex(0x2563B8), hex(0x5AA3F5)),
+    }
+}
+
+/// I due colori di una pagina di «4 Labs · Pulito»: «Inizio» è petrolio, non il viola del marchio.
+pub fn lab_colors_pulito(lab: super::model::Lab) -> (Rgb, Rgb) {
+    use super::model::Lab;
+    match lab {
+        Lab::Home => (hex(0x1D5A68), hex(0x5BA3B3)),
+        Lab::Immagini => (hex(0x0A6AA6), hex(0x4DB0EF)),
+        Lab::Anonimizza => (hex(0xB54A04), hex(0xFB9550)),
+        Lab::Figura => (hex(0x007A5C), hex(0x3EC69B)),
+        Lab::Dati => (hex(0x8C5C00), hex(0xEBB53E)),
+        Lab::Referti => (hex(0xA83B74), hex(0xEC78B5)),
+        Lab::Trascrivi => (hex(0x7549C4), hex(0xA982EE)),
+        Lab::Converti => (hex(0x0B7780), hex(0x41C3CF)),
+        Lab::Pdf => (hex(0xBF3646), hex(0xF2808A)),
+        Lab::Video => (hex(0x197D4C), hex(0x46C98D)),
+        Lab::Firma => (hex(0x5B4BD1), hex(0x9A8CF8)),
+        Lab::Citometria => (hex(0x4350C8), hex(0x8C96F0)),
+        Lab::Sequenze => (hex(0x48720A), hex(0xA3D048)),
+    }
+}
+
+/// Le tavolozze dei temi puliti, una per attività: pannello e zona del file di Cedro, pannello e zona del file di
+/// 4 Labs. Interruttori, spunte, cursori e scelte prendono così il colore della pagina, e solo quello.
+fn tavolozze() -> &'static [[Palette; 13]; 4] {
+    use super::model::Lab;
+    static T: std::sync::OnceLock<[[Palette; 13]; 4]> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let tutte = [
+            Lab::Home,
+            Lab::Immagini,
+            Lab::Anonimizza,
+            Lab::Figura,
+            Lab::Dati,
+            Lab::Referti,
+            Lab::Trascrivi,
+            Lab::Converti,
+            Lab::Pdf,
+            Lab::Citometria,
+            Lab::Sequenze,
+            Lab::Video,
+            Lab::Firma,
+        ];
+        let fai = |base: Palette, colori: fn(Lab) -> (Rgb, Rgb)| {
+            tutte.map(|lab| {
+                let (pieno, acceso) = colori(lab);
+                Palette { primary: pieno, nav_sel: mix(acceso, (255, 255, 255), 0.8), ..base }
+            })
+        };
+        let banco = Palette { text: LABS_PULITO.text, muted: LABS_PULITO.muted, ..STAGE_PULITO };
+        [fai(CEDRO_PULITO, page_colors_pulito), fai(STAGE_PULITO, page_colors_pulito), fai(LABS_PULITO, lab_colors_pulito), fai(banco, lab_colors_pulito)]
+    })
+}
+
+thread_local! {
+    static ASPETTO: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    /// La pagina che si sta disegnando: dà il colore ai comandi dei temi puliti.
+    static PAGINA: std::cell::Cell<Option<super::model::Lab>> = const { std::cell::Cell::new(None) };
+}
+
+/// Il tema del fotogramma che si sta disegnando: 0 = i temi di sempre, 1 = Cedro pulito, 2 = Labs pulito.
+/// Lo mette `Screen::render`; i pezzi che disegnano lo leggono con `pulito`, `se`, `velo`. Finito il fotogramma
+/// torna quello di prima: la ruota e le altre finestre restano come sono.
+#[must_use]
+pub struct Aspetto(u8);
+
+pub fn aspetto(t: ThemeId) -> Aspetto {
+    let nuovo = match t {
+        ThemeId::CedroPulito => 1,
+        ThemeId::LabsPulito => 2,
+        _ => 0,
+    };
+    Aspetto(ASPETTO.with(|a| a.replace(nuovo)))
+}
+
+impl Drop for Aspetto {
+    fn drop(&mut self) {
+        ASPETTO.with(|a| a.set(self.0));
+        PAGINA.with(|p| p.set(None));
+    }
+}
+
+/// La pagina del fotogramma (niente nelle Impostazioni e nella Guida, che hanno i colori del marchio).
+pub fn pagina(lab: Option<super::model::Lab>) {
+    PAGINA.with(|p| p.set(lab));
+}
+
+/// La tavolozza del pannello: quella del tema, nei puliti con il colore della pagina che si sta disegnando.
+pub fn tavolozza(t: ThemeId) -> &'static Palette {
+    match PAGINA.with(|p| p.get()).filter(|_| t.pulito()) {
+        Some(lab) => &tavolozze()[if t.is_labs() { 2 } else { 0 }][lab as usize],
+        None => t.palette(),
+    }
+}
+
+/// Si sta disegnando uno dei due temi puliti.
+pub fn pulito() -> bool {
+    ASPETTO.with(|a| a.get()) > 0
+}
+
+/// Si sta disegnando «4 Labs · Pulito».
+pub fn labs_pulito() -> bool {
+    ASPETTO.with(|a| a.get()) == 2
+}
+
+/// Sceglie fra il colore di sempre e quello del tema pulito.
+pub fn se(scuro: Rgb, chiaro: Rgb) -> Rgb {
+    if pulito() {
+        chiaro
+    } else {
+        scuro
+    }
+}
+
+/// Il velo sopra il fondo: bianco sullo scuro, inchiostro sul chiaro (`va` ne regola la forza).
+pub fn velo() -> Rgb {
+    if labs_pulito() {
+        hex(0x0F3B47)
+    } else {
+        se((255, 255, 255), hex(0x1F3357))
+    }
+}
+
+pub fn va(a: f32) -> f32 {
+    if pulito() {
+        a * 0.62
+    } else {
+        a
+    }
+}
+
+/// Il velo che spegne la finestra dietro una finestrella: colore e forza di sempre, oppure inchiostro leggero
+/// (sul chiaro il nero la farebbe diventare grigia e sporca).
+pub fn dietro(scuro: Rgb, forza: f32) -> (Rgb, f32) {
+    if labs_pulito() {
+        (hex(0x12323C), 0.34)
+    } else if pulito() {
+        (hex(0x1E2A45), 0.34)
+    } else {
+        (scuro, forza)
+    }
+}
+
+/// I colori sopra la zona del file (barra, elenchi, pagine del PDF).
+pub fn stage_pal() -> &'static Palette {
+    if !pulito() {
+        return &STAGE;
+    }
+    match PAGINA.with(|p| p.get()) {
+        Some(lab) => &tavolozze()[if labs_pulito() { 3 } else { 1 }][lab as usize],
+        None => &STAGE_PULITO,
+    }
+}
+
+/// La cima della sfumatura di un pulsante pieno: verso il bianco nei temi di sempre; nei puliti lo stesso colore più
+/// acceso, perché sul chiaro il bianco lo farebbe sembrare impolverato.
+pub fn cima(c: Rgb, k: f32) -> Rgb {
+    if !pulito() {
+        return mix(c, (255, 255, 255), k);
+    }
+    let alto = c.0.max(c.1).max(c.2).max(1) as f32;
+    let m = 1.0 + (255.0 / alto - 1.0).min(0.55) * (k * 2.4).min(0.8);
+    let su = |v: u8| (v as f32 * m).min(255.0).round() as u8;
+    mix((su(c.0), su(c.1), su(c.2)), (255, 255, 255), 0.05)
+}
+
+/// Il fondo neutro dietro al file nel tema pulito: grigio perla, dall'alto in basso. In Labs vira appena al verde acqua
+/// della cornice, perché accanto al petrolio un grigio azzurrato sembrerebbe sporco.
+pub fn perla() -> (Rgb, Rgb) {
+    if labs_pulito() { (hex(0xF3F7F7), hex(0xE6ECED)) } else { (hex(0xF4F6FA), hex(0xE8ECF3)) }
+}
+
+/// Il pannello dei comandi nel tema pulito: perla appena più scuro del foglio, così caselle e pagine bianche spiccano.
+pub fn pannello() -> (Rgb, Rgb) {
+    if labs_pulito() { (hex(0xFCFDFD), hex(0xF5F8F8)) } else { (hex(0xFCFDFE), hex(0xF6F8FB)) }
+}
+
+pub fn stage_ink() -> Rgb {
+    if labs_pulito() {
+        LABS_PULITO.text
+    } else {
+        stage_pal().text
+    }
+}
+
+pub fn stage_muted() -> Rgb {
+    if labs_pulito() {
+        LABS_PULITO.muted
+    } else {
+        stage_pal().muted
+    }
+}
+
+/// La cornice di Cedro 4 Labs nel tema che si sta disegnando.
+pub fn labs_frame() -> Rgb {
+    se(LABS_FRAME, TINT_LABS_PULITO.frame)
+}
+
+pub fn labs_frame_hi() -> Rgb {
+    se(LABS_FRAME_HI, TINT_LABS_PULITO.frame_hi)
+}
+
+pub fn labs_ink() -> Rgb {
+    se(LABS_INK, TINT_LABS_PULITO.ink)
+}
+
+pub fn labs_muted() -> Rgb {
+    se(LABS_MUTED, TINT_LABS_PULITO.muted)
+}
+
+pub fn labs_line() -> Rgb {
+    se(LABS_LINE, TINT_LABS_PULITO.line)
+}
+
+pub fn labs_leaf() -> Rgb {
+    se(LABS_LEAF, TINT_LABS_PULITO.leaf)
+}
+
+pub fn labs_stage() -> Rgb {
+    se(LABS_STAGE, hex(0xFBFDFD))
+}
+
 /// La cornice di Cedro 4 Labs: melanzana scuro, scritte chiare, il verde e il viola del marchio schiariti.
 pub const LABS_FRAME: Rgb = hex(0x1B1325);
 pub const LABS_FRAME_HI: Rgb = hex(0x281D36);
@@ -487,6 +830,13 @@ pub const LABS_STAGE: Rgb = hex(0x09070C);
 /// acceso che fa la sfumatura dell'icona e il bagliore sulla cornice scura.
 pub fn lab_colors(lab: super::model::Lab) -> (Rgb, Rgb) {
     use super::model::Lab;
+    if labs_pulito() {
+        return lab_colors_pulito(lab);
+    }
+    if pulito() {
+        // Le pagine in comune (il dettato, il pulsante grande) prendono il colore della pagina di Cedro.
+        return page_colors_pulito(lab);
+    }
     match lab {
         Lab::Home => (hex(0x793FCB), hex(0xB08CF5)),
         Lab::Immagini => (hex(0x0072B2), hex(0x3FA9F5)),
@@ -540,19 +890,21 @@ mod tests {
         }
         assert_eq!(ThemeId::from_key("ruota-e-dettagli"), ThemeId::Cedro);
         assert_eq!(ThemeId::from_key(""), ThemeId::Cedro);
-        assert!(THEMES.iter().filter(|t| t.is_cedro()).count() == 4);
+        assert!(THEMES.iter().filter(|t| t.is_cedro()).count() == 5);
+        assert!(THEMES.iter().filter(|t| t.is_labs()).count() == 2);
+        assert!(THEMES.iter().filter(|t| t.pulito()).count() == 2);
     }
 
     #[test]
     fn desktop_retires_legacy_themes_without_changing_android_keys() {
-        assert_eq!(THEMES.map(ThemeId::key), ["cedro", "cedro-notte", "cedro-bosco", "cedro-carta", "cedro-labs"]);
+        assert_eq!(THEMES.map(ThemeId::key), ["cedro", "cedro-notte", "cedro-bosco", "cedro-carta", "cedro-pulito", "cedro-labs", "labs-pulito"]);
         for key in ["windows-essenziale", "percorso-guidato", "cedro-compatto", "banco-di-lavoro", "documento-al-centro", "bondeno"] {
             assert_eq!(ThemeId::from_key(key), ThemeId::Cedro, "{key}");
         }
         for theme in ANDROID_THEMES {
             assert_eq!(ThemeId::from_android_key(&format!(" {}\n", theme.key())), theme);
         }
-        for key in ["", "sconosciuto", "bondeno", "cedro-labs"] {
+        for key in ["", "sconosciuto", "bondeno", "cedro-labs", "cedro-pulito", "labs-pulito"] {
             assert_eq!(ThemeId::from_android_key(key), ThemeId::Cedro);
         }
     }
@@ -560,9 +912,12 @@ mod tests {
     #[test]
     fn labs_has_no_download_activities_and_the_others_keep_all() {
         use crate::ui::model::Activity;
-        assert!(!ThemeId::CedroLabs.activities().contains(&Activity::YouTube));
-        assert!(!ThemeId::CedroLabs.activities().contains(&Activity::Web));
-        assert!(ThemeId::CedroLabs.activities().contains(&Activity::Convert));
+        for labs in [ThemeId::CedroLabs, ThemeId::LabsPulito] {
+            assert!(!labs.has_web());
+            assert!(!labs.activities().contains(&Activity::YouTube));
+            assert!(!labs.activities().contains(&Activity::Web));
+            assert!(labs.activities().contains(&Activity::Convert));
+        }
         assert_eq!(ThemeId::Bondeno.activities().len(), Activity::ALL.len());
         assert_eq!(ThemeId::from_key("cedro-labs"), ThemeId::CedroLabs);
     }
@@ -572,6 +927,77 @@ mod tests {
         for (i, c) in VOICES_LIGHT.iter().enumerate() {
             assert_eq!(format!("{:02X}{:02X}{:02X}", c.0, c.1, c.2), crate::trascrizione::VOICE_COLORS[i]);
         }
+    }
+
+    /// Il contrasto fra due colori come lo misurano le WCAG (4,5 = si legge bene anche in piccolo).
+    fn contrasto(a: Rgb, b: Rgb) -> f32 {
+        let lum = |c: Rgb| {
+            let l = |v: u8| {
+                let v = v as f32 / 255.0;
+                if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * l(c.0) + 0.7152 * l(c.1) + 0.0722 * l(c.2)
+        };
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn i_temi_puliti_sono_chiari_e_si_leggono() {
+        for p in [&CEDRO_PULITO, &LABS_PULITO, &STAGE_PULITO] {
+            for fondo in [p.bg, p.surface, p.alt, p.work, p.nav_sel] {
+                assert!(contrasto(p.text, fondo) >= 7.0, "testo su {fondo:?}");
+                assert!(contrasto(p.muted, fondo) >= 4.5, "testo leggero su {fondo:?}");
+            }
+            for c in [p.primary, p.ok, p.bad] {
+                assert!(contrasto(c, p.surface) >= 4.5, "{c:?} sul pannello");
+            }
+            assert!(contrasto(p.on_primary, p.primary) >= 4.5);
+        }
+        for t in [&TINT_PULITO, &TINT_LABS_PULITO] {
+            assert!(t.light);
+            for c in [t.ink, t.muted] {
+                assert!(contrasto(c, t.frame) >= 4.5 && contrasto(c, t.frame_hi) >= 4.5, "{c:?} sulla cornice");
+            }
+            for c in [t.brand, t.leaf] {
+                assert!(contrasto(c, t.frame_hi) >= 4.5 && contrasto(c, t.stage) >= 4.5, "{c:?} in alto");
+            }
+        }
+    }
+
+    #[test]
+    fn nei_temi_puliti_ogni_pagina_ha_il_suo_colore_e_si_legge() {
+        let bianco = (255, 255, 255);
+        for p in tavolozze().iter().flatten() {
+            assert!(contrasto(p.primary, p.surface) >= 4.5, "{:?} sul pannello", p.primary);
+            assert!(contrasto(p.on_primary, p.primary) >= 4.5, "scritta su {:?}", p.primary);
+            assert!(contrasto(p.text, p.nav_sel) >= 7.0, "testo sulla scelta {:?}", p.nav_sel);
+        }
+        for t in [ThemeId::CedroPulito, ThemeId::LabsPulito] {
+            let _a = aspetto(t);
+            for c in [perla().0, perla().1, pannello().0, pannello().1] {
+                assert!(contrasto(stage_ink(), c) >= 7.0 && contrasto(stage_muted(), c) >= 4.5, "testo su {c:?}");
+            }
+            for p in tavolozze().iter().flatten() {
+                // La cima accesa dei pulsanti grandi porta una scritta bianca grande e grassa: basta 3.
+                assert!(contrasto(bianco, cima(p.primary, 0.2)) >= 3.0, "pulsante {:?}", p.primary);
+            }
+        }
+    }
+
+    #[test]
+    fn fuori_dai_temi_puliti_i_colori_sono_quelli_di_sempre() {
+        for t in THEMES.into_iter().filter(|t| !t.pulito()) {
+            let _a = aspetto(t);
+            assert!(!pulito());
+            assert_eq!((velo(), va(0.5), se(LABS_INK, BRAND_WORD)), ((255, 255, 255), 0.5, LABS_INK));
+            assert_eq!((labs_frame(), labs_stage(), stage_ink()), (LABS_FRAME, LABS_STAGE, STAGE.text));
+        }
+        {
+            let _a = aspetto(ThemeId::LabsPulito);
+            assert!(pulito() && labs_ink() == TINT_LABS_PULITO.ink);
+        }
+        assert!(!pulito(), "finito il fotogramma tornano i colori di sempre");
     }
 }
 

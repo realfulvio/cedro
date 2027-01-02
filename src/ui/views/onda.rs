@@ -2,7 +2,8 @@
 //! con sotto i comandi per riascoltarlo (play, ±10 secondi, posizione, velocità, volume). Tre viste, sempre
 //! a un clic: solo onda, onda e testo (predefinita), solo testo. La parte già trascritta si colora mentre cresce.
 
-use super::cedro::{paper_box, colors, STAGE_INK, STAGE_MUTED, WHITE};
+use super::cedro::{paper_box, colors, scelta, vetro, WHITE};
+use crate::ui::theme::{se, stage_ink, stage_muted, stage_pal, va, velo};
 use super::documento::play_glyph;
 use super::*;
 use crate::engine::Kind;
@@ -13,8 +14,21 @@ use crate::ui::model::{FileState, SPEEDS};
 const HEAD_H: f32 = 66.0;
 const TICK_H: f32 = 26.0;
 const CTRL_H: f32 = 76.0;
-const CARD: Rgb = (0x0B, 0x08, 0x10);
-const TODO: Rgb = (0x5B, 0x43, 0x90);
+
+/// Il fondo del riquadro dell'onda.
+fn card_c() -> Rgb {
+    se((0x0B, 0x08, 0x10), WHITE)
+}
+
+/// La parte dell'onda ancora da trascrivere.
+fn todo_c(bright: Rgb) -> Rgb {
+    se((0x5B, 0x43, 0x90), mix(bright, WHITE, 0.28))
+}
+
+/// La parte già trascritta: accesa sul fondo scuro, piena sul foglio chiaro.
+fn done_c(bright: Rgb) -> Rgb {
+    se(bright, stage_pal().primary)
+}
 
 /// Vero se per questo file si usa la disposizione con l'onda grande (audio con l'onda già letta).
 pub(super) fn applies(app: &App, i: usize) -> bool {
@@ -28,21 +42,21 @@ pub(super) fn view_toggle(f: &mut Frame, app: &App, right: f32, y: f32) {
     let widths: Vec<f32> = items.iter().map(|(l, _)| f.measure(l, 14.0, SEMI) + 26.0).collect();
     let total: f32 = widths.iter().sum::<f32>() + 6.0;
     let mut x = right - total;
-    f.p.rrect_a(x, y, total, 38.0, 10.0, WHITE, 0.1);
+    vetro(f, (x, y, total, 38.0), 10.0, 0.1, 0.0);
     x += 3.0;
     for ((label, v), w) in items.iter().zip(widths) {
         let on = app.tr_view == *v;
         let b = (x, y + 3.0, w, 32.0);
         let act = Act::TrView(*v);
         if on {
-            f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, WHITE, 0.92);
+            scelta(f, b, 8.0, colors(app).1);
         } else {
             let h = f.hover_t(&act, true);
             if h > 0.01 {
-                f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, WHITE, 0.12 * h);
+                f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, velo(), va(0.12 * h));
             }
         }
-        f.text_c(label, b, 14.0, SEMI, if on { (0x20, 0x17, 0x29) } else { (0xCF, 0xC5, 0xDD) });
+        f.text_c(label, b, 14.0, SEMI, if on { se((0x20, 0x17, 0x29), stage_ink()) } else { se((0xCF, 0xC5, 0xDD), stage_muted()) });
         f.focus_ring(b, 8.0, &act);
         f.hit(b, act);
         x += w;
@@ -88,22 +102,22 @@ fn wave_card(f: &mut Frame, app: &App, i: usize, r: R, with_wave: bool) {
         f.animating = true;
     }
     f.p.shadow(r.0, r.1, r.2, r.3, 16.0, 24.0, 0.45, 10.0);
-    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(CARD), Some((mix(bright, CARD, 0.78), 1.0)));
+    f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(card_c()), Some((mix(bright, card_c(), 0.78), 1.0)));
     let (x, iw) = (r.0 + 22.0, r.2 - 44.0);
 
     // Intestazione: nome e durata; a destra la legenda dei colori mentre trascrive.
     let running = with_wave && file.state == FileState::Running;
-    let legend = [("già trascritto", bright), ("da trascrivere", TODO)];
+    let legend = [("già trascritto", done_c(bright)), ("da trascrivere", todo_c(bright))];
     let lw: f32 = if running { legend.iter().map(|(l, _)| f.measure(l, 13.0, SANS) + 32.0).sum() } else { 0.0 };
-    f.text(&file.name(), x, r.1 + 12.0, iw - lw - 12.0, 28.0, 18.0, BOLD, STAGE_INK);
+    f.text(&file.name(), x, r.1 + 12.0, iw - lw - 12.0, 28.0, 18.0, BOLD, stage_ink());
     let length = about.duration.map(|d| format!("{} {}", crate::i18n::tr("Durata"), crate::ui::preview::clock(d))).unwrap_or_default();
-    f.text(&length, x, r.1 + 38.0, iw, 22.0, 13.5, SANS, STAGE_MUTED);
+    f.text(&length, x, r.1 + 38.0, iw, 22.0, 13.5, SANS, stage_muted());
     if running {
         let mut lx = x + iw - lw;
         for (label, c) in legend {
             let w = f.measure(label, 13.0, SANS);
             f.p.rrect(lx, r.1 + 21.0, 10.0, 10.0, 3.0, Some(c), None);
-            f.text(label, lx + 16.0, r.1 + 12.0, w + 4.0, 28.0, 13.0, SANS, STAGE_MUTED);
+            f.text(label, lx + 16.0, r.1 + 12.0, w + 4.0, 28.0, 13.0, SANS, stage_muted());
             lx += w + 32.0;
         }
     }
@@ -124,17 +138,17 @@ fn wave_card(f: &mut Frame, app: &App, i: usize, r: R, with_wave: bool) {
         for k in 0..nb {
             let t = (k as f32 + 0.5) / nb as f32;
             let h = (sample(&wave, t).max(0.03) * wh * 0.92).max(3.0);
-            let c = if t <= heard { mix(bright, WHITE, 0.55) } else if t <= done { bright } else { TODO };
+            let c = if t <= heard { se(mix(bright, WHITE, 0.55), mix(stage_pal().primary, (0, 0, 0), 0.3)) } else if t <= done { done_c(bright) } else { todo_c(bright) };
             f.p.rrect(x + k as f32 * step, mid - h / 2.0, bw, h, bw.min(2.0), Some(c), None);
         }
         if heard >= 0.0 {
             let px = x + iw * heard.clamp(0.0, 1.0);
-            f.p.fill(px - 1.0, wy, 2.0, wh, WHITE);
+            f.p.fill(px - 1.0, wy, 2.0, wh, se(WHITE, stage_ink()));
             let label = crate::ui::preview::clock(pos);
             let tw = f.measure(&label, 12.5, BOLD) + 12.0;
             let bx = if px + 6.0 + tw > x + iw { px - 6.0 - tw } else { px + 6.0 };
-            f.p.rrect(bx, wy, tw, 20.0, 6.0, Some(WHITE), None);
-            f.text_c(&label, (bx, wy, tw, 20.0), 12.5, BOLD, (0x2B, 0x1F, 0x38));
+            f.p.rrect(bx, wy, tw, 20.0, 6.0, Some(se(WHITE, stage_ink())), None);
+            f.text_c(&label, (bx, wy, tw, 20.0), 12.5, BOLD, se((0x2B, 0x1F, 0x38), WHITE));
         }
         // Un clic o un trascinamento sull'onda sposta l'ascolto (come la barra: zona allargata di 10 ai lati).
         f.hit_kind((x - 10.0, wy, iw + 20.0, wh), Act::MediaSeek, HitKind::Slider);
@@ -143,7 +157,7 @@ fn wave_card(f: &mut Frame, app: &App, i: usize, r: R, with_wave: bool) {
             let label = crate::ui::preview::clock(duration * k as f64 / 4.0);
             let w = f.measure(&label, 12.5, SANS) + 4.0;
             let lx = (x + iw * k as f32 / 4.0 - w / 2.0).clamp(x, x + iw - w);
-            f.text(&label, lx, ty, w, 20.0, 12.5, SANS, STAGE_MUTED);
+            f.text(&label, lx, ty, w, 20.0, 12.5, SANS, stage_muted());
         }
     }
     controls(f, app, (r.0, r.1 + r.3 - CTRL_H, r.2, CTRL_H), playing, pos, duration, player.is_some_and(|p| p.loading()), bright);
@@ -162,13 +176,13 @@ fn controls(f: &mut Frame, app: &App, r: R, playing: bool, pos: f64, duration: f
             let c = (cx + 27.0, cy);
             let act = Act::MediaPlay;
             if f.hovered(&act) {
-                f.p.circle(c.0, c.1, 31.0, Some(mix(bright, CARD, 0.7)), None);
+                f.p.circle(c.0, c.1, 31.0, Some(mix(bright, card_c(), 0.7)), None);
             }
             f.p.circle(c.0, c.1, 27.0, Some(bright), None);
             if loading && playing {
-                f.spinner(c.0, c.1, 11.0, (0x20, 0x10, 0x08));
+                f.spinner(c.0, c.1, 11.0, se((0x20, 0x10, 0x08), WHITE));
             } else {
-                play_glyph(f, c.0, c.1, 10.0, (0x20, 0x10, 0x08), playing);
+                play_glyph(f, c.0, c.1, 10.0, se((0x20, 0x10, 0x08), WHITE), playing);
             }
             f.focus_ring((c.0 - 27.0, c.1 - 27.0, 54.0, 54.0), 27.0, &act);
             f.hit((c.0 - 30.0, c.1 - 30.0, 60.0, 60.0), act);
@@ -177,8 +191,8 @@ fn controls(f: &mut Frame, app: &App, r: R, playing: bool, pos: f64, duration: f
         let b = (cx, cy - 21.0, 62.0, 42.0);
         let act = Act::MediaSkip(secs);
         let h = f.hover_t(&act, true);
-        f.p.rrect_a(b.0, b.1, b.2, b.3, 12.0, WHITE, 0.1 + 0.08 * h);
-        f.text_c(label, b, 14.0, BOLD, STAGE_INK);
+        f.p.rrect_a(b.0, b.1, b.2, b.3, 12.0, velo(), va(0.1 + 0.08 * h));
+        f.text_c(label, b, 14.0, BOLD, stage_ink());
         f.focus_ring(b, 12.0, &act);
         f.hit(b, act);
         cx += 62.0 + 8.0;
@@ -188,14 +202,14 @@ fn controls(f: &mut Frame, app: &App, r: R, playing: bool, pos: f64, duration: f
         let b = (cx, cy - 21.0, 42.0, 42.0);
         let act = Act::MediaPhrase(dir);
         let h = f.hover_t(&act, true);
-        f.p.rrect_a(b.0, b.1, b.2, b.3, 12.0, WHITE, 0.1 + 0.08 * h);
+        f.p.rrect_a(b.0, b.1, b.2, b.3, 12.0, velo(), va(0.1 + 0.08 * h));
         let (gx, gy, g) = (b.0 + 21.0, cy, 7.0);
         if dir < 0 {
-            f.p.fill(gx - g - 1.0, gy - g, 2.5, 2.0 * g, STAGE_INK);
-            f.p.poly(&[(gx + g, gy - g), (gx - g + 3.0, gy), (gx + g, gy + g)], STAGE_INK, 1.0);
+            f.p.fill(gx - g - 1.0, gy - g, 2.5, 2.0 * g, stage_ink());
+            f.p.poly(&[(gx + g, gy - g), (gx - g + 3.0, gy), (gx + g, gy + g)], stage_ink(), 1.0);
         } else {
-            f.p.fill(gx + g - 1.5, gy - g, 2.5, 2.0 * g, STAGE_INK);
-            f.p.poly(&[(gx - g, gy - g), (gx + g - 3.0, gy), (gx - g, gy + g)], STAGE_INK, 1.0);
+            f.p.fill(gx + g - 1.5, gy - g, 2.5, 2.0 * g, stage_ink());
+            f.p.poly(&[(gx - g, gy - g), (gx + g - 3.0, gy), (gx - g, gy + g)], stage_ink(), 1.0);
         }
         f.focus_ring(b, 12.0, &act);
         f.hit(b, act);
@@ -206,7 +220,7 @@ fn controls(f: &mut Frame, app: &App, r: R, playing: bool, pos: f64, duration: f
     let total = crate::ui::preview::clock(duration);
     let time = format!("{now} / {total}");
     let tw = f.measure(&time, 15.0, BOLD) + 6.0;
-    f.text(&time, cx, r.1, tw, r.3, 15.0, BOLD, STAGE_INK);
+    f.text(&time, cx, r.1, tw, r.3, 15.0, BOLD, stage_ink());
     cx += tw + 14.0;
 
     // A destra, dal fondo: il volume (se c'è posto) e le velocità.
@@ -216,11 +230,11 @@ fn controls(f: &mut Frame, app: &App, r: R, playing: bool, pos: f64, duration: f
     let speeds_w: f32 = speeds.iter().sum::<f32>() + 4.0 * (SPEEDS.len() as f32 - 1.0);
     if room >= speeds_w + 12.0 + 96.0 + 48.0 {
         let track = (rx - 96.0, cy - 2.0, 96.0, 4.0);
-        f.p.rrect(track.0, track.1, track.2, track.3, 2.0, Some(mix(WHITE, CARD, 0.78)), None);
+        f.p.rrect(track.0, track.1, track.2, track.3, 2.0, Some(mix(velo(), card_c(), 0.78)), None);
         f.p.rrect(track.0, track.1, track.2 * app.play_vol, track.3, 2.0, Some(bright), None);
         f.p.circle(track.0 + track.2 * app.play_vol, cy, 7.0, Some(bright), None);
         f.hit_kind((track.0 - 10.0, cy - 14.0, track.2 + 20.0, 28.0), Act::MediaVolume, HitKind::Slider);
-        f.text_r("Vol.", (track.0 - 40.0, r.1, 34.0, r.3), 12.5, SANS, STAGE_MUTED);
+        f.text_r("Vol.", (track.0 - 40.0, r.1, 34.0, r.3), 12.5, SANS, stage_muted());
         rx = track.0 - 48.0;
     }
     if rx - cx >= speeds_w {
@@ -230,12 +244,12 @@ fn controls(f: &mut Frame, app: &App, r: R, playing: bool, pos: f64, duration: f
             let on = app.play_speed as usize == k;
             let act = Act::MediaSpeed(k as u8);
             if on {
-                f.p.rrect_a(b.0, b.1, b.2, b.3, 9.0, WHITE, 0.92);
+                scelta(f, b, 9.0, bright);
             } else {
                 let h = f.hover_t(&act, true);
-                f.p.rrect(b.0, b.1, b.2, b.3, 9.0, None, Some((mix(WHITE, CARD, 0.8 - 0.2 * h), 1.0)));
+                f.p.rrect(b.0, b.1, b.2, b.3, 9.0, None, Some((mix(velo(), card_c(), 0.8 - 0.2 * h), 1.0)));
             }
-            f.text_c(label, b, 13.5, BOLD, if on { (0x20, 0x17, 0x29) } else { STAGE_MUTED });
+            f.text_c(label, b, 13.5, BOLD, if on { se((0x20, 0x17, 0x29), stage_ink()) } else { stage_muted() });
             f.focus_ring(b, 9.0, &act);
             f.hit(b, act);
             sx += w + 4.0;

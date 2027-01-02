@@ -14,7 +14,7 @@ use crate::elettroforesi::{self as el, Asse, Campione, Corsa, Livello, Marker};
 use crate::ui::core::{Field, Scroll};
 use crate::ui::gfx::{Fit, Image, Rgb};
 use crate::ui::labdati::{EletAct, EsceElet, VistaElet};
-use crate::ui::theme::{LABS_INK, LABS_LINE, LABS_MUTED, LABS_STAGE};
+use crate::ui::theme::{labs_ink, labs_line, labs_muted, se, va, velo};
 
 const WHITE: Rgb = (255, 255, 255);
 const RIGA_ALT: Rgb = (248, 246, 251);
@@ -100,18 +100,18 @@ pub fn stage(f: &mut Frame, app: &App, i: usize, corsa: &Arc<Corsa>, area: R) {
     let labels: Vec<String> = VistaElet::TUTTE.iter().map(|v| v.nome().to_string()).collect();
     let widths: Vec<f32> = labels.iter().map(|t| f.measure(t, 15.0, SEMI) + 32.0).collect();
     let total: f32 = widths.iter().sum::<f32>() + 8.0;
-    f.p.rrect_a(area.0, area.1, total, bar_h, 20.0, WHITE, 0.08);
+    f.p.rrect_a(area.0, area.1, total, bar_h, 20.0, velo(), va(0.08));
     let mut bx = area.0 + 4.0;
     for (k, v) in VistaElet::TUTTE.iter().enumerate() {
         let r = (bx, area.1 + 4.0, widths[k], bar_h - 8.0);
         let act = a(EletAct::Vista(*v));
         let on = *v == vista;
         if on {
-            f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some((246, 242, 252)), None);
+            f.p.rrect(r.0, r.1, r.2, r.3, 16.0, Some(se((246, 242, 252), (255, 255, 255))), None);
         } else if f.hovered(&act) {
-            f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, WHITE, 0.1);
+            f.p.rrect_a(r.0, r.1, r.2, r.3, 16.0, velo(), va(0.1));
         }
-        f.text_c(&labels[k], r, 15.0, SEMI, if on { LABS_STAGE } else { LABS_INK });
+        f.text_c(&labels[k], r, 15.0, SEMI, if on { se(crate::ui::theme::LABS_STAGE, labs_ink()) } else { labs_ink() });
         f.focus_ring(r, 16.0, &act);
         f.hit(r, act);
         bx += widths[k];
@@ -121,8 +121,8 @@ pub fn stage(f: &mut Frame, app: &App, i: usize, corsa: &Arc<Corsa>, area: R) {
     let cw = (f.measure(&chip, 14.5, SEMI) + 28.0).min(area.2 - total - 16.0);
     if cw > 120.0 {
         let r = (area.0 + area.2 - cw, area.1 + 4.0, cw, bar_h - 8.0);
-        f.p.rrect_line(r.0, r.1, r.2, r.3, 16.0, LABS_LINE, 1.5, 1.0, None);
-        f.text_c(&chip, (r.0 + 12.0, r.1, r.2 - 24.0, r.3), 14.5, SEMI, LABS_MUTED);
+        f.p.rrect_line(r.0, r.1, r.2, r.3, 16.0, labs_line(), 1.5, 1.0, None);
+        f.text_c(&chip, (r.0 + 12.0, r.1, r.2 - 24.0, r.3), 14.5, SEMI, labs_muted());
     }
     let body = (area.0, area.1 + bar_h + 12.0, area.2, area.3 - bar_h - 12.0);
     f.p.shadow(body.0, body.1, body.2, body.3, 14.0, 10.0, 0.3, 4.0);

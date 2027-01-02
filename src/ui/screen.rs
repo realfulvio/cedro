@@ -185,15 +185,16 @@ impl Screen {
 
     /// Disegna il fotogramma in un'immagine di `w`×`h` pixel con `scale` pixel per unità.
     pub fn render(&mut self, w: u32, h: u32, scale: f32) -> Painter<'_> {
+        let _aspetto = super::theme::aspetto(self.theme);
         // Cedro 4 Labs non ha «Semplice»: il pannello è uno solo, con tutte le scelte.
-        self.app.simple_view = self.simple && self.theme != ThemeId::CedroLabs;
-        if self.theme == ThemeId::CedroLabs {
+        self.app.simple_view = self.simple && !self.theme.is_labs();
+        if self.theme.is_labs() {
             self.app.lab_sync();
             self.app.vetrino_sync();
         } else if self.theme.is_cedro() {
             self.app.cedro_sync();
         }
-        if self.theme != ThemeId::CedroLabs {
+        if !self.theme.is_labs() {
             self.app.vetrino = None;
         }
         if self.app.activity == Activity::Firma && self.surface == Surface::Main {
@@ -220,6 +221,9 @@ impl Screen {
         }
         self.segnala_sync();
         self.clamp_scrolls();
+        // Nei temi puliti interruttori, spunte e scelte hanno il colore della pagina; Impostazioni, Guida e Lavori quello del marchio.
+        let marchio = self.surface != Surface::Main || self.app.lavori_aperti || self.ui.imp.as_ref().is_some_and(|i| i.open) || self.ui.guida.as_ref().is_some_and(|g| g.open);
+        super::theme::pagina((!marchio).then_some(self.app.lab));
         let fonts = Fonts::for_theme(self.theme);
         self.cache.trim(scale);
         let painter = Painter::new(w, h, scale, fonts, &mut self.cache);
@@ -232,9 +236,9 @@ impl Screen {
             captions: Vec::new(),
             scrolls: Vec::new(),
             ui: &self.ui,
-            pal: self.theme.palette(),
+            pal: super::theme::tavolozza(self.theme),
             theme: self.theme,
-            simple: self.simple && self.theme != ThemeId::CedroLabs,
+            simple: self.simple && !self.theme.is_labs(),
             w: w as f32 / scale,
             h: h as f32 / scale,
             ms,
@@ -545,7 +549,7 @@ impl Screen {
     /// Cedro 4 Labs: il mouse sulla barra a icone (si apre dopo un attimo) o fuori (si chiude). Vero se cambia.
     fn lab_rail_hover(&mut self, x: f32, y: f32) -> bool {
         use views::labs::{RAIL_MIN, RAIL_OPEN, STATUS, TOP};
-        let ferma = self.theme != ThemeId::CedroLabs || self.ui.lab_pin || self.ui.lab_solo || self.ui.drag.is_some() || self.ui.menu.is_some();
+        let ferma = !self.theme.is_labs() || self.ui.lab_pin || self.ui.lab_solo || self.ui.drag.is_some() || self.ui.menu.is_some();
         if ferma {
             return self.ui.lab_rail_hover.take().is_some();
         }
@@ -650,7 +654,7 @@ impl Screen {
 
     /// I tasti di Labs senza un campo aperto: + e − lo zoom del vetrino, O il pannello delle opzioni.
     fn lab_tasto(&mut self, s: &str) -> bool {
-        if self.theme != ThemeId::CedroLabs || !self.lab_spazio() {
+        if !self.theme.is_labs() || !self.lab_spazio() {
             return false;
         }
         match s {
@@ -1000,7 +1004,7 @@ impl Screen {
             self.app.cedro_sync();
         }
         // Cedro 4 Labs fa lo stesso: un FCS va in «Analizza citometria», un AB1 in «Leggi sequenze» e così via.
-        if added > 0 && self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Home {
+        if added > 0 && self.theme.is_labs() && self.app.lab == super::model::Lab::Home {
             if self.app.kind() == crate::engine::Kind::Text {
                 // «Converti dati e piastre» con la sua voce (Excel): con la voce di partenza dei testi (PDF, TXT)
                 // il file finirebbe in «Converti file», dove una corsa di elettroforesi o uno ZIP non si leggono.
@@ -1254,7 +1258,7 @@ impl Screen {
             Act::Lab(lab) => {
                 // Il Cedro di partenza: l'avviso («Fatto: 3 file.») resta sulla pagina che ha fatto il lavoro.
                 // Anche in Cedro 4 Labs: l'avviso di un lavoro finito non resta sul comando dopo.
-                if (self.theme.is_cedro() || self.theme == ThemeId::CedroLabs) && lab != app.lab && app.job.is_none() {
+                if (self.theme.is_cedro() || self.theme.is_labs()) && lab != app.lab && app.job.is_none() {
                     app.notice = None;
                 }
                 app.set_lab(lab, simple);
@@ -1858,7 +1862,7 @@ impl Screen {
             Act::ResetRecommended => app.reset_recommended(),
             Act::RailToggle => {
                 // Cedro 4 Labs: una barra stretta a sole icone perché trascinata torna larga come di base.
-                if self.theme == ThemeId::CedroLabs && !self.ui.rail_small && self.ui.lab_rail_w.is_some_and(|w| w < views::labs::RAIL_ICONS) {
+                if self.theme.is_labs() && !self.ui.rail_small && self.ui.lab_rail_w.is_some_and(|w| w < views::labs::RAIL_ICONS) {
                     self.ui.lab_rail_w = None;
                     self.ui.rail_small = true;
                 }
@@ -2850,7 +2854,7 @@ impl Screen {
     /// Cedro 4 Labs, i file sotto l'anteprima: Spazio spunta la riga, Ctrl+A le sceglie tutte, le frecce
     /// passano alla riga prima o dopo (e l'elenco scorre fin lì). Come in Esplora file.
     fn lab_list_key(&mut self, key: Key) -> bool {
-        if self.theme != ThemeId::CedroLabs || self.app.caso_aperto || self.app.lavori_aperti || self.app.ed.is_some() {
+        if !self.theme.is_labs() || self.app.caso_aperto || self.app.lavori_aperti || self.app.ed.is_some() {
             return false;
         }
         if matches!(self.app.lab, Lab::Home | Lab::Referti | Lab::Trascrivi) || self.app.activity != Activity::Convert {
@@ -2959,7 +2963,7 @@ impl Screen {
         }
         // «Detta dal vivo»: F9 pausa e riprende, F10 finisce (anche i pedali e i microfoni da dettatura che mandano tasti).
         if matches!(key, Key::F9 | Key::F10) {
-            if self.theme == ThemeId::CedroLabs && self.app.lab == super::model::Lab::Trascrivi && self.app.dett.vivo && !self.app.lavori_aperti {
+            if self.theme.is_labs() && self.app.lab == super::model::Lab::Trascrivi && self.app.dett.vivo && !self.app.lavori_aperti {
                 self.ui.edit = None;
                 self.app.dett.parola = None;
                 if key == Key::F9 {
@@ -3131,7 +3135,7 @@ impl Screen {
                 if self.ui.menu.take().is_some() {
                     return true;
                 }
-                if self.theme == ThemeId::CedroLabs && std::mem::take(&mut self.ui.lab_solo) {
+                if self.theme.is_labs() && std::mem::take(&mut self.ui.lab_solo) {
                     return true;
                 }
                 if self.app.ask.is_some() {
@@ -3150,7 +3154,7 @@ impl Screen {
                 false
             }
             // In Labs, con un file al centro e senza un comando scelto da tastiera, Tab = solo l'immagine (e ritorno).
-            Key::Tab if !da_campo && self.theme == ThemeId::CedroLabs && self.ui.focus_act.is_none() && self.lab_spazio() => {
+            Key::Tab if !da_campo && self.theme.is_labs() && self.ui.focus_act.is_none() && self.lab_spazio() => {
                 self.ui.lab_solo = !self.ui.lab_solo;
                 self.ui.lab_rail_hover = None;
                 true
