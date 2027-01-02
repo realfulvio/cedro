@@ -23,7 +23,8 @@ use windows::{
     Win32::System::Threading::{CreateMutexW, GetCurrentThreadId},
     Win32::System::Variant::VARIANT,
     Win32::UI::Accessibility::{
-        SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK, CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationValuePattern, TreeScope_Descendants, UIA_ValuePatternId,
+        SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK, CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationValuePattern, TreeScope_Descendants, UIA_ListItemControlTypeId,
+        UIA_ValuePatternId,
     },
     Win32::UI::HiDpi::*,
     Win32::UI::Input::KeyboardAndMouse::*,
@@ -763,6 +764,11 @@ fn with_selection(x: i32, y: i32, path: PathBuf) -> Vec<PathBuf> {
 
 /// I file selezionati nella cartella sotto il cursore: la scheda in vista di una finestra di Esplora file, o il desktop.
 fn shell_selection(x: i32, y: i32) -> Option<Vec<PathBuf>> {
+    unsafe { selection_of(&browser_at(x, y)?) }
+}
+
+/// La vista di Esplora file (o del desktop) sotto il punto: con le schede di Windows 11, quella della scheda cliccata.
+fn browser_at(x: i32, y: i32) -> Option<IShellBrowser> {
     unsafe {
         let hwnd = WindowFromPoint(POINT { x, y });
         let root = GetAncestor(hwnd, GA_ROOT);
@@ -770,7 +776,7 @@ fn shell_selection(x: i32, y: i32) -> Option<Vec<PathBuf>> {
         if on_desktop(x, y) {
             let mut found = 0;
             let desktop = windows.FindWindowSW(&VARIANT::from(0i32), &VARIANT::default(), SWC_DESKTOP, &mut found, SWFO_NEEDDISPATCH).ok()?;
-            return selection_of(&shell_browser(&desktop)?);
+            return shell_browser(&desktop);
         }
         for i in 0..windows.Count().unwrap_or(0) {
             let Ok(item) = windows.Item(&VARIANT::from(i)) else { continue };
@@ -782,11 +788,24 @@ fn shell_selection(x: i32, y: i32) -> Option<Vec<PathBuf>> {
             let Some(tab) = shell_browser(&item) else { continue };
             let Ok(pane) = tab.GetWindow() else { continue };
             if pane == hwnd || IsChild(pane, hwnd).as_bool() {
-                return selection_of(&tab);
+                return Some(tab);
             }
         }
     }
     None
+}
+
+/// Il percorso dell'elemento numero `index` della vista sotto il punto (il numero che Esplora file dà alla voce
+/// nell'automazione dell'interfaccia: «elemento 2 di 5» ha il numero 1).
+fn item_in_view(x: i32, y: i32, index: usize) -> Option<PathBuf> {
+    unsafe {
+        let view: IFolderView2 = browser_at(x, y)?.QueryActiveShellView().ok()?.cast().ok()?;
+        let item: IShellItem = view.GetItem(i32::try_from(index).ok()?).ok()?;
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let text = name.to_string().ok();
+        CoTaskMemFree(Some(name.0 as *const _));
+        text.map(PathBuf::from)
+    }
 }
 
 unsafe fn shell_browser(item: &IDispatch) -> Option<IShellBrowser> {
@@ -862,7 +881,13 @@ fn file_at(x: i32, y: i32) -> Option<PathBuf> {
         let walker = auto.ControlViewWalker().ok()?;
         let mut el = auto.ElementFromPoint(POINT { x, y }).ok()?;
         let mut names = Vec::new();
+        // La voce di Esplora file sotto il cursore ha per identificativo il suo numero nella vista: serve quando due
+        // file hanno lo stesso nome visibile (estensioni nascoste, «foto.jpg» e «foto.webp» si vedono tutti e due «foto»).
+        let mut item = None;
         for _ in 0..12 {
+            if item.is_none() && el.CurrentControlType().is_ok_and(|t| t == UIA_ListItemControlTypeId) {
+                item = el.CurrentAutomationId().ok().and_then(|id| id.to_string().parse::<usize>().ok());
+            }
             if let Ok(name) = el.CurrentName() {
                 let text = name.to_string();
                 if !text.is_empty() {
@@ -882,14 +907,14 @@ fn file_at(x: i32, y: i32) -> Option<PathBuf> {
                 Err(_) => break,
             }
         }
-        if let Some(found) = resolve_names(x, y, &names) {
+        if let Some(found) = resolve_names(x, y, &names, item) {
             return Some(found);
         }
         // Overlay trasparenti a schermo intero (NVIDIA, Xbox Game Bar...) rubano ElementFromPoint:
         // si ricomincia dalla finestra che Windows indica sotto il cursore, che li salta.
         let mut inner = Vec::new();
         names_from_window(&auto, WindowFromPoint(POINT { x, y }), x, y, &mut inner);
-        resolve_names(x, y, &inner)
+        resolve_names(x, y, &inner, None)
     }
 }
 
@@ -925,7 +950,7 @@ fn names_from_window(auto: &IUIAutomation, hwnd: HWND, x: i32, y: i32, names: &m
     }
 }
 
-fn resolve_names(x: i32, y: i32, names: &[String]) -> Option<PathBuf> {
+fn resolve_names(x: i32, y: i32, names: &[String], item: Option<usize>) -> Option<PathBuf> {
     for name in names {
         let text = name.trim().trim_matches('"');
         let path = PathBuf::from(text);
@@ -940,7 +965,18 @@ fn resolve_names(x: i32, y: i32, names: &[String]) -> Option<PathBuf> {
             dirs.push(dir);
         }
     }
-    if let Some(found) = first_match(&dirs, names) {
+    // Più file con lo stesso nome visibile: vale la voce indicata dalla vista, se è uno di loro; se no quello dei
+    // candidati che è selezionato (uno solo). Altrimenti non si indovina: meglio nessuna ruota che il file sbagliato.
+    let pick = |same: &[PathBuf]| -> Option<PathBuf> {
+        let lower = |p: &PathBuf| p.to_string_lossy().to_lowercase();
+        let among = |p: &PathBuf| same.iter().find(|c| lower(*c) == lower(p)).cloned();
+        if let Some(found) = item.and_then(|i| item_in_view(x, y, i)).and_then(|p| among(&p)) {
+            return Some(found);
+        }
+        let chosen: Vec<PathBuf> = shell_selection(x, y).unwrap_or_default().iter().filter_map(among).collect();
+        if chosen.len() == 1 { chosen.into_iter().next() } else { None }
+    };
+    if let Some(found) = first_match(&dirs, names, &pick) {
         return Some(found);
     }
     if !on_desktop(x, y) {
@@ -953,7 +989,7 @@ fn resolve_names(x: i32, y: i32, names: &[String]) -> Option<PathBuf> {
     if let Some(dir) = known_folder(&FOLDERID_PublicDesktop) {
         desks.push(dir);
     }
-    first_match(&desks, names)
+    first_match(&desks, names, &pick)
 }
 
 // Le cartelle aperte nelle finestre di Esplora file sotto il cursore, schede comprese.
@@ -1028,7 +1064,7 @@ fn address_dir(name: &str) -> Option<PathBuf> {
     None
 }
 
-fn first_match(dirs: &[PathBuf], names: &[String]) -> Option<PathBuf> {
+fn first_match(dirs: &[PathBuf], names: &[String], pick: &dyn Fn(&[PathBuf]) -> Option<PathBuf>) -> Option<PathBuf> {
     if dirs.is_empty() {
         return None;
     }
@@ -1038,35 +1074,41 @@ fn first_match(dirs: &[PathBuf], names: &[String]) -> Option<PathBuf> {
             continue;
         }
         for dir in dirs {
-            if let Some(path) = match_in_dir(dir, label) {
-                return Some(path);
+            let found = match_in_dir(dir, label);
+            match found.len() {
+                0 => {}
+                1 => return found.into_iter().next(),
+                _ => {
+                    if let Some(path) = pick(&found[..]) {
+                        return Some(path);
+                    }
+                }
             }
         }
     }
     None
 }
 
-fn match_in_dir(dir: &std::path::Path, label: &str) -> Option<PathBuf> {
+/// I file della cartella che si vedono con questo nome: quello col nome intero, se c'è, altrimenti tutti quelli
+/// che hanno questo nome senza l'estensione (più d'uno se le estensioni sono nascoste e cambiano solo quelle).
+fn match_in_dir(dir: &std::path::Path, label: &str) -> Vec<PathBuf> {
     let want = label.to_lowercase();
-    let mut stem_hit = None;
-    let mut stems = 0u32;
-    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+    let mut stems = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else { return stems };
+    for entry in entries.flatten() {
         let path = entry.path();
         if !path.is_file() {
             continue;
         }
-        let fname = path.file_name()?.to_str()?.to_lowercase();
-        if fname == want {
-            return Some(path);
+        let Some(fname) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        if fname.to_lowercase() == want {
+            return vec![path];
         }
-        if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-            if stem.to_lowercase() == want {
-                stems += 1;
-                stem_hit = Some(path);
-            }
+        if path.file_stem().and_then(|s| s.to_str()).is_some_and(|stem| stem.to_lowercase() == want) {
+            stems.push(path);
         }
     }
-    if stems == 1 { stem_hit } else { None }
+    stems
 }
 
 fn known_folder(id: &windows_core::GUID) -> Option<PathBuf> {

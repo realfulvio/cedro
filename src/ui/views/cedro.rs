@@ -1303,7 +1303,7 @@ fn transcribe_stage(f: &mut Frame, app: &App, r: R) {
     let vis = app.visible();
     let sel = selected(app);
     stage_bg(f, app, r, None);
-    toolbar(f, app, r, false);
+    let buttons_end = toolbar(f, app, r, false);
     let c = (r.0 + 16.0, r.1 + BAR, r.2 - 32.0, r.3 - BAR - STRIP);
     let Some(i) = sel else {
         empty(f, app, c);
@@ -1312,7 +1312,7 @@ fn transcribe_stage(f: &mut Frame, app: &App, r: R) {
     };
     // Un audio con la sua onda: l'onda prende tutto il centro, con i comandi d'ascolto e il testo a scelta.
     if super::onda::applies(app, i) {
-        super::onda::view_toggle(f, app, r.0 + r.2 - 14.0, r.1 + 12.0);
+        super::onda::view_toggle(f, app, buttons_end + 6.0, r.0 + r.2 - 14.0, r.1 + 12.0);
         super::onda::stage(f, app, i, c);
         strip(f, app, (r.0, r.1 + r.3 - STRIP, r.2, STRIP), &vis, sel, false, &count_line(app, &vis));
         return;

@@ -36,10 +36,19 @@ pub(super) fn applies(app: &App, i: usize) -> bool {
     file.kind == Kind::Audio && app.media_of(&file.path).and_then(|m| m.about.as_ref()).and_then(|a| a.wave.as_ref()).is_some_and(|w| !w.is_empty())
 }
 
-/// Solo onda | Onda e testo | Solo testo, a destra nella barra.
-pub(super) fn view_toggle(f: &mut Frame, app: &App, right: f32, y: f32) {
-    let items = [("Solo onda", 0u8), ("Onda e testo", 1), ("Solo testo", 2)];
-    let widths: Vec<f32> = items.iter().map(|(l, _)| f.measure(l, 14.0, SEMI) + 26.0).collect();
+/// Solo onda | Onda e testo | Solo testo, a destra nella barra, da `left` (dove finiscono i pulsanti) a `right`.
+/// Se lo spazio non basta (finestra stretta, lingue con parole lunghe) si stringe: prima caratteri e margini più
+/// piccoli, poi le etichette corte «Onda», «Onda e testo», «Testo»; così non copre mai «Rimuovi».
+pub(super) fn view_toggle(f: &mut Frame, app: &App, left: f32, right: f32, y: f32) {
+    let long = ["Solo onda", "Onda e testo", "Solo testo"];
+    let short = ["Onda", "Onda e testo", "Testo"];
+    let fits = |f: &Frame, labels: &[&str; 3], size: f32, pad: f32| labels.iter().map(|l| f.measure(l, size, SEMI) + pad).sum::<f32>() + 6.0 <= right - left;
+    let (labels, size, pad) = [(long, 14.0, 26.0), (long, 13.0, 16.0), (short, 13.0, 16.0)]
+        .into_iter()
+        .find(|(l, s, p)| fits(f, l, *s, *p))
+        .unwrap_or((short, 12.0, 12.0));
+    let items = [(labels[0], 0u8), (labels[1], 1), (labels[2], 2)];
+    let widths: Vec<f32> = items.iter().map(|(l, _)| f.measure(l, size, SEMI) + pad).collect();
     let total: f32 = widths.iter().sum::<f32>() + 6.0;
     let mut x = right - total;
     vetro(f, (x, y, total, 38.0), 10.0, 0.1, 0.0);
@@ -56,7 +65,7 @@ pub(super) fn view_toggle(f: &mut Frame, app: &App, right: f32, y: f32) {
                 f.p.rrect_a(b.0, b.1, b.2, b.3, 8.0, velo(), va(0.12 * h));
             }
         }
-        f.text_c(label, b, 14.0, SEMI, if on { se((0x20, 0x17, 0x29), stage_ink()) } else { se((0xCF, 0xC5, 0xDD), stage_muted()) });
+        f.text_c(label, b, size, SEMI, if on { se((0x20, 0x17, 0x29), stage_ink()) } else { se((0xCF, 0xC5, 0xDD), stage_muted()) });
         f.focus_ring(b, 8.0, &act);
         f.hit(b, act);
         x += w;
