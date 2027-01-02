@@ -81,6 +81,11 @@ fn wait<T: 'static>(start: impl FnOnce(Box<dyn Fn(T)>)) -> Option<T> {
     slot.take()
 }
 
+/// I file di un trascinamento o degli appunti (gli indirizzi che non sono file del computer si saltano).
+fn paths_of(value: &glib::Value) -> Vec<PathBuf> {
+    value.get::<gdk::FileList>().map(|l| l.files().iter().filter_map(|f| f.path()).collect()).unwrap_or_default()
+}
+
 impl Platform for Plat {
     fn pick_files(&mut self) -> Vec<PathBuf> {
         let dialog = gtk4::FileDialog::builder().title(cedro::i18n::tr_string("Scegli i file")).modal(true).build();
@@ -122,6 +127,18 @@ impl Platform for Plat {
             clip.read_text_async(gio::Cancellable::NONE, move |r| done(r.ok().flatten().map(|s| s.to_string())));
         })
         .flatten()
+    }
+
+    fn paste_files(&mut self) -> Vec<PathBuf> {
+        let clip = self.window.clipboard();
+        // Dolphin e Nautilus mettono negli appunti un elenco di indirizzi: GTK lo legge come nel trascinamento.
+        if !clip.formats().contain_mime_type("text/uri-list") && !clip.formats().contains_type(gdk::FileList::static_type()) {
+            return Vec::new();
+        }
+        wait(move |done| {
+            clip.read_value_async(gdk::FileList::static_type(), glib::Priority::DEFAULT, gio::Cancellable::NONE, move |r| done(r.map(|v| paths_of(&v)).unwrap_or_default()));
+        })
+        .unwrap_or_default()
     }
 
     fn open_guide(&mut self) {
@@ -552,7 +569,7 @@ fn open_surface(app: &Application, surface: Surface) {
         });
         let (host, area2) = (h0.clone(), a0.clone());
         drop.connect_drop(move |_, value, _, _| {
-            let paths: Vec<PathBuf> = value.get::<gdk::FileList>().map(|l| l.files().iter().filter_map(|f| f.path()).collect()).unwrap_or_default();
+            let paths = paths_of(value);
             if let Ok(mut sc) = host.screen.try_borrow_mut() {
                 sc.drop_files(paths);
             }

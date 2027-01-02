@@ -23,7 +23,8 @@ use windows::{
     Win32::System::Threading::{CreateMutexW, GetCurrentThreadId},
     Win32::System::Variant::VARIANT,
     Win32::UI::Accessibility::{
-        SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK, CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationValuePattern, TreeScope_Descendants, UIA_ValuePatternId,
+        SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK, CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationSelectionItemPattern, IUIAutomationTreeWalker,
+        IUIAutomationValuePattern, TreeScope_Descendants, UIA_DataItemControlTypeId, UIA_ListItemControlTypeId, UIA_SelectionItemPatternId, UIA_ValuePatternId,
     },
     Win32::UI::HiDpi::*,
     Win32::UI::Input::KeyboardAndMouse::*,
@@ -733,9 +734,16 @@ fn on_rclick() {
     let x = CUR_X.load(Ordering::Relaxed);
     let y = CUR_Y.load(Ordering::Relaxed);
     let mode = held_mode().unwrap_or_else(|| mode_from_code(RMODE.load(Ordering::Relaxed)));
-    let Some(path) = file_at(x, y) else {
-        balloon("Nessun file sotto il cursore");
-        return;
+    let path = match file_at(x, y) {
+        Sotto::File(path) => path,
+        Sotto::Uguali(_) => {
+            balloon("Più file qui hanno lo stesso nome: fai vedere le estensioni in Esplora file e riprova.");
+            return;
+        }
+        Sotto::Niente => {
+            balloon("Nessun file sotto il cursore");
+            return;
+        }
     };
     SESSION.with(|s| {
         let mut g = s.borrow_mut();
@@ -751,7 +759,7 @@ fn on_rclick() {
 /// Il file cliccato e gli altri selezionati con lui: come il clic destro di Esplora file, la ruota vale per tutta
 /// la selezione se il file ne fa parte, altrimenti per quel file solo. Quello cliccato resta il primo.
 fn with_selection(x: i32, y: i32, path: PathBuf) -> Vec<PathBuf> {
-    let same = |p: &PathBuf| p.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
+    let same = |p: &PathBuf| same_path(p, &path);
     let mut selected = shell_selection(x, y).unwrap_or_default();
     if !selected.iter().any(same) {
         return vec![path];
@@ -856,52 +864,164 @@ fn window_class(hwnd: HWND) -> String {
     }
 }
 
-fn file_at(x: i32, y: i32) -> Option<PathBuf> {
-    unsafe {
-        let auto: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
-        let walker = auto.ControlViewWalker().ok()?;
-        let mut el = auto.ElementFromPoint(POINT { x, y }).ok()?;
-        let mut names = Vec::new();
-        for _ in 0..12 {
-            if let Ok(name) = el.CurrentName() {
-                let text = name.to_string();
+/// Il file sotto il cursore: uno, oppure più file che si leggono uguali (estensioni nascoste).
+enum Sotto {
+    File(PathBuf),
+    Uguali(Vec<PathBuf>),
+    Niente,
+}
+
+fn file_at(x: i32, y: i32) -> Sotto {
+    unsafe { file_under(x, y).unwrap_or(Sotto::Niente) }
+}
+
+unsafe fn file_under(x: i32, y: i32) -> Option<Sotto> {
+    let auto: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+    let walker = auto.ControlViewWalker().ok()?;
+    let first = auto.ElementFromPoint(POINT { x, y }).ok()?;
+    let mut el = first.clone();
+    let mut names = Vec::new();
+    for _ in 0..12 {
+        if let Ok(name) = el.CurrentName() {
+            let text = name.to_string();
+            if !text.is_empty() {
+                names.push(text);
+            }
+        }
+        if let Ok(value) = el.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId) {
+            if let Ok(current) = value.CurrentValue() {
+                let text = current.to_string();
                 if !text.is_empty() {
                     names.push(text);
                 }
             }
-            if let Ok(value) = el.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId) {
-                if let Ok(current) = value.CurrentValue() {
-                    let text = current.to_string();
-                    if !text.is_empty() {
-                        names.push(text);
-                    }
-                }
-            }
-            match walker.GetParentElement(&el) {
-                Ok(parent) => el = parent,
-                Err(_) => break,
-            }
         }
-        if let Some(found) = resolve_names(x, y, &names) {
-            return Some(found);
+        match walker.GetParentElement(&el) {
+            Ok(parent) => el = parent,
+            Err(_) => break,
         }
-        // Overlay trasparenti a schermo intero (NVIDIA, Xbox Game Bar...) rubano ElementFromPoint:
-        // si ricomincia dalla finestra che Windows indica sotto il cursore, che li salta.
-        let mut inner = Vec::new();
-        names_from_window(&auto, WindowFromPoint(POINT { x, y }), x, y, &mut inner);
-        resolve_names(x, y, &inner)
+    }
+    match resolve_names(x, y, &names) {
+        Sotto::Niente => {}
+        Sotto::Uguali(same) => return Some(which_of(&auto, &walker, &first, x, y, same)),
+        found => return Some(found),
+    }
+    // Overlay trasparenti a schermo intero (NVIDIA, Xbox Game Bar...) rubano ElementFromPoint:
+    // si ricomincia dalla finestra che Windows indica sotto il cursore, che li salta.
+    let inner = element_from_window(&auto, WindowFromPoint(POINT { x, y }), x, y)?;
+    let name = inner.CurrentName().ok()?.to_string();
+    Some(match resolve_names(x, y, &[name]) {
+        Sotto::Uguali(same) => which_of(&auto, &walker, &inner, x, y, same),
+        found => found,
+    })
+}
+
+/// Più file si leggono uguali: quale di questi è la voce sotto il cursore lo sa solo Esplora file. Si sceglie la
+/// voce, come fa il suo clic destro, e gli si chiede che file è. Nelle finestre Apri e Salva, che non lo dicono,
+/// resta la colonna «Tipo».
+unsafe fn which_of(auto: &IUIAutomation, walker: &IUIAutomationTreeWalker, el: &IUIAutomationElement, x: i32, y: i32, same: Vec<PathBuf>) -> Sotto {
+    // Fuori dalle voci (lo spazio vuoto di una cartella che si chiama come due suoi file) non c'è nessun file.
+    let Some(item) = list_item(walker, el) else { return Sotto::Niente };
+    match picked_of(&item, x, y, &same).or_else(|| by_type(auto, &item, &same)) {
+        Some(path) => Sotto::File(path),
+        None => Sotto::Uguali(same),
     }
 }
 
+/// La voce dell'elenco che contiene l'elemento sotto il cursore (il nome, l'icona o una colonna).
+unsafe fn list_item(walker: &IUIAutomationTreeWalker, el: &IUIAutomationElement) -> Option<IUIAutomationElement> {
+    let mut el = el.clone();
+    for _ in 0..6 {
+        if el.CurrentControlType().is_ok_and(|t| t == UIA_ListItemControlTypeId || t == UIA_DataItemControlTypeId) {
+            return Some(el);
+        }
+        el = walker.GetParentElement(&el).ok()?;
+    }
+    None
+}
+
+/// Il file della voce, letto dalla selezione di Esplora file (o del desktop).
+unsafe fn picked_of(item: &IUIAutomationElement, x: i32, y: i32, same: &[PathBuf]) -> Option<PathBuf> {
+    let pattern: IUIAutomationSelectionItemPattern = item.GetCurrentPatternAs(UIA_SelectionItemPatternId).ok()?;
+    let selected = || -> Vec<PathBuf> {
+        let all = shell_selection(x, y).unwrap_or_default();
+        same.iter().filter(|p| all.iter().any(|q| same_path(p, q))).cloned().collect()
+    };
+    if !pattern.CurrentIsSelected().ok()?.as_bool() {
+        pattern.Select().ok()?;
+        return wait_for(|| only(selected()));
+    }
+    let before = selected();
+    if before.len() < 2 {
+        return only(before);
+    }
+    // Sono scelti tutti: si toglie per un attimo la voce cliccata, si guarda chi manca e la si rimette.
+    pattern.RemoveFromSelection().ok()?;
+    let path = wait_for(|| {
+        let now = selected();
+        only(before.iter().filter(|p| !now.contains(p)).cloned().collect())
+    });
+    let _ = pattern.AddToSelection();
+    wait_for(|| (selected().len() == before.len()).then_some(()));
+    path
+}
+
+/// Il solo file che si legge così e ha il tipo scritto nella riga (le colonne della vista Dettagli).
+unsafe fn by_type(auto: &IUIAutomation, item: &IUIAutomationElement, same: &[PathBuf]) -> Option<PathBuf> {
+    let cells = item.FindAll(TreeScope_Descendants, &auto.CreateTrueCondition().ok()?).ok()?;
+    let mut texts = Vec::new();
+    for i in 0..cells.Length().unwrap_or(0).min(60) {
+        let Ok(cell) = cells.GetElement(i) else { continue };
+        texts.extend(cell.CurrentName().ok().map(|n| n.to_string()));
+        if let Ok(value) = cell.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId) {
+            texts.extend(value.CurrentValue().ok().map(|v| v.to_string()));
+        }
+    }
+    only(same.iter().filter(|p| shell_text(p, SHGFI_TYPENAME).is_some_and(|t| texts.iter().any(|x| x.trim() == t))).cloned().collect())
+}
+
+/// Come Esplora file scrive il nome del file (SHGFI_DISPLAYNAME) o il suo tipo (SHGFI_TYPENAME).
+fn shell_text(path: &std::path::Path, what: SHGFI_FLAGS) -> Option<String> {
+    unsafe {
+        let mut info = SHFILEINFOW::default();
+        let name = HSTRING::from(path.as_os_str());
+        if SHGetFileInfoW(&name, Default::default(), Some(&mut info), std::mem::size_of::<SHFILEINFOW>() as u32, what) == 0 {
+            return None;
+        }
+        // La struttura è impacchettata su Windows a 32 bit: si copia prima di leggerla.
+        let text = if what == SHGFI_TYPENAME { info.szTypeName.to_vec() } else { info.szDisplayName.to_vec() };
+        let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+        Some(String::from_utf16_lossy(&text[..end])).filter(|t| !t.is_empty())
+    }
+}
+
+fn only(mut paths: Vec<PathBuf>) -> Option<PathBuf> {
+    if paths.len() == 1 { paths.pop() } else { None }
+}
+
+fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
+    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
+/// Esplora file è un altro programma: la selezione nuova può arrivare un attimo dopo.
+fn wait_for<T>(ready: impl Fn() -> Option<T>) -> Option<T> {
+    for _ in 0..10 {
+        if let Some(v) = ready() {
+            return Some(v);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    None
+}
+
 // L'elemento più piccolo della finestra che contiene il punto: la voce del file sotto il cursore.
-fn names_from_window(auto: &IUIAutomation, hwnd: HWND, x: i32, y: i32, names: &mut Vec<String>) {
+fn element_from_window(auto: &IUIAutomation, hwnd: HWND, x: i32, y: i32) -> Option<IUIAutomationElement> {
     unsafe {
         if hwnd.0.is_null() {
-            return;
+            return None;
         }
-        let Ok(root) = auto.ElementFromHandle(hwnd) else { return };
-        let Ok(cond) = auto.CreateTrueCondition() else { return };
-        let Ok(all) = root.FindAll(TreeScope_Descendants, &cond) else { return };
+        let root = auto.ElementFromHandle(hwnd).ok()?;
+        let all = root.FindAll(TreeScope_Descendants, &auto.CreateTrueCondition().ok()?).ok()?;
         let mut best: Option<(i64, IUIAutomationElement)> = None;
         for i in 0..all.Length().unwrap_or(0).min(5000) {
             let Ok(el) = all.GetElement(i) else { continue };
@@ -914,23 +1034,16 @@ fn names_from_window(auto: &IUIAutomation, hwnd: HWND, x: i32, y: i32, names: &m
                 best = Some((area, el));
             }
         }
-        if let Some((_, el)) = best {
-            if let Ok(name) = el.CurrentName() {
-                let text = name.to_string();
-                if !text.is_empty() {
-                    names.push(text);
-                }
-            }
-        }
+        best.map(|(_, el)| el)
     }
 }
 
-fn resolve_names(x: i32, y: i32, names: &[String]) -> Option<PathBuf> {
+fn resolve_names(x: i32, y: i32, names: &[String]) -> Sotto {
     for name in names {
         let text = name.trim().trim_matches('"');
         let path = PathBuf::from(text);
         if path.is_file() {
-            return Some(path);
+            return Sotto::File(path);
         }
     }
     let mut dirs = Vec::new();
@@ -940,11 +1053,9 @@ fn resolve_names(x: i32, y: i32, names: &[String]) -> Option<PathBuf> {
             dirs.push(dir);
         }
     }
-    if let Some(found) = first_match(&dirs, names) {
-        return Some(found);
-    }
-    if !on_desktop(x, y) {
-        return None;
+    let found = first_match(&dirs, names);
+    if !matches!(found, Sotto::Niente) || !on_desktop(x, y) {
+        return found;
     }
     let mut desks = Vec::new();
     if let Some(dir) = known_folder(&FOLDERID_Desktop) {
@@ -956,7 +1067,8 @@ fn resolve_names(x: i32, y: i32, names: &[String]) -> Option<PathBuf> {
     first_match(&desks, names)
 }
 
-// Le cartelle aperte nelle finestre di Esplora file sotto il cursore, schede comprese.
+// La cartella aperta nella finestra di Esplora file sotto il cursore: quella della scheda in vista, oppure (se non si
+// capisce quale sia) di tutte le schede.
 // IShellWindows funziona tra processi: Esplora file non gira dentro Cedro.
 fn shell_dir(x: i32, y: i32) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
@@ -977,12 +1089,12 @@ fn shell_dir(x: i32, y: i32) -> Vec<PathBuf> {
             if browser.HWND().map(|h| h.0 as isize).unwrap_or(0) != root.0 as isize {
                 continue;
             }
-            if let Ok(url) = browser.LocationURL() {
-                if let Some(dir) = path_from_file_url(&url.to_string()) {
-                    if dir.is_dir() && !dirs.contains(&dir) {
-                        dirs.push(dir);
-                    }
-                }
+            let Some(dir) = browser.LocationURL().ok().and_then(|url| path_from_file_url(&url.to_string())).filter(|d| d.is_dir()) else { continue };
+            if shell_browser(&item).and_then(|tab| tab.GetWindow().ok()).is_some_and(|pane| pane == hwnd || IsChild(pane, hwnd).as_bool()) {
+                return vec![dir];
+            }
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
             }
         }
     }
@@ -1028,45 +1140,28 @@ fn address_dir(name: &str) -> Option<PathBuf> {
     None
 }
 
-fn first_match(dirs: &[PathBuf], names: &[String]) -> Option<PathBuf> {
-    if dirs.is_empty() {
-        return None;
-    }
+/// Il primo nome, dal più vicino al cursore, che vale per un file di quelle cartelle.
+fn first_match(dirs: &[PathBuf], names: &[String]) -> Sotto {
     for name in names {
         let label = name.trim();
         if label.is_empty() || label.len() > 240 || label.contains('\\') || label.contains('/') || label.contains(':') {
             continue;
         }
+        let mut found: Vec<PathBuf> = Vec::new();
         for dir in dirs {
-            if let Some(path) = match_in_dir(dir, label) {
-                return Some(path);
+            for path in cedro::sotto_cursore::candidati(dir, label, |p| shell_text(p, SHGFI_DISPLAYNAME)) {
+                if !found.iter().any(|f| same_path(f, &path)) {
+                    found.push(path);
+                }
             }
         }
-    }
-    None
-}
-
-fn match_in_dir(dir: &std::path::Path, label: &str) -> Option<PathBuf> {
-    let want = label.to_lowercase();
-    let mut stem_hit = None;
-    let mut stems = 0u32;
-    for entry in std::fs::read_dir(dir).ok()?.flatten() {
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-        let fname = path.file_name()?.to_str()?.to_lowercase();
-        if fname == want {
-            return Some(path);
-        }
-        if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-            if stem.to_lowercase() == want {
-                stems += 1;
-                stem_hit = Some(path);
-            }
+        match found.len() {
+            0 => {}
+            1 => return Sotto::File(found.remove(0)),
+            _ => return Sotto::Uguali(found),
         }
     }
-    if stems == 1 { stem_hit } else { None }
+    Sotto::Niente
 }
 
 fn known_folder(id: &windows_core::GUID) -> Option<PathBuf> {

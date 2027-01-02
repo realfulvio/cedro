@@ -36,15 +36,24 @@ pub(super) fn applies(app: &App, i: usize) -> bool {
     file.kind == Kind::Audio && app.media_of(&file.path).and_then(|m| m.about.as_ref()).and_then(|a| a.wave.as_ref()).is_some_and(|w| !w.is_empty())
 }
 
-/// Solo onda | Onda e testo | Solo testo, a destra nella barra.
-pub(super) fn view_toggle(f: &mut Frame, app: &App, right: f32, y: f32) {
-    let items = [("Solo onda", 0u8), ("Onda e testo", 1), ("Solo testo", 2)];
-    let widths: Vec<f32> = items.iter().map(|(l, _)| f.measure(l, 14.0, SEMI) + 26.0).collect();
-    let total: f32 = widths.iter().sum::<f32>() + 6.0;
+/// Le tre viste di un audio, con il valore di `App::tr_view`.
+const VIEWS: [(&str, u8); 3] = [("Solo onda", 0), ("Onda e testo", 1), ("Solo testo", 2)];
+
+/// Quanto è largo il selettore delle viste in `room`: dove lo spazio è poco si stringono i margini attorno alle scritte.
+pub(super) fn view_toggle_w(f: &Frame, room: f32) -> f32 {
+    let text: f32 = VIEWS.iter().map(|(l, _)| f.measure(l, 14.0, SEMI)).sum::<f32>() + 6.0;
+    text + 3.0 * ((room - text) / 3.0).clamp(8.0, 26.0)
+}
+
+/// Solo onda | Onda e testo | Solo testo, a destra nella barra, largo `total` (vedi `view_toggle_w`).
+pub(super) fn view_toggle(f: &mut Frame, app: &App, right: f32, y: f32, total: f32) {
+    let widths = VIEWS.map(|(l, _)| f.measure(l, 14.0, SEMI));
+    let pad = (total - 6.0 - widths.iter().sum::<f32>()) / 3.0;
     let mut x = right - total;
     vetro(f, (x, y, total, 38.0), 10.0, 0.1, 0.0);
     x += 3.0;
-    for ((label, v), w) in items.iter().zip(widths) {
+    for ((label, v), tw) in VIEWS.iter().zip(widths) {
+        let w = tw + pad;
         let on = app.tr_view == *v;
         let b = (x, y + 3.0, w, 32.0);
         let act = Act::TrView(*v);

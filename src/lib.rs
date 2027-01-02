@@ -60,6 +60,7 @@ pub mod settings;
 pub mod tema;
 pub mod ui;
 pub mod sysinfo;
+pub mod sotto_cursore;
 pub mod segnala;
 pub mod mrxs;
 pub mod ndpi;

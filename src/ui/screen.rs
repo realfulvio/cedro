@@ -25,6 +25,10 @@ pub trait Platform {
     fn open_path(&mut self, path: &Path);
     fn copy_text(&mut self, text: &str);
     fn paste_text(&mut self) -> Option<String>;
+    /// I file copiati dal gestore di file (Ctrl+C in Esplora file, Dolphin, Nautilus…).
+    fn paste_files(&mut self) -> Vec<PathBuf> {
+        Vec::new()
+    }
     fn open_guide(&mut self);
     fn open_settings(&mut self);
     fn minimize(&mut self);
@@ -3196,8 +3200,12 @@ impl Screen {
                 false
             }
             Key::Paste => {
-                // Incollare file (dagli appunti come testo con i percorsi) o link nella scheda giusta.
-                if let Some(t) = plat.paste_text() {
+                // I file copiati da Esplora file, Dolphin o Nautilus entrano come quelli trascinati; se negli appunti c'è
+                // un testo, sono i percorsi dei file scritti uno per riga o i link della scheda giusta.
+                let files = plat.paste_files();
+                if !files.is_empty() {
+                    self.drop_files(files);
+                } else if let Some(t) = plat.paste_text() {
                     match self.app.activity {
                         Activity::YouTube | Activity::Web => {
                             let web = self.app.activity == Activity::Web;
@@ -3206,7 +3214,7 @@ impl Screen {
                         _ => {
                             let paths: Vec<PathBuf> = t.lines().map(|l| PathBuf::from(l.trim().trim_matches('"'))).filter(|p| p.exists()).collect();
                             if !paths.is_empty() {
-                                self.add_files(paths);
+                                self.drop_files(paths);
                             }
                         }
                     }
@@ -3252,8 +3260,10 @@ fn secret(field: Field) -> bool {
 mod tests {
     use super::*;
 
+    #[derive(Default)]
     struct Fake {
         clip: String,
+        files: Vec<PathBuf>,
     }
 
     impl Platform for Fake {
@@ -3268,7 +3278,10 @@ mod tests {
             self.clip = text.to_string();
         }
         fn paste_text(&mut self) -> Option<String> {
-            Some(self.clip.clone())
+            (!self.clip.is_empty()).then(|| self.clip.clone())
+        }
+        fn paste_files(&mut self) -> Vec<PathBuf> {
+            self.files.clone()
         }
         fn open_guide(&mut self) {}
         fn open_settings(&mut self) {}
@@ -3278,10 +3291,46 @@ mod tests {
         fn open_full(&mut self) {}
     }
 
+    /// Ctrl+V dei file copiati da Esplora file o da Dolphin: negli appunti ci sono i file, non il loro percorso
+    /// scritto. Entrano in coda come quelli trascinati; dentro un campo Ctrl+V resta del testo.
+    #[test]
+    fn ctrl_v_mette_in_coda_i_file_copiati() {
+        use super::super::model::Lab;
+        let dir = crate::engine::private_temp_dir("cedro-prova-incolla").unwrap();
+        let files: Vec<PathBuf> = ["Festa.png", "Mercato.png"].iter().map(|n| dir.join(n)).collect();
+        for p in &files {
+            image::RgbImage::new(8, 8).save(p).unwrap();
+        }
+        let mut plat = Fake { files: files.clone(), ..Fake::default() };
+        let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+        s.request_appearance(ThemeId::Cedro, false);
+        assert!(s.app.lab == Lab::Home);
+        assert!(s.key(Key::Paste, &mut plat));
+        assert_eq!(s.app.files.iter().map(|f| f.path.clone()).collect::<Vec<_>>(), files);
+        assert!(s.app.lab == Lab::Converti, "da «Inizio» si va alla pagina del file, come trascinandolo");
+
+        // Gli stessi file come percorsi scritti («Copia come percorso») vanno ancora bene.
+        let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+        let mut scritti = Fake { clip: files.iter().map(|p| format!("\"{}\"", p.display())).collect::<Vec<_>>().join("\r\n"), ..Fake::default() };
+        assert!(s.key(Key::Paste, &mut scritti));
+        assert_eq!(s.app.files.len(), 2);
+
+        // In un campo si incolla il testo, e i file restano fuori.
+        let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
+        s.request_appearance(ThemeId::WindowsEssenziale, false);
+        s.app.activity = Activity::Web;
+        s.ui.edit = Some(Field::Link(true));
+        plat.clip = "https://example.org/video".into();
+        assert!(s.key(Key::Paste, &mut plat));
+        assert_eq!(s.field_text(Field::Link(true)), "https://example.org/video");
+        assert!(s.app.files.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// La Guida: F1 apre e chiude; con la ricerca attiva il primo Esc la svuota, il secondo chiude.
     #[test]
     fn guida_f1_ricerca_esc() {
-        let mut plat = Fake { clip: String::new() };
+        let mut plat = Fake::default();
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
         s.ui.calm = true;
         let _ = s.render(1440, 920, 1.0);
@@ -3307,7 +3356,7 @@ mod tests {
     #[test]
     fn impostazioni_rotella_ricerca_esc() {
         use crate::ui::impostazioni::ImpAct;
-        let mut plat = Fake { clip: String::new() };
+        let mut plat = Fake::default();
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
         s.ui.calm = true;
         let _ = s.render(1440, 920, 1.0);
@@ -3345,7 +3394,7 @@ mod tests {
         for p in &files {
             image::RgbImage::new(8, 8).save(p).unwrap();
         }
-        let mut plat = Fake { clip: String::new() };
+        let mut plat = Fake::default();
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
         s.request_appearance(ThemeId::CedroLabs, false);
         s.drop_files(files.clone());
@@ -3410,7 +3459,7 @@ mod tests {
             pin: PinState { min_len: 5, max_len: 8, ..Default::default() },
         };
         let shots = std::env::var_os("CEDRO_UI_SHOTS").map(PathBuf::from);
-        let mut plat = Fake { clip: String::new() };
+        let mut plat = Fake::default();
         // Un clic sul controllo, se è disegnato nella finestra (se no è sotto: si fa l'azione).
         let click = |s: &mut Screen, act: &Act, plat: &mut Fake| {
             let _ = s.render(1440, 940, 1.0);
@@ -3521,7 +3570,7 @@ mod tests {
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
         s.request_appearance(ThemeId::Cedro, false);
         s.drop_files(vec![pdf, jpg]);
-        let mut plat = Fake { clip: String::new() };
+        let mut plat = Fake::default();
         s.act(Act::Lab(Lab::Pdf), &mut plat);
         assert_eq!(s.app.kind(), crate::engine::Kind::Pdf);
         s.app.set_action("merge");
@@ -3558,7 +3607,7 @@ mod tests {
         let mut s = Screen::new(Surface::Main, Arc::new(|| {}));
         s.request_appearance(ThemeId::WindowsEssenziale, false);
         s.app.activity = Activity::YouTube;
-        let mut plat = Fake { clip: "https://vimeo.com/76979871".into() };
+        let mut plat = Fake { clip: "https://vimeo.com/76979871".into(), ..Fake::default() };
         let field = Act::Edit(Field::Link(false));
         let (w, h) = s.preferred_size();
         let _ = s.render(w as u32, h as u32, 1.0);
@@ -3603,7 +3652,7 @@ mod tests {
         s.app.activity = Activity::Transcribe;
         let segments = vec![Segment { t0: 0, t1: 500, text: "Buongiorno.".into(), speaker: None }, Segment { t0: 600, t1: 1100, text: "Arrivederci.".into(), speaker: None }];
         s.app.review = Some(crate::ui::review::Review::new(Path::new("/tmp/cedro-non-c-e.wav"), 12.0, "it".into(), segments, Vec::new(), None));
-        let mut plat = Fake { clip: String::new() };
+        let mut plat = Fake::default();
         // Il tempo di una frase la fa sentire da lì: il lettore resta acceso anche dopo altri fotogrammi.
         click(&mut s, &Act::ReviewRow(1), &mut plat);
         let (w, h) = s.preferred_size();
